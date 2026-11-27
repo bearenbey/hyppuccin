@@ -64,6 +64,26 @@ class Color(str):
     def ansi(self):
         return ";".join(str(int(self[i:i + 2], 16)) for i in (1, 3, 5))
 
+    def mix(self, other, t):
+        """This colour blended towards `other` by t (0 → self, 1 → other)."""
+        a = [int(self[i:i + 2], 16) for i in (1, 3, 5)]
+        b = [int(other[i:i + 2], 16) for i in (1, 3, 5)]
+        return Color("#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(a, b)))
+
+
+def gradient(n, *stops):
+    """n colours spread evenly along the gradient through `stops` (templates:
+    per-letter colours for text, e.g. the hyppuccin wordmark on the lock screen)."""
+    if n == 1:
+        return [stops[0]]
+    out = []
+    for i in range(n):
+        pos = i / (n - 1) * (len(stops) - 1)
+        k = min(int(pos), len(stops) - 2)
+        out.append(stops[k].mix(stops[k + 1], pos - k))
+    return out
+
+
 
 
 class NS(dict):
@@ -133,6 +153,7 @@ def render_all(ctx):
         block_start_string="<%", block_end_string="%>",
         comment_start_string="<#", comment_end_string="#>",
     )
+    env.globals["gradient"] = gradient
     changed = []
     for tmpl in sorted(templates()):
         out = tmpl.with_suffix("")

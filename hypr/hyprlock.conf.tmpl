@@ -1,5 +1,6 @@
-# hyprlock — free-floating clock over the blurred wallpaper; date, password and
-# status sit in flat pills with a 1px border.
+# hyprlock — the hyppuccin lock: the steaming mug over a clock in the steam's
+# colours, on the blurred wallpaper; date and status sit in flat pills, the
+# password pill has a mauve → blue → teal border, and the wordmark signs it.
 # {{ generated }}
 # The whole file is a template (not a `source`d module) so the lock screen can
 # be checked by rendering it, without locking the session to try it.
@@ -39,10 +40,23 @@ background {
     vibrancy = 0.2
 }
 
-# ── Clock ─────────────────────────────────────────────────
+# ── Mug (drawn by plymouth/build.py, like the boot splash) ─
+image {
+    monitor =
+    path = ~/.config/hypr/lock-mug.png
+    size = 88
+    rounding = 0
+    border_size = 0
+    position = 0, 375
+    halign = center
+    valign = center
+    zindex = 1
+}
+
+# ── Clock: hours, colon and minutes in the steam's colours ─
 label {
     monitor =
-    text = cmd[update:1000] echo "$(date +%H:%M)"
+    text = cmd[update:1000] echo "<span foreground='#{{ c.magenta }}'>$(date +%H)</span><span foreground='#{{ c.red }}'>:</span><span foreground='#{{ c.teal }}'>$(date +%M)</span>"
     color = $bright
     font_size = 128
     font_family = $font Bold
@@ -88,9 +102,9 @@ input-field {
     halign = center
     valign = center
 
-    outline_thickness = 1
+    outline_thickness = 2
     rounding = {{ shape.radius }}
-    outer_color = $pill_edge
+    outer_color = rgb({{ c.magenta.hex }}) rgb({{ c.accent.hex }}) rgb({{ c.teal.hex }}) 0deg
     inner_color = $pill
     font_color = $bright
     font_family = $font
@@ -136,12 +150,13 @@ label {
     valign = bottom
     zindex = 1
 }
+# ── Wordmark: one colour per letter along mauve → blue → teal ─
 label {
     monitor =
-    text = cmd[update:0] echo "$USER@$(cat /etc/hostname)"
+    text = <% for col in gradient(9, c.magenta, c.accent, c.teal) %><span foreground='#{{ col }}'>{{ "hyppuccin"[loop.index0] }}</span><% endfor %>
     color = $subtle
-    font_size = 11
-    font_family = $font
+    font_size = 14
+    font_family = $font Bold
     position = -40, 40
     halign = right
     valign = bottom

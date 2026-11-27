@@ -42,7 +42,7 @@
 - 🎨 **One file to theme it all.** Change `rice.toml` or switch themes with `rice theme NAME`. Every app follows: Hyprland, Waybar, rofi, swaync, swayosd, kitty, GTK 3/4, Qt, hyprlock and the boot splash.
 - 🪟 **Three tiling layouts per workspace.** Switch between **dwindle**, **master** and **scrolling** with one click on the bar. Each layout has its own colour.
 - 🗂️ **Click-to-open drawers.** Wi-Fi, Bluetooth, audio, media, battery, brightness, night light, weather, clock, updates and system health, all built in GTK4.
-- 🔒 **hyprlock is the login screen.** greetd autologins into a locked session, so you only ever type your password once.
+- 🔒 **A hyppuccin lock screen that doubles as the login screen.** The steaming mug over a clock in mauve, pink and teal, with a gradient-bordered password field. greetd autologins into it, so you only ever type your password once.
 - 🌙 **Themed from power-on.** A Plymouth boot splash with a steaming hyppuccin mug and a rainbow wave of dots.
 - 🩺 **`rice doctor`.** Lints themes, drawers, scripts and config paths in one go.
 - 🎀 **Two themes included.** Catppuccin Mocha (default) and Tokyo Night. Adding your own takes one file.
@@ -290,6 +290,7 @@ Suspend is turned off. With the NVIDIA driver and a dock, the machine sleeps and
 
 - `tools/icon-folders.sh` builds the Papirus-Crossing icon theme (bluegrey folders).
 - `hyprpolkitagent/` configures the password dialog (its look comes from `hypr/hyprtoolkit.conf`).
+- `hypr/lock-mug.png` is the lock screen's mug, drawn by `plymouth/build.py` from the active theme (same drawing as the boot splash).
 - `fallback-wallpaper.jpg` is used by `install.sh` when the configured wallpaper is missing.
 - `systemd/` holds copies of the rofi-apps user units (`~/.config/systemd/user`).
 
