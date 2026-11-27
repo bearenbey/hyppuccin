@@ -5,6 +5,8 @@
 #   ./install.sh              do everything (asks for your sudo password)
 #   ./install.sh --dry-run    only print what would be done
 #   ./install.sh --no-packages   skip pacman/paru (links, settings, services only)
+#   ./install.sh --chroot     inside arch-chroot on a fresh install (arch-install.sh
+#                             runs it so; detected automatically): no running session needed
 #
 # Run it as your normal user from wherever this project folder lives; the
 # config links point at this folder, so keep it there afterwards. Safe to run
@@ -30,11 +32,13 @@ CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}
 BACKUP="$HOME/.local/state/rice-install-backup-$(date +%Y%m%d-%H%M%S)"
 DRY=0
 PACKAGES=1
+CHROOT=0
 for arg in "$@"; do
     case $arg in
         --dry-run) DRY=1 ;;
         --no-packages) PACKAGES=0 ;;
-        -h|--help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --chroot) CHROOT=1 ;;
+        -h|--help) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown option: $arg (see --help)"; exit 1 ;;
     esac
 done
@@ -135,6 +139,10 @@ toml_get() {   # toml_get <section> <key> from rice.toml (simple "key = value" l
 command -v pacman >/dev/null || die "this script is for Arch Linux (pacman not found)"
 [[ -f $ROOT/rice.toml ]] || die "rice.toml not found next to install.sh"
 (( DRY )) && printf '%sDry run: nothing is changed.%s\n' "$yellow" "$off"
+# Inside arch-chroot there is no running systemd, user session or D-Bus: user
+# units are enabled by symlink, NTP by unit, gsettings through a private bus.
+systemd-detect-virt -q --chroot 2>/dev/null && CHROOT=1
+(( CHROOT )) && info "Inside a chroot: session-only steps are done offline"
 if (( ! DRY )); then
     sudo -v || die "sudo is needed for packages and system services"
     # keep the sudo timestamp alive while the script runs
@@ -246,9 +254,11 @@ Theme=$ICONS"
 fi
 
 if command -v gsettings >/dev/null; then
+    GSET=(gsettings)   # no session bus (chroot, TTY): give gsettings a private one
+    [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]] || GSET=(dbus-run-session -- gsettings)
     for kv in "gtk-theme 'Adwaita-dark'" "icon-theme '$ICONS'" "color-scheme 'prefer-dark'" \
               "cursor-size 18" "font-name '$UI_FONT $PT'" "monospace-font-name '$MONO_FAMILY $PT'"; do
-        run gsettings set org.gnome.desktop.interface ${kv%% *} "${kv#* }"
+        run "${GSET[@]}" set org.gnome.desktop.interface ${kv%% *} "${kv#* }"
     done
     info "gsettings: dark theme, $ICONS icons, fonts"
 fi
@@ -302,8 +312,14 @@ for unit in "$ROOT"/systemd/*; do
         info "${green}copied${off} $(basename "$unit")"
     fi
 done
-run systemctl --user daemon-reload
-run systemctl --user enable --now rofi-apps.path
+if (( CHROOT )); then   # what `systemctl --user enable` does, without a user manager
+    run mkdir -p "$CONFIG/systemd/user/default.target.wants"
+    run ln -sfn ../rofi-apps.path "$CONFIG/systemd/user/default.target.wants/rofi-apps.path"
+    info "${green}enabled${off} rofi-apps.path (starts at first login)"
+else
+    run systemctl --user daemon-reload
+    run systemctl --user enable --now rofi-apps.path
+fi
 run "$CONFIG/rofi/scripts/apps-filter.py" || warn "rofi app filter failed; it runs again on the next app install"
 run xdg-user-dirs-update
 
@@ -313,7 +329,11 @@ for svc in NetworkManager bluetooth power-profiles-daemon; do   # network, Bluet
     run sudo systemctl enable "$svc"
 done
 run sudo systemctl enable paccache.timer        # weekly: keep the last 3 versions of each package
-run sudo timedatectl set-ntp true                # clock synced over NTP (systemd-timesyncd)
+if (( CHROOT )); then                            # clock synced over NTP (systemd-timesyncd)
+    run sudo systemctl enable systemd-timesyncd
+else
+    run sudo timedatectl set-ntp true
+fi
 # No suspend (black screen on resume with NVIDIA + dock): the lid locks via Hyprland instead
 if ! cmp -s "$ROOT/logind/rice.conf" /etc/systemd/logind.conf.d/rice.conf; then
     run sudo install -Dm644 "$ROOT/logind/rice.conf" /etc/systemd/logind.conf.d/rice.conf
@@ -351,6 +371,7 @@ done
 
 # ── Done ────────────────────────────────────────────────────────────────
 step "Done"
-info "Reboot: Hyprland starts locked, so type your password and you're home."
+if (( CHROOT )); then info "Leave the chroot and reboot: Hyprland starts locked, so type your password and you're home."
+else info "Reboot: Hyprland starts locked, so type your password and you're home."; fi
 [[ -d $BACKUP ]] && info "Replaced files were saved in $BACKUP"
 info "Not restored: your apps, shell setup, wallpapers in ~/Pictures/wallpapers, Wi-Fi/VPN profiles."

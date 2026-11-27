@@ -84,6 +84,33 @@ By default each one is written to `~/Pictures/wallpapers/hyppuccin[-style]-<them
 > [!NOTE]
 > Made for **Arch Linux**. The installer is idempotent: run it as often as you like. Anything it replaces is backed up to `~/.local/state/rice-install-backup-<date>/`.
 
+### 💿 From a fresh Arch ISO
+
+Boot the Arch ISO, connect to the internet, partition and mount your disk at `/mnt` (the ESP at `/mnt/boot` on UEFI), then:
+
+```sh
+pacstrap -K /mnt base
+genfstab -U /mnt >> /mnt/etc/fstab
+arch-chroot /mnt
+curl -fsSLO https://raw.githubusercontent.com/bearenbey/hyppuccin/main/arch-install.sh
+bash arch-install.sh
+```
+
+`arch-install.sh` asks for your time zone, locale, keymap, hostname, username and passwords. It then does the rest of the Arch install guide and the hyppuccin install in one go:
+
+- 🕰️ **System:** time zone, locale, console keymap and hostname.
+- 📦 **Packages:** the kernel and firmware (if `pacstrap` didn't add them), CPU microcode, and the GPU driver for what `lspci` finds (Mesa for AMD and Intel, `nvidia-open-dkms` for NVIDIA, Turing or newer).
+- 👤 **Users:** your user with `sudo` through the `wheel` group. Root stays locked unless you ask for a password.
+- 🥾 **Boot loader:** systemd-boot on UEFI, GRUB on BIOS. LUKS, LVM and btrfs subvolume roots are detected, and the initramfs hooks and kernel options are set to match.
+- 🌸 **hyppuccin:** clones this repo into `~/Development/hyppuccin` and runs `install.sh` as you (in `--chroot` mode, so it needs no running session).
+
+Then `exit`, `umount -R /mnt` and `reboot`. Every step checks first and skips what's done, so it's safe to run again. `bash arch-install.sh --dry-run` shows what it would do, and `--help` lists the variables that preset the answers.
+
+> [!IMPORTANT]
+> hyppuccin logs you in before the lock screen asks for your password, so **encrypt your root partition** (LUKS) when you partition. `arch-install.sh` sets up the unlock prompt for you.
+
+### 🧩 On an existing Arch install
+
 ```sh
 git clone https://github.com/bearenbey/hyppuccin.git ~/Development/hyppuccin
 cd ~/Development/hyppuccin
@@ -324,6 +351,7 @@ Suspend is turned off. With the NVIDIA driver and a dock, the machine sleeps and
 - `tools/icon-folders.sh` builds the Papirus-Crossing icon theme (bluegrey folders).
 - `hyprpolkitagent/` configures the password dialog (its look comes from `hypr/hyprtoolkit.conf`).
 - `hypr/lock-mug.png` is the lock screen's mug, drawn by `plymouth/build.py` from the active theme (same drawing as the boot splash).
+- `arch-install.sh` sets up a fresh Arch install from `arch-chroot` and then runs `install.sh --chroot` (see [From a fresh Arch ISO](#-from-a-fresh-arch-iso)).
 - `wallpapers/` holds the five hyppuccin wallpapers drawn by `tools/wallpaper.py`. `install.sh` copies them into `~/Pictures/wallpapers` and falls back to the default one when the configured wallpaper is missing.
 - `systemd/` holds copies of the rofi-apps user units (`~/.config/systemd/user`).
 
