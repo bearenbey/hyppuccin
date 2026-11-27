@@ -27,7 +27,7 @@ unset WAYLAND_DISPLAY
 here=$(cd "$(dirname "$0")" && pwd)
 xallow() { sudo -u "${SUDO_USER:?run with sudo}" env DISPLAY="$DISPLAY" python3 -I "$here/xallow.py" "$1" root; }
 xallow add
-cleanup() { timeout 3 plymouth quit 2>/dev/null || pkill -9 -x plymouthd || true; exec 3<&- 2>/dev/null || true; xallow remove || true; }
+cleanup() { timeout 3 plymouth quit 2>/dev/null || true; sleep 0.5; pkill -9 -x plymouthd 2>/dev/null || true; exec 3<&- 2>/dev/null || true; xallow remove || true; }
 trap cleanup EXIT
 log=/tmp/plymouth-preview.log
 rm -f "$log"
