@@ -1,30 +1,155 @@
-# hyppuccin
+<div align="center">
 
-A Catppuccin-flavoured Hyprland rice: frosted glass, 4px corners, one `rice.toml` to theme it all.
+# 🌸 hyppuccin
 
-![hyppuccin desktop](screenshots/desktop.png)
+**A soft, frosted Hyprland rice in Catppuccin Mocha. One `rice.toml` themes it all.**
 
-One project folder holds the whole desktop. `~/.config/<app>` points into it
-(symlinks), so there is a single copy of every config.
+<a href="https://hypr.land"><img src="https://img.shields.io/badge/Hyprland-Lua_config-89b4fa?style=for-the-badge&labelColor=1e1e2e&logo=hyprland&logoColor=89b4fa" alt="Hyprland"></a>
+<a href="https://catppuccin.com"><img src="https://img.shields.io/badge/Catppuccin-Mocha-cba6f7?style=for-the-badge&labelColor=1e1e2e&logo=catppuccin&logoColor=cba6f7" alt="Catppuccin Mocha"></a>
+<a href="https://archlinux.org"><img src="https://img.shields.io/badge/Arch-Linux-94e2d5?style=for-the-badge&labelColor=1e1e2e&logo=archlinux&logoColor=94e2d5" alt="Arch Linux"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-a6e3a1?style=for-the-badge&labelColor=1e1e2e" alt="MIT License"></a>
 
-## Fresh install
+<br><br>
 
-On a new Arch install, copy this folder to where it should live (for example
-`~/Development/hyprland`) and run, as your normal user:
+<img src="screenshots/desktop.png" alt="hyppuccin desktop" width="100%">
 
+<br>
+
+<img src="https://img.shields.io/badge/%20-f5e0dc?style=flat-square" alt="rosewater">
+<img src="https://img.shields.io/badge/%20-f2cdcd?style=flat-square" alt="flamingo">
+<img src="https://img.shields.io/badge/%20-f5c2e7?style=flat-square" alt="pink">
+<img src="https://img.shields.io/badge/%20-cba6f7?style=flat-square" alt="mauve">
+<img src="https://img.shields.io/badge/%20-f38ba8?style=flat-square" alt="red">
+<img src="https://img.shields.io/badge/%20-eba0ac?style=flat-square" alt="maroon">
+<img src="https://img.shields.io/badge/%20-fab387?style=flat-square" alt="peach">
+<img src="https://img.shields.io/badge/%20-f9e2af?style=flat-square" alt="yellow">
+<img src="https://img.shields.io/badge/%20-a6e3a1?style=flat-square" alt="green">
+<img src="https://img.shields.io/badge/%20-94e2d5?style=flat-square" alt="teal">
+<img src="https://img.shields.io/badge/%20-89dceb?style=flat-square" alt="sky">
+<img src="https://img.shields.io/badge/%20-74c7ec?style=flat-square" alt="sapphire">
+<img src="https://img.shields.io/badge/%20-89b4fa?style=flat-square" alt="blue">
+<img src="https://img.shields.io/badge/%20-b4befe?style=flat-square" alt="lavender">
+
+[Features](#-features) • [Install](#-install) • [Keybindings](#%EF%B8%8F-keybindings) • [Customise](#-make-it-yours) • [How it works](#-how-it-fits-together)
+
+</div>
+
+---
+
+## ✨ Features
+
+- 🧊 **Frosted glass everywhere.** The bar, drawers, menus, notifications, volume pop-up and kitty are see-through with real Hyprland blur behind them.
+- 🎨 **One file to theme it all.** Change `rice.toml` or switch themes with `rice theme NAME`. Every app follows: Hyprland, Waybar, rofi, swaync, swayosd, kitty, GTK 3/4, Qt, hyprlock and the boot splash.
+- 🪟 **Three tiling layouts per workspace.** Switch between **dwindle**, **master** and **scrolling** with one click on the bar. Each layout has its own colour.
+- 🗂️ **Click-to-open drawers.** Wi-Fi, Bluetooth, audio, media, battery, brightness, night light, weather, clock, updates and system health, all built in GTK4.
+- 🔒 **hyprlock is the login screen.** greetd autologins into a locked session, so you only ever type your password once.
+- 🌙 **Themed from power-on.** A Plymouth boot splash in the accent colour with a comet spinner.
+- 🩺 **`rice doctor`.** Lints themes, drawers, scripts and config paths in one go.
+- 🎀 **Two themes included.** Catppuccin Mocha (default) and Tokyo Night. Adding your own takes one file.
+
+## 📦 Install
+
+> [!NOTE]
+> Made for **Arch Linux**. The installer is idempotent: run it as often as you like. Anything it replaces is backed up to `~/.local/state/rice-install-backup-<date>/`.
+
+```sh
+git clone https://github.com/bearenbey/hyppuccin.git ~/Development/hyppuccin
+cd ~/Development/hyppuccin
+./install.sh --dry-run   # 👀 see what it would do
+./install.sh             # 🚀 do it, then reboot
 ```
-./install.sh --dry-run   # see what it would do
-./install.sh             # do it, then reboot
-```
 
-It installs what the desktop needs (Hyprland, Waybar and its drawers, rofi,
-swaync, kitty, fonts and icons, greetd), links the configs into
-`~/.config`, writes the GTK/Qt settings, builds the icon theme, runs `rice
-apply`, and enables NetworkManager, Bluetooth and the login screen. It is safe
-to run again; anything it replaces is moved to `~/.local/state/rice-install-backup-<date>/`.
-Your other apps, drivers, shell setup and wallpaper collection are not part of it.
+It installs what the desktop needs: Hyprland, Waybar and its drawers, rofi, swaync, kitty, fonts and icons, and greetd. It links the configs into `~/.config` (symlinks, so the project folder is the single copy of every config), writes the GTK/Qt settings and builds the icon theme. It then runs `rice apply` and enables NetworkManager, Bluetooth and the login screen.
 
-## How it fits together
+Your other apps, drivers, shell setup and wallpaper collection are not touched.
+
+## ⌨️ Keybindings
+
+`SUPER` + `/` opens a searchable cheatsheet of every binding.
+
+<table>
+<tr><td valign="top">
+
+| 🚀 Apps & session | |
+|---|---|
+| `SUPER` `Return` | Terminal (kitty) |
+| `SUPER` `Space` | App drawer |
+| `SUPER` `E` | File manager |
+| `SUPER` `N` | Notification centre |
+| `SUPER` `Z` | Focus mode |
+| `SUPER` `L` | Lock |
+| `SUPER` `Esc` | Power menu |
+
+| 🧰 Tools | |
+|---|---|
+| `SUPER` `Shift` `V` | Clipboard history |
+| `SUPER` `.` | Emoji picker |
+| `SUPER` `=` | Calculator |
+| `SUPER` `W` | Wallpaper picker |
+| `SUPER` `Shift` `N` | Quick note |
+| `SUPER` `D` | VPN + DNS leak check |
+| `SUPER` `U` | Update system |
+
+</td><td valign="top">
+
+| 🪟 Windows & workspaces | |
+|---|---|
+| `SUPER` `Q` | Close window |
+| `SUPER` `F` | Fullscreen |
+| `SUPER` `V` | Float / tile |
+| `SUPER` `T` | Next tiling layout |
+| `SUPER` `J` | Layout's main move |
+| `SUPER` `←↑↓→` | Focus |
+| `SUPER` `Shift` `←↑↓→` | Move window |
+| `SUPER` `Ctrl` `←↑↓→` | Resize |
+| `SUPER` `1`–`0` | Go to workspace |
+| `SUPER` `Tab` | Next workspace |
+| `SUPER` `S` | Scratchpad |
+| `Alt` `Tab` | Window switcher |
+
+| 📸 Screenshots | |
+|---|---|
+| `Print` | Region |
+| `Shift` `Print` | Window |
+| `Ctrl` `Print` | Whole monitor |
+| `SUPER` `Print` | Region, annotate |
+
+</td></tr>
+</table>
+
+## 🎨 Make it yours
+
+| To change… | Edit | Then |
+|---|---|---|
+| 🎨 a colour everywhere | `themes/<active>.toml` | `rice apply` |
+| 🌈 the theme | — | `rice theme NAME` (`rice theme` lists them) |
+| 🔤 font, radius, gaps, border | `rice.toml` | `rice apply` |
+| 🪟 default tiling layout, layout colours or cycle order | `rice.toml` `[tiling]` | `rice apply` |
+| 🧊 how see-through or blurred things are | `rice.toml` `[glass]` | `rice apply` |
+| 🖼️ the wallpaper | — | `rice wallpaper` or `SUPER` `W` |
+| ⚙️ one app's look or behaviour | that app's own config | nothing, or reload the app |
+
+**Personal bits to set after installing:**
+
+- ☁️ **Weather city:** `custom/weather` in `waybar/config.jsonc` (default `London`).
+- 🕰️ **Clock drawer time zones:** `ZONES` in `waybar/scripts/clockpanel.py`.
+- 🖥️ **Monitors:** `hl.monitor` and the workspace rules in `hypr/hyprland.lua`.
+- 🚀 **Launcher apps:** `rofi/apps.txt`.
+- 👤 **Login user:** `greetd/config.toml` says `YOUR_USER`. `install.sh` and `rice greeter` fill in `$USER` for you.
+
+> [!TIP]
+> **New theme?** Copy `themes/catppuccin-mocha.toml`, change the values, then run `rice theme <new-name>`. `rice check` reports a theme that's missing a colour, and any hardcoded colour that slipped into an app config.
+
+After editing a bar script, a drawer or a config, run **`rice doctor`**. It:
+
+- runs `rice check`
+- asks Hyprland for config errors
+- runs every bar script once and checks its output
+- checks that each drawer only uses names that exist in `panel.py` and the module scripts
+- runs `bash -n` on the shell scripts
+- checks every `~/.config/…` path the configs mention
+
+## 🧩 How it fits together
 
 ```
 rice.toml          the lead file: theme, fonts, corner radius, gaps, border, tiling, wallpaper
@@ -35,8 +160,7 @@ partials/          pieces shared by several modules (GTK colour definitions …)
 <app>/…            the app's own config, which imports its generated module
 ```
 
-Every app config *imports* its module, so it never contains a colour value or a
-shared size. It refers to them by name instead:
+Every app config *imports* its module, so it never contains a colour value or a shared size. It refers to them by name instead:
 
 | App | Generated module | How the config uses it |
 |---|---|---|
@@ -49,146 +173,125 @@ shared size. It refers to them by name instead:
 | kitty | `kitty/theme.conf` | `include theme.conf` |
 | Popup scripts | `hypr/scripts/theme.sh` | `. theme.sh`, `$OK`, `$C_accent` |
 
-These are generated whole, because they are nothing but theme settings:
-`hypr/hyprlock.conf` (so the lock screen can be checked without locking),
-`hypr/hyprpaper.conf`, `hypr/hyprtoolkit.conf`, `gtk-3.0/gtk.css`,
-`gtk-4.0/gtk.css`, `qt6ct/colors/rice.conf`, `satty/config.toml` (screenshot annotation, SUPER+Print). To change one of them, edit its `.tmpl`.
+Some files are generated whole, because they are nothing but theme settings. To change one of them, edit its `.tmpl`:
 
-Generated files start with a "GENERATED by `rice apply`" note. Don't edit them;
-the next `rice apply` overwrites them.
+- `hypr/hyprlock.conf` (so the lock screen can be checked without locking)
+- `hypr/hyprpaper.conf` and `hypr/hyprtoolkit.conf`
+- `gtk-3.0/gtk.css` and `gtk-4.0/gtk.css`
+- `qt6ct/colors/rice.conf`
+- `satty/config.toml` (screenshot annotation, `SUPER` `Print`)
 
-## Everyday use
+> [!WARNING]
+> Generated files start with a "GENERATED by `rice apply`" note. Don't edit them: the next `rice apply` overwrites them.
 
-| To change… | Edit | Then |
-|---|---|---|
-| a colour everywhere | `themes/<active>.toml` | `rice apply` |
-| the theme | — | `rice theme NAME` (`rice theme` lists them) |
-| font, radius, gaps, border | `rice.toml` | `rice apply` |
-| default tiling layout, layout colours or cycle order | `rice.toml` `[tiling]` | `rice apply` |
-| how see-through / blurred the bar, drawers, menus, notifications, volume pop-up and kitty are | `rice.toml` `[glass]` | `rice apply` |
-| the wallpaper | — | `rice wallpaper` or SUPER+W |
-| one app's look or behaviour | that app's own config | nothing, or reload the app |
+<details>
+<summary><b>🧊 Frosted glass: how each surface gets its blur</b></summary>
+<br>
 
-After editing a bar script, a drawer or a config, run `rice doctor`: it runs
-`rice check`, asks Hyprland for config errors, runs every bar script once and
-checks its output, checks that each drawer only uses names that exist in
-`panel.py` and the module scripts (without opening anything), runs `bash -n` on
-the shell scripts and checks every `~/.config/…` path the configs mention.
+The bar and its tooltips, the drawers, rofi menus, notifications, the volume pop-up and kitty have see-through backgrounds (`rice.toml` `[glass]` `opacity`). Hyprland blurs what's behind them (`blur_size`, `blur_passes`).
 
-A new theme: copy `themes/catppuccin-mocha.toml`, change the values, then
-`rice theme <new-name>`. `rice check` reports a theme that's missing a colour,
-and any hardcoded colour that slipped into an app config.
+- **Waybar (GTK3) and rofi**: Hyprland layer rules `glass-waybar` and `glass-rofi` in `hypr/hyprland.lua`. rofi's layer covers the screen, so its rule has `ignore_alpha`. Waybar's rule must not have it, or GTK3 gets no blur.
+- **GTK4 apps (drawers, swaync, swayosd)**: they request blur themselves through the `ext-background-effect` protocol, and only for areas whose CSS has `backdrop-filter: blur(…)`. A layer rule can't add blur to them. So `.panel` in `panel.py`, swaync's notifications and control centre, and swayosd's window all have `backdrop-filter: blur(var(--glass-blur))`. Without it they stay see-through but sharp.
+- **kitty**: `background_opacity` in `kitty/theme.conf.tmpl`, plus Hyprland's window blur.
 
-## Frosted glass
+</details>
 
-The bar and its tooltips, the drawers, rofi menus, notifications, the volume
-pop-up and kitty have see-through backgrounds (`rice.toml` `[glass]`
-`opacity`) with Hyprland's blur behind them (`blur_size`, `blur_passes`).
-How each one gets its blur:
+<details>
+<summary><b>🪟 Tiling layouts: dwindle, master, scrolling</b></summary>
+<br>
 
-- **Waybar (GTK3) and rofi**: Hyprland layer rules `glass-waybar` and
-  `glass-rofi` in `hypr/hyprland.lua`. rofi's layer covers the screen, so its
-  rule has `ignore_alpha`; Waybar's must not (with it, GTK3 gets no blur).
-- **GTK4 apps (drawers, swaync, swayosd)**: they request blur themselves
-  through the `ext-background-effect` protocol, and only for areas whose CSS
-  has `backdrop-filter: blur(…)`. A layer rule can't add blur to them. So
-  `.panel` in `panel.py`, swaync's notifications and control centre, and
-  swayosd's window have `backdrop-filter: blur(var(--glass-blur))`. Without
-  it they stay see-through and sharp.
-- **kitty**: `background_opacity` in `kitty/theme.conf.tmpl`, plus Hyprland's
-  window blur.
+Each workspace has its own tiling layout. All three are built into Hyprland:
 
-## Tiling layouts
-
-Each workspace has its own tiling layout: **dwindle** (binary splits),
-**master** (one big window plus a stack) or **scrolling** (columns on a strip
-that scrolls sideways). All three are built into Hyprland.
+- **dwindle**: binary splits.
+- **master**: one big window plus a stack.
+- **scrolling**: columns on a strip that scrolls sideways.
 
 | To… | Do |
 |---|---|
 | go to a workspace | click its number in the bar |
-| switch the current workspace to the next layout | click its (highlighted) number, or SUPER+T |
-| do the layout's main move | SUPER+J: dwindle swaps the split direction, master swaps the focused window with the master, scrolling cycles the column width (⅓ → ½ → ⅔ → full) |
+| switch the current workspace to the next layout | click its (highlighted) number, or `SUPER` `T` |
+| do the layout's main move | `SUPER` `J`. Dwindle swaps the split direction, master swaps the focused window with the master, scrolling cycles the column width (⅓ → ½ → ⅔ → full). |
 
-The active workspace's button is filled with its layout's colour; another
-workspace's number shows its colour only when it isn't on the default layout.
-As shipped: dwindle `accent`, master `magenta`, scrolling `green` (blue, mauve and green in Catppuccin Mocha).
+The active workspace's button is filled with its layout's colour. Another workspace's number shows its colour only when it isn't on the default layout. As shipped: dwindle uses `accent`, master `magenta` and scrolling `green` (blue, mauve and green in Catppuccin Mocha).
 
-`rice.toml` `[tiling]` sets the default layout and, in `[tiling.colors]`, each
-layout's colour role; the order of that table is the cycle order. Your picks are
-saved as `<workspace> <layout>` lines in `~/.local/state/rice/workspace-layouts`,
-which `hypr/hyprland.lua` reads into its workspace rules, so they survive reloads
-and logins. Delete the file to put every workspace back on the default.
+`rice.toml` `[tiling]` sets the default layout, and `[tiling.colors]` sets each layout's colour role. The order of that table is the cycle order. Your picks are saved as `<workspace> <layout>` lines in `~/.local/state/rice/workspace-layouts`, which `hypr/hyprland.lua` reads into its workspace rules, so they survive reloads and logins. Delete the file to put every workspace back on the default.
 
-How the bar does it: `waybar/scripts/workspaces.py watch` (the invisible
-`custom/ws-watch` module) follows Hyprland's event socket and writes each
-button's state to `$XDG_RUNTIME_DIR/rice-ws/<n>.json`. The buttons
-(`custom/ws#1` … `#10`, `#special`) `cat` their file when signalled
-(`RTMIN+13`), so ten buttons need one script process. Workspaces 1–5 always
-show; 6–10 only while they exist. The layout colours are generated in
-`waybar/theme.css.tmpl`; the SUPER+J moves are the `layout_action` table in
-`hypr/hyprland.lua`, next to the `master` and `scrolling` settings.
+**How the bar does it:** `waybar/scripts/workspaces.py watch` (the invisible `custom/ws-watch` module) follows Hyprland's event socket and writes each button's state to `$XDG_RUNTIME_DIR/rice-ws/<n>.json`. The buttons (`custom/ws#1` … `#10`, `#special`) `cat` their file when signalled (`RTMIN+13`), so ten buttons need only one script process. Workspaces 1–5 always show; 6–10 show only while they exist. The layout colours are generated in `waybar/theme.css.tmpl`. The `SUPER` `J` moves are the `layout_action` table in `hypr/hyprland.lua`, next to the `master` and `scrolling` settings.
 
-## Colour roles
+</details>
 
-Backgrounds (darkest → lightest): `shadow crust field sidebar base header hover
-border surface selection border_hi black_hi overlay`. Text: `muted comment subtle
-fg bright white`. Accent: `accent accent_hi accent_bg accent_dim critical_bg
-urgent_bg`. Hues: `teal yellow yellow_hi green green_hi blue blue_hi magenta
-magenta_hi cyan cyan_hi red red_hi red_dark`. Each theme file says what each one
-is for.
+<details>
+<summary><b>🌈 Colour roles</b></summary>
+<br>
 
-## Login screen
+Every theme fills the same roles, and each theme file says what each role is for.
 
-There is no greeter: hyprlock is the login screen. `greetd/config.toml` logs you
-straight into Hyprland on VT 7 (away from the boot text on tty1), and Hyprland
-locks itself with hyprlock first thing (`RICE_AUTOLOGIN`, see the autostart in
-`hypr/hyprland.lua`). This happens at boot and again after every logout, so
-logging out restarts the desktop behind the lock. The session starts before the
-password is typed, so this relies on disk encryption. If a broken config keeps
-Hyprland exiting, fix it from tty2.
+| Group | Roles |
+|---|---|
+| Backgrounds (darkest → lightest) | `shadow` `crust` `field` `sidebar` `base` `header` `hover` `border` `surface` `selection` `border_hi` `black_hi` `overlay` |
+| Text | `muted` `comment` `subtle` `fg` `bright` `white` |
+| Accent | `accent` `accent_hi` `accent_bg` `accent_dim` `critical_bg` `urgent_bg` |
+| Hues | `teal` `yellow` `yellow_hi` `green` `green_hi` `blue` `blue_hi` `magenta` `magenta_hi` `cyan` `cyan_hi` `red` `red_hi` `red_dark` |
 
-After a logout, logind treats the new session as a "greeter" session and won't
-lock it, so everything that locks (SUPER+L, idle, closing the lid, the power menu)
-goes through `hypr/scripts/lock.sh`, which starts hyprlock directly when
-`loginctl lock-session` is refused.
+</details>
 
-`/etc/greetd` needs root: after editing `greetd/config.toml`, `rice greeter`
-prints the `sudo` command that installs it (with your user filled in).
-`install.sh` installs it and adds the quiet-boot kernel options.
+<details>
+<summary><b>🔒 Login screen: greetd + hyprlock</b></summary>
+<br>
 
-## No suspend
+There is no greeter: hyprlock is the login screen. `greetd/config.toml` logs you straight into Hyprland on VT 7 (away from the boot text on tty1), and Hyprland locks itself with hyprlock first thing (`RICE_AUTOLOGIN`, see the autostart in `hypr/hyprland.lua`). This happens at boot and again after every logout, so logging out restarts the desktop behind the lock.
 
-Suspend is turned off: with the NVIDIA driver and the dock, the machine sleeps and
-wakes fine but the screen stays black on resume. Idle dims, locks and turns the
-screens off (`hypr/hypridle.conf`); the panel and power menu have no Suspend
-button; closing the lid locks (a `switch:on:Lid Switch` bind in
-`hypr/hyprland.lua`). `logind/rice.conf` (installed by `install.sh` into
-`/etc/systemd/logind.conf.d/`) stops logind from suspending on the lid or the
-sleep key.
+> [!IMPORTANT]
+> The session starts before the password is typed, so this relies on **disk encryption**. If a broken config keeps Hyprland exiting, fix it from tty2.
 
-## Boot splash
+After a logout, logind treats the new session as a "greeter" session and won't lock it. So everything that locks (`SUPER` `L`, idle, closing the lid, the power menu) goes through `hypr/scripts/lock.sh`, which starts hyprlock directly when `loginctl lock-session` is refused.
 
-`plymouth/rice/` is a Plymouth script theme: the theme background, the Arch mark
-in the accent colour and a comet spinner, fading in; a password field replaces
-the spinner if a disk asks for one, and shutdown/reboot get a label. `rice.script`
-and `rice.plymouth` are templates; `plymouth/build.py` draws the PNGs (SVG →
-rsvg-convert) from the active theme and runs on `rice apply` when the templates
-change. The theme lives in `/usr/share/plymouth/themes` and the initramfs, so
-`rice plymouth` redraws it and prints the `sudo` commands that install it and
-add `splash` to the kernel command line. Rerun them after changing the theme.
+`/etc/greetd` needs root. After editing `greetd/config.toml`, `rice greeter` prints the `sudo` command that installs it, with your user filled in. `install.sh` installs it and adds the quiet-boot kernel options.
 
-## Other files
+</details>
+
+<details>
+<summary><b>💤 No suspend</b></summary>
+<br>
+
+Suspend is turned off. With the NVIDIA driver and a dock, the machine sleeps and wakes fine but the screen stays black on resume. Instead:
+
+- Idle dims, locks and turns the screens off (`hypr/hypridle.conf`).
+- The panel and power menu have no Suspend button.
+- Closing the lid locks (a `switch:on:Lid Switch` bind in `hypr/hyprland.lua`).
+- `logind/rice.conf` (installed by `install.sh` into `/etc/systemd/logind.conf.d/`) stops logind from suspending on the lid or the sleep key.
+
+</details>
+
+<details>
+<summary><b>🌙 Boot splash</b></summary>
+<br>
+
+`plymouth/rice/` is a Plymouth script theme. It shows the theme background, the Arch mark in the accent colour and a comet spinner, fading in. A password field replaces the spinner if a disk asks for one, and shutdown and reboot get a label.
+
+`rice.script` and `rice.plymouth` are templates. `plymouth/build.py` draws the PNGs (SVG → rsvg-convert) from the active theme and runs on `rice apply` when the templates change. The theme lives in `/usr/share/plymouth/themes` and the initramfs, so `rice plymouth` redraws it and prints the `sudo` commands that install it and add `splash` to the kernel command line. Rerun them after changing the theme.
+
+</details>
+
+<details>
+<summary><b>📁 Other files</b></summary>
+<br>
 
 - `tools/icon-folders.sh` builds the Papirus-Crossing icon theme (bluegrey folders).
 - `hyprpolkitagent/` configures the password dialog (its look comes from `hypr/hyprtoolkit.conf`).
 - `fallback-wallpaper.jpg` is used by `install.sh` when the configured wallpaper is missing.
 - `systemd/` holds copies of the rofi-apps user units (`~/.config/systemd/user`).
 
-## Make it yours
+</details>
 
-- Weather city: `custom/weather` in `waybar/config.jsonc` (default `London`).
-- Clock drawer time zones: `ZONES` in `waybar/scripts/clockpanel.py`.
-- Monitors: `hl.monitor` and the workspace rules in `hypr/hyprland.lua`.
-- Launcher apps: `rofi/apps.txt`.
-- `greetd/config.toml` says `YOUR_USER`; `install.sh` and `rice greeter` fill in `$USER` for you.
+---
+
+<div align="center">
+
+### 💜 Credits
+
+[Catppuccin](https://github.com/catppuccin/catppuccin) for the palette • [Hyprland](https://hypr.land) for the compositor
+
+<sub>Made with 🫖 and too many `rice apply` runs.</sub>
+
+</div>
