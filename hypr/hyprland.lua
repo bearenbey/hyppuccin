@@ -452,10 +452,14 @@ bind("switch:on:Lid Switch", hl.dsp.exec_cmd(scripts .. "lock.sh"), "System|Lid 
 -- they ask for blur themselves via ext-background-effect, from the
 -- `backdrop-filter` in their CSS, and that overrides any layer rule.
 hl.layer_rule({
-    name        = "glass-waybar",           -- GTK3: blurs the whole bar; ignore_alpha breaks it
-    match       = { namespace = "^waybar$" },
-    blur        = true,
-    blur_popups = true,                     -- tooltips and tray menus
+    name         = "glass-waybar",
+    match        = { namespace = "^waybar$" },
+    blur         = true,
+    blur_popups  = true,                    -- tooltips and tray menus
+    -- Blur only where something is drawn: GTK3 tooltips have an invisible
+    -- margin around them, which otherwise shows as a blurred band ("shadow").
+    -- Keep it tiny: the bar itself is see-through glass and must stay blurred.
+    ignore_alpha = 0.01,
 })
 hl.layer_rule({
     name         = "glass-rofi",            -- full-screen layer: blur only where the menu draws
