@@ -1,7 +1,7 @@
 # {{ generated }}
 #
-# Matte boot splash: theme background, the Arch mark in the accent colour, a
-# comet spinner under it. Fades in; the password prompt (LUKS) replaces the
+# Matte boot splash: theme background, the hyppuccin mark (a steaming mug and
+# the wordmark), and a wave of palette-coloured dots under it. Fades in; the password prompt (LUKS) replaces the
 # spinner with a field. Images come from plymouth/build.py.
 <% macro rgb(col) %>{{ '%.4f, %.4f, %.4f' | format(col.hex[0:2]|int(base=16) / 255, col.hex[2:4]|int(base=16) / 255, col.hex[4:6]|int(base=16) / 255) }}<% endmacro %>
 Window.SetBackgroundTopColor({{ rgb(c.crust) }});
@@ -30,9 +30,9 @@ for (i = 0; i < SPIN_FRAMES; i++)
     spin.frames[i] = Image(name);
   }
 spin.sprite = Sprite(spin.frames[0]);
-spin.size = spin.frames[0].GetWidth();
-spin.sprite.SetX(cx - spin.size / 2);
-spin.sprite.SetY(logo.bottom + 56);
+spin.size = spin.frames[0].GetHeight();
+spin.sprite.SetX(cx - spin.frames[0].GetWidth() / 2);
+spin.sprite.SetY(logo.bottom + 40);
 spin.sprite.SetOpacity(0);
 
 # ── Label under the spinner (shutdown / reboot / messages) ──
@@ -45,7 +45,7 @@ fun set_label(text)
     label.image = Image.Text(text, {{ rgb(c.subtle) }}, 1, FONT);
     label.sprite.SetImage(label.image);
     label.sprite.SetX(cx - label.image.GetWidth() / 2);
-    label.sprite.SetY(logo.bottom + 56 + spin.size + 24);
+    label.sprite.SetY(logo.bottom + 40 + spin.size + 24);
   }
 
 mode = Plymouth.GetMode();
@@ -82,7 +82,7 @@ Plymouth.SetRefreshFunction(refresh_callback);
 entry.image = Image("entry.png");
 entry.sprite = Sprite(entry.image);
 entry.x = cx - entry.image.GetWidth() / 2;
-entry.y = logo.bottom + 56;
+entry.y = logo.bottom + 40;
 entry.sprite.SetPosition(entry.x, entry.y, 10);
 entry.sprite.SetOpacity(0);
 bullet.image = Image("bullet.png");

@@ -1,5 +1,5 @@
 #!/usr/bin/env -S python3 -B
-"""Draw the boot splash images (plymouth/rice/*.png) from the active rice theme.
+"""Draw the hyppuccin boot splash images (plymouth/rice/*.png) from the active rice theme.
 
 `rice apply` renders rice.script and rice.plymouth from their templates and runs
 this when they change; `rice plymouth` runs it and prints the install commands.
@@ -15,10 +15,11 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE / "rice"
 rice = SourceFileLoader("rice", str(HERE.parent / "rice")).load_module()
 
-LOGO_SVG = Path("/usr/share/pixmaps/archlinux-logo.svg")
-LOGO_H = 104          # px, height of the Arch mark
-SPIN = 40             # px, spinner box
-SPIN_FRAMES = 72      # one frame per refresh (50 Hz) → ~0.7 turns a second
+LOGO_W, LOGO_H = 240, 196   # px, the hyppuccin mark: mug + wordmark
+DOTS = 7              # spinner: a wave of palette-coloured dots
+DOT, GAP = 10, 8      # px, dot diameter and spacing
+WAVE = 12             # px, how high a dot rises at the crest
+SPIN_FRAMES = 72      # one frame per refresh (50 Hz) → one wave every ~1.4 s
 ENTRY_W, ENTRY_H = 300, 44
 
 
@@ -31,37 +32,44 @@ def svg(w, h, body):
     return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{body}</svg>'
 
 
-def logo(c):
-    # The mark is the first (even-odd) path of the packaged logo; the ™ paths are dropped.
-    text = LOGO_SVG.read_text()
-    start = text.index('<path d="') + len('<path d="')
-    d = text[start:text.index('"', start)]
-    # its bounding box inside the 256×256 viewBox
-    x0, y0, x1, y1 = 11.6, 12.07, 244.4, 237.0
-    w = round(LOGO_H * (x1 - x0) / (y1 - y0))
-    png("logo.png", svg(w, LOGO_H,
-        f'<svg viewBox="{x0} {y0} {x1 - x0} {y1 - y0}" width="{w}" height="{LOGO_H}">'
-        f'<path d="{d}" fill="{c.accent}" fill-rule="evenodd"/></svg>'), w, LOGO_H)
+def logo(c, font):
+    """The hyppuccin mark: a mug in the accent colour with a latte-art heart,
+    three wisps of steam in palette hues, and a gradient wordmark under it."""
+    mx = LOGO_W / 2                       # mug centre line
+    steam = "".join(
+        f'<path d="M{x},{62} c-9,-9 9,-17 0,-26 c-9,-9 9,-17 0,-26" fill="none" '
+        f'stroke="{col}" stroke-width="5" stroke-linecap="round"/>'
+        for x, col in ((mx - 18, c.magenta), (mx, c.red), (mx + 18, c.teal)))
+    mug = (f'<path d="M{mx-38},70 H{mx+38} V102 Q{mx+38},124 {mx+16},124 H{mx-16} '
+           f'Q{mx-38},124 {mx-38},102 Z" fill="{c.accent}"/>'
+           f'<path d="M{mx+37},80 h6 a12,12 0 0 1 0,24 h-6" fill="none" stroke="{c.accent}" stroke-width="7"/>'
+           f'<rect x="{mx-50}" y="128" width="100" height="6" rx="3" fill="{c.accent_hi}"/>'
+           f'<path transform="translate({mx},{97})" d="M0,9 C-14,0 -10,-11 -4,-11 C-1,-11 0,-8 0,-7 '
+           f'C0,-8 1,-11 4,-11 C10,-11 14,0 0,9 Z" fill="{c.crust}"/>')
+    word = (f'<defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="0">'
+            f'<stop offset="0" stop-color="{c.magenta}"/><stop offset="0.5" stop-color="{c.accent}"/>'
+            f'<stop offset="1" stop-color="{c.teal}"/></linearGradient></defs>'
+            f'<text x="{mx}" y="182" text-anchor="middle" font-family="{font}" font-size="34" '
+            f'font-weight="bold" letter-spacing="1" fill="url(#g)">hyppuccin</text>')
+    png("logo.png", svg(LOGO_W, LOGO_H, word + steam + mug), LOGO_W, LOGO_H)
 
 
 def spinner(c):
-    r, sw = SPIN / 2 - 2.5, 3.5
-    cx = cy = SPIN / 2
-    track = f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{c.border}" stroke-width="{sw}"/>'
-    steps, sweep = 30, 130   # comet: 30 segments over 130°, fading towards the tail
+    """A row of dots in palette hues; a wave runs through them, lifting and
+    brightening each in turn. Frames loop seamlessly."""
+    hues = [c.red, c.yellow_hi, c.yellow, c.green, c.teal, c.accent, c.magenta][:DOTS]
+    w = DOTS * DOT + (DOTS - 1) * GAP
+    h = DOT + WAVE + 2
     for f in range(SPIN_FRAMES):
-        head = 360 * f / SPIN_FRAMES - 90
-        segs = []
-        for i in range(steps):
-            a0 = math.radians(head - sweep * (i + 1) / steps)
-            a1 = math.radians(head - sweep * i / steps)
-            op = (1 - i / steps) ** 1.3
-            p0 = (cx + r * math.cos(a0), cy + r * math.sin(a0))
-            p1 = (cx + r * math.cos(a1), cy + r * math.sin(a1))
-            cap = ' stroke-linecap="round"' if i == 0 else ""
-            segs.append(f'<path d="M{p0[0]:.3f},{p0[1]:.3f} A{r},{r} 0 0 1 {p1[0]:.3f},{p1[1]:.3f}" '
-                        f'fill="none" stroke="{c.accent}" stroke-opacity="{op:.3f}" stroke-width="{sw}"{cap}/>')
-        png(f"spin-{f:02d}.png", svg(SPIN, SPIN, track + "".join(reversed(segs))), SPIN, SPIN)
+        t = 2 * math.pi * f / SPIN_FRAMES
+        dots = []
+        for i, col in enumerate(hues):
+            lift = max(0.0, math.sin(t - i * 0.55)) ** 2     # 0 at rest, 1 at the crest
+            x = DOT / 2 + i * (DOT + GAP)
+            y = h - 1 - DOT / 2 - WAVE * lift
+            dots.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{DOT / 2}" fill="{col}" '
+                        f'fill-opacity="{0.35 + 0.65 * lift:.3f}"/>')
+        png(f"spin-{f:02d}.png", svg(w, h, "".join(dots)), w, h)
 
 
 def entry(c, radius):
@@ -76,7 +84,7 @@ def main():
     OUT.mkdir(exist_ok=True)
     for old in OUT.glob("*.png"):
         old.unlink()
-    logo(ctx["c"])
+    logo(ctx["c"], ctx["font"].ui)
     spinner(ctx["c"])
     entry(ctx["c"], ctx["shape"].radius)
     print(f"plymouth: drew {len(list(OUT.glob('*.png')))} images ({ctx['theme']})")

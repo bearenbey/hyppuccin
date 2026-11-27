@@ -43,7 +43,7 @@
 - 🪟 **Three tiling layouts per workspace.** Switch between **dwindle**, **master** and **scrolling** with one click on the bar. Each layout has its own colour.
 - 🗂️ **Click-to-open drawers.** Wi-Fi, Bluetooth, audio, media, battery, brightness, night light, weather, clock, updates and system health, all built in GTK4.
 - 🔒 **hyprlock is the login screen.** greetd autologins into a locked session, so you only ever type your password once.
-- 🌙 **Themed from power-on.** A Plymouth boot splash in the accent colour with a comet spinner.
+- 🌙 **Themed from power-on.** A Plymouth boot splash with a steaming hyppuccin mug and a rainbow wave of dots.
 - 🩺 **`rice doctor`.** Lints themes, drawers, scripts and config paths in one go.
 - 🎀 **Two themes included.** Catppuccin Mocha (default) and Tokyo Night. Adding your own takes one file.
 
@@ -267,7 +267,7 @@ Suspend is turned off. With the NVIDIA driver and a dock, the machine sleeps and
 <summary><b>🌙 Boot splash</b></summary>
 <br>
 
-`plymouth/rice/` is a Plymouth script theme. It shows the theme background, the Arch mark in the accent colour and a comet spinner, fading in. A password field replaces the spinner if a disk asks for one, and shutdown and reboot get a label.
+`plymouth/rice/` is a Plymouth script theme. It shows the hyppuccin mark (a steaming mug in the accent colour over a gradient wordmark) and a wave of palette-coloured dots, fading in. A password field replaces the dots if a disk asks for one, and shutdown and reboot get a label.
 
 `rice.script` and `rice.plymouth` are templates. `plymouth/build.py` draws the PNGs (SVG → rsvg-convert) from the active theme and runs on `rice apply` when the templates change. The theme lives in `/usr/share/plymouth/themes` and the initramfs, so `rice plymouth` redraws it and prints the `sudo` commands that install it and add `splash` to the kernel command line. Rerun them after changing the theme.
 
