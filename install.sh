@@ -16,13 +16,13 @@
 #   2. links         ~/.config/<app> → this project, `rice` on PATH
 #   3. settings      GTK / Qt / KDE fonts and icon theme, gsettings
 #   4. icons         builds the Papirus-Crossing icon theme
-#   5. wallpaper     makes sure the configured wallpaper exists
+#   5. wallpaper     copies the hyppuccin wallpapers, makes sure the configured one exists
 #   6. rice apply    renders every theme module
 #   7. user units    rofi app filter
 #   8. system        NetworkManager + Bluetooth (the bar uses them), login screen
 #
 # Only the desktop. Not handled (on purpose): your other apps, drivers, firewall,
-# shell setup, ~/Pictures/wallpapers, Wi-Fi/VPN profiles and other personal data.
+# shell setup, your own wallpapers, Wi-Fi/VPN profiles and other personal data.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
@@ -264,24 +264,28 @@ else
 fi
 
 # ── 5. Wallpaper ────────────────────────────────────────────────────────
-# Your wallpaper collection isn't part of the project. If the configured one is
-# missing, use the one shipped in the project so the lock screen and hyprpaper
-# have an image.
+# The hyppuccin wallpapers (wallpapers/, drawn by tools/wallpaper.py) are copied
+# into ~/Pictures/wallpapers so the picker (SUPER+W) offers them; files already
+# there are never overwritten. If the configured wallpaper is missing, use the
+# default one so the lock screen and hyprpaper have an image.
 step "Wallpaper"
+WALLS=$HOME/Pictures/wallpapers
+DEFAULT_WALL=hyppuccin-hacker-clean-catppuccin-mocha-4k.png
+shopt -s nullglob; shipped=("$ROOT"/wallpapers/*.png); shopt -u nullglob
+if (( ${#shipped[@]} )); then
+    run mkdir -p "$WALLS"
+    run cp -n "${shipped[@]}" "$WALLS/"
+    info "${dim}ok${off}  ${#shipped[@]} hyppuccin wallpapers in ${WALLS/#$HOME/\~}"
+fi
 WP=$(toml_get wallpaper path); WP_ABS=${WP/#\~/$HOME}
 if [[ -n $WP && -f $WP_ABS ]]; then
     info "${dim}ok${off}  $WP"
+elif [[ -f $ROOT/wallpapers/$DEFAULT_WALL ]]; then
+    new="~/Pictures/wallpapers/$DEFAULT_WALL"
+    run sed -i -E "/^\[wallpaper\]/,/^\[/ s|^(\s*path\s*=\s*)\"[^\"]*\"|\1\"$new\"|" "$ROOT/rice.toml"
+    warn "$WP not found; using $new instead (change it later with SUPER+W)"
 else
-    fallback=$ROOT/fallback-wallpaper.jpg
-    if [[ -f $fallback ]]; then
-        run mkdir -p "$HOME/Pictures/wallpapers"
-        run cp -n "$fallback" "$HOME/Pictures/wallpapers/"
-        new="~/Pictures/wallpapers/$(basename "$fallback")"
-        run sed -i -E "/^\[wallpaper\]/,/^\[/ s|^(\s*path\s*=\s*)\"[^\"]*\"|\1\"$new\"|" "$ROOT/rice.toml"
-        warn "$WP not found; using $new instead (change it later with SUPER+W)"
-    else
-        warn "$WP not found and no fallback image in the project; the background stays plain"
-    fi
+    warn "$WP not found and no wallpapers in the project; the background stays plain"
 fi
 
 # ── 6. Render theme modules ─────────────────────────────────────────────

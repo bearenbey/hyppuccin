@@ -51,4 +51,4 @@ blur_size   = 12     # blur radius (also behind see-through windows)
 blur_passes = 3      # more passes = smoother, stronger blur
 
 [wallpaper]
-path = "~/Pictures/wallpapers/wallhaven-e8ry7l.jpg"
+path = "~/Pictures/wallpapers/hyppuccin-hacker-clean-catppuccin-mocha-4k.png"

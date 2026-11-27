@@ -30,7 +30,7 @@
 <img src="https://img.shields.io/badge/%20-89b4fa?style=flat-square" alt="blue">
 <img src="https://img.shields.io/badge/%20-b4befe?style=flat-square" alt="lavender">
 
-[Features](#-features) • [Install](#-install) • [Keybindings](#%EF%B8%8F-keybindings) • [Customise](#-make-it-yours) • [How it works](#-how-it-fits-together)
+[Features](#-features) • [Wallpapers](#%EF%B8%8F-wallpapers) • [Install](#-install) • [Keybindings](#%EF%B8%8F-keybindings) • [Customise](#-make-it-yours) • [How it works](#-how-it-fits-together)
 
 </div>
 
@@ -45,7 +45,39 @@
 - 🔒 **A hyppuccin lock screen that doubles as the login screen.** The steaming mug over a clock in mauve, pink and teal, with a gradient-bordered password field. greetd autologins into it, so you only ever type your password once.
 - 🌙 **Themed from power-on.** A Plymouth boot splash with a steaming hyppuccin mug and a rainbow wave of dots.
 - 🩺 **`rice doctor`.** Lints themes, drawers, scripts and config paths in one go.
+- 🖼️ **Five hyppuccin wallpapers, drawn from the theme.** Steam, lo-fi, space, hacker and a clean hacker variant, in 4K, all built by `tools/wallpaper.py` from the active palette.
 - 🎀 **Two themes included.** Catppuccin Mocha (default) and Tokyo Night. Adding your own takes one file.
+
+## 🖼️ Wallpapers
+
+Five 4K wallpapers ship in `wallpapers/`. `install.sh` copies them into `~/Pictures/wallpapers`, so `SUPER` `W` offers them right away. The default is **hacker clean**.
+
+<table>
+<tr>
+<td width="50%"><img src="screenshots/wallpapers/hacker-clean.jpg" alt="hacker clean wallpaper"><br><b>hacker clean</b>: digital rain over a glowing grid floor</td>
+<td width="50%"><img src="screenshots/wallpapers/hacker.jpg" alt="hacker wallpaper"><br><b>hacker</b>: the same, with a terminal breaking into the mainframe</td>
+</tr>
+<tr>
+<td><img src="screenshots/wallpapers/space.jpg" alt="space wallpaper"><br><b>space</b>: a ringed planet, a nebula and the mug drifting by</td>
+<td><img src="screenshots/wallpapers/lofi.jpg" alt="lo-fi wallpaper"><br><b>lo-fi</b>: a cozy desk by a rainy window, cat included</td>
+</tr>
+<tr>
+<td colspan="2" align="center"><img src="screenshots/wallpapers/steam.jpg" alt="steam wallpaper" width="50%"><br><b>steam</b>: the mug's steam spreading into ribbons across the night sky</td>
+</tr>
+</table>
+
+They're drawn as SVG and rendered with `rsvg-convert`, using the colours and fonts of the active theme. After switching themes, or to get another size, draw them again:
+
+```sh
+tools/wallpaper.py                      # steam
+tools/wallpaper.py --lofi               # lo-fi
+tools/wallpaper.py --space              # space
+tools/wallpaper.py --hacker             # hacker
+tools/wallpaper.py --hacker-clean       # hacker clean
+tools/wallpaper.py --space out.png 2560 1440   # any file name and size
+```
+
+By default each one is written to `~/Pictures/wallpapers/hyppuccin[-style]-<theme>-4k.png`.
 
 ## 📦 Install
 
@@ -61,7 +93,7 @@ cd ~/Development/hyppuccin
 
 It installs what the desktop needs: Hyprland, Waybar and its drawers, rofi, swaync, kitty, fonts and icons, and greetd. It links the configs into `~/.config` (symlinks, so the project folder is the single copy of every config), writes the GTK/Qt settings and builds the icon theme. It then runs `rice apply` and enables NetworkManager, Bluetooth and the login screen.
 
-Your other apps, drivers, shell setup and wallpaper collection are not touched.
+It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without overwriting anything already there. Your other apps, drivers, shell setup and your own wallpapers are not touched.
 
 ## ⌨️ Keybindings
 
@@ -127,6 +159,7 @@ Your other apps, drivers, shell setup and wallpaper collection are not touched.
 | 🪟 default tiling layout, layout colours or cycle order | `rice.toml` `[tiling]` | `rice apply` |
 | 🧊 how see-through or blurred things are | `rice.toml` `[glass]` | `rice apply` |
 | 🖼️ the wallpaper | — | `rice wallpaper` or `SUPER` `W` |
+| 🎨 the hyppuccin wallpapers (after a theme change) | — | `tools/wallpaper.py [--lofi \| --space \| --hacker \| --hacker-clean]` |
 | ⚙️ one app's look or behaviour | that app's own config | nothing, or reload the app |
 
 **Personal bits to set after installing:**
@@ -291,7 +324,7 @@ Suspend is turned off. With the NVIDIA driver and a dock, the machine sleeps and
 - `tools/icon-folders.sh` builds the Papirus-Crossing icon theme (bluegrey folders).
 - `hyprpolkitagent/` configures the password dialog (its look comes from `hypr/hyprtoolkit.conf`).
 - `hypr/lock-mug.png` is the lock screen's mug, drawn by `plymouth/build.py` from the active theme (same drawing as the boot splash).
-- `fallback-wallpaper.jpg` is used by `install.sh` when the configured wallpaper is missing.
+- `wallpapers/` holds the five hyppuccin wallpapers drawn by `tools/wallpaper.py`. `install.sh` copies them into `~/Pictures/wallpapers` and falls back to the default one when the configured wallpaper is missing.
 - `systemd/` holds copies of the rofi-apps user units (`~/.config/systemd/user`).
 
 </details>
