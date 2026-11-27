@@ -1,0 +1,20 @@
+[terminal]
+# VT 7, not 1: tty1 holds the boot messages, and they show through in the gap
+# between greetd starting the session and Hyprland drawing its first frame.
+vt = 7
+
+# No greeter: hyprlock is the login screen. greetd starts the desktop for you
+# without asking, and Hyprland locks itself with hyprlock first thing
+# (RICE_AUTOLOGIN, see the autostart in hypr/hyprland.lua), so the screen asks
+# only for the password. The session is already running behind the lock: rely
+# on disk encryption.
+# initial_session runs once per boot. default_session runs after every logout,
+# so logging out restarts the desktop behind the lock. If the config is broken
+# and Hyprland keeps exiting, fix it from tty2.
+[initial_session]
+command = "env RICE_AUTOLOGIN=1 start-hyprland"
+user = "YOUR_USER"
+
+[default_session]
+command = "env RICE_AUTOLOGIN=1 start-hyprland"
+user = "YOUR_USER"

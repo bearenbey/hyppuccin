@@ -1,0 +1,49 @@
+/* Power menu: one row of large tiles, no search field */
+@import "~/.config/rofi/base.rasi"
+
+window {
+    width:   456px;
+    padding: 16px;
+}
+mainbox  {
+    spacing:  14px;
+    children: [ message, listview ];
+}
+message {
+    background-color: transparent;
+    padding:          0 4px;
+}
+textbox {
+    text-color:       @muted;
+    horizontal-align: 0.5;
+}
+
+listview {
+    columns:      4;
+    lines:        1;
+    spacing:      8px;
+    fixed-height: false;
+}
+
+element {
+    orientation:   vertical;
+    padding:       16px 0 12px 0;
+    border:        0 0 2px 0;
+    border-color:  transparent;
+    border-radius: @radius;
+    background-color: @hover;
+}
+element normal.normal,
+element alternate.normal { background-color: @hover; }
+element selected.normal,
+element selected.active,
+element selected.urgent {
+    background-color: @selection;
+    border-color:     @accent;
+}
+element-icon { enabled: false; }
+element-text {
+    horizontal-align: 0.5;
+    vertical-align:   0.5;
+    text-color:       @fg;
+}

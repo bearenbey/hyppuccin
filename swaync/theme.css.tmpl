@@ -1,0 +1,33 @@
+/* swaync theme module ({{ theme }}). style.css imports it.
+   {{ generated }} */
+
+<% include "partials/gtk-colors.css" %>
+
+<% include "partials/gtk4-vars.css" %>
+
+/* notification cards are more solid than the rest (rice.toml glass.notifications) */
+@define-color glass_noti   alpha(@base, {{ glass.notifications }});
+
+/* swaync's own variables (used by its default stylesheet) */
+:root {
+  --cc-bg: {{ c.base }};
+  --noti-border-color: rgba({{ c.teal.rgb }}, 0.18);
+  --noti-bg: {{ c.base.rgb }};
+  --noti-bg-alpha: 1;
+  --noti-bg-darker: {{ c.crust }};
+  --noti-bg-hover: {{ c.hover }};
+  --noti-bg-focus: rgba({{ c.teal.rgb }}, 0.08);
+  --noti-close-bg: {{ c.hover }};
+  --noti-close-bg-hover: {{ c.accent }};
+  --text-color: {{ c.fg }};
+  --text-color-disabled: {{ c.muted }};
+  --bg-selected: {{ c.accent }};
+  --notification-icon-size: 48px;
+  --border: 1px solid var(--noti-border-color);
+  --border-radius: {{ shape.radius }}px;
+  --notification-shadow: 0 2px 8px rgba({{ c.shadow.rgb }}, 0.5);
+  --font-size-body: 13px;
+  --font-size-summary: 14px;
+  --mpris-album-art-shadow: none;
+  --mpris-button-hover: rgba({{ c.teal.rgb }}, 0.15);
+}

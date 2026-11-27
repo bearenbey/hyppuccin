@@ -1,0 +1,22 @@
+// Waybar config module ({{ theme }}). config.jsonc includes it.
+// {{ generated }}
+// Only the settings that need theme values: margins (= Hyprland gaps_out, so
+// the bar floats like a tiled window) and Pango colours in the clock formats.
+// Clicking the clock opens scripts/clockpanel.py (time zones + calendar).
+{
+  "margin-top": {{ layout.gaps_out }},
+  "margin-left": {{ layout.gaps_out }},
+  "margin-right": {{ layout.gaps_out }},
+  "clock#time": {
+    "format": "<span color='{{ c.teal }}'>󰥔</span>  {:%H:%M}",
+    "interval": 1,
+    "tooltip": false,
+    "on-click": "~/.config/waybar/scripts/clockpanel.py"
+  },
+  "clock#date": {
+    "format": "<span color='{{ c.muted }}'>󰃭</span>  {:%a %d %b}",
+    "interval": 60,
+    "tooltip": false,
+    "on-click": "~/.config/waybar/scripts/clockpanel.py"
+  }
+}

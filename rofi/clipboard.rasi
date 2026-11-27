@@ -1,0 +1,10 @@
+/* Clipboard picker: wider, no icons, no mode switcher */
+@import "~/.config/rofi/base.rasi"
+
+window   { width: 680px; }
+mainbox  { children: [ inputbar, listview ]; }
+listview { lines: 10; }
+element  { padding: 7px 12px 7px 10px; }
+element-icon { enabled: false; }
+icon-search  { filename: "edit-paste"; }
+entry    { placeholder: "Search clipboard…"; }

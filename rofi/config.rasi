@@ -1,0 +1,31 @@
+/* rofi — app launcher, run, window switcher, dmenu (clipboard) */
+
+configuration {
+    modi:                 "drun,run,window";
+    show-icons:           true;
+    icon-theme:           "Papirus-Crossing";
+    terminal:             "kitty";
+
+    drun-display-format:  "{name}";
+    display-drun:         "Apps";
+    display-run:          "Run";
+    display-window:       "Windows";
+    display-dmenu:        "Pick";
+
+    matching:             "fuzzy";
+    sort:                 true;
+    sorting-method:       "fzf";
+    case-sensitive:       false;
+    hover-select:         true;
+    me-select-entry:      "";
+    me-accept-entry:      "MousePrimary";
+    scroll-method:        0;
+    disable-history:      false;
+
+    kb-mode-next:         "Tab";
+    kb-mode-previous:     "ISO_Left_Tab";
+    kb-element-next:      "";
+    kb-element-prev:      "";
+}
+
+@theme "~/.config/rofi/base.rasi"

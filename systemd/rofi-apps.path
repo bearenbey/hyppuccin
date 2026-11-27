@@ -1,0 +1,10 @@
+[Unit]
+Description=Re-filter launcher apps when apps are installed or apps.txt changes
+
+[Path]
+PathChanged=/usr/share/applications
+PathChanged=%h/.config/rofi/apps.txt
+Unit=rofi-apps.service
+
+[Install]
+WantedBy=default.target

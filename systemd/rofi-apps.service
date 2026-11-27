@@ -1,0 +1,6 @@
+[Unit]
+Description=Hide launcher apps not listed in ~/.config/rofi/apps.txt
+
+[Service]
+Type=oneshot
+ExecStart=%h/.config/rofi/scripts/apps-filter.py

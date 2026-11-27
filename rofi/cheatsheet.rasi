@@ -1,0 +1,24 @@
+/* Keybind cheatsheet (SUPER+/) — the app drawer's look, as a list.
+   Monospace so the category / keys / description columns line up. */
+@import "~/.config/rofi/launcher.rasi"
+
+window   { width: 900px; }
+entry    { placeholder: "Search keybinds…"; }
+
+listview {
+    columns:  1;
+    lines:    14;
+    spacing:  2px;
+    flow:     vertical;
+}
+
+element {
+    orientation:   horizontal;
+    padding:       7px 14px;
+}
+element-icon { enabled: false; }
+element-text {
+    horizontal-align: 0;
+    font:             @font-mono;
+    text-color:       @fg;
+}

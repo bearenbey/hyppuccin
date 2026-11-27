@@ -1,0 +1,8 @@
+/* Calculator (rofi-calc): Enter copies the result */
+@import "~/.config/rofi/base.rasi"
+
+window   { width: 480px; }
+mainbox  { children: [ inputbar, message, listview ]; }
+entry    { placeholder: "Calculate…  (e.g. 240 * 15%, 5 km to mi)"; }
+listview { lines: 4; }
+element-icon { enabled: false; }

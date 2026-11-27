@@ -1,0 +1,18 @@
+"""Theme for the Waybar scripts ({{ theme }}): colours by role, and fonts.
+
+{{ generated }}
+"""
+THEME = "{{ theme }}"
+FONT_UI = "{{ font.ui }}"
+FONT_MONO = "{{ font.mono }}"
+FONT_SIZE = {{ font.size }}
+RADIUS = {{ shape.radius }}
+GAPS_OUT = {{ layout.gaps_out }}
+TILING_DEFAULT = "{{ tiling.default }}"
+GLASS_BLUR = {{ glass.blur_size }}
+GLASS = {{ glass.opacity }}   # background opacity of frosted surfaces (rice.toml [glass])
+TILINGS = [<% for name in tiling.colors %>"{{ name }}", <% endfor %>]   # cycle order
+
+COLORS = {
+<% for name, value in c.items() %>    {{ ('"%s":' | format(name)).ljust(14) }}"{{ value }}",
+<% endfor %>}

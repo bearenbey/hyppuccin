@@ -1,0 +1,120 @@
+#!/usr/bin/env -S python3 -B
+"""Waybar network module. Usage: wifi.py icon|text (the nmcli readers are also netpanel.py's)"""
+import os
+import re
+import sys
+import time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import *  # noqa
+
+MODE = sys.argv[1] if len(sys.argv) > 1 else "icon"
+ICONS = ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"]
+prev = {}
+
+
+def split(line):
+    return [f.replace("\\:", ":") for f in re.split(r"(?<!\\):", line)]
+
+
+def sig_icon(s):
+    return ICONS[min(4, int(s) // 20)]
+
+
+def human(bps):
+    for unit in ("B/s", "kB/s", "MB/s", "GB/s"):
+        if bps < 1000:
+            return f"{bps:.0f} {unit}" if unit == "B/s" else f"{bps:.1f} {unit}"
+        bps /= 1000
+    return f"{bps:.1f} TB/s"
+
+
+def rates(dev):
+    try:
+        rx = int(open(f"/sys/class/net/{dev}/statistics/rx_bytes").read())
+        tx = int(open(f"/sys/class/net/{dev}/statistics/tx_bytes").read())
+    except OSError:
+        return 0, 0
+    now = time.monotonic()
+    p, prev[dev] = prev.get(dev), (rx, tx, now)
+    if not p:
+        return 0, 0
+    dt = max(now - p[2], 0.1)
+    return (rx - p[0]) / dt, (tx - p[1]) / dt
+
+
+def vpns(details=True):
+    """Active VPN connections (WireGuard and NetworkManager VPN plugins like OpenVPN).
+    details=False gives only name/dev/kind (no extra nmcli calls), for the bar."""
+    out = []
+    for line in cmd_out("nmcli", "-t", "-f", "NAME,TYPE,DEVICE", "connection", "show", "--active").splitlines():
+        name, ctype, dev = (split(line) + ["", "", ""])[:3]
+        if ctype not in ("wireguard", "vpn"):
+            continue
+        v = {"name": name, "dev": dev, "kind": "WireGuard" if ctype == "wireguard" else "VPN"}
+        if not details:
+            out.append(v)
+            continue
+        if ctype == "wireguard":
+            info = cmd_out("nmcli", "-t", "-g", "IP4.ADDRESS,IP4.DNS", "dev", "show", dev).splitlines()
+            v["ip"] = info[0].split("/")[0] if info else ""
+            v["dns"] = ", ".join(x for x in info[1:] if x)
+            # Only the endpoint and allowed-ips are read; keys are never shown
+            peers = cmd_out("nmcli", "-g", "wireguard.peers", "connection", "show", name).replace("\\:", ":")
+            m = re.search(r"endpoint=([^\s,]+)", peers)
+            v["endpoint"] = m.group(1).rsplit(":", 1)[0] if m else ""
+            v["full"] = "0.0.0.0/0" in peers or "::/0" in peers
+        else:
+            info = cmd_out("nmcli", "-t", "-g", "IP4.ADDRESS,IP4.DNS,VPN.TYPE", "connection", "show", name).splitlines()
+            v["ip"] = info[0].split("/")[0] if info else ""
+            v["dns"] = info[1] if len(info) > 1 else ""
+            v["kind"] = (info[2].rsplit(".", 1)[-1].capitalize() if len(info) > 2 and info[2] else "VPN")
+            v["endpoint"], v["full"] = "", None
+        out.append(v)
+    return out
+
+
+def links():
+    """(wifi, ethernet): the connected device rows [DEVICE, TYPE, STATE, CONNECTION] or None."""
+    devs = [split(l) for l in cmd_out("nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "dev").splitlines()]
+    wifi = next((d for d in devs if d[1] == "wifi" and d[2] == "connected"), None)
+    eth = next((d for d in devs if d[1] == "ethernet" and d[2] == "connected"), None)
+    return wifi, eth
+
+
+def networks():
+    """Visible Wi-Fi networks [ACTIVE, SSID, SIGNAL, FREQ, CHAN, RATE, SECURITY], one per
+    SSID: the active access point first, then the strongest."""
+    rows = [split(l) for l in cmd_out("nmcli", "-t", "-f", "ACTIVE,SSID,SIGNAL,FREQ,CHAN,RATE,SECURITY",
+                                  "dev", "wifi", "list", "--rescan", "no").splitlines()]
+    rows = [r[:7] for r in rows if len(r) >= 7 and r[1]]
+    rows.sort(key=lambda r: (r[0] != "yes", -int(r[2] or 0)))
+    nets, seen = [], set()
+    for r in rows:
+        if r[1] not in seen:
+            seen.add(r[1])
+            nets.append(r)
+    return nets
+
+
+def render():
+    wifi, eth = links()
+    if eth:
+        icon, text, cls = "󰈀", "Wired", "ethernet"
+    elif wifi:
+        cur = next((n for n in networks() if n[0] == "yes"), None)
+        icon, text, cls = sig_icon(int(cur[2] or 0) if cur else 0), wifi[3], "wifi"
+    else:
+        icon, text, cls = "󰤮", "Offline", "disconnected"
+
+    tunnels = vpns(details=False)
+    if tunnels:
+        name = tunnels[0]["name"]
+        text = f"{text}  󰖂 {name}" if eth or wifi else f"󰖂 {name}"
+        cls = [cls, "vpn"]
+    emit(MODE, icon, esc(text), cls)
+
+
+if __name__ == "__main__":
+    # nmcli monitor reports connects, disconnects and VPNs; the signal-strength
+    # icon has no event, so it is also refreshed every 30 s
+    watch(["nmcli", "monitor"], render, every=30)

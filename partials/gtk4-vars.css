@@ -1,0 +1,7 @@
+/* Shared sizes and fonts as CSS variables (GTK 4.16+): var(--radius) … */
+:root {
+  --radius:    {{ shape.radius }}px;
+  --font-ui:   "{{ font.ui }}";
+  --font-mono: "{{ font.mono }}";
+  --glass-blur: {{ glass.blur_size }}px;   /* rice.toml [glass]: see backdrop-filter in the apps' CSS */
+}

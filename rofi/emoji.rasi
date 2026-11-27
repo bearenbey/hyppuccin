@@ -1,0 +1,7 @@
+/* Emoji picker (rofi-emoji): Enter copies the emoji */
+@import "~/.config/rofi/base.rasi"
+
+mainbox  { children: [ inputbar, listview ]; }
+entry    { placeholder: "Search emoji…"; }
+listview { lines: 9; }
+element-icon { enabled: false; }

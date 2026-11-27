@@ -1,0 +1,37 @@
+/* Waybar theme module ({{ theme }}). style.css imports it.
+   {{ generated }} */
+
+<% include "partials/gtk-colors.css" %>
+
+/* Waybar is GTK3, which has no CSS variables for sizes or fonts, so the shared
+   font and corner radius are applied here. Rounded elements are listed by
+   selector; add new ones here, not in style.css. */
+* {
+  font-family: "{{ font.ui }}", "Symbols Nerd Font", sans-serif;
+  font-size: {{ font.size }}px;
+}
+
+#left, #time, #media, #status, #tray, #power,
+window#waybar,
+#custom-launcher,
+#workspaces button, #custom-ws,
+#custom-media.prev, #custom-media.play, #custom-media.next,
+#health, #upd, #bright, #audio, #net, #bt, #bat, #notif, #idle, #night,
+#custom-lock, #custom-logout, #custom-reboot, #custom-shutdown,
+tooltip, menu, menuitem {
+  border-radius: {{ shape.radius }}px;
+}
+
+/* weather is the right half of the clock island */
+#custom-weather {
+  border-radius: 0 {{ shape.radius }}px {{ shape.radius }}px 0;
+}
+
+/* Workspace buttons take their tiling layout's colour (rice.toml [tiling.colors]):
+   the active one is filled with it, the others show it in their number when they
+   don't use the default layout. */
+<% for name, role in tiling.colors.items() %>
+#custom-ws.active.{{ name }} { background-color: @{{ role }}; }
+#custom-ws.active.{{ name }}:hover { background-color: @{{ role ~ "_hi" if (role ~ "_hi") in c else role }}; }
+<% if name != tiling.default %>#custom-ws.{{ name }}:not(.active) { color: @{{ role }}; }
+<% endif %><% endfor %>

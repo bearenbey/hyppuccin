@@ -1,0 +1,42 @@
+-- Theme values for hyprland.lua ({{ theme }}).
+-- {{ generated }}
+--
+-- In hyprland.lua:  local theme = dofile(os.getenv("HOME") .. "/.config/hypr/theme.lua")
+--   theme.rgba("accent")        -> "rgba(<accent hex>ff)"
+--   theme.rgba("hover", 0.8)    -> 80% opaque
+--   theme.argb("shadow", 0.93)  -> 0xEE<shadow hex> (number, for shadow colours)
+
+local M = {
+    font_ui     = "{{ font.ui }}",
+    radius      = {{ shape.radius }},
+    gaps_in     = {{ layout.gaps_in }},
+    gaps_out    = {{ layout.gaps_out }},
+    border_size = {{ layout.border_size }},
+    tiling      = "{{ tiling.default }}",   -- default layout (rice.toml [tiling])
+}
+
+-- Frosted surfaces (rice.toml [glass])
+M.glass = { opacity = {{ glass.opacity }}, blur_size = {{ glass.blur_size }}, blur_passes = {{ glass.blur_passes }} }
+
+-- Layouts the workspace buttons cycle through, in order.
+M.tilings = { <% for name in tiling.colors %>"{{ name }}", <% endfor %>}
+
+M.colors = {
+<% for name, value in c.items() %>    {{ "%-12s" | format(name) }}= "{{ value.hex }}",
+<% endfor %>}
+
+local function alpha_hex(a)
+    return string.format("%02x", math.floor((a or 1) * 255 + 0.5))
+end
+
+function M.rgba(name, a)
+    local hex = assert(M.colors[name], "theme.lua: no colour " .. tostring(name))
+    return "rgba(" .. hex .. alpha_hex(a) .. ")"
+end
+
+function M.argb(name, a)
+    local hex = assert(M.colors[name], "theme.lua: no colour " .. tostring(name))
+    return tonumber(alpha_hex(a) .. hex, 16)
+end
+
+return M

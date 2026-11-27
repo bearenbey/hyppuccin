@@ -1,0 +1,327 @@
+/* Waybar — one frosted bar across the screen (rice.toml [glass]).
+   Colours (@accent, @base …), the font and corner radius come from theme.css,
+   which `rice apply` generates from rice.toml + themes/. Nothing in here is a
+   colour value or a shared size: use the theme's colour names. */
+
+@import "theme.css";
+
+* {
+  font-weight: 500;
+  border: none;
+  border-radius: 0;
+  min-height: 0;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+window#waybar {
+  background-color: @glass;   /* rice.toml [glass]; Hyprland blurs behind it (layer rule glass-waybar) */
+  border: 1px solid @border;   /* floats like a window: margins = gaps_out, corners from theme.css */
+  color: @fg;
+}
+
+/* ── Sections (left, time, media, status, tray, power) ─ */
+#left,
+#time,
+#media,
+#status,
+#tray,
+#power {
+  margin: 0 5px;
+}
+/* the right-hand sections are split by hairlines */
+#status,
+#tray,
+#power {
+  border-left: 1px solid @border;
+  margin: 3px 0;
+  padding-left: 4px;
+}
+
+/* ── Left: launcher + workspaces ────────────────────── */
+#left {
+  margin-left: 4px;
+  padding: 0 4px;
+}
+
+#custom-launcher {
+  font-size: 15px;
+  color: @teal;
+  padding: 0 10px 0 9px;
+  margin: 3px 2px 3px 0;
+  transition: all 0.25s ease;
+}
+#custom-launcher:hover {
+  color: @bright;
+  background: @hover;
+}
+
+/* workspace buttons (custom/ws#N, workspaces.py). Their layout colours
+   (active fill, number of a non-default layout) are generated in theme.css. */
+#custom-ws {
+  color: @muted;
+  min-width: 24px;
+  padding: 0 4px;
+  margin: 3px 1px;
+  transition: all 0.25s ease;
+}
+#custom-ws.occupied {
+  color: @subtle;
+}
+#custom-ws.active {
+  color: @crust;
+  background-color: @accent;
+  font-weight: 700;
+  min-width: 36px;
+}
+#custom-ws.special {
+  color: @teal;
+}
+#custom-ws:hover {
+  background: @hover;
+  color: @bright;
+}
+#custom-ws.active:hover {
+  color: @crust;
+}
+
+/* ── Center: time drawer ────────────────────────────── */
+#time {
+  padding: 0 6px;
+}
+#clock {
+  color: @bright;
+  font-weight: 700;
+  padding: 0 10px;
+}
+#clock.date {
+  color: @subtle;
+  font-weight: 500;
+  padding-left: 0;
+}
+
+/* weather sits beside the clock, split by a hairline */
+#custom-weather {
+  color: @subtle;
+  padding: 0 10px 0 12px;
+  margin: 3px 0 3px 2px;
+  border-left: 1px solid @border;
+  transition: all 0.25s ease;
+}
+#custom-weather:hover        { background: @hover; color: @bright; }
+#custom-weather.clear        { color: @yellow; }
+#custom-weather.partly,
+#custom-weather.drizzle,
+#custom-weather.rain,
+#custom-weather.sleet        { color: @teal; }
+#custom-weather.snow         { color: @bright; }
+#custom-weather.storm        { color: @red; }
+#custom-weather.fog,
+#custom-weather.offline,
+#custom-weather.stale        { color: @muted; }
+
+/* ── Right sections ─────────────────────────────────── */
+#media {
+  padding: 0 4px;
+}
+/* nothing playing: collapse the media section */
+#media.empty {
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: none;
+  min-width: 0;
+}
+#custom-media {
+  color: @subtle;
+  padding: 0 10px;
+}
+#custom-media.paused       { color: @muted; }
+#custom-media.prev,
+#custom-media.play,
+#custom-media.next {
+  color: @teal;
+  font-size: 15px;
+  padding: 0 8px;
+  margin: 3px 1px;
+  transition: all 0.25s ease;
+}
+#custom-media.prev:hover,
+#custom-media.play:hover,
+#custom-media.next:hover   { background: @hover; color: @bright; }
+#custom-media.play         { color: @accent; }
+
+#status {
+  padding: 0 4px;
+}
+
+#health,
+#upd,
+#bright,
+#audio,
+#net,
+#bt,
+#bat,
+#notif,
+#idle,
+#night {
+  margin: 0 1px;
+  transition: all 0.25s ease;
+}
+#health:hover,
+#upd:hover,
+#bright:hover,
+#audio:hover,
+#net:hover,
+#bt:hover,
+#bat:hover,
+#notif:hover,
+#idle:hover,
+#night:hover {
+  background: @hover;
+}
+
+#custom-health.icon,
+#custom-upd.icon,
+#custom-idle.icon,
+#custom-night.icon,
+#custom-bright.icon,
+#custom-audio.icon,
+#custom-net.icon,
+#custom-bt.icon,
+#custom-bat.icon,
+#custom-notif.icon {
+  padding: 0 8px;
+  font-size: 15px;
+}
+
+#custom-health.text,
+#custom-upd.text,
+#custom-idle.text,
+#custom-night.text,
+#custom-bright.text,
+#custom-audio.text,
+#custom-net.text,
+#custom-bt.text,
+#custom-bat.text,
+#custom-notif.text {
+  padding: 0 9px 0 0;
+  font-size: 13px;
+  color: @fg;
+}
+
+#custom-health             { color: @teal; }
+#custom-health.warning     { color: @yellow; }
+#custom-health.critical    { color: @red; }
+
+#custom-upd                { color: @teal; }
+#custom-upd.many           { color: @yellow; }
+#custom-upd.error          { color: @muted; }
+
+#custom-idle               { color: @muted; }
+#custom-idle.activated     { color: @yellow; }
+#custom-idle.text.deactivated { color: @muted; }
+
+#custom-night              { color: @muted; }
+#custom-night.on           { color: @yellow; }
+#custom-night.text.off     { color: @muted; }
+
+#custom-bright             { color: @teal; }
+#custom-bright.low,
+#custom-bright.offline     { color: @muted; }
+
+#custom-audio              { color: @teal; }
+#custom-audio.muted        { color: @muted; }
+
+#custom-net                { color: @teal; }
+#custom-net.disconnected   { color: @red; }
+#custom-net.vpn            { color: @green; }
+
+#custom-bt                 { color: @teal; }
+#custom-bt.off,
+#custom-bt.disabled        { color: @muted; }
+
+#custom-bat                { color: @teal; }
+#custom-bat.charging,
+#custom-bat.plugged        { color: @green; }
+#custom-bat.warning        { color: @yellow; }
+#custom-bat.critical {
+  color: @red;
+  animation: blink 1s ease-in-out infinite alternate;
+}
+/* critical battery blinks */
+@keyframes blink {
+  to { color: @crust; background: @red; }
+}
+
+#custom-notif.icon,
+#custom-notif.text         { color: @subtle; }
+#custom-notif.notification { color: @accent; }
+#custom-notif.text.none    { color: @muted; }
+#custom-notif.dnd-none,
+#custom-notif.dnd-notification { color: @muted; }
+
+#tray {
+  padding: 0 10px;
+}
+#tray > .passive {
+  -gtk-icon-effect: dim;
+}
+#tray > .needs-attention {
+  -gtk-icon-effect: highlight;
+}
+
+/* ── Power drawer ───────────────────────────────────── */
+#power {
+  margin-right: 4px;
+  padding: 0 4px;
+}
+#custom-power {
+  padding: 0 10px 0 8px;
+  font-size: 15px;
+  color: @accent;
+}
+#custom-lock,
+#custom-logout,
+#custom-reboot,
+#custom-shutdown {
+  padding: 0 9px;
+  margin: 0 1px;
+  font-size: 15px;
+  color: @subtle;
+  transition: all 0.25s ease;
+}
+#custom-lock:hover,
+#custom-logout:hover {
+  color: @crust;
+  background-color: @teal;
+}
+#custom-reboot:hover,
+#custom-shutdown:hover {
+  color: @crust;
+  background-color: @accent;
+}
+
+/* ── Tooltips & power menu ──────────────────────────── */
+tooltip {
+  background-color: @glass;
+  border: 1px solid @border_hi;
+}
+tooltip label {
+  color: @fg;
+  padding: 12px 14px;
+}
+
+menu {
+  background-color: @glass;
+  border: 1px solid @border_hi;
+  padding: 6px;
+}
+menuitem {
+  color: @fg;
+  padding: 7px 14px;
+}
+menuitem:hover {
+  background: @hover;
+  color: @bright;
+}

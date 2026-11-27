@@ -1,0 +1,54 @@
+# rice.toml — the lead file. Everything shared across the desktop lives here.
+#
+# Change a value, then run `rice apply`. It renders every *.tmpl file in this
+# project into the file next to it (waybar/theme.css.tmpl → waybar/theme.css …)
+# and reloads what can be reloaded. Each app's own config imports its generated
+# module, so app configs never contain colours or shared sizes themselves.
+#
+#   rice apply              render all modules and reload
+#   rice theme              list themes (* = active)
+#   rice theme NAME         switch theme (themes/NAME.toml) and apply
+#   rice wallpaper [IMAGE]  set the wallpaper (rofi picker without IMAGE)
+#   rice check              find hardcoded colours that should come from the theme
+#   rice doctor             rice check + run every bar script, lint drawers, scripts, paths
+#   rice greeter            print the sudo command that installs greetd/config.toml
+#   rice plymouth           redraw the boot splash and print its sudo install commands
+
+theme = "catppuccin-mocha"
+
+[font]
+ui   = "Ubuntu Nerd Font"            # bar, menus, notifications, dialogs, login
+mono = "UbuntuMono Nerd Font Mono"   # terminal, tooltips, cheatsheet
+size = 13                            # px, text in the bar and its drawers
+
+[shape]
+radius = 4   # px, every rounded corner: windows, bar, menus, notifications, login, lock
+
+[layout]
+gaps_in     = 5    # px between windows
+gaps_out    = 10   # px between windows and the screen edge
+border_size = 1    # px window border
+
+[tiling]
+# Tiling layout of each workspace. Clicking the active workspace's number in the
+# bar moves it to the next layout below (the order here is the cycle order), and
+# the button takes that layout's colour (a theme role). The choice per workspace
+# is kept in ~/.local/state/rice/workspace-layouts and survives reloads/logins.
+default = "dwindle"   # layout for workspaces you never switched
+
+[tiling.colors]
+dwindle   = "accent"    # binary splits, spiral
+master    = "magenta"   # one big window + a stack
+scrolling = "green"     # columns on a strip that scrolls sideways
+
+[glass]
+# Frosted surfaces: the bar and its tooltips/menus, drawers, rofi menus,
+# notifications, the volume pop-up and kitty. Their background is see-through
+# and Hyprland blurs what's behind it.
+opacity     = 0.70   # background opacity (1 = solid, lower = more glass)
+notifications = 0.95   # notification cards: they pop up over anything, so more solid
+blur_size   = 12     # blur radius (also behind see-through windows)
+blur_passes = 3      # more passes = smoother, stronger blur
+
+[wallpaper]
+path = "~/Pictures/wallpapers/wallhaven-e8ry7l.jpg"

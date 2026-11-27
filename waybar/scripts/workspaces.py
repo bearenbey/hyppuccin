@@ -1,0 +1,168 @@
+#!/usr/bin/env -S python3 -B
+"""Waybar workspace buttons that show and switch each workspace's tiling layout.
+
+  workspaces.py watch     -> follow Hyprland's event socket and keep one JSON file per
+                             button up to date in $XDG_RUNTIME_DIR/rice-ws/ (1..10,
+                             special), signalling Waybar when one changes. This is the
+                             exec of the invisible custom/ws-watch module.
+  workspaces.py click N   -> another workspace: go there. The active one: move it to
+                             the next layout in rice.toml [tiling.colors] and save it.
+  workspaces.py next      -> move the active workspace to its next layout (SUPER+T)
+  workspaces.py special   -> show / hide the scratchpad (special:magic)
+
+Each button (custom/ws#N) just `cat`s its file on signal 13, so ten buttons cost one
+Python process instead of ten. A button's classes are its layout name, plus
+"active" / "occupied" / "empty"; waybar/theme.css.tmpl colours them by layout.
+Picks are saved as "<workspace> <layout>" lines in $XDG_STATE_HOME/rice/workspace-layouts,
+which hyprland.lua reads into its workspace rules, so they survive reloads and logins.
+"""
+import json
+import os
+import select
+import socket
+import subprocess
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import RUNTIME_DIR, bar_signal, write_atomic  # noqa
+from theme import TILING_DEFAULT, TILINGS
+
+SIGNAL = 13
+OUT = f"{RUNTIME_DIR}/rice-ws"
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")),
+                     "rice", "workspace-layouts")
+ALWAYS = range(1, 6)     # shown even when empty (the old persistent-workspaces)
+ALL = range(1, 11)
+SPECIAL = "magic"
+SPECIAL_ICON = "\U000F0831"   # 󰠱
+EVENTS = {"workspace", "workspacev2", "focusedmon", "focusedmonv2", "createworkspace",
+          "createworkspacev2", "destroyworkspace", "destroyworkspacev2", "moveworkspace",
+          "moveworkspacev2", "openwindow", "closewindow", "movewindow", "movewindowv2",
+          "activespecial", "activespecialv2", "configreloaded", "urgent"}
+
+
+def hypr(*args):
+    try:
+        return json.loads(subprocess.run(["hyprctl", *args, "-j"], capture_output=True,
+                                         text=True, timeout=3).stdout or "null")
+    except Exception:
+        return None
+
+
+def saved():
+    out = {}
+    try:
+        for line in open(STATE):
+            parts = line.split()
+            if len(parts) == 2 and parts[1] in TILINGS:
+                out[parts[0]] = parts[1]
+    except OSError:
+        pass
+    return out
+
+
+def save(ws, layout):
+    picks = saved()
+    if layout == TILING_DEFAULT:
+        picks.pop(str(ws), None)
+    else:
+        picks[str(ws)] = layout
+    write_atomic(STATE, "".join(f"{k} {v}\n" for k, v in sorted(picks.items(), key=lambda kv: int(kv[0]))))
+
+
+def layout_of(ws, workspaces=None):
+    """The workspace's layout: Hyprland's if it exists, else what it will be created with."""
+    for w in workspaces if workspaces is not None else hypr("workspaces") or []:
+        if w.get("id") == ws:
+            return w.get("tiledLayout") or TILING_DEFAULT
+    return saved().get(str(ws), TILING_DEFAULT)
+
+
+_last = {}
+
+
+def render():
+    """Rewrite the button files; signal Waybar if any changed."""
+    workspaces = hypr("workspaces") or []
+    active = (hypr("activeworkspace") or {}).get("id")
+    by_id = {w["id"]: w for w in workspaces if "id" in w}
+    special_shown = any((m.get("specialWorkspace") or {}).get("name") == f"special:{SPECIAL}"
+                        for m in hypr("monitors") or [] if m.get("focused"))
+    files = {}
+    for n in ALL:
+        w = by_id.get(n)
+        if not w and n not in ALWAYS:
+            files[str(n)] = {"text": ""}
+            continue
+        layout = layout_of(n, workspaces)
+        cls = [layout, "active" if n == active else "occupied" if w and w.get("windows") else "empty"]
+        files[str(n)] = {"text": str(n), "class": cls}
+    files["special"] = ({"text": SPECIAL_ICON, "class": ["special"]} if special_shown else {"text": ""})
+
+    changed = False
+    for name, data in files.items():
+        line = json.dumps(data) + "\n"
+        if _last.get(name) != line:
+            write_atomic(f"{OUT}/{name}.json", line)
+            _last[name] = line
+            changed = True
+    if changed:
+        bar_signal(SIGNAL)
+
+
+def watch():
+    sys.stdout.write('{"text": ""}\n')   # this module itself stays invisible
+    sys.stdout.flush()
+    sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.connect(f"{RUNTIME_DIR}/hypr/{sig}/.socket2.sock")
+    render()
+    buf = b""
+    while True:
+        data = sock.recv(65536)
+        if not data:
+            sys.exit(1)   # Hyprland went away; Waybar's restart-interval starts us again
+        buf += data
+        *lines, buf = buf.split(b"\n")
+        if not any(l.split(b">>", 1)[0].decode(errors="replace") in EVENTS for l in lines):
+            continue
+        while select.select([sock], [], [], 0.05)[0]:   # merge a burst into one render
+            more = sock.recv(65536)
+            if not more:
+                sys.exit(1)
+            buf = (buf + more).rsplit(b"\n", 1)[-1]
+        render()
+
+
+def click(ws):
+    active = (hypr("activeworkspace") or {}).get("id")
+    if active != ws:
+        subprocess.run(["hyprctl", "dispatch", f"hl.dsp.focus({{ workspace = {ws} }})"],
+                       stdout=subprocess.DEVNULL)
+        return
+    cycle(ws)
+
+
+def cycle(ws):
+    cur = layout_of(ws)
+    nxt = TILINGS[(TILINGS.index(cur) + 1) % len(TILINGS)] if cur in TILINGS else TILINGS[0]
+    save(ws, nxt)
+    subprocess.run(["hyprctl", "eval", f'hl.workspace_rule({{ workspace = "{ws}", layout = "{nxt}" }})'],
+                   stdout=subprocess.DEVNULL)
+    render()   # no Hyprland event for a layout change
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "watch"
+    if cmd == "watch":
+        watch()
+    elif cmd == "click" and len(sys.argv) > 2:
+        click(int(sys.argv[2]))
+    elif cmd == "next":
+        ws = (hypr("activeworkspace") or {}).get("id")
+        if isinstance(ws, int) and ws > 0:   # not on the scratchpad
+            cycle(ws)
+    elif cmd == "special":
+        subprocess.run(["hyprctl", "dispatch", f'hl.dsp.workspace.toggle_special("{SPECIAL}")'],
+                       stdout=subprocess.DEVNULL)
+    else:
+        sys.exit(__doc__)

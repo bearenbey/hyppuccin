@@ -1,0 +1,48 @@
+# kitty colours and font ({{ theme }}). {{ generated }}
+
+font_family {{ font.mono }}
+
+visual_bell_color     {{ c.urgent_bg }}
+foreground            {{ c.fg }}
+background            {{ c.base }}
+# see-through background (rice.toml [glass]); Hyprland blurs behind it
+background_opacity    {{ glass.opacity }}
+
+selection_foreground  {{ c.bright }}
+selection_background  {{ c.selection }}
+
+cursor                {{ c.accent }}
+cursor_text_color     {{ c.base }}
+cursor_trail_color    {{ c.accent_dim }}
+
+url_color             {{ c.teal }}
+mark1_background      {{ c.yellow }}
+mark1_foreground      {{ c.base }}
+
+active_border_color   {{ c.accent }}
+inactive_border_color {{ c.surface }}
+bell_border_color     {{ c.yellow }}
+
+tab_bar_background      {{ c.crust }}
+active_tab_background   {{ c.accent }}
+active_tab_foreground   {{ c.crust }}
+inactive_tab_background {{ c.hover }}
+inactive_tab_foreground {{ c.overlay }}
+
+# 16-colour palette
+color0  {{ c.crust }}
+color8  {{ c.black_hi }}
+color1  {{ c.red }}
+color9  {{ c.red_hi }}
+color2  {{ c.green }}
+color10 {{ c.green_hi }}
+color3  {{ c.yellow }}
+color11 {{ c.yellow_hi }}
+color4  {{ c.accent }}
+color12 {{ c.accent_hi }}
+color5  {{ c.magenta }}
+color13 {{ c.magenta_hi }}
+color6  {{ c.cyan }}
+color14 {{ c.cyan_hi }}
+color7  {{ c.subtle }}
+color15 {{ c.fg }}

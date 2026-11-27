@@ -1,0 +1,21 @@
+# Apps shown in the rofi launcher (SUPER+Space). Everything else is hidden.
+# One desktop-file ID per line (the file name without ".desktop").
+# Find an ID with:  ls /usr/share/applications
+# Changes apply automatically within a second (or run ~/.config/rofi/scripts/apps-filter.py).
+
+bitwarden
+brave-browser
+discord
+org.kde.dolphin
+freetube
+gimp
+org.godotengine.Godot
+org.kde.kdenlive
+kitty
+onlyoffice-desktopeditors
+signal
+unityhub
+vlc
+emde
+filezilla
+blender

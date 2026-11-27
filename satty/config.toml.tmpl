@@ -1,0 +1,24 @@
+# satty — screenshot annotation (SUPER+Print: pick a region, draw, Enter).
+# {{ generated }}
+# ~/.config/satty is a link to this folder.
+
+[general]
+# Enter: copy to the clipboard, save to ~/Pictures/Screenshots, close
+actions-on-enter = ["save-to-clipboard", "save-to-file", "exit"]
+actions-on-escape = ["exit"]
+early-exit = false
+output-filename = "~/Pictures/Screenshots/%Y-%m-%d-%H%M%S_annotated.png"
+copy-command = "wl-copy"
+initial-tool = "arrow"
+corner-roundness = {{ shape.radius }}
+primary-highlighter = "block"
+no-window-decoration = true
+disable-notifications = false
+
+[font]
+family = "{{ font.ui }}"
+style = "Bold"
+
+# the theme's hues, so annotations match the rice
+[color-palette]
+palette = ["{{ c.red }}", "{{ c.yellow }}", "{{ c.green }}", "{{ c.accent }}", "{{ c.magenta }}", "{{ c.white }}"]

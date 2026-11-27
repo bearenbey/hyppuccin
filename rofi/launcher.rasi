@@ -1,0 +1,62 @@
+/* App drawer (SUPER+Space, Waybar launcher button): grid of large icons,
+   type to filter. Builds on base.rasi like the other menus. */
+@import "~/.config/rofi/base.rasi"
+
+window {
+    width:            820px;
+    padding:          22px;
+}
+
+mainbox {
+    spacing:  18px;
+    children: [ inputbar, listview ];
+}
+
+/* ── Search pill ────────────────────────────────────── */
+inputbar {
+    padding:          12px 18px;
+    spacing:          12px;
+}
+icon-search { size: 20px; }
+entry {
+    placeholder:       "Search apps…";
+    placeholder-color: @subtle;
+}
+
+/* ── Icon grid ──────────────────────────────────────── */
+listview {
+    columns:       5;
+    lines:         3;
+    spacing:       10px;
+    fixed-height:  true;
+    fixed-columns: true;
+    flow:          horizontal;
+    dynamic:       false;
+    cycle:         false;
+}
+
+element {
+    orientation:   vertical;
+    padding:       16px 8px 12px 8px;
+    spacing:       10px;
+    border:        1px solid;
+    border-color:  transparent;
+    border-radius: @radius;
+}
+/* selected app: blue-slate tile */
+element selected.normal,
+element selected.active,
+element selected.urgent {
+    background-color: @selection;
+    border-color:     @accent-bg;
+}
+
+element-icon {
+    size:             56px;
+    horizontal-align: 0.5;
+}
+element-text {
+    horizontal-align: 0.5;
+    text-color:       @subtle;
+    font:             @font-label;
+}

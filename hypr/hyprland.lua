@@ -1,0 +1,545 @@
+-- Hyprland config — see https://wiki.hypr.land/configuring/
+
+-- Colours, fonts, corner radius, gaps and border come from theme.lua, which
+-- `rice apply` generates from rice.toml + themes/ (don't hardcode them here).
+local theme = dofile(os.getenv("HOME") .. "/.config/hypr/theme.lua")
+
+
+------------------
+---- MONITORS ----
+------------------
+
+-- See https://wiki.hypr.land/configuring/core/monitors/
+hl.monitor({
+    output   = "DP-2",
+    mode     = "1920x1080@144",
+    position = "auto",
+    scale    = "1",
+})
+-- The laptop panel is turned off only while an external screen is plugged in,
+-- so the laptop alone still has a display. The glob matches DP-*/HDMI-*
+-- connectors but not eDP-1.
+-- With boot autologin Hyprland starts (~5 s) before nvidia-drm has probed DP-2,
+-- so the start-up check sees no external screen. DP-2 then arrives as a hotplug,
+-- and the handlers below react to external outputs only (reacting to eDP-1's own
+-- event while DP-2 is still unprobed would light eDP-1).
+local function external_connected()
+    local p = io.popen("cat /sys/class/drm/card*-DP-*/status /sys/class/drm/card*-HDMI-*/status 2>/dev/null")
+    if not p then return false end
+    local out = p:read("a") or ""
+    p:close()
+    return out:find("^connected") ~= nil or out:find("\nconnected") ~= nil
+end
+
+local function laptop_panel()
+    hl.monitor({
+        output   = "eDP-1",
+        mode     = "1920x1200@240",
+        position = "auto",
+        scale    = "1",
+        disabled = external_connected(),
+    })
+end
+laptop_panel()
+
+local function is_external(m)
+    local name = type(m) == "string" and m or (m and m.name) or ""
+    return name:match("^DP%-") or name:match("^HDMI%-")
+end
+hl.on("monitor.added", function (m)
+    if is_external(m) then laptop_panel() end
+end)
+hl.on("monitor.removed", function (m)
+    if is_external(m) then laptop_panel() end
+end)
+
+-- Workspaces 1-10 belong to DP-2, starting at 1. With boot autologin eDP-1 is
+-- briefly the only output and takes 1-5, so the late DP-2 hotplug started at 6.
+-- These rules move them to DP-2 when it arrives; with the laptop alone they
+-- fall back to eDP-1.
+-- Each workspace also gets its tiling layout: rice.toml [tiling] default, or the
+-- one picked by clicking its number in Waybar (waybar/scripts/workspaces.py saves
+-- the picks as "<workspace> <layout>" lines).
+local saved_layouts = {}
+local state = (os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/rice/workspace-layouts"
+local f = io.open(state, "r")
+if f then
+    for line in f:lines() do
+        local ws, layout = line:match("^(%S+)%s+(%S+)$")
+        if ws then saved_layouts[ws] = layout end
+    end
+    f:close()
+end
+
+for i = 1, 10 do
+    local ws = tostring(i)
+    hl.workspace_rule({ workspace = ws, monitor = "DP-2", default = (i == 1),
+                        layout = saved_layouts[ws] or theme.tiling })
+end
+
+
+---------------------
+---- MY PROGRAMS ----
+---------------------
+
+local terminal    = "kitty"
+local fileManager = "dolphin"
+local menu        = "rofi -show drun -modi drun -theme ~/.config/rofi/launcher.rasi"   -- app drawer
+
+
+-------------------
+---- AUTOSTART ----
+-------------------
+
+hl.on("hyprland.start", function ()
+    -- greetd autologin (greetd/config.toml) sets RICE_AUTOLOGIN: hyprlock is the
+    -- login screen, so lock straight away and ask only for the password.
+    if os.getenv("RICE_AUTOLOGIN") == "1" then
+        hl.exec_cmd("hyprlock --grace 0 --immediate-render --no-fade-in")
+    end
+    hl.exec_cmd("waybar")
+    hl.exec_cmd("hyprpaper")
+    hl.exec_cmd("hypridle")
+    -- via systemd, not a bare exec: waybar's swaync-client D-Bus-activates
+    -- swaync.service too, and the two copies raced ("already running", unit failed).
+    hl.exec_cmd("systemctl --user start swaync")
+    hl.exec_cmd("systemctl --user start hyprpolkitagent")
+    hl.exec_cmd("swayosd-server")   -- volume pop-up (swayosd/, media keys below)
+    hl.exec_cmd("wl-paste --type text --watch cliphist store")
+    hl.exec_cmd("wl-paste --type image --watch cliphist store")
+end)
+
+
+-------------------------------
+---- ENVIRONMENT VARIABLES ----
+-------------------------------
+
+-- See https://wiki.hypr.land/configuring/core/environment-variables/
+hl.env("XCURSOR_SIZE", "18")
+hl.env("HYPRCURSOR_SIZE", "18")
+
+-- Qt apps: theme/fonts/colours from ~/.config/qt6ct (needs the qt6ct package)
+hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
+hl.env("QT_QPA_PLATFORM", "wayland;xcb")
+hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
+
+-- NVIDIA, see https://wiki.hypr.land/nvidia/
+hl.env("LIBVA_DRIVER_NAME", "nvidia")
+hl.env("NVD_BACKEND", "direct")          -- libva-nvidia-driver: hardware video decoding
+hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
+hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
+
+
+-----------------------
+---- LOOK AND FEEL ----
+-----------------------
+
+-- Refer to https://wiki.hypr.land/configuring/core/config-options/
+hl.config({
+    general = {
+        gaps_in  = theme.gaps_in,
+        gaps_out = theme.gaps_out,
+
+        border_size = theme.border_size,
+
+        col = {
+            active_border   = { colors = { theme.rgba("accent"), theme.rgba("selection") }, angle = 45 },
+            inactive_border = theme.rgba("hover", 0.8),
+        },
+
+        resize_on_border = false,
+
+        -- See https://wiki.hypr.land/configuring/extra/tearing/ before turning this on
+        allow_tearing = false,
+
+        layout = theme.tiling,   -- rice.toml [tiling]; per workspace: see workspace rules above
+    },
+
+    decoration = {
+        rounding       = theme.radius,
+        rounding_power = 2,
+
+        active_opacity   = 1.0,
+        inactive_opacity = 1.0,
+
+        shadow = {
+            enabled      = true,
+            range        = 4,
+            render_power = 3,
+            color        = theme.argb("shadow", 0.933),
+        },
+
+        blur = {
+            enabled   = true,
+            size       = theme.glass.blur_size,     -- rice.toml [glass]
+            passes     = theme.glass.blur_passes,
+            vibrancy   = 0.35,
+            brightness = 1.0,
+            noise      = 0.02,
+        },
+    },
+
+    animations = {
+        enabled = true,
+    },
+})
+
+-- See https://wiki.hypr.land/configuring/core/animations/
+hl.curve("easeOutQuint",   { type = "bezier", points = { {0.23, 1},    {0.32, 1}    } })
+hl.curve("linear",         { type = "bezier", points = { {0, 0},       {1, 1}       } })
+hl.curve("almostLinear",   { type = "bezier", points = { {0.5, 0.5},   {0.75, 1}    } })
+hl.curve("quick",          { type = "bezier", points = { {0.15, 0},    {0.1, 1}     } })
+
+hl.curve("easy",           { type = "spring", mass = 1, stiffness = 238.1191, damping = 24.21279333 })
+
+hl.animation({ leaf = "global",        enabled = true,  speed = 10,   bezier = "default" })
+hl.animation({ leaf = "border",        enabled = true,  speed = 5.39, bezier = "easeOutQuint" })
+hl.animation({ leaf = "windows",       enabled = true,  speed = 4.79, spring = "easy" })
+hl.animation({ leaf = "windowsIn",     enabled = true,  speed = 4.1,  spring = "easy",         style = "popin 87%" })
+hl.animation({ leaf = "windowsOut",    enabled = true,  speed = 1.49, bezier = "linear",       style = "popin 87%" })
+hl.animation({ leaf = "fadeIn",        enabled = true,  speed = 1.73, bezier = "almostLinear" })
+hl.animation({ leaf = "fadeOut",       enabled = true,  speed = 1.46, bezier = "almostLinear" })
+hl.animation({ leaf = "fade",          enabled = true,  speed = 3.03, bezier = "quick" })
+hl.animation({ leaf = "layers",        enabled = true,  speed = 3.81, bezier = "easeOutQuint" })
+hl.animation({ leaf = "layersIn",      enabled = true,  speed = 4,    bezier = "easeOutQuint", style = "fade" })
+hl.animation({ leaf = "layersOut",     enabled = true,  speed = 1.5,  bezier = "linear",       style = "fade" })
+hl.animation({ leaf = "fadeLayersIn",  enabled = true,  speed = 1.79, bezier = "almostLinear" })
+hl.animation({ leaf = "fadeLayersOut", enabled = true,  speed = 1.39, bezier = "almostLinear" })
+hl.animation({ leaf = "workspaces",    enabled = true,  speed = 1.94, bezier = "almostLinear", style = "fade" })
+hl.animation({ leaf = "workspacesIn",  enabled = true,  speed = 1.21, bezier = "almostLinear", style = "fade" })
+hl.animation({ leaf = "workspacesOut", enabled = true,  speed = 1.94, bezier = "almostLinear", style = "fade" })
+hl.animation({ leaf = "zoomFactor",    enabled = true,  speed = 7,    bezier = "quick" })
+
+
+-----------------
+---- LAYOUTS ----
+-----------------
+
+hl.config({
+    dwindle = {
+        preserve_split = true,
+        default_split_ratio = 1.1,  -- 1.0 = 50/50; >1 makes the left/top window bigger (1.1 ≈ 55/45)
+    },
+    master = {
+        mfact      = 0.55,      -- master window's share of the width
+        new_status = "slave",   -- new windows join the stack; the master stays put
+    },
+    scrolling = {
+        column_width             = 0.5,    -- new columns are half the screen wide
+        explicit_column_widths   = "0.333, 0.5, 0.667, 1.0",
+        fullscreen_on_one_column = true,   -- a lone window fills the screen
+        focus_fit_method         = 1,      -- scroll just enough to show the focused column
+    },
+})
+
+
+----------------
+----  MISC  ----
+----------------
+
+hl.config({
+    misc = {
+        force_default_wallpaper = 0,    -- hyprpaper handles the wallpaper
+        disable_hyprland_logo   = true,
+        font_family             = theme.font_ui,
+        -- If hyprlock dies or hangs (it did when DP-2 dropped out during resume
+        -- from suspend), a new hyprlock can take over the lock from a TTY
+        -- instead of leaving the "lockscreen crashed" screen up.
+        allow_session_lock_restore = true,
+    },
+    group = {
+        groupbar = {
+            font_family = theme.font_ui,
+            font_size   = 12,
+        },
+    },
+    layers = {
+        allow_new_top_layers_over_existing_fullscreen = true,
+    },
+    render = {
+        -- Don't switch the monitor's HDR/colour mode when a colour-managed app
+        -- (Brave/YouTube) goes fullscreen. On the NVIDIA driver that switch hangs
+        -- for ~3 s ("nvidia-drm: Flip event timeout") on every enter/exit.
+        cm_auto_hdr = 0,
+    },
+})
+
+
+---------------
+---- INPUT ----
+---------------
+
+hl.config({
+    input = {
+        kb_layout  = "us",
+        kb_variant = "",
+        kb_model   = "",
+        kb_options = "",
+        kb_rules   = "",
+
+        follow_mouse = 1,
+
+        sensitivity = 0, -- -1.0 - 1.0, 0 means no modification.
+
+        touchpad = {
+            natural_scroll = false,
+        },
+    },
+})
+
+hl.gesture({
+    fingers   = 3,
+    direction = "horizontal",
+    action    = "workspace",
+})
+
+-- Per-device config, see https://wiki.hypr.land/configuring/core/devices/
+-- Device names come from `hyprctl devices`
+hl.device({
+    name          = "my-mouse",
+    sensitivity   = 0,
+    accel_profile = "flat", -- raw 1:1 movement, no pointer acceleration
+})
+
+
+---------------------
+---- KEYBINDINGS ----
+---------------------
+
+local mainMod = "SUPER"
+local scripts = "~/.config/hypr/scripts/"
+local waybar_scripts = "~/.config/waybar/scripts/"
+
+-- Every bind carries a description "Category|What it does": SUPER+/ shows them
+-- all (scripts/keybinds.sh reads them live from `hyprctl binds`).
+local function bind(keys, action, desc, opts)
+    opts = opts or {}
+    opts.description = desc
+    hl.bind(keys, action, opts)
+end
+
+-- See https://wiki.hypr.land/configuring/core/binds/
+
+-- Apps
+bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal),    "Apps|Terminal")
+bind(mainMod .. " + space",  hl.dsp.exec_cmd(menu),        "Apps|App drawer")
+bind(mainMod .. " + E",      hl.dsp.exec_cmd(fileManager), "Apps|File manager")
+
+-- Windows
+bind(mainMod .. " + Q", hl.dsp.window.close(),                   "Windows|Close window")
+bind(mainMod .. " + F", hl.dsp.window.fullscreen(),              "Windows|Fullscreen")
+bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }), "Windows|Float / tile")
+bind(mainMod .. " + P", hl.dsp.window.pseudo(),                  "Windows|Pseudo-tile")
+bind(mainMod .. " + T", hl.dsp.exec_cmd(waybar_scripts .. "workspaces.py next"), "Windows|Next tiling layout (dwindle → master → scrolling)")
+
+-- SUPER+J: the main move of the workspace's layout
+local layout_action = {
+    dwindle   = "togglesplit",       -- swap the split direction
+    master    = "swapwithmaster",    -- swap the focused window with the master
+    scrolling = "colresize +conf",   -- next column width (scrolling.explicit_column_widths)
+}
+bind(mainMod .. " + J", function()
+    local ws  = hl.get_active_workspace()
+    local msg = ws and layout_action[ws.tiled_layout]
+    if msg then hl.dispatch(hl.dsp.layout(msg)) end
+end, "Windows|Layout action: swap split / swap with master / column width")
+bind("ALT + Tab",       hl.dsp.exec_cmd("rofi -show window"),    "Windows|Window switcher")
+
+-- Move focus with mainMod + arrow keys
+bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }),  "Windows|Focus left")
+bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }), "Windows|Focus right")
+bind(mainMod .. " + up",    hl.dsp.focus({ direction = "up" }),    "Windows|Focus up")
+bind(mainMod .. " + down",  hl.dsp.focus({ direction = "down" }),  "Windows|Focus down")
+
+-- Move windows with mainMod + SHIFT + arrow keys
+bind(mainMod .. " + SHIFT + left",  hl.dsp.window.move({ direction = "left" }),  "Windows|Move window left")
+bind(mainMod .. " + SHIFT + right", hl.dsp.window.move({ direction = "right" }), "Windows|Move window right")
+bind(mainMod .. " + SHIFT + up",    hl.dsp.window.move({ direction = "up" }),    "Windows|Move window up")
+bind(mainMod .. " + SHIFT + down",  hl.dsp.window.move({ direction = "down" }),  "Windows|Move window down")
+
+-- Resize windows with mainMod + CTRL + arrow keys (hold to repeat)
+bind(mainMod .. " + CTRL + left",  hl.dsp.window.resize({ x = -40, y = 0,   relative = true }), "Windows|Narrower", { repeating = true })
+bind(mainMod .. " + CTRL + right", hl.dsp.window.resize({ x = 40,  y = 0,   relative = true }), "Windows|Wider",    { repeating = true })
+bind(mainMod .. " + CTRL + up",    hl.dsp.window.resize({ x = 0,   y = -40, relative = true }), "Windows|Shorter",  { repeating = true })
+bind(mainMod .. " + CTRL + down",  hl.dsp.window.resize({ x = 0,   y = 40,  relative = true }), "Windows|Taller",   { repeating = true })
+
+-- Move/resize windows with mainMod + LMB/RMB and dragging
+bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   "Windows|Drag to move",   { mouse = true })
+bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), "Windows|Drag to resize", { mouse = true })
+
+-- Workspaces: mainMod + [0-9] to switch, + SHIFT to move the window there
+for i = 1, 10 do
+    local key = i % 10 -- 10 maps to key 0
+    bind(mainMod .. " + " .. key,         hl.dsp.focus({ workspace = i }),       "Workspaces|Go to workspace " .. i)
+    bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }), "Workspaces|Move window to workspace " .. i)
+end
+
+-- Cycle workspaces in a loop with mainMod + Tab: 1 → 2 → … → 5 → 1 (SHIFT goes back)
+bind(mainMod .. " + Tab",         hl.dsp.exec_cmd(scripts .. "workspace-cycle.sh next"), "Workspaces|Next workspace (loops)")
+bind(mainMod .. " + SHIFT + Tab", hl.dsp.exec_cmd(scripts .. "workspace-cycle.sh prev"), "Workspaces|Previous workspace (loops)")
+
+-- Scroll through existing workspaces with mainMod + scroll
+bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }), "Workspaces|Next workspace with windows")
+bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }), "Workspaces|Previous workspace with windows")
+
+-- Special workspace (scratchpad)
+bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special("magic"),         "Workspaces|Show / hide scratchpad")
+bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }), "Workspaces|Move window to scratchpad")
+
+-- Tools (rofi menus); results are copied to the clipboard
+bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd("cliphist list | rofi -dmenu -display-columns 2 -theme ~/.config/rofi/clipboard.rasi | cliphist decode | wl-copy"), "Tools|Clipboard history")
+bind(mainMod .. " + period", hl.dsp.exec_cmd("rofi -modi emoji -show emoji -emoji-mode copy -theme ~/.config/rofi/emoji.rasi"), "Tools|Emoji picker")
+bind(mainMod .. " + equal",  hl.dsp.exec_cmd("rofi -modi calc -show calc -no-show-match -no-sort -calc-command \"echo -n '{result}' | wl-copy\" -theme ~/.config/rofi/calc.rasi"), "Tools|Calculator")
+bind(mainMod .. " + W",      hl.dsp.exec_cmd(scripts .. "setwall.sh"), "Tools|Wallpaper picker")
+bind(mainMod .. " + slash",  hl.dsp.exec_cmd(scripts .. "keybinds.sh"), "Tools|This cheatsheet")
+
+-- Quick note: floating editor, appended to ~/Notes/quicknotes.md (window rule "quicknote")
+bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd(scripts .. "quicknote.sh"), "Tools|Quick note")
+
+-- VPN + DNS leak check, in a floating kitty window (popup.sh, window rule "vpncheck")
+bind(mainMod .. " + D", hl.dsp.exec_cmd(scripts .. "popup.sh vpncheck 'VPN check' " .. scripts .. "vpncheck.sh --popup"), "Tools|VPN + DNS leak check")
+
+-- System update (pacman + AUR via paru) in a floating kitty; Waybar shows the count
+bind(mainMod .. " + U", hl.dsp.exec_cmd(scripts .. "popup.sh sysupdate 'System update' " .. scripts .. "sysupdate.sh"), "Tools|Update system")
+
+-- Session
+bind(mainMod .. " + N",      hl.dsp.exec_cmd("swaync-client -t -sw"),              "Session|Notification center")
+bind(mainMod .. " + Z",      hl.dsp.exec_cmd(scripts .. "focus.sh"),               "Session|Focus mode (no bar, gaps, notifications)")
+bind(mainMod .. " + L",      hl.dsp.exec_cmd(scripts .. "lock.sh"),                 "Session|Lock screen")
+bind(mainMod .. " + ESCAPE", hl.dsp.exec_cmd("~/.config/rofi/scripts/powermenu.sh"), "Session|Power menu (log out, reboot…)")
+
+-- Screenshots (hyprshot): saved to ~/Pictures/Screenshots and copied to clipboard
+local shot = "hyprshot -o ~/Pictures/Screenshots "
+bind("Print",         hl.dsp.exec_cmd(shot .. "-m region"),                   "Screenshots|Region")
+bind("SHIFT + Print", hl.dsp.exec_cmd(shot .. "-m window"),                   "Screenshots|Window (click it)")
+bind("CTRL + Print",  hl.dsp.exec_cmd(shot .. "-m active -m output"),         "Screenshots|Whole monitor")
+bind("ALT + Print",   hl.dsp.exec_cmd("hyprshot -m region --clipboard-only"), "Screenshots|Region, clipboard only")
+-- satty (satty/config.toml): draw on it, Enter copies + saves, Esc discards
+bind(mainMod .. " + Print", hl.dsp.exec_cmd("hyprshot -m region --raw | satty --filename -"), "Screenshots|Region, annotate")
+
+-- Volume and media keys
+-- swayosd-client changes the value and shows the pop-up (swayosd/style.css);
+-- the ceiling is max_volume in swayosd/config.toml
+local osd = "swayosd-client --monitor \"$(hyprctl activeworkspace -j | jq -r .monitor)\" "
+bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(osd .. "--output-volume raise"),       "Media|Volume up",   { locked = true, repeating = true })
+bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(osd .. "--output-volume lower"),       "Media|Volume down", { locked = true, repeating = true })
+bind("XF86AudioMute",        hl.dsp.exec_cmd(osd .. "--output-volume mute-toggle"), "Media|Mute",        { locked = true })
+bind("XF86AudioMicMute",     hl.dsp.exec_cmd(osd .. "--input-volume mute-toggle"),  "Media|Mute mic",    { locked = true })
+bind("XF86AudioNext",  hl.dsp.exec_cmd("playerctl next"),       "Media|Next track",   { locked = true })
+bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), "Media|Play / pause", { locked = true })
+bind("XF86AudioPlay",  hl.dsp.exec_cmd("playerctl play-pause"), "Media|Play / pause", { locked = true })
+bind("XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   "Media|Previous track", { locked = true })
+
+-- Lid: lock instead of suspending. Suspend is off on this machine (NVIDIA + dock:
+-- the screen stays black on resume), so logind ignores the lid (logind/rice.conf)
+-- and the lock happens here, through lock.sh, which also works after a logout.
+bind("switch:on:Lid Switch", hl.dsp.exec_cmd(scripts .. "lock.sh"), "System|Lid closed: lock", { locked = true })
+
+
+--------------------------------
+---- WINDOWS AND WORKSPACES ----
+--------------------------------
+
+-- See https://wiki.hypr.land/configuring/core/rules/
+
+-- Frosted layers (rice.toml [glass]): blur what's behind their see-through
+-- backgrounds. GTK4 apps (the drawers, swaync, swayosd) don't need a rule:
+-- they ask for blur themselves via ext-background-effect, from the
+-- `backdrop-filter` in their CSS, and that overrides any layer rule.
+hl.layer_rule({
+    name        = "glass-waybar",           -- GTK3: blurs the whole bar; ignore_alpha breaks it
+    match       = { namespace = "^waybar$" },
+    blur        = true,
+    blur_popups = true,                     -- tooltips and tray menus
+})
+hl.layer_rule({
+    name         = "glass-rofi",            -- full-screen layer: blur only where the menu draws
+    match        = { namespace = "^rofi$" },
+    blur         = true,
+    ignore_alpha = 0.05,
+})
+
+hl.window_rule({
+    -- Ignore maximize requests from all apps
+    name  = "suppress-maximize-events",
+    match = { class = ".*" },
+
+    suppress_event = "maximize",
+})
+
+hl.window_rule({
+    -- Fix some dragging issues with XWayland
+    name  = "fix-xwayland-drags",
+    match = {
+        class      = "^$",
+        title      = "^$",
+        xwayland   = true,
+        float      = true,
+        fullscreen = false,
+        pin        = false,
+    },
+
+    no_focus = true,
+})
+
+-- File pickers, save dialogs and other small dialogs: float, centred.
+-- Matched by title, so leave out apps whose main windows carry a page or
+-- command as their title (a browser tab named "Import…" isn't a dialog).
+hl.window_rule({
+    name  = "float-dialogs",
+    match = { title = "^(Open|Save|Save As|Open File|Open Folder|Select|Choose|Rename|Export|Import|Upload|File Upload|Properties|Confirm).*",
+              class = "negative:^(brave-browser|firefox|chromium|kitty)$" },
+    float  = true,
+    center = true,
+})
+hl.window_rule({
+    name  = "float-portal-pickers",
+    match = { class = "^(xdg-desktop-portal-gtk|hyprpolkitagent)$" },
+    float  = true,
+    center = true,
+})
+
+-- VPN check popup (SUPER+D)
+hl.window_rule({
+    name  = "vpncheck",
+    match = { class = "^vpncheck$" },
+    float  = true,
+    center = true,
+    size   = "760 560",
+})
+
+-- Screenshot annotation (SUPER+Print)
+hl.window_rule({
+    name  = "satty",
+    match = { class = "^com.gabm.satty$" },
+    float    = true,
+    center   = true,
+    -- satty's toolbars float over the image: give small regions room around them
+    min_size = "1000 600",
+})
+
+-- Quick note (SUPER+SHIFT+N) and system update (SUPER+U / Waybar) popups
+hl.window_rule({
+    name  = "quicknote",
+    match = { class = "^quicknote$" },
+    float  = true,
+    center = true,
+    size   = "720 420",
+})
+hl.window_rule({
+    name  = "sysupdate",
+    match = { class = "^sysupdate$" },
+    float  = true,
+    center = true,
+    size   = "980 640",
+})
+
+-- Health drawer (Waybar): btop and the error / failed-service views
+hl.window_rule({
+    name  = "health-popups",
+    match = { class = "^(sysmon|healthlog)$" },
+    float  = true,
+    center = true,
+    size   = "1200 760",
+})
+
