@@ -19,8 +19,26 @@ install -d /usr/share/plymouth/themes/rice
 install -m644 "$src"/rice.plymouth "$src"/rice.script "$src"/*.png /usr/share/plymouth/themes/rice/
 
 plymouth --ping 2>/dev/null && { echo "plymouthd is already running" >&2; exit 1; }
-plymouthd --mode="$mode" --tty=/dev/null
-trap 'plymouth quit 2>/dev/null || true' EXIT
+# The X11 renderer is GTK3: keep it off Wayland (sudo -E carries WAYLAND_DISPLAY).
+export GDK_BACKEND=x11
+unset WAYLAND_DISPLAY
+# XWayland only lets its own user in: allow root until the preview ends
+# (like `xhost +si:localuser:root`, without needing xorg-xhost).
+here=$(cd "$(dirname "$0")" && pwd)
+xallow() { sudo -u "${SUDO_USER:?run with sudo}" env DISPLAY="$DISPLAY" python3 -I "$here/xallow.py" "$1" root; }
+xallow add
+cleanup() { timeout 3 plymouth quit 2>/dev/null || pkill -9 -x plymouthd || true; exec 3<&- 2>/dev/null || true; xallow remove || true; }
+trap cleanup EXIT
+log=/tmp/plymouth-preview.log
+rm -f "$log"
+# plymouthd needs a real terminal; give it a throwaway pseudo-terminal so it
+# never touches a VT (and so can't take over the screen).
+exec 3< <(python3 -Ic 'import os, pty, time; m, s = pty.openpty(); print(os.ttyname(s), flush=True); time.sleep(60)')
+read -r pts <&3
+plymouthd --mode="$mode" --tty="$pts" --debug --debug-file="$log" >>"$log" 2>&1
+chmod 644 "$log" 2>/dev/null || true
+sleep 0.5
+plymouth --ping || { echo "plymouthd died; see $log" >&2; exit 1; }
 plymouth show-splash
 
 if [[ $mode == boot ]]; then
