@@ -269,7 +269,7 @@ Suspend is turned off. With the NVIDIA driver and a dock, the machine sleeps and
 
 `plymouth/rice/` is a Plymouth script theme. It shows the hyppuccin mark (a steaming mug in the accent colour over a gradient wordmark) and a wave of palette-coloured dots, fading in. A password field replaces the dots if a disk asks for one, and shutdown and reboot get a label.
 
-`rice.script` and `rice.plymouth` are templates. `plymouth/build.py` draws the PNGs (SVG → rsvg-convert) from the active theme and runs on `rice apply` when the templates change. The theme lives in `/usr/share/plymouth/themes` and the initramfs, so `rice plymouth` redraws it and prints the `sudo` commands that install it and add `splash` to the kernel command line. Rerun them after changing the theme.
+`rice.script` and `rice.plymouth` are templates. `plymouth/build.py` draws the PNGs (SVG → rsvg-convert) from the active theme and runs on `rice apply` when the templates change. The theme lives in `/usr/share/plymouth/themes` and the initramfs, so `rice plymouth` redraws it and prints the `sudo` commands that install it and add `splash` to the kernel command line. To see it without rebooting, run `sudo -E plymouth/preview.sh` (or `… shutdown`): it shows the splash in a window for a few seconds. Rerun them after changing the theme.
 
 </details>
 
