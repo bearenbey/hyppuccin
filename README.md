@@ -2,6 +2,8 @@
 
 A Catppuccin-flavoured Hyprland rice: frosted glass, 4px corners, one `rice.toml` to theme it all.
 
+![hyppuccin desktop](screenshots/desktop.png)
+
 One project folder holds the whole desktop. `~/.config/<app>` points into it
 (symlinks), so there is a single copy of every config.
 
