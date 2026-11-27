@@ -77,6 +77,10 @@ fi
 for i in $(seq 1 10); do getent ahosts "$i.$id.bash.ws" >/dev/null 2>&1 & done; wait
 result=$(curl -fsS --max-time 15 "https://bash.ws/dnsleak/test/$id?json" 2>/dev/null)
 [ -n "$result" ] || { bad "bash.ws gave no result"; problems=$((problems+1)); finish; }
+# Strip control characters from everything bash.ws sent: its text goes straight
+# to the terminal, and escape sequences in it could drive kitty.
+result=$(jq -c 'walk(if type == "string" then gsub("[\u0001-\u001f\u007f-\u009f]"; "") else . end)' <<<"$result" 2>/dev/null)
+[ -n "$result" ] || { bad "bash.ws gave no valid result"; problems=$((problems+1)); finish; }
 
 fmt='"\(.ip)  \u001b[2m\(.country_name), \(.asn)\u001b[0m"'
 exit_ips=$(jq -r ".[] | select(.type==\"ip\") | $fmt" <<<"$result")

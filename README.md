@@ -251,6 +251,17 @@ After a logout, logind treats the new session as a "greeter" session and won't l
 </details>
 
 <details>
+<summary><b>🛡️ Security notes</b></summary>
+<br>
+
+- **Autologin fails closed.** If hyprlock can't start or lock at login, the session ends instead of showing an unlocked desktop. A crash *after* locking leaves the screen locked.
+- **kitty remote control is off.** An abstract-socket listener (`unix:@…`) would let any process in the network namespace, Flatpak apps included, run commands in your terminal.
+- **Clipboard history is short-lived.** cliphist is wiped at every login and capped at 100 items. Also turn on your password manager's "clear clipboard" option.
+- **The VPN check sanitises bash.ws output** before printing it, so a hostile response can't inject terminal escape sequences.
+
+</details>
+
+<details>
 <summary><b>💤 No suspend</b></summary>
 <br>
 

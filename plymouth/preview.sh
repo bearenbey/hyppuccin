@@ -29,8 +29,7 @@ xallow() { sudo -u "${SUDO_USER:?run with sudo}" env DISPLAY="$DISPLAY" python3 
 xallow add
 cleanup() { timeout 3 plymouth quit 2>/dev/null || true; sleep 0.5; pkill -9 -x plymouthd 2>/dev/null || true; exec 3<&- 2>/dev/null || true; xallow remove || true; }
 trap cleanup EXIT
-log=/tmp/plymouth-preview.log
-rm -f "$log"
+log=$(mktemp /tmp/plymouth-preview.XXXXXX)
 # plymouthd needs a real terminal; give it a throwaway pseudo-terminal so it
 # never touches a VT (and so can't take over the screen).
 exec 3< <(python3 -Ic 'import os, pty, time; m, s = pty.openpty(); print(os.ttyname(s), flush=True); time.sleep(60)')

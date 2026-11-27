@@ -94,8 +94,11 @@ local menu        = "rofi -show drun -modi drun -theme ~/.config/rofi/launcher.r
 hl.on("hyprland.start", function ()
     -- greetd autologin (greetd/config.toml) sets RICE_AUTOLOGIN: hyprlock is the
     -- login screen, so lock straight away and ask only for the password.
+    -- If hyprlock fails (it exits non-zero without an unlock, e.g. it couldn't
+    -- start or lock), end the session: autologin must never leave the desktop
+    -- open. A crash after locking is safe anyway: the screen stays locked.
     if os.getenv("RICE_AUTOLOGIN") == "1" then
-        hl.exec_cmd("hyprlock --grace 0 --immediate-render --no-fade-in")
+        hl.exec_cmd("hyprlock --grace 0 --immediate-render --no-fade-in || hyprctl dispatch 'hl.dsp.exit()'")
     end
     hl.exec_cmd("waybar")
     hl.exec_cmd("hyprpaper")
@@ -105,8 +108,10 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd("systemctl --user start swaync")
     hl.exec_cmd("systemctl --user start hyprpolkitagent")
     hl.exec_cmd("swayosd-server")   -- volume pop-up (swayosd/, media keys below)
-    hl.exec_cmd("wl-paste --type text --watch cliphist store")
-    hl.exec_cmd("wl-paste --type image --watch cliphist store")
+    -- Clipboard history (SUPER+SHIFT+V): wiped at every login and capped at 100
+    -- items, so copied passwords don't pile up on disk across reboots.
+    hl.exec_cmd("cliphist wipe; wl-paste --type text --watch cliphist -max-items 100 store")
+    hl.exec_cmd("sleep 1; wl-paste --type image --watch cliphist -max-items 100 store")
 end)
 
 
