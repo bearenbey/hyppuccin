@@ -30,8 +30,14 @@ inactive_tab_background {{ c.hover }}
 inactive_tab_foreground {{ c.overlay }}
 
 # 16-colour palette
+<% if light %>
+# light theme: ANSI black is dark text and white a pale tone, as programs expect
+color0  {{ c.fg }}
+color8  {{ c.subtle }}
+<% else %>
 color0  {{ c.crust }}
 color8  {{ c.black_hi }}
+<% endif %>
 color1  {{ c.red }}
 color9  {{ c.red_hi }}
 color2  {{ c.green }}
@@ -44,5 +50,10 @@ color5  {{ c.magenta }}
 color13 {{ c.magenta_hi }}
 color6  {{ c.cyan }}
 color14 {{ c.cyan_hi }}
+<% if light %>
+color7  {{ c.black_hi }}
+color15 {{ c.border_hi }}
+<% else %>
 color7  {{ c.subtle }}
 color15 {{ c.fg }}
+<% endif %>

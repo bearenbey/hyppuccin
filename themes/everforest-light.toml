@@ -1,0 +1,54 @@
+# Everforest Light — https://github.com/sainnhe/everforest
+# Colour roles are the same in every theme; each app's module maps them to its own settings.
+# Values don't have to be unique.
+
+variant = "light"   # dark | light: GTK/Qt colour scheme and icon set follow it
+
+[colors]
+
+# ── Backgrounds, deepest → most raised (light theme: recessed = darker) ───────────────────
+shadow      = "#404a50"   # drop shadows
+crust       = "#e3dfca"   # deepest background; text on accent
+field       = "#efebd4"   # recessed inputs: search bars, text fields
+sidebar     = "#f8f2dd"   # GTK sidebars
+base        = "#fdf6e3"   # main background: windows, bar islands, menus, terminal
+header      = "#f8f3de"   # header bars, cards, Qt alternate rows
+hover       = "#f4f0d9"   # hovered and raised surfaces
+border      = "#e0dcc7"   # 1px borders
+surface     = "#d2d2bd"   # inactive window borders, Qt mid tone
+selection   = "#e9e7ba"   # selected rows, active border gradient end
+border_hi   = "#bdc3af"   # hovered borders, dividers
+black_hi    = "#a6b0a0"   # terminal bright black
+overlay     = "#78877d"   # faint text: inactive tabs
+
+# ── Text, faintest → strongest ─────────────────────────
+muted       = "#829181"   # placeholders, inactive
+comment     = "#717f7a"   # comments, dim secondary text
+subtle      = "#677676"   # secondary text
+fg          = "#5c6a72"   # main text
+bright      = "#404a50"   # emphasised text
+white       = "#252a2e"   # text on selections
+
+# ── Accent ────────────────────────────────────────────
+accent      = "#8da101"   # THE accent (also terminal blue)
+accent_hi   = "#718101"   # hovered accent (terminal bright blue)
+accent_bg   = "#dbdc9f"   # selected background in GTK/Qt
+accent_dim  = "#e7e5b6"   # terminal cursor trail
+critical_bg = "#fde9d7"   # critical notification background
+urgent_bg   = "#fcdfcf"   # urgent tab / bell background
+
+# ── Hues ──────────────────────────────────────────────
+teal        = "#35a77c"   # cool highlight: status icons, links
+yellow      = "#dfa000"   # warnings, night light on
+yellow_hi   = "#f57d26"   # terminal bright yellow
+green       = "#8da101"   # ok, charging
+green_hi    = "#718101"   # terminal bright green
+blue        = "#3a94c5"   # btop graphs
+blue_hi     = "#2e769e"   # btop graphs
+magenta     = "#df69ba"   # terminal magenta
+magenta_hi  = "#be599e"   # terminal bright magenta
+cyan        = "#35a77c"   # terminal cyan
+cyan_hi     = "#2a8663"   # terminal bright cyan
+red         = "#f85552"   # errors, critical
+red_hi      = "#d34846"   # terminal bright red, error text
+red_dark    = "#d34846"   # destructive buttons

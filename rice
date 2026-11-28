@@ -21,7 +21,7 @@ Templates use {{ … }} (Jinja2). In a template:
     {{ c.accent.rgb }}      137, 180, 250
     {{ c.accent.ansi }}     137;180;250       (for \\e[38;2;…m)
     {{ font.ui }}  {{ font.mono }}  {{ font.size }}  {{ shape.radius }}  {{ layout.gaps_in }}
-    {{ wallpaper.path }} (with ~)  {{ wallpaper.abs }}  {{ wallpaper.screen }} (scaled to the monitor)  {{ theme }}
+    {{ light }} / {{ variant }} (the theme's dark|light)  {{ wallpaper.path }} (with ~)  {{ wallpaper.abs }}  {{ wallpaper.screen }} (scaled to the monitor)  {{ theme }}
     {{ generated }}         a "don't edit, generated from …" note
     <% for … %> … <% endfor %>   statements, if ever needed
 """
@@ -82,7 +82,6 @@ def gradient(n, *stops):
         k = min(int(pos), len(stops) - 2)
         out.append(stops[k].mix(stops[k + 1], pos - k))
     return out
-
 
 
 
@@ -155,6 +154,58 @@ def screen_wallpaper(path):
     return str(out)
 
 
+def theme_variant(name):
+    """"dark" or "light": the theme file's top-level `variant` (default dark)."""
+    v = load(THEMES / f"{name}.toml").get("variant", "dark")
+    if v not in ("dark", "light"):
+        sys.exit(f"rice: {name}.toml: variant = {v!r}, expected \"dark\" or \"light\"")
+    return v
+
+
+ICON_THEME = Path.home() / ".local/share/icons/Papirus-Crossing/index.theme"   # tools/icon-folders.sh
+
+
+def sync_variant(variant):
+    """Make GTK, Qt/portal-aware apps and the icon set follow a dark or light theme:
+    gsettings color-scheme + gtk-theme, prefer-dark in the GTK settings.ini files, and
+    which Papirus the Papirus-Crossing icon theme inherits (light glyphs on dark panels
+    or dark ones on light). Returns True when something changed."""
+    dark = variant == "dark"
+    changed = False
+    want = {"color-scheme": "prefer-dark" if dark else "prefer-light",
+            "gtk-theme": "Adwaita-dark" if dark else "Adwaita"}
+    for key, val in want.items():
+        cur = subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", key],
+                             capture_output=True, text=True).stdout.strip().strip("'")
+        if cur and cur != val:
+            run("gsettings", "set", "org.gnome.desktop.interface", key, val)
+            changed = True
+    for ini in (Path.home() / ".config/gtk-3.0/settings.ini", Path.home() / ".config/gtk-4.0/settings.ini"):
+        try:
+            text = ini.read_text()
+        except OSError:
+            continue
+        new = re.sub(r"(?m)^gtk-application-prefer-dark-theme=.*$",
+                     f"gtk-application-prefer-dark-theme={1 if dark else 0}", text)
+        new = re.sub(r"(?m)^gtk-theme-name=Adwaita(-dark)?$",
+                     f"gtk-theme-name={want['gtk-theme']}", new)
+        if new != text:
+            ini.write_text(new)
+            changed = True
+    try:
+        text = ICON_THEME.read_text()
+        papirus = "Papirus-Dark,breeze-dark" if dark else "Papirus,breeze"
+        new = re.sub(r"(?m)^Inherits=.*$", f"Inherits={papirus},hicolor", text)
+        if new != text:
+            ICON_THEME.write_text(new)
+            subprocess.run(["gtk-update-icon-cache", "-f", "-q", str(ICON_THEME.parent)],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            changed = True
+    except OSError:
+        pass
+    return changed
+
+
 def context():
     lead = load(LEAD)
     name = lead["theme"]
@@ -162,6 +213,8 @@ def context():
     return {
         "theme": name,
         "c": load_theme(name),
+        "variant": theme_variant(name),          # dark | light
+        "light": theme_variant(name) == "light",
         "font": NS(lead["font"]),
         "shape": NS(lead["shape"]),
         "layout": NS(lead["layout"]),
@@ -292,6 +345,8 @@ def plymouth_hint():
 def cmd_apply():
     ctx = context()
     changed = render_all(ctx)
+    if sync_variant(ctx["variant"]):
+        print(f"GTK, Qt and icons set to {ctx['variant']} (open apps pick it up on restart)")
     if not changed:
         print(f"Everything is up to date ({ctx['theme']}).")
         return
@@ -341,7 +396,8 @@ def cmd_check():
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and d != "themes"]
         for f in filenames:
             p = Path(dirpath) / f
-            if p in generated or p in (LEAD, Path(__file__).resolve()):
+            # make-themes.py holds the published palettes the theme files come from
+            if p in generated or p in (LEAD, Path(__file__).resolve(), ROOT / "tools/make-themes.py"):
                 continue
             tmpl = p.suffix == ".tmpl"
             if (p.with_suffix("") if tmpl else p).suffix not in TEXT_EXT and p.name != "rice":

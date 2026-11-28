@@ -2,7 +2,7 @@
 
 # 🌸 hyppuccin
 
-**A soft, frosted Hyprland rice in Catppuccin Mocha. One `rice.toml` themes it all.**
+**A soft, frosted Hyprland rice in Catppuccin Mocha, with 17 more themes and a theme maker. One `rice.toml` themes it all.**
 
 <a href="https://hypr.land"><img src="https://img.shields.io/badge/Hyprland-Lua_config-89b4fa?style=for-the-badge&labelColor=1e1e2e&logo=hyprland&logoColor=89b4fa" alt="Hyprland"></a>
 <a href="https://catppuccin.com"><img src="https://img.shields.io/badge/Catppuccin-Mocha-cba6f7?style=for-the-badge&labelColor=1e1e2e&logo=catppuccin&logoColor=cba6f7" alt="Catppuccin Mocha"></a>
@@ -30,7 +30,7 @@
 <img src="https://img.shields.io/badge/%20-89b4fa?style=flat-square" alt="blue">
 <img src="https://img.shields.io/badge/%20-b4befe?style=flat-square" alt="lavender">
 
-[Features](#-features) • [Wallpapers](#%EF%B8%8F-wallpapers) • [Install](#-install) • [Keybindings](#%EF%B8%8F-keybindings) • [Settings](#%EF%B8%8F-settings) • [Customise](#-make-it-yours) • [How it works](#-how-it-fits-together)
+[Features](#-features) • [Themes](#-themes) • [Wallpapers](#%EF%B8%8F-wallpapers) • [Install](#-install) • [Keybindings](#%EF%B8%8F-keybindings) • [Settings](#%EF%B8%8F-settings) • [Customise](#-make-it-yours) • [How it works](#-how-it-fits-together)
 
 </div>
 
@@ -44,10 +44,31 @@
 - 🗂️ **Click-to-open drawers.** Wi-Fi, Bluetooth, audio, media, battery, brightness, night light, weather, clock, updates and system health, all built in GTK4.
 - 🔒 **A hyppuccin lock screen that doubles as the login screen.** The steaming mug over a clock in mauve, pink and teal, with a gradient-bordered password field. greetd autologins into it, so you only ever type your password once.
 - 🌙 **Themed from power-on.** A Plymouth boot splash with a steaming hyppuccin mug and a rainbow wave of dots.
-- ⚙️ **A settings app.** `SUPER` `C` opens one page each for appearance, the bar, launcher apps, weather, displays, power, night light, sound, Wi-Fi and Bluetooth. Changes are saved to `rice.toml` and applied right away.
+- ⚙️ **A settings app.** `SUPER` `C` opens one page each for appearance, a theme maker, the bar, launcher apps, weather, displays, power, night light, sound, Wi-Fi and Bluetooth. Changes are saved to `rice.toml` and applied right away.
 - 🩺 **`rice doctor`.** Lints themes, drawers, scripts and config paths in one go.
 - 🖼️ **Five hyppuccin wallpapers, drawn from the theme.** Steam, lo-fi, space, hacker and a clean hacker variant, in 4K, all built by `tools/wallpaper.py` from the active palette.
-- 🎀 **Two themes included.** Catppuccin Mocha (default) and Tokyo Night. Adding your own takes one file.
+- 🎀 **18 themes, dark and light.** All four Catppuccin flavours, Dracula, Everforest, Gruvbox, Kanagawa, Nord, One Dark, Rosé Pine, Solarized and Tokyo Night. Light themes switch GTK, Qt and the icon set to light too.
+- 🧪 **A theme maker.** Pick ten colours in Settings, watch a live preview, save. Every other shade is mixed for you, the same way the bundled themes are made.
+- 🪶 **Light on memory.** One small bar daemon follows audio, network, Bluetooth, battery, notifications, media, health and workspaces (~13 MB instead of 15 Python processes), and the wallpaper is kept in memory at your screen's size, not 4K.
+
+## 🌈 Themes
+
+| Dark | Light |
+|---|---|
+| Catppuccin Mocha *(default)* · Catppuccin Macchiato · Catppuccin Frappé | Catppuccin Latte |
+| Dracula | Solarized Light |
+| Everforest Dark | Everforest Light |
+| Gruvbox Dark | Gruvbox Light |
+| Kanagawa | Rosé Pine Dawn |
+| Nord | Tokyo Night Day |
+| One Dark | |
+| Rosé Pine | |
+| Solarized Dark | |
+| Tokyo Night | |
+
+Switch in **Settings → Appearance** or with `rice theme NAME` (`rice theme` lists them). A theme file that says `variant = "light"` also sets the GTK/Qt colour scheme to light and makes the icons inherit Papirus instead of Papirus-Dark; switching back to a dark theme undoes it.
+
+**Make your own** in **Settings → Theme maker**: start from any theme, pick a background, text, accent and seven hues, and the preview shows the bar, a window, every text level, selections, buttons and the terminal colours as you go. It warns when text gets hard to read, decides dark or light from the background, and saves `themes/<name>.toml`. It only ever replaces or deletes themes it made itself.
 
 ## 🖼️ Wallpapers
 
@@ -78,7 +99,7 @@ tools/wallpaper.py --hacker-clean       # hacker clean
 tools/wallpaper.py --space out.png 2560 1440   # any file name and size
 ```
 
-By default each one is written to `~/Pictures/wallpapers/hyppuccin[-style]-<theme>-4k.png`.
+By default each one is written to `~/Pictures/wallpapers/hyppuccin[-style]-<theme>-4k.png`. hyprpaper and hyprlock load a copy scaled to your biggest monitor (cached in `~/.cache/rice/wallpaper/`, made by `rice apply`), so a 4K image costs 8 MB of memory on a 1080p screen instead of 33 MB. Run `rice apply` after connecting a bigger screen.
 
 ## 📦 Install
 
@@ -196,6 +217,7 @@ It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without ov
 | Page | What you can change |
 |---|---|
 | 🎨 **Appearance** | Colour theme, wallpaper, interface and monospace fonts, corner radius, gaps, window border, glass opacity and blur |
+| 🧪 **Theme maker** | A new theme from ten colours, with a live preview and contrast warnings; save it, use it, or delete your own |
 | 📊 **Bar** | Height, text size, 24-hour clock and seconds. Each status icon can **Show**, wait **Behind ‹** (a button that slides them out when clicked) or **Hide** |
 | 🚀 **Launcher** | Which installed apps the app drawer shows, plus your own entries for any command |
 | ☁️ **Weather** | City (checked before it's used) and units, °C/km/h or °F/mph |
@@ -210,6 +232,7 @@ Appearance, Bar and Weather edit `rice.toml` in place (your comments stay) and r
 | To change… | In Settings | Or by hand |
 |---|---|---|
 | 🌈 the colour theme | Appearance | `rice theme NAME` (`rice theme` lists them) |
+| 🧪 a theme of your own | Theme maker | copy a file in `themes/`, or add a palette to `tools/make-themes.py` |
 | 🔤 fonts, corner radius, gaps, border | Appearance | `rice.toml` `[font]` `[shape]` `[layout]` |
 | 🧊 how see-through or blurred things are | Appearance | `rice.toml` `[glass]` |
 | 🖼️ the wallpaper | Appearance | `rice wallpaper` or `SUPER` `W` |
@@ -233,7 +256,7 @@ After editing `rice.toml` or a theme by hand, run `rice apply`. Settings does it
 - 👤 **Login user:** `greetd/config.toml` says `YOUR_USER`. `install.sh` and `rice greeter` fill in `$USER` for you.
 
 > [!TIP]
-> **New theme?** Copy `themes/catppuccin-mocha.toml`, change the values, then run `rice theme <new-name>`. `rice check` reports a theme that's missing a colour, and any hardcoded colour that slipped into an app config.
+> **New theme?** The quickest way is **Settings → Theme maker**. By hand: copy `themes/catppuccin-mocha.toml`, change the values (add `variant = "light"` at the top for a light one), then run `rice theme <new-name>`. To add a published palette, add it to `tools/make-themes.py`, which writes the bundled themes from their official palettes. `rice check` reports a theme that's missing a colour, and any hardcoded colour that slipped into an app config.
 
 After editing a bar script, a drawer or a config, run **`rice doctor`**. It:
 
@@ -248,7 +271,7 @@ After editing a bar script, a drawer or a config, run **`rice doctor`**. It:
 
 ```
 rice.toml          the lead file: theme, fonts, radius, gaps, border, tiling, glass, bar, idle, weather, wallpaper
-themes/*.toml      colour themes; every theme fills the same colour roles
+themes/*.toml      colour themes; every theme fills the same colour roles (variant = "light" for light ones)
 rice               the command that applies it all (also on PATH as `rice`)
 settings/          the Settings app (`rice-settings`), a GTK4 front end for the same files
 partials/          pieces shared by several modules (GTK colour definitions …)
@@ -313,7 +336,7 @@ The active workspace's button is filled with its layout's colour. Another worksp
 
 `rice.toml` `[tiling]` sets the default layout, and `[tiling.colors]` sets each layout's colour role. The order of that table is the cycle order. Your picks are saved as `<workspace> <layout>` lines in `~/.local/state/rice/workspace-layouts`, which `hypr/hyprland.lua` reads into its workspace rules, so they survive reloads and logins. Delete the file to put every workspace back on the default.
 
-**How the bar does it:** `waybar/scripts/workspaces.py watch` (the invisible `custom/ws-watch` module) follows Hyprland's event socket and writes each button's state to `$XDG_RUNTIME_DIR/rice-ws/<n>.json`. The buttons (`custom/ws#1` … `#10`, `#special`) `cat` their file when signalled (`RTMIN+13`), so ten buttons need only one script process. Workspaces 1–5 always show; 6–10 show only while they exist. The layout colours are generated in `waybar/theme.css.tmpl`. The `SUPER` `J` moves are the `layout_action` table in `hypr/hyprland.lua`, next to the `master` and `scrolling` settings.
+**How the bar does it:** the bar daemon `waybar/scripts/bard.py` (the invisible `custom/bard` module) follows Hyprland's event socket and writes each button's state to `$XDG_RUNTIME_DIR/rice-ws/<n>.json`. The buttons (`custom/ws#1` … `#10`, `#special`) `cat` their file when signalled (`RTMIN+13`), so ten buttons need no process of their own. The same daemon runs the health, audio, network, Bluetooth, battery, notification and now-playing watchers, one thread each, and writes `$XDG_RUNTIME_DIR/rice-bar/<name>-icon|text.json`, which those modules `cat` on signals 16–22. `bard.py audio net` runs only some watchers for testing; `audio.py text` and friends print their state once. Workspaces 1–5 always show; 6–10 show only while they exist. The layout colours are generated in `waybar/theme.css.tmpl`. The `SUPER` `J` moves are the `layout_action` table in `hypr/hyprland.lua`, next to the `master` and `scrolling` settings.
 
 </details>
 
@@ -321,7 +344,7 @@ The active workspace's button is filled with its layout's colour. Another worksp
 <summary><b>🌈 Colour roles</b></summary>
 <br>
 
-Every theme fills the same roles, and each theme file says what each role is for.
+Every theme fills the same roles, and each theme file says what each role is for. In a light theme the "backgrounds" run from recessed (slightly darker) to raised, and the text roles from faint to strong. `tools/themekit.py` mixes all of them from ten seed colours; the theme maker and `tools/make-themes.py` both use it.
 
 | Group | Roles |
 |---|---|
@@ -385,7 +408,8 @@ Suspend is turned off. With the NVIDIA driver and a dock, the machine sleeps and
 <summary><b>📁 Other files</b></summary>
 <br>
 
-- `tools/icon-folders.sh` builds the Papirus-Crossing icon theme (bluegrey folders).
+- `tools/icon-folders.sh` builds the Papirus-Crossing icon theme (bluegrey folders). `rice apply` points it at Papirus or Papirus-Dark to match the theme.
+- `tools/make-themes.py` writes the bundled themes (all but Catppuccin Mocha and Tokyo Night, which are hand-tuned) from their published palettes; `tools/themekit.py` holds the colour maths it shares with the theme maker.
 - `hyprpolkitagent/` configures the password dialog (its look comes from `hypr/hyprtoolkit.conf`).
 - `hypr/lock-mug.png` is the lock screen's mug, drawn by `plymouth/build.py` from the active theme (same drawing as the boot splash).
 - `arch-install.sh` sets up a fresh Arch install from `arch-chroot` and then runs `install.sh --chroot` (see [From a fresh Arch ISO](#-from-a-fresh-arch-iso)).
@@ -400,7 +424,7 @@ Suspend is turned off. With the NVIDIA driver and a dock, the machine sleeps and
 
 ### 💜 Credits
 
-[Catppuccin](https://github.com/catppuccin/catppuccin) for the palette • [Hyprland](https://hypr.land) for the compositor
+[Catppuccin](https://github.com/catppuccin/catppuccin) for the palette • [Hyprland](https://hypr.land) for the compositor • the [Dracula](https://draculatheme.com), [Everforest](https://github.com/sainnhe/everforest), [Gruvbox](https://github.com/morhetz/gruvbox), [Kanagawa](https://github.com/rebelot/kanagawa.nvim), [Nord](https://www.nordtheme.com), [One Dark](https://github.com/atom/atom), [Rosé Pine](https://rosepinetheme.com), [Solarized](https://ethanschoonover.com/solarized/) and [Tokyo Night](https://github.com/folke/tokyonight.nvim) authors for theirs
 
 <sub>Made with 🫖 and too many `rice apply` runs.</sub>
 
