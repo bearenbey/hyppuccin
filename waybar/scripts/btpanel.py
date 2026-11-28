@@ -74,4 +74,5 @@ def build(d):
     return box
 
 
-run_live(get, build, 3000, 360)
+if __name__ == "__main__":   # the settings app imports get() / build() for its pages
+    run_live(get, build, 3000, 360)

@@ -60,6 +60,7 @@ window#waybar,
 #workspaces button, #custom-ws,
 #custom-media.prev, #custom-media.play, #custom-media.next,
 #health, #upd, #bright, #audio, #net, #bt, #bat, #notif, #idle, #night,
+#custom-control, #custom-more,
 #custom-lock, #custom-logout, #custom-reboot, #custom-shutdown,
 tooltip, menu, menuitem {
   border-radius: 4px;

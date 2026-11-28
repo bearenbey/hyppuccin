@@ -1,0 +1,1273 @@
+#!/usr/bin/env -S python3 -B
+"""rice-settings: the desktop's settings app (bar button next to the tray, SUPER+C).
+
+  rice-settings [PAGE]    open (or raise) it on PAGE:
+                          appearance bar launcher weather displays power nightlight sound wifi bluetooth about
+
+Appearance, Bar and Weather edit rice.toml (comments and layout kept) and run
+`rice apply` a moment after the last change, exactly like editing the file by
+hand. Displays, Night light, Sound, Wi-Fi and Bluetooth change the live system;
+their pages reuse the bar drawers' views (waybar/scripts/*panel.py get/build),
+and monitor picks are saved by waybar/scripts/monitors.py."""
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+import tomllib
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(os.path.realpath(__file__)).parent.parent
+LEAD, RICE = ROOT / "rice.toml", ROOT / "rice"
+sys.path.insert(0, str(ROOT / "waybar/scripts"))
+
+import panel  # noqa: E402  (first: layer-shell preload for the drawers' kit; closes an open drawer)
+from panel import (C, FONT_UI, RADIUS, GLASS_BLUR, Gtk, GLib, Live, background, button, colored, fs,  # noqa: E402
+                   glass, hbox, label, sh, slider, slider_row, switch, vbox)
+from gi.repository import Gdk, Gio, Pango  # noqa: E402
+
+import audio as A  # noqa: E402
+import battery as BAT  # noqa: E402
+import idle as IDLE  # noqa: E402
+import audiopanel  # noqa: E402
+import brightpanel  # noqa: E402
+import btpanel  # noqa: E402
+import monitors as M  # noqa: E402
+import netpanel  # noqa: E402
+import wifi as NET  # noqa: E402
+import nightpanel  # noqa: E402
+import weather as W  # noqa: E402
+
+REVERT_S = 15   # an unconfirmed monitor change undoes itself after this
+
+# About page
+NAME = "hyppuccin"
+TAGLINE = "A soft, frosted Hyprland desktop. One rice.toml themes it all."
+REPO = "https://github.com/bearenbey/hyppuccin"
+DEVELOPER, EMAIL = "Eren Ogrul", "eren@posteo.nl"
+LOGO = ROOT / "plymouth/rice/logo.png"   # drawn from the theme by plymouth/build.py
+
+CSS = f"""
+.root {{
+  background: {glass('base')};
+  backdrop-filter: blur({GLASS_BLUR}px);
+  font-family: "{FONT_UI}"; font-size: {panel.FONT_SIZE}px; color: {C['fg']};
+}}
+.sidebar {{ background: {glass('crust', 0.35)}; border-right: 1px solid {C['border']}; padding: 16px 10px; }}
+.sidebar .apptitle {{ color: {C['bright']}; font-size: {fs(18)}px; font-weight: 700; margin: 2px 8px 14px 8px; }}
+button.nav {{ background: none; border: none; box-shadow: none; border-radius: {RADIUS}px;
+             padding: 7px 10px; color: {C['fg']}; }}
+button.nav:hover {{ background: {C['hover']}; }}
+button.nav.active {{ background: {C['accent']}; color: {C['crust']}; font-weight: 700; }}
+button.nav .nicon {{ font-family: "Symbols Nerd Font"; font-size: {fs(16)}px; min-width: 24px; color: {C['teal']}; }}
+button.nav.active .nicon {{ color: {C['crust']}; }}
+.status {{ color: {C['muted']}; font-size: {fs(12)}px; margin: 0 8px; }}
+.status.busy {{ color: {C['yellow']}; }}
+.status.bad {{ color: {C['red']}; }}
+.page {{ padding: 24px 28px; }}
+.ptitle {{ color: {C['bright']}; font-size: {fs(24)}px; font-weight: 700; }}
+.psub {{ color: {C['muted']}; margin-bottom: 8px; }}
+.group {{ background: {glass('header', 0.5)}; border: 1px solid {C['border']}; border-radius: {RADIUS}px; }}
+.row {{ padding: 10px 14px; min-height: 34px; }}
+.row + .row {{ border-top: 1px solid {C['border']}; }}
+.row .rtitle {{ color: {C['fg']}; }}
+.row .rsub {{ color: {C['muted']}; font-size: {fs(12)}px; }}
+.gcap {{ margin: 18px 0 6px 2px; }}
+.rval {{ color: {C['bright']}; font-weight: 700; min-width: 48px; }}
+.found {{ font-size: {fs(12)}px; color: {C['green']}; }}
+.found.bad {{ color: {C['red']}; }}
+entry, spinbutton {{ background: {C['field']}; border: 1px solid {C['border']}; border-radius: {RADIUS}px;
+                    color: {C['fg']}; box-shadow: none; min-height: 28px; }}
+entry:focus-within, spinbutton:focus-within {{ border-color: {C['accent']}; }}
+spinbutton button {{ background: none; border: none; box-shadow: none; color: {C['subtle']}; }}
+spinbutton button:hover {{ color: {C['bright']}; background: {C['hover']}; }}
+dropdown > button {{ background: {C['header']}; border: 1px solid {C['border']}; box-shadow: none;
+                    border-radius: {RADIUS}px; color: {C['fg']}; min-height: 28px; padding: 0 10px; }}
+dropdown > button:hover {{ border-color: {C['border_hi']}; }}
+popover contents {{ background: {C['base']}; border: 1px solid {C['border_hi']}; border-radius: {RADIUS}px;
+                   color: {C['fg']}; }}
+popover listview row:hover, popover listview row:selected {{ background: {C['hover']}; }}
+.confirm {{ background: {glass('header', 0.6)}; border: 1px solid {C['yellow']}; border-radius: {RADIUS}px;
+           padding: 8px 12px; margin-top: 10px; }}
+.confirm .ctext {{ color: {C['yellow']}; }}
+.row .ricon {{ font-family: "Symbols Nerd Font"; font-size: {fs(17)}px; min-width: 26px; color: {C['subtle']}; }}
+.row .ractive {{ color: {C['bright']}; font-weight: 700; }}
+.row .rvalue {{ color: {C['subtle']}; }}
+.row .ok {{ color: {C['green']}; }}
+.row .ctl {{ padding: 0; }}
+.hero-row .rtitle {{ font-size: {fs(18)}px; font-weight: 700; color: {C['bright']}; }}
+.search {{ margin: 0 0 8px 0; }}
+.empty {{ color: {C['muted']}; padding: 12px 14px; }}
+.page .note {{ margin: 8px 2px 0 2px; }}
+.linked button.pill {{ border-radius: 0; margin-left: -1px; }}
+.linked button.pill:first-child {{ border-radius: {RADIUS}px 0 0 {RADIUS}px; margin-left: 0; }}
+.linked button.pill:last-child {{ border-radius: 0 {RADIUS}px {RADIUS}px 0; }}
+.page .hint {{ margin: 6px 2px 0 2px; }}
+.about-head {{ margin: 8px 0 4px 0; }}
+.about-tag {{ color: {C['subtle']}; font-size: {fs(14)}px; }}
+.row .link {{ color: {C['accent']}; }}
+button.pill.danger {{ background: {C['red']}; border-color: {C['red']}; color: {C['crust']}; font-weight: 700; }}
+"""
+
+
+# ── rice.toml ───────────────────────────────────────────
+
+def lead():
+    with open(LEAD, "rb") as f:
+        return tomllib.load(f)
+
+
+def toml_value(v):
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return f"{v:g}" if isinstance(v, float) else str(v)
+    if isinstance(v, list):
+        return "[" + ", ".join(toml_value(x) for x in v) + "]"
+    return json.dumps(str(v), ensure_ascii=False)
+
+
+def set_key(section, key, value):
+    """Change one value in rice.toml in place, keeping comments and alignment.
+    section None = the top level (theme = …)."""
+    lines = LEAD.read_text().splitlines(keepends=True)
+    cur, last = None, None
+    for i, line in enumerate(lines):
+        if (m := re.match(r"\s*\[([^\]]+)\]", line)):
+            cur = m.group(1).strip()
+            continue
+        if cur != section:
+            continue
+        if re.match(r"\s*[\w-]+\s*=", line):
+            last = i
+        if (m := re.match(rf"(\s*{re.escape(key)}\s*=\s*)(.*?)(\s+#.*)?(\n?)$", line)):
+            new = toml_value(value)
+            if m.group(3):
+                new = new.ljust(len(m.group(2)))   # keep the comment column
+            lines[i] = m.group(1) + new + (m.group(3) or "") + m.group(4)
+            break
+    else:
+        if last is None:
+            raise KeyError(f"[{section}] not in rice.toml")
+        lines.insert(last + 1, f"{key} = {toml_value(value)}\n")
+    text = "".join(lines)
+    tomllib.loads(text)   # never leave a broken lead file
+    tmp = LEAD.with_name(f".rice.toml.{os.getpid()}")
+    tmp.write_text(text)
+    os.replace(tmp, LEAD)
+
+
+class Applier:
+    """Runs `rice apply` APPLY_MS after the last change (sliders and spin buttons
+    change many times a second), and shows progress in the sidebar."""
+    APPLY_MS = 700
+
+    def __init__(self, status):
+        self.status, self.src, self.running, self.again = status, 0, False, False
+
+    def show(self, text, cls=None):
+        self.status.set_label(text)
+        for c in ("busy", "bad"):
+            self.status.remove_css_class(c)
+        if cls:
+            self.status.add_css_class(cls)
+
+    def soon(self):
+        self.show("Saved · applying…", "busy")
+        if self.src:
+            GLib.source_remove(self.src)
+        self.src = GLib.timeout_add(self.APPLY_MS, self._start)
+
+    def _start(self):
+        self.src = 0
+        if self.running:
+            self.again = True
+            return False
+        self.running = True
+
+        def work():
+            r = subprocess.run([str(RICE), "apply"], capture_output=True, text=True)
+            GLib.idle_add(self._done, r)
+        threading.Thread(target=work, daemon=True).start()
+        return False
+
+    def _done(self, r):
+        self.running = False
+        if self.again:
+            self.again = False
+            self._start()
+        elif r.returncode:
+            self.show("rice apply failed: " + ((r.stderr or r.stdout).strip().splitlines() or ["?"])[-1], "bad")
+        else:
+            self.show("Applied " + time.strftime("%H:%M:%S"))
+        return False
+
+
+applier = None   # set by Window
+
+
+def save(section, key, value):
+    try:
+        set_key(section, key, value)
+    except Exception as e:
+        applier.show(f"Not saved: {e}", "bad")
+        return
+    applier.soon()
+
+
+# ── Building blocks ─────────────────────────────────────
+
+def page(title, sub, *children):
+    box = vbox(label(title, "ptitle"), label(sub, "psub", wrap=True), spacing=2)
+    for ch in children:
+        if ch is not None:
+            box.append(ch)
+    return box
+
+
+def group(title, *rows):
+    g = vbox(*[r for r in rows if r is not None])
+    g.add_css_class("group")
+    return vbox(label(title.upper(), "caption", "gcap") if title else None, g)
+
+
+def row(title, sub=None, *widgets, icon=None, icon_color=None, active=False):
+    """One line of a group: [icon] title / sub ........ widgets"""
+    t = label(title, "rtitle", ellipsize=Pango.EllipsizeMode.END)
+    if active:
+        t.add_css_class("ractive")
+    text = vbox(t, label(sub, "rsub", wrap=True) if sub else None, hexpand=True, valign=Gtk.Align.CENTER)
+    lead = None
+    if isinstance(icon, Gtk.Widget):
+        lead = icon
+    elif icon:
+        lead = colored(icon, icon_color, "ricon", xalign=0.5) if icon_color else label(icon, "ricon", xalign=0.5)
+    for w in widgets:
+        w.set_valign(Gtk.Align.CENTER)
+    r = hbox(lead, text, *widgets, spacing=12)
+    r.add_css_class("row")
+    return r
+
+
+def value(text, color=None):
+    """Right-hand read-only value of a row."""
+    lab = colored(text, color, "rvalue", xalign=1) if color else label(text, "rvalue", xalign=1)
+    lab.set_selectable(True)
+    return lab
+
+
+def pill(text, cb, on=False, sensitive=True):
+    return button(text, cb, "pill", *(["on"] if on else []), sensitive=sensitive)
+
+
+def volume_slider(v, muted, set_cb, mute_cb, icon, muted_icon):
+    """[mute] ====slider==== [50%] sized for a row."""
+    r = slider_row(muted_icon if muted else icon, v, set_cb, classes=["dim"] if muted else [],
+                   value_text="muted" if muted else None, icon_cb=mute_cb,
+                   icon_tooltip="Unmute" if muted else "Mute", icon_color=C["red"] if muted else C["teal"])
+    r.scale.set_hexpand(False)          # same slider width on every row
+    r.scale.set_size_request(260, -1)
+    return r
+
+
+def dropdown(options, current, on_pick, names=None, search=False, width=None):
+    """names: what to show for each option (default: the options themselves)."""
+    shown = list(names or options)
+    dd = Gtk.DropDown(model=Gtk.StringList.new(shown))
+    if search:
+        dd.set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
+        dd.set_enable_search(True)
+    if width:
+        dd.set_size_request(width, -1)
+    if current in options:
+        dd.set_selected(list(options).index(current))
+    dd.connect("notify::selected", lambda w, _p: on_pick(list(options)[w.get_selected()]))
+    return dd
+
+
+def spin(section, key, value, lo, hi, step=1):
+    s = Gtk.SpinButton.new_with_range(lo, hi, step)
+    s.set_value(value)
+    s.connect("value-changed", lambda w: save(section, key, int(w.get_value())))
+    return s
+
+
+def toggle(section, key, value):
+    return switch(value, lambda on: save(section, key, on))
+
+
+def fraction(section, key, value, lo, hi, step=0.05):
+    """Slider for 0..1 values with a percentage readout."""
+    val = label(f"{round(value * 100)}%", "rval", "mono", xalign=1)
+
+    def changed(v):
+        val.set_label(f"{v}%")
+        save(section, key, round(v / 100, 2))
+    s = slider(round(value * 100), changed, round(lo * 100), round(hi * 100), round(step * 100))
+    s.set_size_request(220, -1)
+    return hbox(s, val, spacing=6)
+
+
+def embedded(get, build, interval=2000):
+    """A drawer's view (get/build from a *panel.py) as a page; its callbacks reach
+    it through panel.live while the page is shown."""
+    lv = Live(get, build, interval)
+    lv.add_css_class("embed")
+    return lv
+
+
+def fonts(mono=False):
+    out = subprocess.run(["fc-list", ":spacing=100" if mono else ":", "family"],
+                         capture_output=True, text=True).stdout
+    return sorted({l.split(",")[0].strip() for l in out.splitlines() if l.strip()}, key=str.lower)
+
+
+# ── Pages ───────────────────────────────────────────────
+
+def appearance_page(win):
+    L = lead()
+    themes = sorted(p.stem for p in (ROOT / "themes").glob("*.toml"))
+
+    def pick_theme(name):
+        if name == L["theme"]:
+            return
+        applier.show(f"Switching to {name}…", "busy")
+
+        def work():
+            subprocess.run([str(RICE), "theme", name], capture_output=True)
+            GLib.idle_add(lambda: win.restart("appearance"))
+        background(work)
+
+    wp = os.path.basename(os.path.expanduser(L["wallpaper"]["path"]))
+    wp_label = label(wp, "muted", ellipsize=Pango.EllipsizeMode.MIDDLE, max_width_chars=28)
+
+    def sample(fam):
+        lab = label("", "muted")
+        lab.set_markup(f"<span font_family='{GLib.markup_escape_text(fam)}'>The quick brown fox · 0123</span>")
+        return lab
+    ui_sample, mono_sample = sample(L["font"]["ui"]), sample(L["font"]["mono"])
+
+    def pick_font(key, fam, smp):
+        smp.set_markup(f"<span font_family='{GLib.markup_escape_text(fam)}'>The quick brown fox · 0123</span>")
+        save("font", key, fam)
+
+    ui_fonts, mono_fonts = fonts(), fonts(mono=True)
+    for fam, lst in ((L["font"]["ui"], ui_fonts), (L["font"]["mono"], mono_fonts)):
+        if fam not in lst:
+            lst.insert(0, fam)
+    g = L["glass"]
+    return page(
+        "Appearance", "Colours, fonts, shapes and glass for the whole desktop (rice.toml).",
+        group("Theme",
+              row("Colour theme", "Every app, the bar, menus, lock and login screen",
+                  dropdown(themes, L["theme"], pick_theme, width=220)),
+              row("Wallpaper", None, wp_label,
+                  button("Choose…", lambda: sh(str(RICE), "wallpaper"), "pill"))),
+        group("Fonts",
+              row("Interface", None, ui_sample,
+                  dropdown(ui_fonts, L["font"]["ui"], lambda f: pick_font("ui", f, ui_sample), search=True, width=240)),
+              row("Monospace", "Terminal, tooltips, cheatsheet", mono_sample,
+                  dropdown(mono_fonts, L["font"]["mono"], lambda f: pick_font("mono", f, mono_sample),
+                           search=True, width=240))),
+        group("Shape and spacing",
+              row("Corner radius", "Windows, bar, menus, notifications, lock (px)",
+                  spin("shape", "radius", L["shape"]["radius"], 0, 20)),
+              row("Gaps between windows", "px; Hyprland doubles it between two windows",
+                  spin("layout", "gaps_in", L["layout"]["gaps_in"], 0, 30)),
+              row("Gaps to the screen edge", "px; the bar floats the same distance",
+                  spin("layout", "gaps_out", L["layout"]["gaps_out"], 0, 40)),
+              row("Window border", "px", spin("layout", "border_size", L["layout"]["border_size"], 0, 6))),
+        group("Glass",
+              row("Opacity", "Bar, drawers, menus, kitty: lower is more see-through",
+                  fraction("glass", "opacity", g["opacity"], 0.3, 1)),
+              row("Notification opacity", "Cards pop up over anything, so usually more solid",
+                  fraction("glass", "notifications", g["notifications"], 0.5, 1)),
+              row("Blur radius", None, spin("glass", "blur_size", g["blur_size"], 0, 30)),
+              row("Blur passes", "More passes: smoother, stronger blur",
+                  spin("glass", "blur_passes", g["blur_passes"], 1, 6))),
+    )
+
+
+BAR_ITEMS = [   # (rice.toml name, icon, title), status icons in bar order
+    ("health", "\U000F04C5", "System health"), ("upd", "\U000F06B0", "Updates"),
+    ("idle", "\U000F0176", "Keep awake"), ("night", "\U000F0594", "Night light"),
+    ("bright", "\U000F00DF", "Brightness"), ("audio", "\U000F057E", "Volume"),
+    ("net", "\U000F05A9", "Network"), ("bt", "\U000F00AF", "Bluetooth"),
+    ("bat", "\U000F0079", "Battery"), ("notif", "\U000F009A", "Notifications"),
+]
+OTHER_ITEMS = [("media", "\U000F075A", "Now playing"), ("weather", "\U000F0590", "Weather"),
+               ("tray", "\U000F0BAC", "Tray (app icons)")]
+STATUS = [n for n, _, _ in BAR_ITEMS]
+MODES = [("show", "Show"), ("collapsed", "Behind ‹"), ("hidden", "Hide")]
+
+
+def bar_page(_win):
+    L = lead()
+    b = L["bar"]
+    st = {"hidden": list(b.get("hidden", [])), "collapsed": list(b.get("collapsed", []))}
+    segs = {}
+    summary = label("", "rsub", wrap=True)
+
+    def mode(name):
+        return "hidden" if name in st["hidden"] else "collapsed" if name in st["collapsed"] else "show"
+
+    def write():
+        order = STATUS + [n for n, _, _ in OTHER_ITEMS]
+        save("bar", "hidden", [n for n in order if n in st["hidden"]])
+        save("bar", "collapsed", [n for n in STATUS if n in st["collapsed"]])
+        refresh()
+
+    def set_mode(name, m):
+        for k in ("hidden", "collapsed"):
+            if name in st[k]:
+                st[k].remove(name)
+        if m != "show":
+            st[m].append(name)
+        write()
+
+    def only_first(n):
+        """Keep the first n shown icons in view, the rest behind ‹ (hidden ones stay hidden)."""
+        shown = [x for x in STATUS if x not in st["hidden"]]
+        st["collapsed"] = shown[n:]
+        write()
+
+    def refresh():
+        for name, btns in segs.items():
+            for m, btn in btns.items():
+                (btn.add_css_class if mode(name) == m else btn.remove_css_class)("on")
+        vis = [n for n in STATUS if mode(n) == "show"]
+        more = [n for n in STATUS if mode(n) == "collapsed"]
+        summary.set_label(f"{len(vis)} always visible" + (f", {len(more)} behind ‹ (click it to show them)"
+                                                          if more else ", nothing collapsed"))
+
+    def segmented(name):
+        btns = {}
+        box = hbox(spacing=0)
+        box.add_css_class("linked")
+        for m, text in MODES:
+            btns[m] = button(text, lambda m=m: set_mode(name, m), "pill")
+            box.append(btns[m])
+        segs[name] = btns
+        return box
+
+    status_rows = [row(title, None, segmented(name), icon=icon) for name, icon, title in BAR_ITEMS]
+    n_spin = Gtk.SpinButton.new_with_range(0, len(STATUS), 1)
+    n_spin.set_value(len([n for n in STATUS if mode(n) == "show"]))
+    quick = row("Visible icons", None, n_spin,
+                button("Show only these first", lambda: only_first(int(n_spin.get_value())), "pill"),
+                button("Show all", lambda: (st["collapsed"].clear(), write()), "pill"))
+    quick.get_first_child().append(summary)
+
+    def show_other(name, on):
+        if on and name in st["hidden"]:
+            st["hidden"].remove(name)
+        elif not on and name not in st["hidden"]:
+            st["hidden"].append(name)
+        write()
+
+    others = [row(title, None, switch(name not in st["hidden"], lambda on, n=name: show_other(n, on)), icon=icon)
+              for name, icon, title in OTHER_ITEMS]
+    refresh()
+    return page(
+        "Bar", "Waybar at the top of the screen (rice.toml [bar] and [font] size).",
+        group("Size",
+              row("Height", "px", spin("bar", "height", b["height"], 22, 48)),
+              row("Text size", "px; also the bar's drawers", spin("font", "size", L["font"]["size"], 10, 18))),
+        group("Clock",
+              row("24-hour clock", "Off: 03:05 PM", toggle("bar", "clock_24h", b["clock_24h"])),
+              row("Show seconds", None, toggle("bar", "clock_seconds", b["clock_seconds"]))),
+        group("Status icons", quick, *status_rows),
+        label("“Behind ‹” icons wait behind a ‹ button in the bar; click it to slide them out, "
+              "click again to tuck them away.", "hint", wrap=True),
+        group("Other items", *others),
+    )
+
+
+def weather_page(_win):
+    L = lead()
+    w = L["weather"]
+    entry = Gtk.Entry(text=w["city"], placeholder_text="City, e.g. Lisbon", width_chars=22)
+    found = label("", "found", wrap=True)
+
+    def lookup(*_):
+        city = entry.get_text().strip()
+        if not city:
+            return
+        found.set_label(f"Looking up {city}…")
+        found.remove_css_class("bad")
+
+        def work():
+            try:
+                url = f"https://wttr.in/{urllib.parse.quote(city)}?format=j1"
+                req = urllib.request.Request(url, headers={"User-Agent": "curl/8"})
+                with urllib.request.urlopen(req, timeout=12) as r:
+                    data = json.load(r)
+                cur, area = data["current_condition"][0], data["nearest_area"][0]
+                where = ", ".join(x[0]["value"] for x in (area["areaName"], area["region"], area["country"])
+                                  if x and x[0]["value"])
+                # prime the bar's cache for the new city, so it shows at once
+                W.write_atomic(os.path.join(W.CACHE_DIR, f"waybar-weather-{city.lower()}.json"), json.dumps(data))
+                GLib.idle_add(done, city, f"✓  {where} · {W.temp(cur, 'temp_')} "
+                                          f"{cur['weatherDesc'][0]['value'].strip()}", None)
+            except Exception as e:
+                GLib.idle_add(done, city, None, str(e))
+        background(work)
+
+    def done(city, ok, err):
+        if ok:
+            found.set_label(ok)
+            save("weather", "city", city)
+        else:
+            found.add_css_class("bad")
+            found.set_label(f"Couldn't find {city} ({err[:60]}); kept {lead()['weather']['city']}")
+        return False
+
+    entry.connect("activate", lookup)
+    return page(
+        "Weather", "The bar's weather and its forecast drawer (wttr.in, rice.toml [weather]).",
+        group("Location",
+              row("City", "Press Enter or Save; it's checked before it's used", entry,
+                  button("Save", lookup, "pill", "on")),
+              vbox(found, margin_start=14, margin_end=14, margin_bottom=8)),
+        group("Units",
+              row("Units", None, dropdown(["metric", "imperial"], w["units"],
+                                          lambda u: save("weather", "units", u),
+                                          names=["Metric (°C, km/h)", "Imperial (°F, mph)"], width=200))),
+        group(None, row("Forecast", "Next hours and three days",
+                        button("Open forecast", lambda: sh(str(ROOT / "waybar/scripts/weatherpanel.py")), "pill"),
+                        button("Refresh now", lambda: sh(str(ROOT / "waybar/scripts/weather.py"), "--refresh"),
+                               "pill"))),
+    )
+
+
+# Displays: monitor mode / scale / VRR with keep-or-revert, plus the brightness view.
+confirm = {"name": None, "old": None, "new": None, "until": 0, "label": None, "timer": 0, "error": ""}
+
+
+def change_monitor(mon, mode=None, scale=None, vrr=None):
+    old = base = (mon["mode"], mon["scale"], mon["vrr"])
+    if confirm["name"] == mon["name"]:
+        old, base = confirm["old"], confirm["new"]   # stacked changes revert to before the first
+    elif confirm["name"]:
+        keep()
+    new = (mode or base[0], base[1] if scale is None else scale, base[2] if vrr is None else vrr)
+    if new == base:
+        return
+    err = M.apply(mon["name"], *new)
+    confirm["error"] = err or ""
+    if not err:
+        confirm.update(name=mon["name"], old=old, new=new, until=time.monotonic() + REVERT_S)
+        if not confirm["timer"]:
+            confirm["timer"] = GLib.timeout_add(250, _countdown)
+    panel.live.refresh(delay=600)
+
+
+def _countdown():
+    if not confirm["name"]:
+        confirm["timer"] = 0
+        return False
+    left = confirm["until"] - time.monotonic()
+    if left <= 0:
+        confirm["timer"] = 0
+        revert()
+        return False
+    if confirm["label"]:
+        confirm["label"].set_label(f"Keep these display settings? Reverting in {int(left) + 1} s")
+    return True
+
+
+def keep():
+    if confirm["name"]:
+        M.save(confirm["name"], *confirm["new"])
+        confirm["name"] = None
+        panel.live.refresh(force=True)
+
+
+def revert():
+    if confirm["name"]:
+        M.apply(confirm["name"], *confirm["old"])
+        confirm["name"] = None
+        panel.live.refresh(delay=600)
+
+
+def displays_get():
+    return {"mons": M.outputs(), "confirm": confirm["name"], "error": confirm["error"],
+            "bright": brightpanel.get()}
+
+
+def monitor_group(m):
+    by_res = {}
+    for mode in m["modes"]:
+        w, h, hz = M.parse_mode(mode)
+        by_res.setdefault(f"{w}×{h}", []).append((hz, mode))
+    cur = "{}×{}".format(*m["res"])
+    rates = sorted(by_res.get(cur, []), reverse=True)
+    scales = hbox(*[button(f"{s:g}×", lambda s=s: change_monitor(m, scale=s), "pill",
+                           *(["on"] if abs(m["scale"] - s) < 0.01 else [])) for s in M.SCALES], spacing=4)
+    return group(f"{m['name']} · {m['desc']}",
+                 row("Resolution", None, dropdown(list(by_res), cur,
+                                                  lambda r: r != cur and change_monitor(m, mode=max(by_res[r])[1]),
+                                                  width=200)),
+                 row("Refresh rate", None, dropdown([md for _, md in rates], m["mode"],
+                                                    lambda md: change_monitor(m, mode=md),
+                                                    names=[f"{z:.2f} Hz" for z, _ in rates], width=200)),
+                 row("Scale", "Text and windows bigger on the same pixels", scales),
+                 row("Adaptive sync (VRR)", "Lets games drive the refresh rate",
+                     switch(m["vrr"], lambda on: change_monitor(m, vrr=on))))
+
+
+def displays_build(d):
+    box = vbox()
+    for m in d["mons"]:
+        if not m["disabled"]:
+            box.append(monitor_group(m))
+    off = [m["name"] for m in d["mons"] if m["disabled"]]
+    if off:
+        box.append(label(f"{', '.join(off)}: off while an external screen is connected", "hint"))
+    if d["confirm"]:
+        confirm["label"] = label("Keep these display settings?", "ctext", hexpand=True, wrap=True)
+        _countdown()
+        bar = hbox(confirm["label"], button("Revert", revert, "pill"), button("Keep", keep, "pill", "on"), spacing=6)
+        bar.add_css_class("confirm")
+        box.append(bar)
+    else:
+        confirm["label"] = None
+    if d["error"]:
+        box.append(label(d["error"], "note", wrap=True))
+    box.append(label("BRIGHTNESS", "caption", "gcap"))
+    bright = brightpanel.build(d["bright"])
+    bright.add_css_class("group")
+    bright.add_css_class("row")
+    box.append(bright)
+    return box
+
+
+def displays_page(_win):
+    return page("Displays", "Mode, scale and adaptive sync apply at once and revert after "
+                f"{REVERT_S} s unless you keep them. Kept ones survive reloads and logins.",
+                embedded(displays_get, displays_build, 3000))
+
+
+def drawer_page(title, sub, mod, interval=2000):
+    """A bar drawer's own view as a page (kept for Night light)."""
+    def make(_win):
+        lv = embedded(mod.get, mod.build, interval)
+        lv.add_css_class("group")
+        lv.add_css_class("row")
+        return page(title, sub, lv)
+    return make
+
+
+def live_page(title, sub, get, build, interval=2000):
+    def make(_win):
+        return page(title, sub, embedded(get, build, interval))
+    return make
+
+
+def errors(d):
+    return label(d["error"], "note", wrap=True) if d.get("error") else None
+
+
+# ── Sound ──
+
+def sound_build(d):
+    def devices(devs, default, cmd, icon):
+        rows = []
+        for dev in devs:
+            on = dev["name"] == default
+            rows.append(row(A.short(dev["description"]), None,
+                            label("In use", "ok") if on else
+                            pill("Use", lambda n=dev["name"]: (sh("pactl", cmd, n), panel.live.refresh(delay=200))),
+                            icon=icon, icon_color=C["teal"] if on else None, active=on))
+        return rows
+
+    def vol_row(title, obj, kind, icon, muted_icon):
+        target = {"sink": "@DEFAULT_SINK@", "source": "@DEFAULT_SOURCE@"}.get(kind, str(obj.get("index")))
+        what = {"sink": "sink", "source": "source"}.get(kind, "sink-input")
+        return row(title, None, volume_slider(
+            A.vol(obj), obj["mute"], lambda v: sh("pactl", f"set-{what}-volume", target, f"{v}%"),
+            lambda: (sh("pactl", f"set-{what}-mute", target, "toggle"), panel.live.refresh(delay=150)),
+            icon, muted_icon))
+
+    box = vbox()
+    sink, src = d["sink"], d["src"]
+    box.append(group("Output",
+                     vol_row("Volume", sink, "sink", A.out_icon(A.vol(sink)), "\U000F075F") if sink else
+                     row("No output device"),
+                     *devices(d["sinks"], sink and sink["name"], "set-default-sink", "\U000F04C3")))
+    box.append(group("Microphone",
+                     vol_row("Volume", src, "source", "\U000F036C", "\U000F036D") if src else row("No microphone"),
+                     *devices(d["sources"], src and src["name"], "set-default-source", "\U000F036C")))
+    apps = []
+    for i in d["inputs"]:
+        props = i.get("properties", {})
+        name = props.get("application.name") or props.get("media.name") or "Unknown"
+        media = props.get("media.name", "")
+        apps.append(vol_row(name + (f" · {media}" if media and media != name else ""), i, "app",
+                            "\U000F0388", "\U000F0389"))
+    box.append(group("Apps playing", *(apps or [label("Nothing is playing", "empty")])))
+    return box
+
+
+# ── Wi-Fi & VPN ──
+
+def wifi_build(d):
+    N, info, p = netpanel, d["info"], d["pending"]
+    box = vbox()
+    active = d["active"]
+    cur = next((n for n in d["nets"] if n[0] == "yes"), None)
+    if not active:
+        state = ("Offline", "Wi-Fi is off" if not d["radio"] else "Not connected")
+    elif d["eth"]:
+        state = (active[3] or "Wired", f"Ethernet · {active[0]}")
+    else:
+        band = ("5 GHz" if cur[3].startswith("5") else "6 GHz" if cur[3].startswith("6") else "2.4 GHz") if cur else ""
+        state = (active[3], f"Wi-Fi · {band} · {cur[2]}% · {cur[5]}" if cur else "Wi-Fi")
+    head = row(state[0], state[1], switch(d["radio"], N.set_radio),
+               icon="\U000F05A9" if active else "\U000F05AA", icon_color=C["teal"] if active else C["red"])
+    head.add_css_class("hero-row")
+    rows = [head]
+    if info:
+        rows += [row("IP address", None, value(info["ip"])), row("Gateway", None, value(info["gw"]))]
+        if info["dns"]:
+            rows.append(row("DNS", None, value(info["dns"])))
+        rows.append(row("Speed", None, value(f"⇣ {info['down']}   ⇡ {info['up']}", C["green"])))
+    box.append(group("Connection", *rows))
+
+    if d["vpn_profiles"]:
+        up = {v["name"]: v for v in d["vpns"]}
+        rows = []
+        for name in d["vpn_profiles"]:
+            v, pend = up.get(name), p.get(name)
+            sub = pend or (f"{v['kind']} · {v['ip']}" if v and v.get("ip") else (v["kind"] if v else "Off"))
+            sw = switch(bool(v), lambda on, n=name: N.nm(n, "connection", "up" if on else "down", "id", n,
+                                                         done_msg="connecting…" if on else "disconnecting…"))
+            sw.set_sensitive(not pend)
+            rows.append(row(name, sub, sw, icon="\U000F0582", icon_color=C["green"] if v else None, active=bool(v)))
+        box.append(group("VPN", *rows))
+
+    if d["radio"]:
+        rows = []
+        for n in d["nets"][:25]:
+            on, ssid, sig = n[0] == "yes", n[1], int(n[2] or 0)
+            secured = bool(n[6]) and n[6] != "--"
+            known = ssid in d["known"]
+            pend = p.get(ssid)
+            sub = pend or " · ".join(x for x in ("Connected" if on else "Saved" if known else "",
+                                                 "secured" if secured else "open", f"{sig}%") if x)
+            action = label("Connected", "ok") if on else pill(
+                "Connect", lambda s_=ssid, sec=secured, k=known: N.connect(s_, sec, k), sensitive=not pend)
+            rows.append(row(ssid, sub, action, icon=NET.sig_icon(sig), icon_color=C["teal"] if on else None,
+                            active=on))
+        box.append(group("Networks", *(rows or [label("No networks found", "empty")])))
+    box.append(hbox(pill("\U000F0450  Rescan", lambda: (sh("nmcli", "dev", "wifi", "rescan"),
+                                                       panel.live.refresh(delay=3000))),
+                    Gtk.Box(hexpand=True), pill("Advanced (nmtui)", lambda: N.in_terminal("nmtui")),
+                    spacing=6, margin_top=10))
+    if (e := errors(d)):
+        box.append(e)
+    return box
+
+
+# ── Bluetooth ──
+
+def bt_build(d):
+    B = btpanel
+    box = vbox()
+    if not d["adapter"]:
+        box.append(group(None, row("No Bluetooth adapter", "No controller found", icon="\U000F00B2")))
+        return box
+    on = d["powered"]
+    conn = [x for x in d["devices"] if x["connected"]]
+    head = row(d["alias"], (f"{len(conn)} connected" if conn else "Nothing connected") if on else "Off",
+               switch(on, B.power), icon="\U000F00AF" if on else "\U000F00B2",
+               icon_color=C["teal"] if on else C["muted"])
+    head.add_css_class("hero-row")
+    box.append(group("Adapter", head))
+    rows = []
+    for x in d["devices"]:
+        pend = d["pending"].get(x["mac"])
+        sub = pend or " · ".join(s_ for s_ in ("Connected" if x["connected"] else "", x["kind"],
+                                               f"battery {x['battery']}%" if x["battery"] is not None else "") if s_)
+        act = pill("Disconnect" if x["connected"] else "Connect",
+                   lambda m=x["mac"], c=x["connected"]: B.bt(m, "disconnect" if c else "connect", m,
+                                                            msg="disconnecting…" if c else "connecting…"),
+                   sensitive=on and not pend)
+        rows.append(row(x["name"], sub, act, icon=x["icon"], icon_color=C["teal"] if x["connected"] else None,
+                        active=x["connected"]))
+    box.append(group("Paired devices", *(rows or [label("No paired devices", "empty")])))
+    box.append(hbox(Gtk.Box(hexpand=True), pill("\U000F0415  Pair a new device…", B.pair), margin_top=10))
+    if (e := errors(d)):
+        box.append(e)
+    return box
+
+
+# ── Launcher (rofi app grid) ──
+
+APPS_TXT = ROOT / "rofi/apps.txt"
+USER_APPS = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "applications"
+CUSTOM = "X-Rice-Custom=true"     # entries made on this page (can be deleted)
+HIDDEN = "X-Rice-Hidden=true"     # your own entries hidden on this page
+
+
+def _filter():
+    """rofi/scripts/apps-filter.py as a module (its name has a dash)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("apps_filter", ROOT / "rofi/scripts/apps-filter.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def listed():
+    return [l.strip().removesuffix(".desktop") for l in APPS_TXT.read_text().splitlines()
+            if l.strip() and not l.lstrip().startswith("#")]
+
+
+def set_listed(app, on):
+    """Add/remove one ID in apps.txt (comments kept); rofi-apps.path re-filters."""
+    lines = APPS_TXT.read_text().splitlines()
+    lines = [l for l in lines if l.strip().removesuffix(".desktop") != app]
+    if on:
+        while lines and not lines[-1].strip():
+            lines.pop()
+        lines.append(app)
+    tmp = APPS_TXT.with_name(f".apps.txt.{os.getpid()}")
+    tmp.write_text("\n".join(lines) + "\n")
+    os.replace(tmp, APPS_TXT)
+
+
+def scan_apps():
+    """{id: {name, icon, comment, kind}}; kind: system (apps.txt decides), own (a file of
+    yours in ~/.local/share/applications: NoDisplay decides) or custom (made here)."""
+    F = _filter()
+    apps = {}
+    for dpath in F.SYSTEM_DIRS:
+        if dpath.is_dir():
+            for f in sorted(dpath.glob("*.desktop")):
+                if f.stem in apps:
+                    continue
+                e = F.entry(f.read_text(errors="replace"))
+                if F.visible(e):
+                    apps[f.stem] = {"name": e.get("Name", f.stem), "icon": e.get("Icon", ""),
+                                    "comment": e.get("Comment", ""), "kind": "system", "path": f}
+    if USER_APPS.is_dir():
+        for f in sorted(USER_APPS.glob("*.desktop")):
+            text = f.read_text(errors="replace")
+            if F.MARK in text:
+                continue   # the filter's hidden copy of a system app
+            e = F.entry(text)
+            if e.get("Type", "Application") != "Application" or "Exec" not in e:
+                continue
+            mine = HIDDEN in text
+            if not F.visible(e) and not mine:
+                continue   # hidden by its maker (URL handlers …)
+            apps[f.stem] = {"name": e.get("Name", f.stem), "icon": e.get("Icon", ""),
+                            "comment": e.get("Comment", ""), "path": f,
+                            "kind": "custom" if CUSTOM in text else "own", "shown": not mine}
+    keep = set(listed())
+    for k, a in apps.items():
+        if a["kind"] == "system":
+            a["shown"] = k in keep
+    return apps
+
+
+def set_own_shown(path, on):
+    """Show/hide one of your own entries with NoDisplay (marked, so it's reversible)."""
+    text = path.read_text(errors="replace")
+    text = re.sub(rf"^(NoDisplay=true|{re.escape(HIDDEN)})\n", "", text, flags=re.M)
+    if not on:
+        text = text.replace("[Desktop Entry]\n", f"[Desktop Entry]\nNoDisplay=true\n{HIDDEN}\n", 1)
+    path.write_text(text)
+
+
+def app_icon(name):
+    img = Gtk.Image(pixel_size=28)
+    if name.startswith("/"):
+        img.set_from_file(name)
+    else:
+        img.set_from_icon_name(name or "application-x-executable")
+    return img
+
+
+def launcher_page(_win):
+    holder = vbox()
+    search = Gtk.SearchEntry(placeholder_text="Search installed apps…", hexpand=True)
+    search.add_css_class("search")
+    state = {"apps": {}, "others": []}
+
+    def toggle_app(app_id, on):
+        a = state["apps"][app_id]
+        try:
+            if a["kind"] == "system":
+                set_listed(app_id, on)
+            else:
+                set_own_shown(a["path"], on)
+        except OSError as e:
+            applier.show(f"Not saved: {e}", "bad")
+            return
+        applier.show("Launcher updated " + time.strftime("%H:%M:%S"))
+        GLib.timeout_add(150, lambda: rebuild() or False)
+
+    def delete(app_id):
+        try:
+            state["apps"][app_id]["path"].unlink()
+        except OSError:
+            pass
+        rebuild()
+
+    def app_row(app_id, a):
+        sub = {"system": app_id, "own": f"{app_id} · your entry", "custom": "added here"}[a["kind"]]
+        widgets = []
+        if a["kind"] == "custom":
+            widgets.append(button("\U000F0A7A", lambda: delete(app_id), tooltip="Delete this entry"))
+        widgets.append(pill("Remove", lambda: toggle_app(app_id, False)) if a["shown"]
+                       else pill("Add", lambda: toggle_app(app_id, True)))
+        r = row(a["name"], a["comment"] or sub, *widgets, icon=app_icon(a["icon"]), active=a["shown"])
+        r.set_tooltip_text(sub)
+        r.search_text = f"{a['name']} {app_id} {a['comment']}".lower()
+        return r
+
+    def filter_rows(*_):
+        q = search.get_text().strip().lower()
+        for r in state["others"]:
+            r.set_visible(not q or q in r.search_text)
+
+    def rebuild():
+        state["apps"] = apps = scan_apps()
+        while (c := holder.get_first_child()):
+            holder.remove(c)
+        shown = sorted((k for k, a in apps.items() if a["shown"]), key=lambda k: apps[k]["name"].lower())
+        rest = sorted((k for k, a in apps.items() if not a["shown"]), key=lambda k: apps[k]["name"].lower())
+        missing = [k for k in listed() if k not in apps]
+        rows = [app_row(k, apps[k]) for k in shown]
+        rows += [row(k, "In apps.txt but not installed", pill("Remove", lambda k=k: (set_listed(k, False), rebuild())),
+                     icon="\U000F0026", icon_color=C["yellow"]) for k in missing]
+        holder.append(group(f"In the launcher ({len(shown)})", *rows))
+        holder.append(label("OTHER INSTALLED APPS", "caption", "gcap"))
+        holder.append(search)
+        state["others"] = [app_row(k, apps[k]) for k in rest]
+        g = vbox(*state["others"])
+        g.add_css_class("group")
+        holder.append(g)
+        filter_rows()
+
+    # ── a new entry for any command ──
+    name_e = Gtk.Entry(placeholder_text="Name", hexpand=True)
+    cmd_e = Gtk.Entry(placeholder_text="Command, e.g. kitty -e htop", hexpand=True)
+    icon_e = Gtk.Entry(placeholder_text="Icon name (optional)", width_chars=16)
+    term = Gtk.CheckButton(label="Run in a terminal")
+    msg = label("", "found", wrap=True)
+
+    def add_custom(*_):
+        name, cmd = name_e.get_text().strip(), cmd_e.get_text().strip()
+        if not name or not cmd:
+            msg.add_css_class("bad")
+            msg.set_label("A name and a command are needed.")
+            return
+        slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "app"
+        path = USER_APPS / f"rice-custom-{slug}.desktop"
+        clean = lambda x: x.replace("\n", " ").strip()  # noqa: E731
+        USER_APPS.mkdir(parents=True, exist_ok=True)
+        path.write_text("[Desktop Entry]\nType=Application\n"
+                        f"Name={clean(name)}\nExec={clean(cmd)}\nIcon={clean(icon_e.get_text()) or 'application-x-executable'}\n"
+                        f"Terminal={'true' if term.get_active() else 'false'}\n{CUSTOM}\n")
+        msg.remove_css_class("bad")
+        msg.set_label(f"✓  Added {name}; it's in the launcher now.")
+        for e in (name_e, cmd_e, icon_e):
+            e.set_text("")
+        rebuild()
+
+    form = vbox(hbox(name_e, icon_e, spacing=8), hbox(cmd_e, term, pill("Add", add_custom, on=True), spacing=8),
+                msg, spacing=8)
+    form.add_css_class("row")
+    search.connect("search-changed", filter_rows)
+    rebuild()
+    return page("Launcher", "Which apps the app grid (SUPER+Space) shows. Installed apps are kept in "
+                "rofi/apps.txt; apps you install later stay hidden until you add them here.",
+                group("Add your own", form), holder)
+
+
+# ── Power ──
+
+def power_get():
+    st = BAT.state()
+    active, end = IDLE.status()
+    if st:
+        st = {k: (round(v, 1) if isinstance(v, float) else v) for k, v in st.items()}
+    return {"bat": st, "profile": BAT.profile(), "awake": active, "until": end, "dur": IDLE.duration()}
+
+
+def keep_awake(seconds=None, on=True):
+    IDLE.start(seconds) if on else IDLE.stop()
+    sh("pkill", f"-RTMIN+{IDLE.SIGNAL}", "-x", "waybar")
+    panel.live.refresh(delay=300)
+
+
+def power_build(d):
+    box = vbox()
+    prof = d["profile"]
+    if prof:
+        what = {"power-saver": "Quieter and cooler, longer on battery", "balanced": "The default",
+                "performance": "Fans and clocks up, for games and builds"}.get(prof, prof)
+        box.append(group("Power mode", row("Power mode", what, hbox(
+            *[pill(lab, lambda n=name: (sh("powerprofilesctl", "set", n), panel.live.refresh(delay=400)),
+                   on=name == prof) for name, lab in BAT.PROFILES], spacing=4), icon="\U000F0241")))
+    else:
+        box.append(group("Power mode", row("power-profiles-daemon isn't running", icon="\U000F0241")))
+
+    b = d["bat"]
+    if b:
+        w = b["watts"] or 0
+        if b["charging"]:
+            sub = "Charging" + (f" · {BAT.hm((b['full'] - b['now']) / w)} to full" if w else "")
+        elif b["holding"]:
+            sub = "Plugged in, not charging"
+        elif w:
+            sub = f"On battery · {BAT.hm(b['now'] / w)} left"
+        else:
+            sub = b["status"]
+        head = row(f"{b['cap']}%", sub, icon=BAT.ICONS[min(len(BAT.ICONS) - 1, b["cap"] * len(BAT.ICONS) // 101)],
+                   icon_color=C["green"] if b["ac"] else C["teal"])
+        head.add_css_class("hero-row")
+        rows = [head]
+        if b["health"]:
+            rows.append(row("Health", "Capacity now compared to when it was new", value(f"{b['health']}%")))
+        if b["cycles"]:
+            rows.append(row("Charge cycles", None, value(str(b["cycles"]))))
+        if w:
+            rows.append(row("Power draw", None, value(f"{w:.1f} W")))
+        if b["limit"]:
+            rows.append(row("Charge limit", "Set by the firmware", value(f"{b['limit']}%")))
+        if b["model"]:
+            rows.append(row("Battery", None, value(b["model"])))
+        box.append(group("Battery", *rows))
+
+    if d["awake"]:
+        sub = f"On until {time.strftime('%H:%M', time.localtime(d['until']))}" if d["until"] else \
+            "On until you turn it off"
+    else:
+        sub = "Off: the idle timers below apply"
+    choices = [(30 * 60, "30 min"), (3600, "1 hour"), (7200, "2 hours"), (None, "Until off")]
+    box.append(group("Keep awake", row("Keep awake", sub, switch(d["awake"], lambda on: keep_awake(None, on)),
+                                       icon="\U000F0176", icon_color=C["yellow"] if d["awake"] else None),
+                     row("For", "No dimming, locking or screens off meanwhile", hbox(
+                         *[pill(t, lambda sec=sec: keep_awake(sec), on=d["awake"] and d["dur"] == sec)
+                           for sec, t in choices], spacing=4))))
+    return box
+
+
+def confirm_button(text, cmd):
+    """Session button that needs a second click within 3 s."""
+    b = Gtk.Button(label=text)
+    b.add_css_class("pill")
+    armed = {"on": False}
+
+    def disarm():
+        armed["on"] = False
+        b.set_label(text)
+        b.remove_css_class("danger")
+        return False
+
+    def click(_b):
+        if armed["on"]:
+            sh("sh", "-c", cmd)
+            disarm()
+            return
+        armed["on"] = True
+        b.set_label(f"{text}? Click again")
+        b.add_css_class("danger")
+        GLib.timeout_add(3000, disarm)
+    b.connect("clicked", click)
+    return b
+
+
+def power_page(_win):
+    i = lead()["idle"]
+    minutes = lambda key: spin("idle", key, i[key], 0, 240)  # noqa: E731
+    lock = os.path.expanduser("~/.config/hypr/scripts/lock.sh")
+    return page(
+        "Power", "Power mode, battery, staying awake, idle timers and the session.",
+        embedded(power_get, power_build, 3000),
+        group("When idle",
+              row("Dim the screen after", "Minutes without input; 0 = never", minutes("dim")),
+              row("Lock after", "Minutes; 0 = never", minutes("lock")),
+              row("Turn screens off after", "Minutes; 0 = never", minutes("screen_off"))),
+        group("Lid and keys",
+              row("Closing the lid", None, value("Locks the screen")),
+              row("Sleep key and suspend", "Off on this machine: the screen stays black after resume",
+                  value("Does nothing"))),
+        group("Session",
+              row("Lock, log out, reboot or shut down", "The last three ask for a second click", hbox(
+                  button("Lock", lambda: sh(lock), "pill"),
+                  confirm_button("Log out", "hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"),
+                  confirm_button("Reboot", "systemctl reboot"),
+                  confirm_button("Shut down", "systemctl poweroff"), spacing=4))),
+    )
+
+
+# ── About ──
+
+def first_line(*cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=3).stdout.strip().splitlines()[0]
+    except Exception:
+        return "?"
+
+
+def link_button(text, url):
+    b = Gtk.LinkButton(uri=url, label=text)
+    b.add_css_class("link")
+    b.connect("activate-link", lambda *_: (sh("xdg-open", url), True)[1])
+    return b
+
+
+def about_page(_win):
+    logo = Gtk.Picture.new_for_filename(str(LOGO))
+    logo.set_can_shrink(True)
+    logo.set_content_fit(Gtk.ContentFit.CONTAIN)
+    logo.set_size_request(240, 180)
+    head = vbox(logo, label(TAGLINE, "about-tag", xalign=0.5, wrap=True), spacing=6, halign=Gtk.Align.CENTER)
+    head.add_css_class("about-head")
+    os_name = "Linux"
+    try:
+        os_name = re.search(r'^PRETTY_NAME="?([^"\n]+)', open("/etc/os-release").read(), re.M).group(1)
+    except (OSError, AttributeError):
+        pass
+    hypr = first_line("hyprctl", "version").removesuffix(".").split(" built")[0]
+    return vbox(
+        head,
+        group("Project",
+              row("Desktop", None, value(NAME), icon="\U000F0176"),
+              row("Source code", "Dotfiles, install script and this app", link_button(REPO.removeprefix("https://"), REPO),
+                  icon="\U000F02A4"),
+              row("Theme", None, value(lead()["theme"]), icon="\U000F03D8"),
+              row("License", None, value("MIT"), icon="\U000F0219")),
+        group("Developer",
+              row(DEVELOPER, None, link_button(EMAIL, f"mailto:{EMAIL}"), icon="\U000F0004")),
+        group("System",
+              row("Operating system", None, value(os_name), icon="\U000F08C7"),
+              row("Kernel", None, value(os.uname().release), icon="\U000F061A"),
+              row("Compositor", None, value(hypr), icon="\U000F0379")),
+    )
+
+
+PAGES = [   # (id, icon, title, builder)
+    ("appearance", "\U000F03D8", "Appearance", appearance_page),
+    ("bar", "\U000F0E7F", "Bar", bar_page),
+    ("launcher", "\U000F003B", "Launcher", launcher_page),
+    ("weather", "\U000F0595", "Weather", weather_page),
+    ("displays", "\U000F0379", "Displays", displays_page),
+    ("power", "\U000F0425", "Power", power_page),
+    ("nightlight", "\U000F0594", "Night light",
+     drawer_page("Night light", "hyprsunset: warmer colours in the evening.", nightpanel)),
+    ("sound", "\U000F057E", "Sound",
+     live_page("Sound", "Output, microphone and per-app volume.", audiopanel.get, sound_build, 1500)),
+    ("wifi", "\U000F05A9", "Wi-Fi & VPN",
+     live_page("Wi-Fi & VPN", "NetworkManager connections.", netpanel.get, wifi_build)),
+    ("bluetooth", "\U000F00AF", "Bluetooth",
+     live_page("Bluetooth", "Paired devices; connect, disconnect or pair a new one.", btpanel.get, bt_build, 3000)),
+    ("about", "\U000F02FD", "About", about_page),
+]
+
+
+# ── Window ──────────────────────────────────────────────
+
+class Window(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Settings", default_width=1000, default_height=700)
+        self.set_decorated(False)   # Hyprland draws the border; no CSD title bar
+        global applier
+        status = label("", "status", wrap=True)
+        applier = Applier(status)
+
+        side = vbox(label("Settings", "apptitle"), spacing=2)
+        side.add_css_class("sidebar")
+        side.set_size_request(210, -1)
+        self.navs = {}
+        for pid, icon, title, _b in PAGES:
+            b = Gtk.Button(child=hbox(label(icon, "nicon", xalign=0.5), label(title), spacing=8))
+            b.add_css_class("nav")
+            b.connect("clicked", lambda _w, p=pid: self.show_page(p))
+            self.navs[pid] = b
+            side.append(b)
+        side.append(Gtk.Box(vexpand=True))
+        side.append(status)
+
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=120,
+                               hexpand=True, vexpand=True)
+        self.built, self.lives = {}, {}
+        root = hbox(side, self.stack, spacing=0)
+        root.add_css_class("root")
+        self.set_child(root)
+
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", lambda _c, kv, _k, _s: kv == Gdk.KEY_Escape and (self.close() or True))
+        self.add_controller(keys)
+        self.connect("close-request", lambda *_: revert() or False)
+
+    def show_page(self, pid):
+        entry = next((p for p in PAGES if p[0] == pid), PAGES[0])
+        pid = entry[0]
+        if pid not in self.built:
+            content = entry[3](self)
+            col = vbox(content, hexpand=True)   # every page as wide as the window allows
+            col.add_css_class("page")
+            sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=col)
+            self.stack.add_named(sw, pid)
+            self.built[pid] = sw
+            lv = self._find_live(content)
+            if lv:
+                self.lives[pid] = lv
+        panel._LiveRef.obj = self.lives.get(pid)   # drawer callbacks use panel.live
+        if pid in self.lives:
+            self.lives[pid].refresh(force=True)
+        self.stack.set_visible_child_name(pid)
+        for p, b in self.navs.items():
+            (b.add_css_class if p == pid else b.remove_css_class)("active")
+        self.current = pid
+
+    def _find_live(self, w):
+        if isinstance(w, Live):
+            return w
+        c = w.get_first_child()
+        while c:
+            if (f := self._find_live(c)):
+                return f
+            c = c.get_next_sibling()
+        return None
+
+    def restart(self, pid):
+        """After a theme switch: start again so this window takes the new colours."""
+        os.execv(sys.executable, [sys.executable, "-B", os.path.realpath(__file__), pid])
+
+
+def main():
+    app = Gtk.Application(application_id="rice.settings", flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+
+    def command_line(app, cmd):
+        args = cmd.get_arguments()[1:]
+        win = app.get_active_window()
+        if not win:
+            prov = Gtk.CssProvider()
+            prov.load_from_string(panel.BASE_CSS + CSS)
+            Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), prov,
+                                                      Gtk.STYLE_PROVIDER_PRIORITY_USER)
+            win = Window(app)
+            win.show_page(args[0] if args else "appearance")
+        elif args:
+            win.show_page(args[0])
+        win.present()
+        return 0
+
+    app.connect("command-line", command_line)
+    app.connect("shutdown", lambda *_: revert())
+    app.run(sys.argv)
+
+
+if __name__ == "__main__":
+    main()

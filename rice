@@ -128,6 +128,9 @@ def context():
         "layout": NS(lead["layout"]),
         "tiling": NS(lead["tiling"]),
         "glass": NS(lead["glass"]),
+        "bar": NS(lead["bar"]),
+        "weather": NS(lead["weather"]),
+        "idle": NS(lead["idle"]),
         "wallpaper": NS(path=wp, abs=os.path.expanduser(wp)),
     }
 
@@ -183,6 +186,10 @@ def reload(changed, ctx):
     if touched("hypr/"):
         run("hyprctl", "reload")
         done.append("Hyprland")
+    if touched("hypr/hypridle.conf"):   # hypridle doesn't reload its config
+        run("pkill", "-x", "hypridle")
+        run("hyprctl", "dispatch", 'hl.dsp.exec_cmd("hypridle")')
+        done.append("hypridle")
     if touched("hypr/hyprpaper.conf"):
         fit = "stretch"
         conf = (ROOT / "hypr/hyprpaper.conf").read_text()

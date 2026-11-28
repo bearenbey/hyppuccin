@@ -50,5 +50,24 @@ notifications = 0.95   # notification cards: they pop up over anything, so more 
 blur_size   = 12     # blur radius (also behind see-through windows)
 blur_passes = 3      # more passes = smoother, stronger blur
 
+[bar]
+# Waybar. Also editable in Settings (rice-settings) → Bar.
+height        = 30      # px
+clock_24h     = true    # false: 03:05 PM
+clock_seconds = true
+hidden        = []      # items to hide: media, weather, health, upd, idle, night, bright, audio, net, bt, bat, notif, tray
+collapsed     = ["idle", "night", "bright", "audio", "net", "bt", "bat"]      # status items kept behind the ‹ button (click it to show them): health … notif
+
+[idle]
+# hypridle timers, minutes of no input (0 = never). Settings → Power.
+dim        = 5    # dim the external monitor over DDC/CI
+lock       = 10
+screen_off = 15
+
+[weather]
+# The bar's weather and its forecast drawer (wttr.in). Settings → Weather.
+city  = "London"
+units = "metric"   # metric (°C, km/h) or imperial (°F, mph)
+
 [wallpaper]
 path = "~/Pictures/wallpapers/hyppuccin-hacker-clean-catppuccin-mocha-4k.png"

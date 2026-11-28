@@ -1,7 +1,7 @@
 #!/usr/bin/env -S python3 -B
 """Weather drawer: drops down under the bar's weather (its on-click; run again to close).
 
-Usage: weatherpanel.py [city]   (same city as weather.py, shares its cache)
+Usage: weatherpanel.py [city]   (default: rice.toml [weather], shares weather.py's cache)
 Shows current conditions, today's details, the next hours and a 3-day forecast.
 Opens instantly from the cache; refreshes in the background if it's stale.
 """
@@ -68,13 +68,13 @@ def build_content(data, mtime, stale, refreshing):
     main = Gtk.Box(spacing=14, margin_top=4)
     main.append(colored(W.icon_for(code, night), color, "icon", "big", valign=Gtk.Align.CENTER))
     left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
-    left.append(label(W.deg(cur["temp_C"]), "temp", "mono"))
+    left.append(label(W.temp(cur, "temp_"), "temp", "mono"))
     left.append(label(cur["weatherDesc"][0]["value"].strip(), "desc"))
     main.append(left)
     right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER)
-    for k, v in (("Feels like", W.deg(cur["FeelsLikeC"])),
-                 ("High", W.deg(today["maxtempC"])),
-                 ("Low", W.deg(today["mintempC"]))):
+    for k, v in (("Feels like", W.temp(cur, "FeelsLike")),
+                 ("High", W.temp(today, "maxtemp")),
+                 ("Low", W.temp(today, "mintemp"))):
         r = Gtk.Box(spacing=12)
         r.append(label(k, "muted", "kv", hexpand=True))
         r.append(label(v, "kv", "mono", xalign=1))
@@ -87,7 +87,7 @@ def build_content(data, mtime, stale, refreshing):
     # ── Stats ──
     stats = Gtk.Box(spacing=8, homogeneous=True, margin_top=8)
     for key, val in (("Humidity", f"{cur['humidity']}%"),
-                     ("Wind", f"{cur['windspeedKmph']} km/h {cur['winddir16Point']}"),
+                     ("Wind", f"{W.wind(cur)} {cur['winddir16Point']}"),
                      ("Sunrise", f"{rise:%H:%M}" if rise else "--"),
                      ("Sunset", f"{sset:%H:%M}" if sset else "--")):
         c = card(label(key, "key", "muted"), label(val, "val"), spacing=2)
@@ -113,7 +113,7 @@ def build_content(data, mtime, stale, refreshing):
         col.append(label(f"{t:%H:%M}", "t", "muted", "mono", xalign=0.5))
         col.append(colored(W.icon_for(h["weatherCode"], n), W.COLOR[W.kind(h["weatherCode"])],
                            "i", "icon", xalign=0.5))
-        col.append(label(W.deg(h["tempC"]), "v", "mono", xalign=0.5))
+        col.append(label(W.temp(h, "temp"), "v", "mono", xalign=0.5))
         col.append(label(f"{h['chanceofrain']}%", "r", "mono", xalign=0.5))
         hours.append(col)
     box.append(hours)
@@ -134,8 +134,8 @@ def build_content(data, mtime, stale, refreshing):
         r.append(label(mid["weatherDesc"][0]["value"].strip(), "subtle", hexpand=True,
                        ellipsize=3))  # Pango.EllipsizeMode.END
         r.append(label(f"\U000F058C {rain}%", "r", "mono", xalign=1))
-        r.append(label(W.deg(day["mintempC"]), "lo", "muted", "mono", xalign=1))
-        r.append(label(W.deg(day["maxtempC"]), "hi", "mono", xalign=1))
+        r.append(label(W.temp(day, "mintemp"), "lo", "muted", "mono", xalign=1))
+        r.append(label(W.temp(day, "maxtemp"), "hi", "mono", xalign=1))
         days.append(r)
     box.append(days)
 

@@ -261,6 +261,24 @@ window#waybar {
 #custom-notif.dnd-none,
 #custom-notif.dnd-notification { color: @muted; }
 
+/* the ‹ button in front of [bar] collapsed items */
+#custom-more {
+  padding: 0 7px;
+  font-size: 15px;
+  color: @muted;
+  transition: all 0.25s ease;
+}
+#custom-more:hover { background: @hover; color: @bright; }
+
+#custom-control {
+  margin: 0 5px;
+  padding: 0 9px;
+  font-size: 15px;
+  color: @subtle;
+  transition: all 0.25s ease;
+}
+#custom-control:hover { background: @hover; color: @bright; }
+
 #tray {
   padding: 0 10px;
 }

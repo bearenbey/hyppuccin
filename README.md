@@ -44,6 +44,7 @@
 - 🗂️ **Click-to-open drawers.** Wi-Fi, Bluetooth, audio, media, battery, brightness, night light, weather, clock, updates and system health, all built in GTK4.
 - 🔒 **A hyppuccin lock screen that doubles as the login screen.** The steaming mug over a clock in mauve, pink and teal, with a gradient-bordered password field. greetd autologins into it, so you only ever type your password once.
 - 🌙 **Themed from power-on.** A Plymouth boot splash with a steaming hyppuccin mug and a rainbow wave of dots.
+- ⚙️ **A settings app.** `SUPER` `C` or the bar's tune button opens **Settings**: appearance (theme, fonts, radius, gaps, glass), the bar (height, clock, which icons show or wait behind a ‹ button), launcher apps, weather city and units, displays (mode, refresh, scale, VRR with keep-or-revert), power (mode, battery, keep awake, idle timers, session), night light, sound, Wi-Fi & VPN and Bluetooth.
 - 🩺 **`rice doctor`.** Lints themes, drawers, scripts and config paths in one go.
 - 🖼️ **Five hyppuccin wallpapers, drawn from the theme.** Steam, lo-fi, space, hacker and a clean hacker variant, in 4K, all built by `tools/wallpaper.py` from the active palette.
 - 🎀 **Two themes included.** Catppuccin Mocha (default) and Tokyo Night. Adding your own takes one file.
@@ -138,6 +139,7 @@ It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without ov
 | `SUPER` `Z` | Focus mode |
 | `SUPER` `L` | Lock |
 | `SUPER` `Esc` | Power menu |
+| `SUPER` `C` | Settings |
 
 | 🧰 Tools | |
 |---|---|
@@ -186,15 +188,19 @@ It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without ov
 | 🪟 default tiling layout, layout colours or cycle order | `rice.toml` `[tiling]` | `rice apply` |
 | 🧊 how see-through or blurred things are | `rice.toml` `[glass]` | `rice apply` |
 | 🖼️ the wallpaper | — | `rice wallpaper` or `SUPER` `W` |
+| 📊 bar height, clock, which icons show or sit behind the ‹ button | `rice.toml` `[bar]`, or Settings → Bar | `rice apply` (Settings does it for you) |
+| ☁️ weather city and units | `rice.toml` `[weather]`, or Settings → Weather | `rice apply` |
+| 💤 idle timers (dim, lock, screens off) | `rice.toml` `[idle]`, or Settings → Power | `rice apply` (restarts hypridle) |
+| 🖥️ monitor mode, refresh rate, scale, adaptive sync | Settings → Displays | changes revert after 15 s unless you press Keep |
 | 🎨 the hyppuccin wallpapers (after a theme change) | — | `tools/wallpaper.py [--lofi \| --space \| --hacker \| --hacker-clean]` |
 | ⚙️ one app's look or behaviour | that app's own config | nothing, or reload the app |
 
 **Personal bits to set after installing:**
 
-- ☁️ **Weather city:** `custom/weather` in `waybar/config.jsonc` (default `London`).
+- ☁️ **Weather city:** Settings → Weather, or `[weather] city` in `rice.toml` (default `London`).
 - 🕰️ **Clock drawer time zones:** `ZONES` in `waybar/scripts/clockpanel.py`.
-- 🖥️ **Monitors:** `hl.monitor` and the workspace rules in `hypr/hyprland.lua`.
-- 🚀 **Launcher apps:** `rofi/apps.txt`.
+- 🖥️ **Monitors:** outputs and workspace rules in `hypr/hyprland.lua`; mode, scale and VRR in Settings → Displays.
+- 🚀 **Launcher apps:** Settings → Launcher, or `rofi/apps.txt`.
 - 👤 **Login user:** `greetd/config.toml` says `YOUR_USER`. `install.sh` and `rice greeter` fill in `$USER` for you.
 
 > [!TIP]

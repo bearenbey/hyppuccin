@@ -426,7 +426,8 @@ class Live(Gtk.Box):
         GLib.timeout_add(interval, self._tick)
 
     def _tick(self):
-        self.refresh()
+        if self.get_mapped():   # a hidden page in the settings app doesn't poll
+            self.refresh()
         return True
 
     def refresh(self, force=False, sync=False, delay=0):

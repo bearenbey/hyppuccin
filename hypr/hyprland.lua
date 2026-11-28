@@ -10,7 +10,27 @@ local theme = dofile(os.getenv("HOME") .. "/.config/hypr/theme.lua")
 ------------------
 
 -- See https://wiki.hypr.land/configuring/core/monitors/
-hl.monitor({
+-- Mode, scale and adaptive sync picked (and kept) in Settings → Displays
+-- (waybar/scripts/monitors.py saves "<output> <mode> <scale> <vrr>" lines)
+-- override the values written below.
+local saved_monitors = {}
+do
+    local f = io.open((os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/rice/monitors", "r")
+    if f then
+        for line in f:lines() do
+            local out, mode, scale, vrr = line:match("^(%S+)%s+(%S+)%s+(%S+)%s+(%d)$")
+            if out then saved_monitors[out] = { mode = mode, scale = scale, vrr = tonumber(vrr) } end
+        end
+        f:close()
+    end
+end
+local function monitor(conf)
+    local s = saved_monitors[conf.output]
+    if s then conf.mode, conf.scale, conf.vrr = s.mode, s.scale, s.vrr end
+    hl.monitor(conf)
+end
+
+monitor({
     output   = "DP-2",
     mode     = "1920x1080@144",
     position = "auto",
@@ -32,7 +52,7 @@ local function external_connected()
 end
 
 local function laptop_panel()
-    hl.monitor({
+    monitor({
         output   = "eDP-1",
         mode     = "1920x1200@240",
         position = "auto",
@@ -409,6 +429,7 @@ bind(mainMod .. " + U", hl.dsp.exec_cmd(scripts .. "popup.sh sysupdate 'System u
 
 -- Session
 bind(mainMod .. " + N",      hl.dsp.exec_cmd("swaync-client -t -sw"),              "Session|Notification center")
+bind(mainMod .. " + C",      hl.dsp.exec_cmd("~/.local/bin/rice-settings"),        "Session|Settings")
 bind(mainMod .. " + Z",      hl.dsp.exec_cmd(scripts .. "focus.sh"),               "Session|Focus mode (no bar, gaps, notifications)")
 bind(mainMod .. " + L",      hl.dsp.exec_cmd(scripts .. "lock.sh"),                 "Session|Lock screen")
 bind(mainMod .. " + ESCAPE", hl.dsp.exec_cmd("~/.config/rofi/scripts/powermenu.sh"), "Session|Power menu (log out, reboot…)")
@@ -541,6 +562,15 @@ hl.window_rule({
     float  = true,
     center = true,
     size   = "980 640",
+})
+
+-- Settings app (settings/rice-settings)
+hl.window_rule({
+    name  = "rice-settings",
+    match = { class = "^rice\\.settings$" },
+    float  = true,
+    center = true,
+    size   = "1000 700",
 })
 
 -- Health drawer (Waybar): btop and the error / failed-service views

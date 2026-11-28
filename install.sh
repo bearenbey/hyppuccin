@@ -86,6 +86,7 @@ LINKS=(
     "gtk-4.0/gtk.css:$CONFIG/gtk-4.0/gtk.css"
     "qt6ct/colors/rice.conf:$CONFIG/qt6ct/colors/rice.conf"
     "rice:$HOME/.local/bin/rice"
+    "settings/rice-settings:$HOME/.local/bin/rice-settings"
 )
 
 # ── Helpers ─────────────────────────────────────────────────────────────
@@ -180,6 +181,17 @@ if [[ ! -L $HOME/.local/bin/setwall ]]; then
     [[ -e $HOME/.local/bin/setwall ]] && backup "$HOME/.local/bin/setwall"
     run ln -s "$CONFIG/hypr/scripts/setwall.sh" "$HOME/.local/bin/setwall"
     info "${green}link${off} ~/.local/bin/setwall"
+fi
+# Launcher entry for the settings app (absolute path: ~/.local/bin isn't on the
+# session's PATH, so rofi couldn't find a bare `rice-settings`)
+desktop="$HOME/.local/share/applications/rice-settings.desktop"
+if (( DRY )); then info "${dim}write $desktop${off}"; else
+    mkdir -p "$(dirname "$desktop")"
+    printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=Settings" \
+        "Comment=Appearance, bar, weather, displays, night light, sound, Wi-Fi and Bluetooth" \
+        "Exec=$HOME/.local/bin/rice-settings" "Icon=preferences-system" "Categories=Settings;" \
+        "StartupWMClass=rice.settings" > "$desktop"
+    info "${green}wrote${off} $desktop"
 fi
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) warn "~/.local/bin is not on your PATH; add it so \`rice\` works in a terminal" ;; esac
 

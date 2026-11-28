@@ -11,6 +11,8 @@ GAPS_OUT = 10
 TILING_DEFAULT = "dwindle"
 GLASS_BLUR = 12
 GLASS = 0.7   # background opacity of frosted surfaces (rice.toml [glass])
+WEATHER_CITY = "London"
+WEATHER_UNITS = "metric"   # metric | imperial
 TILINGS = ["dwindle", "master", "scrolling", ]   # cycle order
 
 COLORS = {

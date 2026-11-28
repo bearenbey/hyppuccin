@@ -11,6 +11,8 @@ GAPS_OUT = {{ layout.gaps_out }}
 TILING_DEFAULT = "{{ tiling.default }}"
 GLASS_BLUR = {{ glass.blur_size }}
 GLASS = {{ glass.opacity }}   # background opacity of frosted surfaces (rice.toml [glass])
+WEATHER_CITY = {{ weather.city | tojson }}
+WEATHER_UNITS = "{{ weather.units }}"   # metric | imperial
 TILINGS = [<% for name in tiling.colors %>"{{ name }}", <% endfor %>]   # cycle order
 
 COLORS = {
