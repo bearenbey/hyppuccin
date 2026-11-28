@@ -380,7 +380,11 @@ def appearance_page(win):
                   dropdown(ui_fonts, L["font"]["ui"], lambda f: pick_font("ui", f, ui_sample), search=True, width=240)),
               row("Monospace", "Terminal, tooltips, cheatsheet", mono_sample,
                   dropdown(mono_fonts, L["font"]["mono"], lambda f: pick_font("mono", f, mono_sample),
-                           search=True, width=240))),
+                           search=True, width=240)),
+              row("GTK apps", "Text size in px (16 px = 12 pt). Most GTK apps follow straight away",
+                  spin("font", "gtk_size", L["font"].get("gtk_size", 16), 8, 32)),
+              row("Qt apps", "Text size in px. Qt and KDE apps pick it up when restarted",
+                  spin("font", "qt_size", L["font"].get("qt_size", 16), 8, 32))),
         group("Shape and spacing",
               row("Corner radius", "Windows, bar, menus, notifications, lock (px)",
                   spin("shape", "radius", L["shape"]["radius"], 0, 20)),
@@ -1688,7 +1692,7 @@ def running(name):
 def a11y_page(win):
     a = lead().get("accessibility", {})
     g = lambda k, d: a.get(k, d)  # noqa: E731
-    scales = [1.0, 1.1, 1.25, 1.5, 1.75, 2.0]
+    scales = [0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0]
     sizes = [18, 24, 32, 48, 64]
     steps = [0.25, 0.5, 1.0]
 
@@ -1696,7 +1700,7 @@ def a11y_page(win):
         return min(opts, key=lambda o: abs(o - v))
 
     seeing = group("Seeing",
-                   row("Text size in apps", "GTK and Qt apps. The bar and drawers use Appearance → text size",
+                   row("Text size in apps", "Scales the GTK and Qt sizes set in Appearance → Fonts",
                        dropdown(scales, nearest(g("text_scale", 1.0), scales), lambda v: save("accessibility", "text_scale", v),
                                 names=[f"{round(s * 100)} %" for s in scales])),
                    row("Cursor size", None,

@@ -463,9 +463,68 @@ def sync_a11y(a):
     return changed
 
 
+FONT_DEFAULTS = {"gtk_size": 16, "qt_size": 16}   # px; 16 px = 12 pt at 96 dpi
+
+
+def pt(px):
+    """px → pt (toolkits take points; fractional points are fine), e.g. 14 → '10.5'."""
+    return f"{round(px * 0.75, 1):g}"
+
+
+def sync_fonts(font, a11y):
+    """[font] ui/mono + gtk_size/qt_size → the files and settings GTK and Qt apps read
+    their font from. GTK: gsettings font-name/monospace-font-name and gtk-font-name in
+    both settings.ini (GTK applies the accessibility text scale itself). Qt: qt6ct.conf
+    (what QT_QPA_PLATFORMTHEME=qt6ct apps use) and kdeglobals (KDE apps); Qt ignores
+    GNOME's text scale, so it is multiplied in here. Only the family and size are
+    touched; the apps own the rest of those files. Returns True when something changed."""
+    f = {**FONT_DEFAULTS, **font}
+    ui, mono = f["ui"], f["mono"].removesuffix(" Mono")   # toolkits want the family, not the " Mono" variant
+    gtk_px, qt_px, scale = float(f["gtk_size"]), float(f["qt_size"]), float(a11y.text_scale)
+    gtk, qt = pt(gtk_px), pt(qt_px * scale)
+    changed = False
+
+    have = gsettings("org.gnome.desktop.interface")
+    for key, val in (("font-name", f"{ui} {gtk}"), ("monospace-font-name", f"{mono} {gtk}")):
+        if key in have and have[key].strip("'") != val:
+            run("gsettings", "set", "org.gnome.desktop.interface", key, val)
+            changed = True
+
+    def rewrite(path, subs):
+        nonlocal changed
+        try:
+            text = path.read_text()
+        except OSError:
+            return
+        new = text
+        for pat, rep in subs:
+            new = re.sub(pat, lambda m: rep(m), new)
+        if new != text:
+            leadfile.write_atomic(path, new)
+            changed = True
+
+    cfg = Path.home() / ".config"
+    for v in ("gtk-3.0", "gtk-4.0"):
+        rewrite(cfg / v / "settings.ini", [(r"(?m)^gtk-font-name=.*$", lambda m: f"gtk-font-name={ui} {gtk}")])
+
+    # QFont strings: "Family,pointSize,pixelSize,…": swap the first two fields, keep the rest
+    def qfont(key, fam, size, quote):
+        q = '"' if quote else ""
+        return (rf'(?m)^({key}={q})[^,\n]*,[^,\n]*,', lambda m: f"{m[1]}{fam},{size},")
+    for conf in (cfg / "qt6ct/qt6ct.conf", cfg / "qt5ct/qt5ct.conf"):
+        rewrite(conf, [qfont("general", ui, qt, True), qfont("fixed", mono, qt, True)])
+    small = pt(max(qt_px - 3, 8) * scale)
+    rewrite(cfg / "kdeglobals", [qfont("font", ui, qt, False), qfont("menuFont", ui, qt, False),
+                                 qfont("toolBarFont", ui, qt, False), qfont("fixed", mono, qt, False),
+                                 qfont("smallestReadableFont", ui, small, False)])
+    return changed
+
+
 def cmd_apply():
     ctx = context()
     changed = render_all(ctx)
+    if sync_fonts(ctx["font"], ctx["a11y"]):
+        print("App fonts set (GTK apps follow now or on restart, Qt apps on restart)")
     if sync_variant(ctx["variant"]):
         print(f"GTK, Qt and icons set to {ctx['variant']} (open apps pick it up on restart)")
     if sync_a11y(ctx["a11y"]):

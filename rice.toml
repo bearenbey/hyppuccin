@@ -20,6 +20,8 @@ theme = "catppuccin-mocha"
 ui   = "Ubuntu Nerd Font"            # bar, menus, notifications, dialogs, login
 mono = "UbuntuMono Nerd Font Mono"   # terminal, tooltips, cheatsheet
 size = 13                            # px, text in the bar and its drawers
+gtk_size = 16                        # px, text in GTK apps (16 px = 12 pt)
+qt_size  = 16                        # px, text in Qt/KDE apps (restart them to see it)
 
 [shape]
 radius = 4   # px, every rounded corner: windows, bar, menus, notifications, login, lock
@@ -95,7 +97,7 @@ scroll_factor        = 1.0               # scroll speed
 
 [accessibility]
 # Settings → Accessibility. `rice apply` also sets the GNOME settings GTK/Qt apps read.
-text_scale    = 1.0     # text size in apps (1 = normal, 1.25 = 125 % …); the bar's own size is [font] size
+text_scale    = 1.0     # scales app text on top of [font] gtk_size / qt_size (0.9 = 90 %, 1.25 = 125 % …)
 cursor_size   = 18      # px
 reduce_motion = false   # no window/workspace animations, and apps told to cut theirs
 zoom_step     = 0.5     # SUPER+ALT+= / - zoom around the pointer by this much (SUPER+ALT+0 resets)

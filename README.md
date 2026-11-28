@@ -237,7 +237,7 @@ It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without ov
 
 | Page | What you can change |
 |---|---|
-| 🎨 **Appearance** | Colour theme, wallpaper, interface and monospace fonts, corner radius, gaps, window border, glass opacity (the bar's on its own) and blur |
+| 🎨 **Appearance** | Colour theme, wallpaper, interface and monospace fonts, text size for GTK and Qt apps (px), corner radius, gaps, window border, glass opacity (the bar's on its own) and blur |
 | 🧪 **Theme maker** | A new theme from ten colours, with a live preview and contrast warnings; save it, use it, or delete your own |
 | 📊 **Bar** | Height, text size, 24-hour clock and seconds. Each status icon can **Show**, wait **Behind ‹** (a button that slides them out when clicked) or **Hide** |
 | 🚀 **Launcher** | Which installed apps the app drawer shows, plus your own entries for any command |
@@ -245,7 +245,7 @@ It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without ov
 | ☁️ **Weather** | City (checked before it's used) and units, °C/km/h or °F/mph |
 | 🖥️ **Displays** | Resolution, refresh rate, scale and adaptive sync. Changes revert after 15 s unless you press **Keep**. Brightness over DDC/CI |
 | 🖱️ **Input devices** | Keyboard layouts (any layout or variant, a shortcut to switch between them), what Caps Lock does, key repeat, Num Lock; pointer speed, acceleration, left-handed, natural scrolling; touchpad tap to click, natural scrolling, ignore while typing, scroll speed |
-| ♿ **Accessibility** | Text size in apps, cursor size, reduce motion, zoom step; the Orca screen reader and the squeekboard on-screen keyboard (with an Install button if they're missing), started at login when on |
+| ♿ **Accessibility** | Text size in apps (80–200 %, on top of the GTK/Qt sizes), cursor size, reduce motion, zoom step; the Orca screen reader and the squeekboard on-screen keyboard (with an Install button if they're missing), started at login when on |
 | 🖨️ **Printing** | Only with printing installed (`./install.sh --with-printing`). Printers, default, test page, print queue; search the network and USB and add a printer without a driver (IPP Everywhere), or by address |
 | 🔋 **Power** | Power mode, battery health, keep awake, idle timers (dim, lock, screens off) and lock / log out / reboot / shut down |
 | 🌙 **Night light** · 🔊 **Sound** · 📶 **Wi-Fi & VPN** · 🔵 **Bluetooth** | The same controls as the bar's drawers, as full pages |
@@ -270,7 +270,7 @@ They're not installed unless you ask: `./install.sh --with-ai` adds `webkitgtk-6
 |---|---|---|
 | 🌈 the colour theme | Appearance | `rice theme NAME` (`rice theme` lists them) |
 | 🧪 a theme of your own | Theme maker | copy a file in `themes/`, or add a palette to `tools/make-themes.py` |
-| 🔤 fonts, corner radius, gaps, border | Appearance | `rice.toml` `[font]` `[shape]` `[layout]` |
+| 🔤 fonts and app text size, corner radius, gaps, border | Appearance | `rice.toml` `[font]` `[shape]` `[layout]` |
 | 🧊 how see-through or blurred things are | Appearance | `rice.toml` `[glass]` |
 | 🖼️ the wallpaper | Appearance | `rice wallpaper`, `rice set wallpaper.path FILE` or `SUPER` `W` |
 | 📊 bar height, clock, which icons show | Bar | `rice.toml` `[bar]` |
