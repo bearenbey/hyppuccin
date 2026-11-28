@@ -30,7 +30,7 @@
 <img src="https://img.shields.io/badge/%20-89b4fa?style=flat-square" alt="blue">
 <img src="https://img.shields.io/badge/%20-b4befe?style=flat-square" alt="lavender">
 
-[Features](#-features) • [Wallpapers](#%EF%B8%8F-wallpapers) • [Install](#-install) • [Keybindings](#%EF%B8%8F-keybindings) • [Customise](#-make-it-yours) • [How it works](#-how-it-fits-together)
+[Features](#-features) • [Wallpapers](#%EF%B8%8F-wallpapers) • [Install](#-install) • [Keybindings](#%EF%B8%8F-keybindings) • [Settings](#%EF%B8%8F-settings) • [Customise](#-make-it-yours) • [How it works](#-how-it-fits-together)
 
 </div>
 
@@ -44,7 +44,7 @@
 - 🗂️ **Click-to-open drawers.** Wi-Fi, Bluetooth, audio, media, battery, brightness, night light, weather, clock, updates and system health, all built in GTK4.
 - 🔒 **A hyppuccin lock screen that doubles as the login screen.** The steaming mug over a clock in mauve, pink and teal, with a gradient-bordered password field. greetd autologins into it, so you only ever type your password once.
 - 🌙 **Themed from power-on.** A Plymouth boot splash with a steaming hyppuccin mug and a rainbow wave of dots.
-- ⚙️ **A settings app.** `SUPER` `C` or the bar's tune button opens **Settings**: appearance (theme, fonts, radius, gaps, glass), the bar (height, clock, which icons show or wait behind a ‹ button), launcher apps, weather city and units, displays (mode, refresh, scale, VRR with keep-or-revert), power (mode, battery, keep awake, idle timers, session), night light, sound, Wi-Fi & VPN and Bluetooth.
+- ⚙️ **A settings app.** `SUPER` `C` opens one page each for appearance, the bar, launcher apps, weather, displays, power, night light, sound, Wi-Fi and Bluetooth. Changes are saved to `rice.toml` and applied right away.
 - 🩺 **`rice doctor`.** Lints themes, drawers, scripts and config paths in one go.
 - 🖼️ **Five hyppuccin wallpapers, drawn from the theme.** Steam, lo-fi, space, hacker and a clean hacker variant, in 4K, all built by `tools/wallpaper.py` from the active palette.
 - 🎀 **Two themes included.** Catppuccin Mocha (default) and Tokyo Night. Adding your own takes one file.
@@ -178,29 +178,58 @@ It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without ov
 </td></tr>
 </table>
 
+## ⚙️ Settings
+
+`SUPER` `C`, the tune icon in the bar or **Settings** in the app drawer opens it.
+
+<table>
+<tr>
+<td><img src="screenshots/settings/appearance.png" alt="Settings: Appearance"></td>
+<td><img src="screenshots/settings/bar.png" alt="Settings: Bar"></td>
+</tr>
+<tr>
+<td><img src="screenshots/settings/power.png" alt="Settings: Power"></td>
+<td><img src="screenshots/settings/about.png" alt="Settings: About"></td>
+</tr>
+</table>
+
+| Page | What you can change |
+|---|---|
+| 🎨 **Appearance** | Colour theme, wallpaper, interface and monospace fonts, corner radius, gaps, window border, glass opacity and blur |
+| 📊 **Bar** | Height, text size, 24-hour clock and seconds. Each status icon can **Show**, wait **Behind ‹** (a button that slides them out when clicked) or **Hide** |
+| 🚀 **Launcher** | Which installed apps the app drawer shows, plus your own entries for any command |
+| ☁️ **Weather** | City (checked before it's used) and units, °C/km/h or °F/mph |
+| 🖥️ **Displays** | Resolution, refresh rate, scale and adaptive sync. Changes revert after 15 s unless you press **Keep**. Brightness over DDC/CI |
+| 🔋 **Power** | Power mode, battery health, keep awake, idle timers (dim, lock, screens off) and lock / log out / reboot / shut down |
+| 🌙 **Night light** · 🔊 **Sound** · 📶 **Wi-Fi & VPN** · 🔵 **Bluetooth** | The same controls as the bar's drawers, as full pages |
+
+Appearance, Bar and Weather edit `rice.toml` in place (your comments stay) and run `rice apply` for you, so editing by hand and using the app always agree. `rice-settings PAGE` opens a page directly, e.g. `rice-settings power`.
+
 ## 🎨 Make it yours
 
-| To change… | Edit | Then |
+| To change… | In Settings | Or by hand |
 |---|---|---|
-| 🎨 a colour everywhere | `themes/<active>.toml` | `rice apply` |
-| 🌈 the theme | — | `rice theme NAME` (`rice theme` lists them) |
-| 🔤 font, radius, gaps, border | `rice.toml` | `rice apply` |
-| 🪟 default tiling layout, layout colours or cycle order | `rice.toml` `[tiling]` | `rice apply` |
-| 🧊 how see-through or blurred things are | `rice.toml` `[glass]` | `rice apply` |
-| 🖼️ the wallpaper | — | `rice wallpaper` or `SUPER` `W` |
-| 📊 bar height, clock, which icons show or sit behind the ‹ button | `rice.toml` `[bar]`, or Settings → Bar | `rice apply` (Settings does it for you) |
-| ☁️ weather city and units | `rice.toml` `[weather]`, or Settings → Weather | `rice apply` |
-| 💤 idle timers (dim, lock, screens off) | `rice.toml` `[idle]`, or Settings → Power | `rice apply` (restarts hypridle) |
-| 🖥️ monitor mode, refresh rate, scale, adaptive sync | Settings → Displays | changes revert after 15 s unless you press Keep |
+| 🌈 the colour theme | Appearance | `rice theme NAME` (`rice theme` lists them) |
+| 🔤 fonts, corner radius, gaps, border | Appearance | `rice.toml` `[font]` `[shape]` `[layout]` |
+| 🧊 how see-through or blurred things are | Appearance | `rice.toml` `[glass]` |
+| 🖼️ the wallpaper | Appearance | `rice wallpaper` or `SUPER` `W` |
+| 📊 bar height, clock, which icons show | Bar | `rice.toml` `[bar]` |
+| 🚀 the apps in the app drawer | Launcher | `rofi/apps.txt` |
+| ☁️ weather city and units | Weather | `rice.toml` `[weather]` |
+| 🖥️ monitor mode, scale, adaptive sync | Displays | `hl.monitor` in `hypr/hyprland.lua` |
+| 💤 idle timers | Power | `rice.toml` `[idle]` |
+| 🪟 default tiling layout, layout colours, cycle order | — | `rice.toml` `[tiling]` |
+| 🎨 a single colour everywhere | — | `themes/<active>.toml` |
 | 🎨 the hyppuccin wallpapers (after a theme change) | — | `tools/wallpaper.py [--lofi \| --space \| --hacker \| --hacker-clean]` |
-| ⚙️ one app's look or behaviour | that app's own config | nothing, or reload the app |
+| ⚙️ one app's look or behaviour | — | that app's own config |
+
+After editing `rice.toml` or a theme by hand, run `rice apply`. Settings does it for you.
 
 **Personal bits to set after installing:**
 
-- ☁️ **Weather city:** Settings → Weather, or `[weather] city` in `rice.toml` (default `London`).
+- ☁️ **Weather city:** Settings → Weather (default `London`).
 - 🕰️ **Clock drawer time zones:** `ZONES` in `waybar/scripts/clockpanel.py`.
-- 🖥️ **Monitors:** outputs and workspace rules in `hypr/hyprland.lua`; mode, scale and VRR in Settings → Displays.
-- 🚀 **Launcher apps:** Settings → Launcher, or `rofi/apps.txt`.
+- 🖥️ **Monitors:** outputs and workspace rules in `hypr/hyprland.lua`.
 - 👤 **Login user:** `greetd/config.toml` says `YOUR_USER`. `install.sh` and `rice greeter` fill in `$USER` for you.
 
 > [!TIP]
@@ -218,9 +247,10 @@ After editing a bar script, a drawer or a config, run **`rice doctor`**. It:
 ## 🧩 How it fits together
 
 ```
-rice.toml          the lead file: theme, fonts, corner radius, gaps, border, tiling, wallpaper
+rice.toml          the lead file: theme, fonts, radius, gaps, border, tiling, glass, bar, idle, weather, wallpaper
 themes/*.toml      colour themes; every theme fills the same colour roles
 rice               the command that applies it all (also on PATH as `rice`)
+settings/          the Settings app (`rice-settings`), a GTK4 front end for the same files
 partials/          pieces shared by several modules (GTK colour definitions …)
 <app>/…*.tmpl      module templates; `rice apply` renders each into the file next to it
 <app>/…            the app's own config, which imports its generated module
@@ -243,6 +273,7 @@ Some files are generated whole, because they are nothing but theme settings. To 
 
 - `hypr/hyprlock.conf` (so the lock screen can be checked without locking)
 - `hypr/hyprpaper.conf` and `hypr/hyprtoolkit.conf`
+- `hypr/hypridle.conf` (timers from `rice.toml` `[idle]`)
 - `gtk-3.0/gtk.css` and `gtk-4.0/gtk.css`
 - `qt6ct/colors/rice.conf`
 - `satty/config.toml` (screenshot annotation, `SUPER` `Print`)
@@ -333,7 +364,7 @@ After a logout, logind treats the new session as a "greeter" session and won't l
 
 Suspend is turned off. With the NVIDIA driver and a dock, the machine sleeps and wakes fine but the screen stays black on resume. Instead:
 
-- Idle dims, locks and turns the screens off (`hypr/hypridle.conf`).
+- Idle dims, locks and turns the screens off (`rice.toml` `[idle]`, or Settings → Power).
 - The panel and power menu have no Suspend button.
 - Closing the lid locks (a `switch:on:Lid Switch` bind in `hypr/hyprland.lua`).
 - `logind/rice.conf` (installed by `install.sh` into `/etc/systemd/logind.conf.d/`) stops logind from suspending on the lid or the sleep key.
