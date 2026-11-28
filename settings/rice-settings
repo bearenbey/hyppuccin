@@ -1126,6 +1126,144 @@ def link_button(text, url):
     return b
 
 
+def pci_name(vendor, device):
+    """'Radeon RX 7800 XT' for 1002:747e, from hwdata's pci.ids (reading
+    /sys and this file never wakes a sleeping dGPU, unlike nvidia-smi or lspci -v)."""
+    vname = dname = None
+    try:
+        with open("/usr/share/hwdata/pci.ids", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line.startswith(vendor + "  "):
+                    vname = line[len(vendor) + 2:].strip()
+                elif vname and line.startswith("\t" + device + "  "):
+                    dname = line.strip()[len(device) + 2:]
+                    break
+                elif vname and line[:1] not in ("\t", "#", ""):
+                    break       # past this vendor's devices
+    except OSError:
+        pass
+    vshort = (vname or vendor).split(" Corporation")[0].replace("Advanced Micro Devices, Inc.", "AMD")
+    if dname:
+        m = re.search(r"\[(.+)\]", dname)     # 'Navi 32 [Radeon RX 7800 XT]' → the marketing name
+        dname = m.group(1) if m else dname
+    return f"{vshort} {dname}" if dname else f"{vshort} {device}"
+
+
+def gpus():
+    """[(name, detail)] for every display controller."""
+    out = []
+    for dev in sorted(Path("/sys/bus/pci/devices").iterdir()):
+        try:
+            if not (dev / "class").read_text().startswith("0x03"):
+                continue
+            vendor = (dev / "vendor").read_text().strip()[2:]
+            device = (dev / "device").read_text().strip()[2:]
+        except OSError:
+            continue
+        driver = os.path.basename(os.readlink(dev / "driver")) if (dev / "driver").exists() else "no driver"
+        if driver == "nvidia":
+            try:
+                ver = re.search(r"\s(\d+\.\d+(?:\.\d+)?)\s", open("/proc/driver/nvidia/version").read())
+                driver += f" {ver.group(1)}" if ver else ""
+            except OSError:
+                pass
+        out.append((pci_name(vendor, device), f"Driver: {driver}"))
+    return out
+
+
+def gib(n):
+    return f"{n / 1024 ** 3:.1f} GiB"
+
+
+def human_bytes(n):
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1000:
+            return f"{n:.0f} {unit}" if n >= 100 or unit == "B" else f"{n:.1f} {unit}"
+        n /= 1000
+    return f"{n:.1f} PB"
+
+
+def disks():
+    """[(model, size, mounts summary)] for the built-in drives (no card readers or USB sticks)."""
+    mounts = {}
+    try:
+        for line in open("/proc/self/mounts"):
+            src, mnt, fstype = line.split()[:3]
+            if src.startswith("/dev/") and mnt not in mounts.values():
+                mounts.setdefault(src, mnt)   # first mount point of each partition (btrfs subvolumes share one)
+    except OSError:
+        pass
+    out = []
+    for blk in sorted(Path("/sys/block").iterdir()):
+        try:
+            if not (blk / "device").exists() or (blk / "removable").read_text().strip() == "1":
+                continue
+            size = int((blk / "size").read_text()) * 512
+            if not size:
+                continue
+            model = (blk / "device/model").read_text().strip() if (blk / "device/model").exists() else blk.name
+        except OSError:
+            continue
+        used = []
+        for src, mnt in mounts.items():
+            if os.path.basename(src).startswith(blk.name):
+                try:
+                    st = os.statvfs(mnt)
+                    total, free = st.f_blocks * st.f_frsize, st.f_bavail * st.f_frsize
+                    used.append(f"{mnt}: {human_bytes(total - free)} of {human_bytes(total)} used")
+                except OSError:
+                    pass
+        kind = "SSD" if (blk / "queue/rotational").read_text().strip() == "0" else "HDD"
+        out.append((model, f"{human_bytes(size)} {kind}", " · ".join(used) or "not mounted"))
+    return out
+
+
+def memory():
+    info = {}
+    try:
+        for line in open("/proc/meminfo"):
+            k, v = line.split(":", 1)
+            info[k] = int(v.split()[0]) * 1024
+    except (OSError, ValueError):
+        return "?", None
+    total, avail = info.get("MemTotal", 0), info.get("MemAvailable", 0)
+    swap = info.get("SwapTotal", 0)
+    sub = f"{gib(total - avail)} in use" + (f" · {gib(swap)} swap" if swap else "")
+    return gib(total), sub
+
+
+def last_upgrade():
+    """(when, detail) of the last pacman upgrade that changed packages, from pacman.log."""
+    when, count = None, 0
+    try:
+        with open("/var/log/pacman.log", errors="replace") as f:
+            for line in f:
+                if "] [ALPM] upgraded " in line:
+                    stamp = line[1:line.index("]")]
+                    if stamp[:16] != (when or "")[:16]:     # a new transaction (minute resolution)
+                        count = 0
+                    when, count = stamp, count + 1
+    except OSError:
+        return "?", None
+    if not when:
+        return "never", None
+    try:
+        t = time.mktime(time.strptime(when[:19], "%Y-%m-%dT%H:%M:%S"))
+    except ValueError:
+        return when, None
+    days = int((time.time() - t) // 86400)
+    ago = "today" if days == 0 else "yesterday" if days == 1 else f"{days} days ago"
+    sub = f"{ago} · {count} package{'s' if count != 1 else ''}"
+    try:
+        cache = json.load(open(os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")),
+                                            "waybar-updates.json")))
+        pending = len(cache.get("repo", [])) + len(cache.get("aur", []))
+        sub += f" · {pending} pending" if pending else " · up to date"
+    except (OSError, ValueError):
+        pass
+    return time.strftime("%-d %b %Y, %H:%M", time.localtime(t)), sub
+
+
 def about_page(_win):
     logo = Gtk.Picture.new_for_filename(str(LOGO))
     logo.set_can_shrink(True)
@@ -1139,6 +1277,19 @@ def about_page(_win):
     except (OSError, AttributeError):
         pass
     hypr = first_line("hyprctl", "version").removesuffix(".").split(" built")[0]
+    cpu = "?"
+    try:
+        cpu = re.search(r"^model name\s*:\s*(.+)$", open("/proc/cpuinfo").read(), re.M).group(1)
+        cpu = re.sub(r"\(R\)|\(TM\)|\d+(st|nd|rd|th) Gen |CPU |@.*", "", cpu).strip()
+    except (OSError, AttributeError):
+        pass
+    try:
+        dmi = [Path(f"/sys/class/dmi/id/{k}").read_text().strip() for k in ("sys_vendor", "product_name")]
+        device = " ".join(x for x in dmi if x and "O.E.M" not in x and "System Product" not in x)
+    except OSError:
+        device = ""
+    mem, mem_sub = memory()
+    upd, upd_sub = last_upgrade()
     return vbox(
         head,
         group("Project",
@@ -1152,7 +1303,14 @@ def about_page(_win):
         group("System",
               row("Operating system", None, value(os_name), icon="\U000F08C7"),
               row("Kernel", None, value(os.uname().release), icon="\U000F061A"),
-              row("Compositor", None, value(hypr), icon="\U000F0379")),
+              row("Compositor", None, value(hypr), icon="\U000F0379"),
+              row("Last update", upd_sub, value(upd), icon="\U000F06B0")),
+        group("Hardware",
+              *([row("Device", None, value(device), icon="\U000F0322")] if device else []),
+              row("Processor", f"{os.cpu_count()} threads", value(cpu), icon="\U000F0EE0"),
+              *[row("Graphics", sub, value(name), icon="\U000F08AE") for name, sub in gpus()],
+              row("Memory", mem_sub, value(mem), icon="\U000F035B"),
+              *[row("Storage", sub, value(f"{model} · {size}"), icon="\U000F02CA") for model, size, sub in disks()]),
     )
 
 
