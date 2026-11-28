@@ -8,6 +8,7 @@
 #   rice apply              render all modules and reload
 #   rice theme              list themes (* = active)
 #   rice theme NAME         switch theme (themes/NAME.toml) and apply
+#   rice set SECTION.KEY V  set one string here from a script (e.g. wallpaper.path)
 #   rice wallpaper [IMAGE]  set the wallpaper (rofi picker without IMAGE)
 #   rice check              find hardcoded colours that should come from the theme
 #   rice doctor             rice check + run every bar script, lint drawers, scripts, paths
@@ -47,11 +48,11 @@ scrolling = "green"     # columns on a strip that scrolls sideways
 # Frosted surfaces: the bar and its tooltips/menus, drawers, rofi menus,
 # notifications, the volume pop-up and kitty. Their background is see-through
 # and Hyprland blurs what's behind it.
-opacity     = 0.70   # background opacity (1 = solid, lower = more glass)
+opacity       = 0.70   # background opacity (1 = solid, lower = more glass)
 notifications = 0.95   # notification cards: they pop up over anything, so more solid
-bar         = 0.90   # the bar sits on the wallpaper, so it's more solid or it takes the wallpaper's colour
-blur_size   = 12     # blur radius (also behind see-through windows)
-blur_passes = 3      # more passes = smoother, stronger blur
+bar           = 0.90   # the bar sits on the wallpaper, so it's more solid or it takes the wallpaper's colour
+blur_size     = 12     # blur radius (also behind see-through windows)
+blur_passes   = 3      # more passes = smoother, stronger blur
 
 [bar]
 # Waybar. Also editable in Settings (rice-settings) → Bar.
@@ -73,6 +74,7 @@ city  = "London"
 units = "metric"   # metric (°C, km/h) or imperial (°F, mph)
 
 [wallpaper]
+# `rice wallpaper` sets it; hyprpaper and hyprlock load a copy scaled to the screen
 path = "~/Pictures/wallpapers/hyppuccin-hacker-clean-catppuccin-mocha-4k.png"
 
 [input]

@@ -9,6 +9,7 @@ fetch(), the icons and the unit helpers temp() / wind()."""
 import datetime as dt
 import json
 import os
+import re
 import sys
 import time
 import urllib.parse
@@ -19,15 +20,17 @@ from theme import WEATHER_CITY, WEATHER_UNITS  # rice.toml [weather], generated 
 
 CITY = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else WEATHER_CITY
 IMPERIAL = WEATHER_UNITS == "imperial"
+SIGNAL = 10
+MAX_AGE = 600  # seconds; Waybar polls every 15 min, this just avoids double fetches
+
+
 def cache_path(city):
     """Cache file for a city; any characters in the name are safe ("Frankfurt/Main")."""
-    import re
-    return os.path.join(CACHE_DIR, f"waybar-weather-{re.sub(r'[^a-z0-9]+', '-', city.lower()).strip('-') or 'here'}.json")
+    slug = re.sub(r"[^a-z0-9]+", "-", city.lower()).strip("-") or "here"
+    return os.path.join(CACHE_DIR, f"waybar-weather-{slug}.json")
 
 
 CACHE = cache_path(CITY)
-SIGNAL = 10
-MAX_AGE = 600  # seconds; Waybar polls every 15 min, this just avoids double fetches
 
 # wttr.in (WorldWeatherOnline) condition codes → Material Design nerd-font glyphs
 CODES = {
@@ -79,6 +82,8 @@ def wind(obj):
 
 
 def fetch():
+    """(wttr.in data, stale): the cache while it's fresh, else a new fetch, else the
+    old cache (stale=True) or None."""
     try:
         if time.time() - os.path.getmtime(CACHE) < MAX_AGE:
             with open(CACHE) as f:
@@ -109,6 +114,13 @@ def clock(s):
         return None
 
 
+def days(data):
+    """The forecast days from today on: just after midnight wttr.in still lists
+    yesterday first."""
+    today = dt.date.today().isoformat()
+    return [d for d in data["weather"] if d["date"] >= today] or data["weather"]
+
+
 def sun(astro):
     """(sunrise, sunset, night_now) from a day's astronomy entry."""
     rise, sset = clock(astro["sunrise"]), clock(astro["sunset"])
@@ -118,21 +130,20 @@ def sun(astro):
 
 def main():
     data, stale = fetch()
-    if not data:
+    try:
+        cur = data["current_condition"][0]
+        night = sun(days(data)[0]["astronomy"][0])[2]
+        code = cur["weatherCode"]
+        text = f"{icon_for(code, night)}  {temp(cur, 'temp_')}"
+    except (TypeError, KeyError, IndexError, ValueError):   # no data, or not what wttr.in sends
         emit("text", "", f"{OFFLINE}  --", "offline")
         return
-    cur = data["current_condition"][0]
-    night = sun(data["weather"][0]["astronomy"][0])[2]
-    code = cur["weatherCode"]
-    emit("text", "", f"{icon_for(code, night)}  {temp(cur, 'temp_')}", kind(code) + (" stale" if stale else ""))
+    emit("text", "", text, [kind(code), "stale"] if stale else kind(code))
 
 
 if __name__ == "__main__":
     if "--refresh" in sys.argv:
-        try:
-            os.remove(CACHE)
-        except OSError:
-            pass
+        remove(CACHE)
         bar_signal(SIGNAL)
     else:
         main()

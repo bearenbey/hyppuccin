@@ -22,6 +22,7 @@ a teal moon, a dense starfield and the mug floating by, trailing steam.
 fake break-in, ACCESS GRANTED and a neofetch card with the mug as its logo.
 --hacker-clean: the same scene without the terminal.
 """
+import importlib.util
 import math
 import random
 import subprocess
@@ -30,19 +31,17 @@ from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-rice = SourceFileLoader("rice", str(HERE.parent / "rice")).load_module()
+sys.path.insert(0, str(HERE))
+from themekit import mix  # noqa: E402
+
+_loader = SourceFileLoader("rice", str(HERE.parent / "rice"))   # the rice CLI, as a module
+rice = importlib.util.module_from_spec(importlib.util.spec_from_loader("rice", _loader))
+_loader.exec_module(rice)
 
 W, H = 3840, 2160         # design canvas; output is scaled from this
 CX = W / 2
 MUG_S = 5                 # mug scale (its splash geometry is ~100 px wide)
 SAUCER_Y = 1580           # where the saucer rests
-
-
-def mix(a, b, t):
-    """Blend hex colours a→b by t."""
-    pa = [int(a[i:i + 2], 16) for i in (1, 3, 5)]
-    pb = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
-    return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(pa, pb))
 
 
 def hill(y0, amp, waves, bow, seed):
@@ -51,7 +50,7 @@ def hill(y0, amp, waves, bow, seed):
     rnd = random.Random(seed)
     phases = [(rnd.uniform(0, math.tau), f, a) for f, a in waves]
     pts = []
-    for i in range(0, 97):
+    for i in range(97):
         x = W * i / 96
         u = (x - CX) / CX
         y = y0 - bow * u * u + sum(a * amp * math.sin(f * math.pi * u + p) for p, f, a in phases)
@@ -78,10 +77,10 @@ def stars(c, n, seed):
     return "".join(out)
 
 
-def mug(c, x=CX, y=SAUCER_Y, s=MUG_S, body=None, saucer=None):
+def mug(c, x=CX, y=SAUCER_Y, s=MUG_S):
     """The splash mug (plymouth/build.py) without its small steam, scaled by s,
     centred on x with the saucer resting on y."""
-    body, saucer = body or c.accent, saucer or c.accent_hi
+    body, saucer = c.accent, c.accent_hi
     return (f'<g transform="translate({x},{y - 134 * s}) scale({s})">'
             f'<path d="M-38,70 H38 V102 Q38,124 16,124 H-16 Q-38,124 -38,102 Z" fill="{body}"/>'
             f'<path d="M37,80 h6 a12,12 0 0 1 0,24 h-6" fill="none" stroke="{body}" stroke-width="7"/>'
@@ -433,6 +432,12 @@ def esc(t):
     return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+def tspans(parts):
+    """(text, colour, bold) pieces → coloured <tspan>s for one terminal line."""
+    bold = ' font-weight="bold"'
+    return "".join(f'<tspan fill="{col}"{bold if b else ""}>{esc(t)}</tspan>' for t, col, b in parts)
+
+
 def hacker_scene(c, font, radius, terminal=True):
     rnd = random.Random(1337)
     glyphs = "0123456789ABCDEF{}[]#$%*+=;:/|"
@@ -473,9 +478,7 @@ def hacker_scene(c, font, radius, terminal=True):
     tx, ty = x0 + 60, y0 + 140
 
     def line(n, *parts):
-        spans = "".join(f'<tspan fill="{col}"{" font-weight=" + chr(34) + "bold" + chr(34) if b else ""}>{esc(t)}</tspan>'
-                        for t, col, b in parts)
-        return f'<text x="{tx}" y="{ty + n*lh}" xml:space="preserve">{spans}</text>'
+        return f'<text x="{tx}" y="{ty + n*lh}" xml:space="preserve">{tspans(parts)}</text>'
 
     T = lambda t, col=c.fg, b=False: (t, col, b)
     prompt = [T("~ ", c.accent, True), T("❯ ", c.magenta, True)]
@@ -511,9 +514,7 @@ def hacker_scene(c, font, radius, terminal=True):
     ]
     ix = tx + 470
     for k, parts in enumerate(info):
-        spans = "".join(f'<tspan fill="{col}"{" font-weight=" + chr(34) + "bold" + chr(34) if b else ""}>{esc(t)}</tspan>'
-                        for t, col, b in parts)
-        rows.append(f'<text x="{ix}" y="{ty + (n0 + 1.2 + k)*lh}" xml:space="preserve">{spans}</text>')
+        rows.append(f'<text x="{ix}" y="{ty + (n0 + 1.2 + k)*lh}" xml:space="preserve">{tspans(parts)}</text>')
     sw = [c.red, c.yellow_hi, c.yellow, c.green, c.teal, c.accent, c.magenta, c.magenta_hi]
     sy = ty + (n0 + 1.2 + len(info))*lh - 30
     rows.append("".join(f'<rect x="{ix + i*58}" y="{sy}" width="50" height="34" rx="{radius}" fill="{col}"/>'
@@ -597,13 +598,19 @@ def main():
     out = Path(args[0]).expanduser() if args else Path.home() / "Pictures/wallpapers" / name
     w, h = (int(args[1]), int(args[2])) if len(args) >= 3 else (W, H)
     out.parent.mkdir(parents=True, exist_ok=True)
-    draw = {"lofi": lambda: lofi_room(ctx["c"], ctx["font"].mono),
-            "space": lambda: space_scene(ctx["c"], ctx["font"].ui),
-            "hacker": lambda: hacker_scene(ctx["c"], ctx["font"].mono, ctx["shape"].radius * 2),
-            "hacker-clean": lambda: hacker_scene(ctx["c"], ctx["font"].mono, ctx["shape"].radius * 2, False),
-            "": lambda: wallpaper(ctx["c"], ctx["font"].ui)}[style]()
-    subprocess.run(["rsvg-convert", "-w", str(w), "-h", str(h), "-o", str(out)],
-                   input=draw.encode(), check=True)
+    svg = {"lofi": lambda: lofi_room(ctx["c"], ctx["font"].mono),
+           "space": lambda: space_scene(ctx["c"], ctx["font"].ui),
+           "hacker": lambda: hacker_scene(ctx["c"], ctx["font"].mono, ctx["shape"].radius * 2),
+           "hacker-clean": lambda: hacker_scene(ctx["c"], ctx["font"].mono, ctx["shape"].radius * 2, False),
+           "": lambda: wallpaper(ctx["c"], ctx["font"].ui)}[style]()
+    # via a temp file: the old image (maybe the current wallpaper) is never half-overwritten
+    tmp = out.with_name(f".{out.name}.tmp")
+    try:
+        subprocess.run(["rsvg-convert", "-w", str(w), "-h", str(h), "-o", str(tmp)],
+                       input=svg.encode(), check=True)
+        tmp.replace(out)
+    finally:
+        tmp.unlink(missing_ok=True)
     print(out)
 
 

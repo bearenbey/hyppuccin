@@ -75,7 +75,6 @@ def view():
 EVENTS = ("'Powered'", "'Connected'", "'Percentage'", "'Alias'", "InterfacesRemoved", "NameOwnerChanged")
 
 
-
 def run(show):
     """bard.py: re-read on the BlueZ D-Bus events above (and every 2 min)."""
     watch(["gdbus", "monitor", "--system", "--dest", "org.bluez"], lambda: show(*view()),

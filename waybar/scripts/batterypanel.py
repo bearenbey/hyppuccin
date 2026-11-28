@@ -64,4 +64,5 @@ def build(st):
     return box
 
 
-run_live(get, build, 5000, 320)
+if __name__ == "__main__":
+    run_live(get, build, 5000, 320)

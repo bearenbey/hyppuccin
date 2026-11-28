@@ -6,15 +6,17 @@
 this when they change; `rice plymouth` runs it and prints the install commands.
 Images are SVG drawn here and rasterised with rsvg-convert, at 1:1 pixel size.
 """
+import importlib.util
 import math
 import subprocess
-import sys
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "rice"
-rice = SourceFileLoader("rice", str(HERE.parent / "rice")).load_module()
+_loader = SourceFileLoader("rice", str(HERE.parent / "rice"))   # the rice CLI, as a module
+rice = importlib.util.module_from_spec(importlib.util.spec_from_loader("rice", _loader))
+_loader.exec_module(rice)
 
 LOGO_W, LOGO_H = 240, 196   # px, the hyppuccin mark: mug + wordmark
 DOTS = 7              # spinner: a wave of palette-coloured dots
@@ -26,8 +28,8 @@ LOCK_MUG = HERE.parent / "hypr/lock-mug.png"   # the lock screen's mug
 LOCK_MUG_H = 96       # px, its height on the lock screen
 
 
-def png(name, svg, w, h):
-    subprocess.run(["rsvg-convert", "-w", str(w), "-h", str(h), "-o", str(OUT / name)],
+def png(path, svg, w, h):
+    subprocess.run(["rsvg-convert", "-w", str(w), "-h", str(h), "-o", str(path)],
                    input=svg.encode(), check=True)
 
 
@@ -40,7 +42,7 @@ def mug(c, mx):
     hues (y 10–62), the mug in the accent colour with a latte-art heart, and a
     saucer (down to y 134)."""
     steam = "".join(
-        f'<path d="M{x},{62} c-9,-9 9,-17 0,-26 c-9,-9 9,-17 0,-26" fill="none" '
+        f'<path d="M{x},62 c-9,-9 9,-17 0,-26 c-9,-9 9,-17 0,-26" fill="none" '
         f'stroke="{col}" stroke-width="5" stroke-linecap="round"/>'
         for x, col in ((mx - 18, c.magenta), (mx, c.red), (mx + 18, c.teal)))
     return steam + (
@@ -48,7 +50,7 @@ def mug(c, mx):
         f'Q{mx-38},124 {mx-38},102 Z" fill="{c.accent}"/>'
         f'<path d="M{mx+37},80 h6 a12,12 0 0 1 0,24 h-6" fill="none" stroke="{c.accent}" stroke-width="7"/>'
         f'<rect x="{mx-50}" y="128" width="100" height="6" rx="3" fill="{c.accent_hi}"/>'
-        f'<path transform="translate({mx},{97})" d="M0,9 C-14,0 -10,-11 -4,-11 C-1,-11 0,-8 0,-7 '
+        f'<path transform="translate({mx},97)" d="M0,9 C-14,0 -10,-11 -4,-11 C-1,-11 0,-8 0,-7 '
         f'C0,-8 1,-11 4,-11 C10,-11 14,0 0,9 Z" fill="{c.crust}"/>')
 
 
@@ -60,7 +62,7 @@ def logo(c, font):
             f'<stop offset="1" stop-color="{c.teal}"/></linearGradient></defs>'
             f'<text x="{mx}" y="182" text-anchor="middle" font-family="{font}" font-size="34" '
             f'font-weight="bold" letter-spacing="1" fill="url(#g)">hyppuccin</text>')
-    png("logo.png", svg(LOGO_W, LOGO_H, word + mug(c, mx)), LOGO_W, LOGO_H)
+    png(OUT / "logo.png", svg(LOGO_W, LOGO_H, word + mug(c, mx)), LOGO_W, LOGO_H)
 
 
 def lock_mug(c):
@@ -69,8 +71,7 @@ def lock_mug(c):
     out_h = 2 * LOCK_MUG_H              # drawn at 2× and scaled down by hyprlock: crisp
     out_w = round(out_h * w / h)
     body = f'<svg viewBox="60 7 {w} {h}" width="{out_w}" height="{out_h}">{mug(c, 120)}</svg>'
-    subprocess.run(["rsvg-convert", "-w", str(out_w), "-h", str(out_h), "-o", str(LOCK_MUG)],
-                   input=svg(out_w, out_h, body).encode(), check=True)
+    png(LOCK_MUG, svg(out_w, out_h, body), out_w, out_h)
 
 
 def spinner(c):
@@ -88,14 +89,14 @@ def spinner(c):
             y = h - 1 - DOT / 2 - WAVE * lift
             dots.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{DOT / 2}" fill="{col}" '
                         f'fill-opacity="{0.35 + 0.65 * lift:.3f}"/>')
-        png(f"spin-{f:02d}.png", svg(w, h, "".join(dots)), w, h)
+        png(OUT / f"spin-{f:02d}.png", svg(w, h, "".join(dots)), w, h)
 
 
 def entry(c, radius):
-    png("entry.png", svg(ENTRY_W, ENTRY_H,
+    png(OUT / "entry.png", svg(ENTRY_W, ENTRY_H,
         f'<rect x="0.5" y="0.5" width="{ENTRY_W - 1}" height="{ENTRY_H - 1}" rx="{radius}" '
         f'fill="{c.field}" stroke="{c.border_hi}" stroke-width="1"/>'), ENTRY_W, ENTRY_H)
-    png("bullet.png", svg(10, 10, f'<circle cx="5" cy="5" r="4" fill="{c.accent}"/>'), 10, 10)
+    png(OUT / "bullet.png", svg(10, 10, f'<circle cx="5" cy="5" r="4" fill="{c.accent}"/>'), 10, 10)
 
 
 def main():
@@ -111,4 +112,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

@@ -26,6 +26,7 @@ PLAY, PAUSE, PREV, NEXT = "\U000F040A", "\U000F03E4", "\U000F04AE", "\U000F04AD"
 
 
 def player():
+    """The chosen player (see above), or None."""
     found = {}
     for p in cmd_out("playerctl", "-l").split():
         found.setdefault(cmd_out("playerctl", "-p", p, "status").strip(), p)
@@ -41,7 +42,7 @@ def state(p=None, fields=FIELDS):
     vals = vals.rstrip("\n").split(SEP)
     if len(vals) != len(fields):
         return None
-    s = dict(zip(fields, vals))
+    s = dict(zip(fields, vals, strict=True))
     s["player"] = p
     return s
 

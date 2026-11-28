@@ -193,4 +193,5 @@ def on_key(keyval):
     return True
 
 
-run(build, CSS, on_key)
+if __name__ == "__main__":
+    run(build, CSS, on_key)

@@ -20,7 +20,6 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa
 
-MODE = sys.argv[1] if len(sys.argv) > 1 else "icon"
 SIGNAL = 15
 MAX_AGE = 30 * 60
 CACHE = os.path.join(CACHE_DIR, "waybar-updates.json")
@@ -37,6 +36,15 @@ def parse(out, source):
     return pkgs
 
 
+def _run(*cmd):
+    """(exit code, stdout) of a slow check; exit code None if it didn't finish."""
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        return r.returncode, r.stdout
+    except (OSError, subprocess.SubprocessError):
+        return None, ""
+
+
 def check():
     """Run the (slow, network) checks under a lock and write the cache."""
     with open(LOCK, "w") as lock:
@@ -46,26 +54,23 @@ def check():
             return                                    # another check is running
         data = {"time": time.time(), "repo": [], "aur": [], "errors": []}
         if shutil.which("checkupdates"):
-            r = subprocess.run(["checkupdates", "--nocolor"], capture_output=True, text=True, timeout=120)
-            # exit 2 = no updates; anything else non-zero is a real failure
-            if r.returncode not in (0, 2):
+            code, out = _run("checkupdates", "--nocolor")
+            # exit 2 = no updates; anything else is a real failure
+            if code not in (0, 2):
                 data["errors"].append("repo check failed (offline?)")
-            data["repo"] = parse(r.stdout, "repo")
+            data["repo"] = parse(out, "repo")
         else:
             data["errors"].append("install pacman-contrib for repo updates")
         if shutil.which("paru"):
-            r = subprocess.run(["paru", "-Qua"], capture_output=True, text=True, timeout=120)
-            data["aur"] = parse(r.stdout, "aur")
+            data["aur"] = parse(_run("paru", "-Qua")[1], "aur")
         write_atomic(CACHE, json.dumps(data))
     bar_signal(SIGNAL)
 
 
 def load():
-    try:
-        with open(CACHE) as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return None
+    """The last check's result ({"time", "repo", "aur", "errors"}), or None."""
+    data = read(CACHE, json.loads)
+    return data if isinstance(data, dict) and {"time", "repo", "aur"} <= data.keys() else None
 
 
 def ago(t):
@@ -79,8 +84,7 @@ def view():
     bard again when it's done."""
     data = load()
     if not data or time.time() - data["time"] > MAX_AGE:
-        subprocess.Popen([sys.executable, "-B", os.path.abspath(__file__), "check"],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        spawn(sys.executable, "-B", os.path.abspath(__file__), "check")
     if not data:
         return "", "", "none"                         # nothing known yet: stay hidden
     n = len(data["repo"]) + len(data["aur"])
@@ -90,8 +94,8 @@ def view():
 
 
 if __name__ == "__main__":
-    if MODE == "check":
+    mode = sys.argv[1] if len(sys.argv) > 1 else "icon"
+    if mode == "check":
         check()
-        sys.exit()
-
-    emit(MODE, *view())
+    else:
+        emit(mode, *view())

@@ -15,11 +15,8 @@ local M = {
     tiling      = {{ tiling.default | lua }},   -- default layout (rice.toml [tiling])
 }
 
--- Frosted surfaces (rice.toml [glass])
-M.glass = { opacity = {{ glass.opacity }}, blur_size = {{ glass.blur_size }}, blur_passes = {{ glass.blur_passes }} }
-
--- Layouts the workspace buttons cycle through, in order.
-M.tilings = { <% for name in tiling.colors %>{{ name | lua }}, <% endfor %>}
+-- Blur behind frosted surfaces (rice.toml [glass]; their opacity is set by each app)
+M.glass = { blur_size = {{ glass.blur_size }}, blur_passes = {{ glass.blur_passes }} }
 
 <% macro b(x) %><% if x %>true<% else %>false<% endif %><% endmacro %>
 -- Keyboard, mouse and touchpad (rice.toml [input], Settings → Input devices)

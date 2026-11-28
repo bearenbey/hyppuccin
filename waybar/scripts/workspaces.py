@@ -23,13 +23,12 @@ import socket
 import subprocess
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import RUNTIME_DIR, bar_signal, write_atomic  # noqa
-from theme import TILING_DEFAULT, TILINGS
+from common import RUNTIME_DIR, STATE_DIR, bar_signal, read, write_atomic  # noqa: E402
+from theme import TILING_DEFAULT, TILINGS  # noqa: E402
 
 SIGNAL = 13
 OUT = f"{RUNTIME_DIR}/rice-ws"
-STATE = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")),
-                     "rice", "workspace-layouts")
+STATE = os.path.join(STATE_DIR, "rice", "workspace-layouts")
 ALWAYS = range(1, 6)     # shown even when empty (the old persistent-workspaces)
 ALL = range(1, 11)
 SPECIAL = "magic"
@@ -65,14 +64,12 @@ def hypr_batch(*queries):
 
 
 def saved():
+    """{workspace: layout} picked by the user (the others use TILING_DEFAULT)."""
     out = {}
-    try:
-        for line in open(STATE):
-            parts = line.split()
-            if len(parts) == 2 and parts[1] in TILINGS:
-                out[parts[0]] = parts[1]
-    except OSError:
-        pass
+    for line in (read(STATE) or "").splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[1] in TILINGS:
+            out[parts[0]] = parts[1]
     return out
 
 
@@ -93,7 +90,7 @@ def layout_of(ws, workspaces=None):
     return saved().get(str(ws), TILING_DEFAULT)
 
 
-_last = {}
+_last = {}   # button → the line last written to its file
 
 
 def render():
@@ -129,24 +126,24 @@ def render():
 def run():
     """Follow Hyprland's event socket until Hyprland goes away (bard.py retries)."""
     sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
-    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    sock.connect(f"{RUNTIME_DIR}/hypr/{sig}/.socket2.sock")
-    render()
-    buf = b""
-    while True:
-        data = sock.recv(65536)
-        if not data:
-            return   # Hyprland went away
-        buf += data
-        *lines, buf = buf.split(b"\n")
-        if not any(l.split(b">>", 1)[0].decode(errors="replace") in EVENTS for l in lines):
-            continue
-        while select.select([sock], [], [], 0.05)[0]:   # merge a burst into one render
-            more = sock.recv(65536)
-            if not more:
-                return
-            buf = (buf + more).rsplit(b"\n", 1)[-1]
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+        sock.connect(f"{RUNTIME_DIR}/hypr/{sig}/.socket2.sock")
         render()
+        buf = b""
+        while True:
+            data = sock.recv(65536)
+            if not data:
+                return   # Hyprland went away
+            buf += data
+            *events, buf = buf.split(b"\n")   # "name>>data" lines; buf keeps a partial one
+            if not any(e.split(b">>", 1)[0].decode(errors="replace") in EVENTS for e in events):
+                continue
+            while select.select([sock], [], [], 0.05)[0]:   # merge a burst into one render
+                more = sock.recv(65536)
+                if not more:
+                    return
+                buf = (buf + more).rsplit(b"\n", 1)[-1]
+            render()
 
 
 def click(ws):

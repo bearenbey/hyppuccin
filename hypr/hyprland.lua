@@ -24,6 +24,19 @@ end
 -- `rice apply` generates from rice.toml + themes/ (don't hardcode them here).
 local theme = dofile(os.getenv("HOME") .. "/.config/hypr/theme.lua")
 
+-- What the desktop saves for itself (Settings, Waybar) lives in
+-- ~/.local/state/rice: monitor modes and workspace layouts are read below,
+-- keybinds.json is written for Settings → Keyboard.
+local state_dir = (os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/rice"
+local function state_lines(name)   -- a state file's lines; none until it's first saved
+    local lines, f = {}, io.open(state_dir .. "/" .. name, "r")
+    if f then
+        for line in f:lines() do lines[#lines + 1] = line end
+        f:close()
+    end
+    return lines
+end
+
 
 ------------------
 ---- MONITORS ----
@@ -34,15 +47,9 @@ local theme = dofile(os.getenv("HOME") .. "/.config/hypr/theme.lua")
 -- (waybar/scripts/monitors.py saves "<output> <mode> <scale> <vrr>" lines)
 -- override the values written below.
 local saved_monitors = {}
-do
-    local f = io.open((os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/rice/monitors", "r")
-    if f then
-        for line in f:lines() do
-            local out, mode, scale, vrr = line:match("^(%S+)%s+(%S+)%s+(%S+)%s+(%d)$")
-            if out then saved_monitors[out] = { mode = mode, scale = scale, vrr = tonumber(vrr) } end
-        end
-        f:close()
-    end
+for _, line in ipairs(state_lines("monitors")) do
+    local out, mode, scale, vrr = line:match("^(%S+)%s+(%S+)%s+(%S+)%s+(%d)$")
+    if out then saved_monitors[out] = { mode = mode, scale = scale, vrr = tonumber(vrr) } end
 end
 local function monitor(conf)
     local s = saved_monitors[conf.output]
@@ -66,9 +73,9 @@ monitor({
 local function external_connected()
     local p = io.popen("cat /sys/class/drm/card*-DP-*/status /sys/class/drm/card*-HDMI-*/status 2>/dev/null")
     if not p then return false end
-    local out = p:read("a") or ""
+    local status = "\n" .. (p:read("a") or "")
     p:close()
-    return out:find("^connected") ~= nil or out:find("\nconnected") ~= nil
+    return status:find("\nconnected") ~= nil
 end
 
 local function laptop_panel()
@@ -86,10 +93,10 @@ local function is_external(m)
     local name = type(m) == "string" and m or (m and m.name) or ""
     return name:match("^DP%-") or name:match("^HDMI%-")
 end
-hl.on("monitor.added", function (m)
+hl.on("monitor.added", function(m)
     if is_external(m) then laptop_panel() end
 end)
-hl.on("monitor.removed", function (m)
+hl.on("monitor.removed", function(m)
     if is_external(m) then laptop_panel() end
 end)
 
@@ -101,14 +108,9 @@ end)
 -- one picked by clicking its number in Waybar (waybar/scripts/workspaces.py saves
 -- the picks as "<workspace> <layout>" lines).
 local saved_layouts = {}
-local state = (os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/rice/workspace-layouts"
-local f = io.open(state, "r")
-if f then
-    for line in f:lines() do
-        local ws, layout = line:match("^(%S+)%s+(%S+)$")
-        if ws then saved_layouts[ws] = layout end
-    end
-    f:close()
+for _, line in ipairs(state_lines("workspace-layouts")) do
+    local ws, layout = line:match("^(%S+)%s+(%S+)$")
+    if ws then saved_layouts[ws] = layout end
 end
 
 for i = 1, 10 do
@@ -131,7 +133,7 @@ local menu        = "rofi -show drun -modi drun -theme ~/.config/rofi/launcher.r
 ---- AUTOSTART ----
 -------------------
 
-hl.on("hyprland.start", function ()
+hl.on("hyprland.start", function()
     hl.exec_cmd("waybar")
     hl.exec_cmd("hyprpaper")
     hl.exec_cmd("hypridle")
@@ -211,7 +213,7 @@ hl.config({
         },
 
         blur = {
-            enabled   = true,
+            enabled    = true,
             size       = theme.glass.blur_size,     -- rice.toml [glass]
             passes     = theme.glass.blur_passes,
             vibrancy   = 0.35,
@@ -370,7 +372,12 @@ local custom_keys = theme.keybinds or {}
 local bind_list = {}   -- every bind, for Settings → Keyboard (written out below)
 local function bind(keys, action, desc, opts)
     local new = custom_keys[keys]
-    bind_list[#bind_list + 1] = { default = keys, desc = desc, fixed = opts and (opts.mouse or nil) }
+    bind_list[#bind_list + 1] = {
+        default = keys,
+        desc    = desc,
+        -- mouse drags and switches (the lid) can't be given other keys
+        fixed   = (opts ~= nil and opts.mouse == true) or keys:find("^switch:") ~= nil,
+    }
     if new == "" then return end
     opts = opts or {}
     opts.description = desc
@@ -414,7 +421,7 @@ bind(mainMod .. " + J", function()
     local msg = ws and layout_action[ws.tiled_layout]
     if msg then hl.dispatch(hl.dsp.layout(msg)) end
 end, "Windows|Layout action: swap split / swap with master / column width")
-bind("ALT + Tab",       hl.dsp.exec_cmd("rofi -show window"),    "Windows|Window switcher")
+bind("ALT + Tab", hl.dsp.exec_cmd("rofi -show window"), "Windows|Window switcher")
 
 -- Move focus with mainMod + arrow keys
 bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }),  "Windows|Focus left")
@@ -445,7 +452,8 @@ for i = 1, 10 do
     bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }), "Workspaces|Move window to workspace " .. i)
 end
 
--- Cycle workspaces in a loop with mainMod + Tab: 1 → 2 → … → 5 → 1 (SHIFT goes back)
+-- Cycle workspaces in a loop with mainMod + Tab: 1 → 2 → … → 5 (or the highest
+-- one with windows) → 1; SHIFT goes back
 bind(mainMod .. " + Tab",         hl.dsp.exec_cmd(scripts .. "workspace-cycle.sh next"), "Workspaces|Next workspace (loops)")
 bind(mainMod .. " + SHIFT + Tab", hl.dsp.exec_cmd(scripts .. "workspace-cycle.sh prev"), "Workspaces|Previous workspace (loops)")
 
@@ -522,16 +530,21 @@ bind("XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   "Media|Previous 
 bind("switch:on:Lid Switch", hl.dsp.exec_cmd(scripts .. "lock.sh"), "System|Lid closed: lock", { locked = true })
 
 -- Settings → Keyboard: the list of binds with their default keys
--- (~/.local/state/rice/keybinds.json, rewritten on every config load) …
+-- (~/.local/state/rice/keybinds.json, rewritten on every config load; written
+-- to a temporary file and renamed, so Settings never reads half a list) …
 do
     local function q(s) return '"' .. (tostring(s):gsub('[\\"]', '\\%0')) .. '"' end
     local out = {}
     for _, b in ipairs(bind_list) do
-        local fixed = b.fixed or b.default:find("^switch:") ~= nil
-        out[#out + 1] = string.format('{"default": %s, "desc": %s, "fixed": %s}', q(b.default), q(b.desc), tostring(fixed))
+        out[#out + 1] = string.format('{"default": %s, "desc": %s, "fixed": %s}', q(b.default), q(b.desc), tostring(b.fixed))
     end
-    local f = io.open((os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/rice/keybinds.json", "w")
-    if f then f:write("[\n" .. table.concat(out, ",\n") .. "\n]\n"); f:close() end
+    local path = state_dir .. "/keybinds.json"
+    local f = io.open(path .. ".tmp", "w")
+    if f then
+        f:write("[\n" .. table.concat(out, ",\n") .. "\n]\n")
+        f:close()
+        os.rename(path .. ".tmp", path)
+    end
 end
 -- … and an empty submap it switches to while you press a new shortcut, so the
 -- keys reach the Settings window instead of running their binds.

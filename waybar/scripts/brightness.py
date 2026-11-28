@@ -24,11 +24,8 @@ DDC_DIM = os.path.expanduser("~/.config/hypr/scripts/ddc-dim.sh")
 
 def _dim_setting(name, default):
     """BUS= / DIM= from ddc-dim.sh (hypridle's dimmer), so they are set in one place."""
-    try:
-        m = re.search(rf"^{name}=(\d+)", open(DDC_DIM).read(), re.M)
-        return m.group(1) if m else default
-    except OSError:
-        return default
+    m = re.search(rf"^{name}=(\d+)", read(DDC_DIM) or "", re.M)
+    return m.group(1) if m else default
 
 
 BUS = _dim_setting("BUS", "4")      # `ddcutil detect` → the monitor's I²C bus
@@ -38,35 +35,34 @@ PRESETS = (25, 50, 75, 100)
 SIGNAL = 11
 MAX_AGE = 300             # re-read from the monitor at most every 5 min (picks up OSD changes)
 
-RUN = RUNTIME_DIR
-CACHE = f"{RUN}/ddc-brightness"
-TARGET = f"{RUN}/ddc-brightness.target"
-LOCK = f"{RUN}/ddc-brightness.lock"        # held while talking to the monitor
-STATE_LOCK = f"{RUN}/ddc-brightness.state"  # held briefly around cache/target updates
-DIMMED = f"{RUN}/ddc-dim.brightness"   # written by ddc-dim.sh while idle-dimmed
+CACHE = f"{RUNTIME_DIR}/ddc-brightness"
+TARGET = f"{RUNTIME_DIR}/ddc-brightness.target"
+LOCK = f"{RUNTIME_DIR}/ddc-brightness.lock"         # held while talking to the monitor
+STATE_LOCK = f"{RUNTIME_DIR}/ddc-brightness.state"  # held briefly around cache/target updates
+DIMMED = f"{RUNTIME_DIR}/ddc-dim.brightness"        # written by ddc-dim.sh while idle-dimmed
 
 ICONS = ["\U000F00DE", "\U000F00DF", "\U000F00E0"]   # low / mid / high
 
 
 def ddc(*args):
-    return subprocess.run(["ddcutil", "--bus", BUS, "--noverify", "--sleep-multiplier", "0.5", *args],
-                          capture_output=True, text=True, timeout=10).stdout
+    """ddcutil's stdout, or "" if it failed (no ddcutil, monitor off or not answering)."""
+    try:
+        return subprocess.run(["ddcutil", "--bus", BUS, "--noverify", "--sleep-multiplier", "0.5", *args],
+                              capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
 
 
 def read_file(path):
-    try:
-        v = int(open(path).read().strip())
-        return v if 0 <= v <= 100 else None
-    except (OSError, ValueError):
-        return None
-
-
-def write_file(path, v):
-    write_atomic(path, str(v))
+    """A brightness percentage kept in `path`, or None."""
+    v = read(path, int)
+    return v if v is not None and 0 <= v <= 100 else None
 
 
 def lock(path, block=False):
-    fd = open(path, "w")
+    """The open lock file, holding an exclusive flock (the caller closes it), or None
+    when it's taken and block=False."""
+    fd = open(path, "w")  # noqa: SIM115 (handed to the caller)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | (0 if block else fcntl.LOCK_NB))
         return fd
@@ -84,23 +80,16 @@ def sync(block=False):
     try:
         parts = ddc("getvcp", "10", "--brief").split()   # VCP 10 C <cur> <max>
         if len(parts) >= 5 and parts[3].isdigit():
-            write_file(CACHE, round(int(parts[3]) * 100 / max(int(parts[4]), 1)))
+            write_atomic(CACHE, str(round(int(parts[3]) * 100 / max(int(parts[4]), 1))))
     finally:
         fd.close()
 
 
-def refresh():
-    bar_signal(SIGNAL)
-
-
 def resync():
     """Forget the cached value, read the real one from the monitor, update the bar."""
-    try:
-        os.remove(CACHE)
-    except OSError:
-        pass
+    remove(CACHE)
     sync()
-    refresh()
+    bar_signal(SIGNAL)
 
 
 def icon(v):
@@ -117,10 +106,10 @@ def change(fn):
         if cur is None:
             return
         v = max(0, min(100, fn(cur)))
-        write_file(CACHE, v)
-        write_file(TARGET, v)
+        write_atomic(CACHE, str(v))
+        write_atomic(TARGET, str(v))
         fd = lock(LOCK)
-    refresh()
+    bar_signal(SIGNAL)
     if not fd:
         return
     try:
@@ -140,8 +129,8 @@ def change(fn):
 
 
 def view():
-    """(icon, text, class) for the bar; bard.py is the only caller that reads the
-    monitor here, so the two bar halves no longer race for the DDC lock."""
+    """(icon, text, class) for the bar. Reads the monitor when the cached value is
+    missing or old (not while ddc-dim.sh has it dimmed); bard.py is the only caller."""
     v = read_file(CACHE)
     try:
         stale = time.time() - os.path.getmtime(CACHE) > MAX_AGE
@@ -153,10 +142,6 @@ def view():
     if v is None:
         return ICONS[2], "--", "offline"   # monitor not answering over DDC/CI
     return icon(v), f"{v}%", "low" if v < 34 else ""
-
-
-def show(mode):
-    emit(mode, *view())
 
 
 def main():
@@ -176,7 +161,7 @@ def main():
     elif cmd == "sync":
         resync()
     else:
-        show(cmd)
+        emit(cmd, *view())
 
 
 if __name__ == "__main__":

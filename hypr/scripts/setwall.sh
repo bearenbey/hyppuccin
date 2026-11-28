@@ -22,14 +22,21 @@ if [ -z "$img" ]; then
     mkdir -p "$THUMBS"
     mapfile -t files < <(find "$WALLDIR" -maxdepth 1 -type f -iregex '.*\.\(png\|jpe?g\|webp\)' -printf '%f\n' | sort)
     [ ${#files[@]} -gt 0 ] || { say "no images in $WALLDIR"; exit 1; }
+    # shellcheck disable=SC2016   # $1 $2 $3 belong to the inner sh
     for f in "${files[@]}"; do
         t="$THUMBS/${f%.*}.jpg"
         [ "$t" -nt "$WALLDIR/$f" ] || echo "$f"
     done | xargs -r -d '\n' -P "$(nproc)" -I{} sh -c '
         f="$1"; ffmpeg -loglevel error -y -i "$2/$f" -frames:v 1 -q:v 3 \
           -vf "scale=528:297:force_original_aspect_ratio=increase,crop=528:297" "$3/${f%.*}.jpg"' _ {} "$WALLDIR" "$THUMBS"
+    # drop the previews of wallpapers that are gone
+    declare -A keep=()
+    for f in "${files[@]}"; do keep["${f%.*}.jpg"]=1; done
+    for t in "$THUMBS"/*.jpg; do
+        [ -n "${keep[$(basename "$t")]:-}" ] || rm -f "$t"
+    done
 
-    current=$(sed -nE '/^\[wallpaper\]/,/^\[/ s/^\s*path\s*=\s*"(.*)".*/\1/p' "$RICE/rice.toml" | head -1)
+    current=$(sed -nE '/^\[wallpaper\]/,/^\[/ { s/^\s*path\s*=\s*"(.*)".*/\1/p; T; q }' "$RICE/rice.toml")
     current=$(basename "${current/#\~/$HOME}")
     sel=0
     for i in "${!files[@]}"; do [ "${files[$i]}" = "$current" ] && sel=$i; done
@@ -44,7 +51,7 @@ fi
 [ -f "$img" ] || img="$WALLDIR/$img"
 [ -f "$img" ] || { echo "setwall: no such image: ${1:-$img}" >&2; exit 1; }
 img=$(realpath "$img")
-short="${img/#$HOME/\~}"   # write ~/… into the configs, like they already use
+short="${img/#"$HOME"/\~}"   # write ~/… into the configs, like they already use
 
 # ── rice.toml → hyprpaper, hyprlock, live wallpaper ──
 # rice set: a locked, atomic TOML edit (any character in the file name is safe)

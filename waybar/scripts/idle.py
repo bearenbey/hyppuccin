@@ -7,7 +7,6 @@
 """
 import os
 import re
-import subprocess
 import sys
 import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -18,47 +17,40 @@ WHO = "Waybar keep-awake"
 UNTIL = f"{RUNTIME_DIR}/idle-inhibit.until"
 HYPRIDLE = os.path.expanduser("~/.config/hypr/hypridle.conf")
 ON, OFF = "\U000F0176", "\U000F0FAA"      # coffee / coffee-off
+LISTENER = re.compile(r"listener\s*\{[^}]*?timeout\s*=\s*(\d+)[^}]*?on-timeout\s*=\s*([^\n]+)")
 
 
 def pids():
-    """Our systemd-inhibit processes. Matched via /proc rather than `pgrep -f`, which
-    would also match the other half of the drawer's pgrep running at the same time."""
+    """Pids of our systemd-inhibit, found in /proc by its --who= (no pgrep process)."""
     out = []
     for p in os.listdir("/proc"):
-        if not p.isdigit():
-            continue
-        try:
-            argv = open(f"/proc/{p}/cmdline", "rb").read().split(b"\0")
-        except OSError:
-            continue
-        if argv and argv[0].endswith(b"systemd-inhibit") and f"--who={WHO}".encode() in argv:
-            out.append(p)
+        if p.isdigit():
+            argv = (read(f"/proc/{p}/cmdline") or "").split("\0")
+            if argv[0].endswith("systemd-inhibit") and f"--who={WHO}" in argv:
+                out.append(int(p))
     return out
 
 
 def stop():
-    for p in pids():
-        subprocess.run(["kill", p])
-    try:
-        os.remove(UNTIL)
-    except OSError:
-        pass
+    kill(pids())
+    remove(UNTIL)
 
 
 def start(seconds=None):
+    """Keep awake for `seconds`, or until stop()."""
     stop()
-    subprocess.Popen(["systemd-inhibit", "--what=idle", f"--who={WHO}", "--why=Turned on from Waybar",
-                      "sleep", str(seconds) if seconds else "infinity"],
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    spawn("systemd-inhibit", "--what=idle", f"--who={WHO}", "--why=Turned on from Waybar",
+          "sleep", str(seconds) if seconds else "infinity")
     if seconds:   # "<end time> <duration>": the drawer highlights the duration it was started with
         write_atomic(UNTIL, f"{int(time.time() + seconds)} {int(seconds)}")
 
 
 def _timer():
+    """(end, duration) of the running timer, or (None, None)."""
     try:
-        parts = open(UNTIL).read().split()
+        parts = (read(UNTIL) or "").split()
         return int(parts[0]), int(parts[1]) if len(parts) > 1 else None
-    except (OSError, ValueError, IndexError):
+    except (ValueError, IndexError):
         return None, None
 
 
@@ -74,12 +66,8 @@ def duration():
 
 def stages():
     """(label, minutes) for each hypridle listener, in order (idlepanel.py)."""
-    try:
-        conf = open(HYPRIDLE).read()
-    except OSError:
-        return []
     out = []
-    for timeout, cmd in re.findall(r"listener\s*\{[^}]*?timeout\s*=\s*(\d+)[^}]*?on-timeout\s*=\s*([^\n]+)", conf):
+    for timeout, cmd in LISTENER.findall(read(HYPRIDLE) or ""):
         label = ("Dim" if "dim" in cmd or "brightness" in cmd else "Lock" if "lock" in cmd
                  else "Screen off" if "dpms" in cmd else "Suspend" if "suspend" in cmd else "Run")
         out.append((label, int(timeout) // 60))
@@ -115,10 +103,6 @@ def view():
     return ON, f"{(end - time.time()) / 60:.0f}m" if end else "On", "activated"
 
 
-def show(mode):
-    emit(mode, *view())
-
-
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "icon"
     if cmd == "toggle":
@@ -130,4 +114,4 @@ if __name__ == "__main__":
         time.sleep(0.2)
         bar_signal(SIGNAL)
     else:
-        show(cmd)
+        emit(cmd, *view())

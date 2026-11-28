@@ -3,15 +3,19 @@
 # between greetd starting the session and Hyprland drawing its first frame.
 vt = 7
 
-# No greeter: hyprlock is the login screen. greetd starts the desktop for YOUR_USER
-# without asking, and Hyprland is started LOCKED: --locked-cmd makes the
+# No greeter: hyprlock is the login screen. greetd starts the desktop for the
+# user without asking, and Hyprland is started LOCKED: --locked-cmd makes the
 # compositor itself run hyprlock first thing, before and independent of
 # hypr/hyprland.lua, so a broken config or a crash-restart by start-hyprland's
 # watchdog (which restarts in safe mode, without the config) still comes up
-# locked. hyprland.lua keeps a fallback for older greetd configs (RICE_LOCKED_CMD).
+# locked. The top of hyprland.lua is a backstop: it starts hyprlock itself if
+# none appears within 3 s (RICE_AUTOLOGIN / RICE_LOCKED_CMD).
 # initial_session runs once per boot. default_session runs after every logout,
 # so logging out restarts the desktop behind the lock. If the config is broken
 # and Hyprland keeps exiting, fix it from tty2.
+#
+# YOUR_USER is filled in when this is installed (install.sh, or the command
+# `rice greeter` prints): don't copy this file to /etc/greetd by hand.
 [initial_session]
 command = "env RICE_AUTOLOGIN=1 RICE_LOCKED_CMD=1 start-hyprland -- --locked-cmd 'hyprlock --grace 0 --immediate-render --no-fade-in'"
 user = "YOUR_USER"

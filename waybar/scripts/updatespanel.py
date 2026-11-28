@@ -23,7 +23,9 @@ def check():
     live.refresh(force=True)
 
     def work():
-        sh(sys.executable, "-B", U.__file__, "check", wait=True)
+        # its own process: the check still finishes (and updates the bar) if the drawer
+        # closes first. It can take minutes (two network checks of up to 120 s each).
+        sh(sys.executable, "-B", U.__file__, "check", wait=True, timeout=300)
         checking[0] = False
         live.refresh(delay=10)
     background(work)
@@ -64,4 +66,5 @@ def build(d):
     return box
 
 
-run_live(get, build, 3000, 380)
+if __name__ == "__main__":
+    run_live(get, build, 3000, 380)

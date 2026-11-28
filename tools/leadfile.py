@@ -3,7 +3,7 @@
   set_key(path, section, key, value)    change one value, keeping comments and alignment
   set_section(path, section, entries)   replace a section's key lines ([keybinds])
   write_atomic(path, text)              write via a temp file + rename (never half-written)
-  locked()                              exclusive lock around read-modify-write of rice.toml
+  locked(lock=LOCK)                     exclusive lock: rice.toml edits, or APPLY_LOCK for `rice apply`
 
 Values are written as TOML (json.dumps strings are valid TOML basic strings), and the
 whole file is parsed with tomllib before it replaces the old one, so a bad edit can
@@ -15,10 +15,12 @@ import os
 import re
 import tempfile
 import tomllib
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
-LOCK = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()) / f"rice-toml-{os.getuid()}.lock"
+_RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir())
+LOCK = _RUNTIME / f"rice-toml-{os.getuid()}.lock"          # read-modify-write of rice.toml
+APPLY_LOCK = _RUNTIME / f"rice-apply-{os.getuid()}.lock"   # one `rice apply` at a time
 KEY_RE = re.compile(r'\s*("(?:[^"\\]|\\.)*"|\'[^\']*\'|[\w-]+)\s*=')
 HEADER_RE = re.compile(r"\s*\[\s*([^\]\[]+?)\s*\]\s*(#.*)?$")
 
@@ -36,6 +38,8 @@ def toml_value(v):
 
 
 def write_atomic(path, text, mode=None):
+    """Replace path with text in one step. mode: the new file's permissions (default:
+    keep the old file's; a new file gets 0600 from mkstemp)."""
     path = Path(path)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
     try:
@@ -47,16 +51,14 @@ def write_atomic(path, text, mode=None):
             os.chmod(tmp, mode)
         os.replace(tmp, path)
     except BaseException:
-        try:
+        with suppress(OSError):   # never leave the temp file behind
             os.unlink(tmp)
-        except OSError:
-            pass
         raise
 
 
 @contextmanager
-def locked():
-    with open(LOCK, "w") as f:
+def locked(lock=LOCK):
+    with open(lock, "a") as f:   # "a": never truncates whatever the path points at
         fcntl.flock(f, fcntl.LOCK_EX)
         try:
             yield
@@ -102,8 +104,8 @@ def _value_end(text, start):
 
 
 def _entries(text):
-    """Yield (section, key, line_start, value_start, value_end, comment_start) for each
-    key line, skipping lines that belong to a multi-line value."""
+    """Yield (section, key, value_start, value_end, comment_start) for each key line,
+    skipping lines that belong to a multi-line value."""
     section, pos = None, 0
     while pos < len(text):
         eol = text.find("\n", pos)
@@ -120,7 +122,7 @@ def _entries(text):
             while vstart < len(text) and text[vstart] in " \t":
                 vstart += 1
             vend, cstart = _value_end(text, vstart)
-            yield section, key, pos, vstart, vend, cstart
+            yield section, key, vstart, vend, cstart
             nxt = text.find("\n", cstart if cstart is not None else vend)
             pos = len(text) if nxt < 0 else nxt + 1
             continue
@@ -129,37 +131,42 @@ def _entries(text):
 
 def set_key(path, section, key, value):
     """Change one value in place (section None = top level). Adds the key at the end of
-    the section if it isn't there. Raises KeyError if the section doesn't exist."""
+    the section if it isn't there (a top-level one above the first table). Raises
+    KeyError if the section doesn't exist."""
     path = Path(path)
     with locked():
         text = path.read_text()
         new_val = toml_value(value)
         last_end, found_section = None, section is None
-        for sec, k, lstart, vstart, vend, cstart in _entries(text):
+        for sec, k, vstart, vend, cstart in _entries(text):
             if sec != section:
                 continue
             found_section = True
             last_end = text.find("\n", cstart if cstart is not None else vend)
             if k == key:
-                old = text[vstart:vend]
                 if cstart is not None:                       # keep the comment column
-                    old_ws = text[vstart:cstart]
-                    new_val = new_val.ljust(len(old_ws.rstrip()))
-                    rest = text[vstart + len(old_ws.rstrip()):]
-                    text = text[:vstart] + new_val + rest
+                    width = len(text[vstart:cstart].rstrip())
+                    text = text[:vstart] + new_val.ljust(width) + text[vstart + width:]
                 else:
-                    text = text[:vstart] + new_val + text[vstart + len(old):]
+                    text = text[:vstart] + new_val + text[vend:]
                 break
         else:
-            if not found_section:                 # section exists but has no keys yet
-                hdr = re.search(rf"(?m)^\s*\[\s*{re.escape(section)}\s*\].*$", text)
-                if not hdr:
-                    raise KeyError(f"[{section}] not in {path.name}")
-                last_end = hdr.end()
-            # insert a new line right after the section's last entry (or its header)
-            ins = len(text) if last_end is None or last_end < 0 else last_end
             qkey = key if re.fullmatch(r"[\w-]+", key) else json.dumps(key)
-            text = text[:ins] + f"\n{qkey} = {new_val}" + text[ins:]
+            line = f"{qkey} = {new_val}"
+            if section is None and last_end is None:      # no top-level keys yet: above the first table
+                first = re.search(r"(?m)^[ \t]*\[", text)
+                ins = first.start() if first else len(text)
+                sep = "" if ins == 0 or text[ins - 1] == "\n" else "\n"
+                text = text[:ins] + sep + line + ("\n\n" if first else "\n") + text[ins:]
+            else:
+                if not found_section:                 # section exists but has no keys yet
+                    hdr = re.search(rf"(?m)^\s*\[\s*{re.escape(section)}\s*\].*$", text)
+                    if not hdr:
+                        raise KeyError(f"[{section}] not in {path.name}")
+                    last_end = hdr.end()
+                # a new line right after the section's last entry (or its header)
+                ins = len(text) if last_end is None or last_end < 0 else last_end
+                text = text[:ins] + "\n" + line + text[ins:]
         tomllib.loads(text)
         write_atomic(path, text)
 
@@ -170,12 +177,13 @@ def set_section(path, section, entries):
     path = Path(path)
     with locked():
         lines = path.read_text().splitlines(keepends=True)
-        start = next((i for i, l in enumerate(lines) if (m := HEADER_RE.match(l)) and m.group(1).strip() == section), None)
+        start = next((i for i, line in enumerate(lines)
+                      if (m := HEADER_RE.match(line)) and m.group(1).strip() == section), None)
         if start is None:
             lines += ["\n", f"[{section}]\n"]
             start = len(lines) - 1
         end = next((i for i in range(start + 1, len(lines)) if HEADER_RE.match(lines[i])), len(lines))
-        keep = [l for l in lines[start + 1:end] if not KEY_RE.match(l)]
+        keep = [line for line in lines[start + 1:end] if not KEY_RE.match(line)]
         while keep and not keep[-1].strip():
             keep.pop()
         new = [f"{json.dumps(k)} = {toml_value(v)}\n" for k, v in entries.items()]

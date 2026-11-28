@@ -1,6 +1,6 @@
 #!/usr/bin/env -S python3 -B
-"""Monitor settings for the control centre (ccpanel.py): read the outputs, apply a
-mode / scale / VRR change live, and remember it.
+"""Monitor settings for the settings app (rice-settings → Displays): read the
+outputs, apply a mode / scale / VRR change live, and remember it.
 
   monitors.py            print the outputs and their current settings
 
@@ -14,8 +14,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa
 
-STATE = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")),
-                     "rice", "monitors")
+STATE = os.path.join(STATE_DIR, "rice", "monitors")
 SCALES = (1, 1.25, 1.5, 2)
 
 
@@ -61,26 +60,26 @@ def apply(name, mode, scale, vrr):
     """Change an output now (hyprland.lua isn't touched; save() makes it stick)."""
     lua = (f'hl.monitor({{ output = "{name}", mode = "{mode}", position = "auto", '
            f'scale = "{fmt_scale(scale)}", vrr = {1 if vrr else 0} }})')
-    r = subprocess.run(["hyprctl", "eval", lua], capture_output=True, text=True, timeout=10)
+    try:
+        r = subprocess.run(["hyprctl", "eval", lua], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError) as e:
+        return str(e)[:120]
     return None if r.stdout.strip() == "ok" else (r.stdout or r.stderr).strip()[:120] or "hyprctl failed"
 
 
 def saved():
+    """{output: {"mode", "scale", "vrr"}} as saved by save()."""
     out = {}
-    try:
-        for line in open(STATE):
-            p = line.split()
-            if len(p) == 4:
-                out[p[0]] = {"mode": p[1], "scale": p[2], "vrr": p[3] == "1"}
-    except OSError:
-        pass
+    for line in (read(STATE) or "").splitlines():
+        p = line.split()
+        if len(p) == 4:
+            out[p[0]] = {"mode": p[1], "scale": p[2], "vrr": p[3] == "1"}
     return out
 
 
 def save(name, mode, scale, vrr):
     s = saved()
     s[name] = {"mode": mode, "scale": fmt_scale(scale), "vrr": vrr}
-    os.makedirs(os.path.dirname(STATE), exist_ok=True)
     write_atomic(STATE, "".join(f"{n} {v['mode']} {v['scale']} {1 if v['vrr'] else 0}\n" for n, v in s.items()))
 
 

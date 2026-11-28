@@ -22,13 +22,17 @@ Templates use {{ … }} (Jinja2). In a template:
     {{ c.accent.rgb }}      137, 180, 250
     {{ c.accent.ansi }}     137;180;250       (for \\e[38;2;…m)
     {{ font.ui }}  {{ font.mono }}  {{ font.size }}  {{ shape.radius }}  {{ layout.gaps_in }}
-    {{ light }} / {{ variant }} (the theme's dark|light)  {{ wallpaper.path }} (with ~)  {{ wallpaper.abs }}  {{ wallpaper.screen }} (scaled to the monitor)  {{ theme }}
+    {{ light }} / {{ variant }} (the theme's dark|light)  {{ wallpaper.path }} (with ~)  {{ wallpaper.screen }} (scaled to the monitor)  {{ theme }}
     {{ generated }}         a "don't edit, generated from …" note
     <% for … %> … <% endfor %>   statements, if ever needed
 """
+import contextlib
+import getpass
 import json
 import os
 import re
+import select
+import signal
 import subprocess
 import sys
 import tomllib
@@ -44,7 +48,8 @@ LEAD = ROOT / "rice.toml"
 THEMES = ROOT / "themes"
 sys.path.insert(0, str(ROOT / "tools"))
 import leadfile  # noqa: E402  (locked, atomic rice.toml edits; shared with Settings and setwall)
-STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "rice"
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "rice"
+CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "rice"
 SKIP_DIRS = {".git", "__pycache__", "node_modules"}
 
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -56,23 +61,25 @@ class Color(str):
     def __new__(cls, value):
         return super().__new__(cls, value.lower())
 
+    def channels(self):
+        return [int(self[i:i + 2], 16) for i in (1, 3, 5)]
+
     @property
     def hex(self):
         return self[1:]
 
     @property
     def rgb(self):
-        return ", ".join(str(int(self[i:i + 2], 16)) for i in (1, 3, 5))
+        return ", ".join(map(str, self.channels()))
 
     @property
     def ansi(self):
-        return ";".join(str(int(self[i:i + 2], 16)) for i in (1, 3, 5))
+        return ";".join(map(str, self.channels()))
 
     def mix(self, other, t):
         """This colour blended towards `other` by t (0 → self, 1 → other)."""
-        a = [int(self[i:i + 2], 16) for i in (1, 3, 5)]
-        b = [int(other[i:i + 2], 16) for i in (1, 3, 5)]
-        return Color("#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(a, b)))
+        pairs = zip(self.channels(), Color(other).channels(), strict=True)
+        return Color("#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in pairs))
 
 
 def gradient(n, *stops):
@@ -88,7 +95,6 @@ def gradient(n, *stops):
     return out
 
 
-
 class NS(dict):
     """dict with attribute access, so templates can say font.ui."""
 
@@ -96,7 +102,7 @@ class NS(dict):
         try:
             return self[k]
         except KeyError:
-            raise AttributeError(k)
+            raise AttributeError(k) from None
 
 
 def load(path):
@@ -119,9 +125,18 @@ def load_theme(name):
     return NS({k: Color(v) for k, v in colors.items()})
 
 
+def monitors():
+    """Hyprland's monitors (hyprctl monitors -j), or [] outside a Hyprland session."""
+    try:
+        out = subprocess.run(["hyprctl", "monitors", "-j"], capture_output=True, text=True, timeout=3).stdout
+        return json.loads(out or "[]")
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return []
+
+
 def image_size(src):
     """(width, height) of an image; ffprobe only once per file version (cached)."""
-    memo = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "rice" / "image-sizes.json"
+    memo = CACHE / "image-sizes.json"
     key = f"{src}:{os.path.getmtime(src)}"
     try:
         sizes = json.loads(memo.read_text())
@@ -145,31 +160,33 @@ def screen_wallpaper(path):
     the same. Falls back to the original when it's no bigger than the screen or
     when Hyprland/ffmpeg can't be asked (a TTY, the greeter)."""
     src = os.path.expanduser(path)
+    mons = monitors()
     try:
-        mons = json.loads(subprocess.run(["hyprctl", "monitors", "-j"], capture_output=True,
-                                         text=True, timeout=3).stdout or "[]")
         # transforms 1/3/5/7 are 90°/270° rotations: the panel is taller than wide
         w = max(m["height"] if m.get("transform", 0) % 2 else m["width"] for m in mons)
         h = max(m["width"] if m.get("transform", 0) % 2 else m["height"] for m in mons)
         sw, sh = image_size(src)
-    except Exception:
+    except Exception:   # no monitors, no ffprobe, not an image: use it as it is
         return src
     if sw <= w and sh <= h:
         return src
-    cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "rice" / "wallpaper"
-    out = cache / f"{Path(src).stem}-{w}x{h}.png"
+    out = CACHE / "wallpaper" / f"{Path(src).stem}-{w}x{h}.png"
     if not out.exists() or out.stat().st_mtime < os.path.getmtime(src):
-        cache.mkdir(parents=True, exist_ok=True)
+        out.parent.mkdir(parents=True, exist_ok=True)
         tmp = out.with_suffix(".tmp.png")
-        r = subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", src, "-vf",
-                            f"scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{h}",
-                            "-frames:v", "1", str(tmp)], capture_output=True)
-        if r.returncode != 0 or not tmp.exists():
+        try:
+            ok = subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", src, "-vf",
+                                 f"scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{h}",
+                                 "-frames:v", "1", str(tmp)], capture_output=True, timeout=60).returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            ok = False
+        if not ok or not tmp.exists():
+            tmp.unlink(missing_ok=True)
             return src
         tmp.replace(out)
-        # keep only this wallpaper's copies for the current screen sizes
-        for old in cache.glob("*.png"):
-            if old != out and not old.name.endswith(f"-{w}x{h}.png"):
+        # drop copies made for other screen sizes (each wallpaper keeps its one for this size)
+        for old in out.parent.glob("*.png"):
+            if not old.name.endswith(f"-{w}x{h}.png"):
                 old.unlink(missing_ok=True)
     return str(out)
 
@@ -187,7 +204,11 @@ ICON_THEME = Path.home() / ".local/share/icons/Papirus-Crossing/index.theme"   #
 
 def gsettings(schema):
     """{key: value} of a whole schema in one call (values as gsettings prints them)."""
-    out = subprocess.run(["gsettings", "list-recursively", schema], capture_output=True, text=True).stdout
+    try:
+        out = subprocess.run(["gsettings", "list-recursively", schema], capture_output=True, text=True,
+                             timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired):   # no gsettings / no session bus: nothing to sync
+        return {}
     vals = {}
     for line in out.splitlines():
         parts = line.split(None, 2)
@@ -225,15 +246,14 @@ def sync_variant(variant):
             changed = True
     try:
         text = ICON_THEME.read_text()
-        papirus = "Papirus-Dark,breeze-dark" if dark else "Papirus,breeze"
-        new = re.sub(r"(?m)^Inherits=.*$", f"Inherits={papirus},hicolor", text)
-        if new != text:
-            leadfile.write_atomic(ICON_THEME, new)
-            subprocess.run(["gtk-update-icon-cache", "-f", "-q", str(ICON_THEME.parent)],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            changed = True
-    except OSError:
-        pass
+    except OSError:   # not built (yet): tools/icon-folders.sh
+        return changed
+    papirus = "Papirus-Dark,breeze-dark" if dark else "Papirus,breeze"
+    new = re.sub(r"(?m)^Inherits=.*$", f"Inherits={papirus},hicolor", text)
+    if new != text:
+        leadfile.write_atomic(ICON_THEME, new)
+        run("gtk-update-icon-cache", "-f", "-q", str(ICON_THEME.parent))
+        changed = True
     return changed
 
 
@@ -253,9 +273,9 @@ def input_ctx(lead):
     raw = dict(lead.get("input", {}))
     tp = {**TOUCHPAD_DEFAULTS, **raw.pop("touchpad", {})}
     i = {**INPUT_DEFAULTS, **raw}
-    pairs = [(l.split(":", 1) + [""])[:2] for l in (i["layouts"] or ["us"])]
-    i["kb_layout"] = ",".join(l for l, _ in pairs)
-    i["kb_variant"] = ",".join(v for _, v in pairs)
+    pairs = [(*layout.split(":", 1), "")[:2] for layout in (i["layouts"] or ["us"])]
+    i["kb_layout"] = ",".join(layout for layout, _ in pairs)
+    i["kb_variant"] = ",".join(variant for _, variant in pairs)
     opts = [i["caps"]] + ([i["switch"]] if len(pairs) > 1 and i["switch"] else [])
     i["kb_options"] = ",".join(o for o in opts if o)
     i["touchpad"] = NS(tp)
@@ -265,12 +285,14 @@ def input_ctx(lead):
 def context():
     lead = load(LEAD)
     name = lead["theme"]
+    colors = load_theme(name)   # first: exits with a clear message if the theme is missing
+    variant = theme_variant(name)
     wp = lead["wallpaper"]["path"]
     return {
         "theme": name,
-        "c": load_theme(name),
-        "variant": theme_variant(name),          # dark | light
-        "light": theme_variant(name) == "light",
+        "c": colors,
+        "variant": variant,          # dark | light
+        "light": variant == "light",
         "font": NS(lead["font"]),
         "shape": NS(lead["shape"]),
         "layout": NS(lead["layout"]),
@@ -283,7 +305,7 @@ def context():
         "input": input_ctx(lead),
         "a11y": NS({**A11Y_DEFAULTS, **lead.get("accessibility", {})}),
         # path: as written in rice.toml; screen: what hyprpaper/hyprlock load
-        "wallpaper": NS(path=wp, abs=os.path.expanduser(wp), screen=screen_wallpaper(wp)),
+        "wallpaper": NS(path=wp, screen=screen_wallpaper(wp)),
     }
 
 
@@ -309,8 +331,8 @@ def render_all(ctx):
         comment_start_string="<#", comment_end_string="#>",
     )
     env.globals["gradient"] = gradient
-    # escapes for text from rice.toml that lands inside generated files
     env.globals["merge"] = lambda *ds: {k: v for d in ds for k, v in d.items()}
+    # escapes for text from rice.toml that lands inside generated files
     env.filters["json"] = lambda v: json.dumps(v, indent=2, ensure_ascii=False)
     env.filters["lua"] = lambda v: json.dumps(str(v), ensure_ascii=False)       # a "quoted" Lua string
     env.filters["hyprlang"] = lambda v: str(v).replace("#", "##").replace("\n", " ")  # # starts a comment
@@ -330,14 +352,17 @@ def render_all(ctx):
     return changed
 
 
-def run(*cmd):
-    """Run a reload command; a failure is reported (to stderr), not silently dropped."""
+def run(*cmd, quiet=False):
+    """Run a reload command; True if it worked. A failure is reported (to stderr), not
+    silently dropped, unless quiet: for commands that may fail harmlessly."""
     try:
         r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired) as e:
-        print(f"rice: {cmd[0]}: {e}", file=sys.stderr)
+        if not quiet:
+            print(f"rice: {cmd[0]}: {e}", file=sys.stderr)
         return False
-    if r.returncode and cmd[0] not in ("pkill",):    # pkill: 1 = nothing was running
+    nothing_running = cmd[0] == "pkill" and r.returncode == 1
+    if r.returncode and not quiet and not nothing_running:
         print(f"rice: {' '.join(cmd)} failed: {r.stderr.strip()[:200]}", file=sys.stderr)
     return r.returncode == 0
 
@@ -356,19 +381,12 @@ def reload(changed, ctx):
         run("pkill", "-x", "hypridle")
         run("hyprctl", "dispatch", 'hl.dsp.exec_cmd("hypridle")')
         done.append("hypridle")
-    if touched("hypr/hyprpaper.conf"):
-        fit = "stretch"
-        conf = (ROOT / "hypr/hyprpaper.conf").read_text()
-        m = re.search(r"fit_mode\s*=\s*(\S+)", conf)
-        if m:
-            fit = m[1]
-        try:
-            mons = subprocess.run(["hyprctl", "monitors", "-j"], capture_output=True, text=True).stdout
-            for mon in json.loads(mons or "[]"):
-                run("hyprctl", "hyprpaper", "wallpaper", f"{mon['name']},{ctx['wallpaper'].screen},{fit}")
-            done.append("wallpaper")
-        except Exception:
-            pass
+    if touched("hypr/hyprpaper.conf") and (mons := monitors()):
+        m = re.search(r"fit_mode\s*=\s*(\S+)", (ROOT / "hypr/hyprpaper.conf").read_text())
+        fit = m[1] if m else "stretch"
+        for mon in mons:
+            run("hyprctl", "hyprpaper", "wallpaper", f"{mon['name']},{ctx['wallpaper'].screen},{fit}")
+        done.append("wallpaper")
     if touched("waybar/"):
         run("pkill", "-SIGUSR2", "-x", "waybar")
         done.append("Waybar")
@@ -382,9 +400,8 @@ def reload(changed, ctx):
     if touched("kitty/"):
         run("pkill", "-SIGUSR1", "-x", "kitty")
         done.append("kitty")
-    if touched("plymouth/"):
-        if run(str(ROOT / "plymouth/build.py")):
-            print("Boot splash redrawn; `rice plymouth` prints the commands that install it")
+    if touched("plymouth/") and run(str(ROOT / "plymouth/build.py")):
+        print("Boot splash redrawn; `rice plymouth` prints the commands that install it")
     if done:
         print("Reloaded: " + ", ".join(done))
     later = [n for p, n in [("rofi/", "rofi"), ("hypr/hyprlock", "hyprlock"),
@@ -399,7 +416,7 @@ def reload(changed, ctx):
 def greeter_hint():
     """/etc/greetd needs root, so only print the command. The autologin user is
     filled in, so the file in the project needn't match this machine's user."""
-    user = os.environ.get("USER", "")
+    user = getpass.getuser()
     print("Login screen (needs sudo):")
     print(f"  sed 's/^user = .*/user = \"{user}\"/' {ROOT / 'greetd/config.toml'} | sudo tee /etc/greetd/config.toml >/dev/null")
     print("greetd reads it only when it starts (a logout reuses the old config): reboot, or")
@@ -408,7 +425,10 @@ def greeter_hint():
 
 def plymouth_hint():
     """The theme lives in /usr/share and the initramfs, so only print the commands."""
-    subprocess.run([str(ROOT / "plymouth/build.py")], check=True)
+    with leadfile.locked(leadfile.APPLY_LOCK):   # not while an apply redraws the same images
+        failed = subprocess.run([str(ROOT / "plymouth/build.py")]).returncode
+    if failed:
+        sys.exit("rice: plymouth/build.py failed; nothing to install")
     src = ROOT / "plymouth/rice"
     print("Boot splash (needs sudo; rebuilds the initramfs):")
     print("  sudo install -d /usr/share/plymouth/themes/rice")
@@ -497,8 +517,8 @@ def sync_fonts(font, a11y):
         except OSError:
             return
         new = text
-        for pat, rep in subs:
-            new = re.sub(pat, lambda m: rep(m), new)
+        for pat, rep in subs:   # rep is a function, so a font name is never read as \1 or \n
+            new = re.sub(pat, rep, new)
         if new != text:
             leadfile.write_atomic(path, new)
             changed = True
@@ -521,20 +541,23 @@ def sync_fonts(font, a11y):
 
 
 def cmd_apply():
-    ctx = context()
-    changed = render_all(ctx)
-    if sync_fonts(ctx["font"], ctx["a11y"]):
-        print("App fonts set (GTK apps follow now or on restart, Qt apps on restart)")
-    if sync_variant(ctx["variant"]):
-        print(f"GTK, Qt and icons set to {ctx['variant']} (open apps pick it up on restart)")
-    if sync_a11y(ctx["a11y"]):
-        print("Accessibility settings applied (text size, cursor, animations)")
-    if not changed:
-        print(f"Everything is up to date ({ctx['theme']}).")
-        return
-    for c in changed:
-        print(f"  wrote {c}")
-    reload(changed, ctx)
+    # One at a time (Settings, setwall and a terminal may overlap): a second apply waits,
+    # then renders the newer rice.toml, so no output is left from the older one.
+    with leadfile.locked(leadfile.APPLY_LOCK):
+        ctx = context()
+        changed = render_all(ctx)
+        if sync_fonts(ctx["font"], ctx["a11y"]):
+            print("App fonts set (GTK apps follow now or on restart, Qt apps on restart)")
+        if sync_variant(ctx["variant"]):
+            print(f"GTK, Qt and icons set to {ctx['variant']} (open apps pick it up on restart)")
+        if sync_a11y(ctx["a11y"]):
+            print("Accessibility settings applied (text size, cursor, animations)")
+        if not changed:
+            print(f"Everything is up to date ({ctx['theme']}).")
+            return
+        for c in changed:
+            print(f"  wrote {c}")
+        reload(changed, ctx)
 
 
 def cmd_theme(args):
@@ -544,7 +567,9 @@ def cmd_theme(args):
             print(("* " if n == active else "  ") + n)
         return
     name = args[0]
-    missing = set(load_theme(active)) - set(load_theme(name))  # load_theme validates
+    # load_theme validates; compare with the active theme unless its file is gone
+    have = set(load_theme(active)) if active in theme_names() else set()
+    missing = have - set(load_theme(name))
     if missing:
         sys.exit(f"rice: {name} is missing colours: {', '.join(sorted(missing))}")
     leadfile.set_key(LEAD, None, "theme", name)
@@ -592,23 +617,23 @@ def cmd_check():
             if p in generated or p in (LEAD, Path(__file__).resolve(), ROOT / "tools/make-themes.py"):
                 continue
             tmpl = p.suffix == ".tmpl"
-            if (p.with_suffix("") if tmpl else p).suffix not in TEXT_EXT and p.name != "rice":
+            if (p.with_suffix("") if tmpl else p).suffix not in TEXT_EXT:
                 continue
             try:
                 lines = p.read_text().splitlines()
             except (UnicodeDecodeError, OSError):
                 continue
             for n, line in enumerate(lines, 1):
-                if tmpl:   # a template may only take colours from the theme: {{ c.x }}
-                    line = re.sub(r"\{\{.*?\}\}", "", line)
-                for m in COLOR_RE.finditer(line):
+                # a template may only take colours from the theme: {{ c.x }}
+                literal = re.sub(r"\{\{.*?\}\}", "", line) if tmpl else line
+                for m in COLOR_RE.finditer(literal):
                     if NEUTRAL.match(m[0]):
                         continue
                     print(f"  {rel(p)}:{n}: {m[0]}")
                     problems += 1
     # every theme must define the same colours
     sets = {n: set(load_theme(n)) for n in theme_names()}
-    allkeys = set().union(*sets.values()) if sets else set()
+    allkeys = set().union(*sets.values())
     for n, keys in sets.items():
         if keys != allkeys:
             print(f"  themes/{n}.toml is missing: {', '.join(sorted(allkeys - keys))}")
@@ -639,7 +664,8 @@ def strip_jsonc(text):
             i = n if i < 0 else i
             continue
         elif text.startswith("/*", i):
-            i = text.find("*/", i) + 2 or n
+            end = text.find("*/", i + 2)
+            i = n if end < 0 else end + 2   # unterminated: the rest is comment
             continue
         else:
             out.append(ch)
@@ -648,26 +674,25 @@ def strip_jsonc(text):
 
 
 def first_line(cmd, timeout=10):
-    """First stdout line of a shell command (then stop it), or None on timeout."""
-    import select
-    p = subprocess.Popen(["sh", "-c", f"exec {cmd}"], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                         text=True, start_new_session=True)
-    try:
-        ready, _, _ = select.select([p.stdout], [], [], timeout)
-        line = p.stdout.readline() if ready else None
-        if line == "" and p.wait(timeout=2) and p.stderr:   # exited with an error and no output
+    """First stdout line of a shell command, which is then stopped with everything it
+    started: None if nothing came within `timeout` s, a RuntimeError if it failed silently."""
+    with subprocess.Popen(["sh", "-c", f"exec {cmd}"], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          text=True, start_new_session=True) as p:
+        try:
+            ready, _, _ = select.select([p.stdout], [], [], timeout)
+            line = p.stdout.readline() if ready else None
+        finally:
+            # it runs in its own session: this also stops whatever it started
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(p.pid, signal.SIGTERM)
+        if line == "" and p.wait():   # stdout closed without a line, and it failed
             err = p.stderr.read().strip().splitlines()
             return RuntimeError(err[-1] if err else f"exit {p.returncode}")
         return line
-    finally:
-        if p.poll() is None:
-            os.killpg(p.pid, 15)
-        p.wait()
 
 
 def doctor_bar():
     """Run every custom module's exec once and check it prints a Waybar JSON update."""
-    import json
     problems = 0
     try:
         conf = json.loads(strip_jsonc((ROOT / "waybar/config.jsonc").read_text()))
@@ -689,7 +714,8 @@ def doctor_bar():
             problems += 1
         elif m.get("return-type") == "json":
             try:
-                if "text" not in json.loads(res):
+                update = json.loads(res)
+                if not isinstance(update, dict) or "text" not in update:
                     raise ValueError("no \"text\"")
             except ValueError as e:
                 print(f"  {name}: bad JSON ({e}): {res.strip()[:80]}")
@@ -711,7 +737,7 @@ def doctor_drawers():
             if not path.exists():
                 return None
             tree = ast.parse(path.read_text())
-            got = set()
+            got = defined[mod] = {"__file__"}   # registered first: star imports may loop back
             for node in ast.walk(tree):
                 if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
                     got.add(node.name)
@@ -726,8 +752,6 @@ def doctor_drawers():
                             got |= names(node.module) or set()
                         else:
                             got.add((a.asname or a.name).split(".")[0])
-            got.add("__file__")
-            defined[mod] = got
         return defined[mod]
 
     problems = 0
@@ -782,7 +806,7 @@ def doctor_scripts():
             continue
         for ref in sorted(set(refs.findall(text))):
             target = config_home / ref[len("~/.config/"):].rstrip(".")
-            if not target.exists() and not str(target).endswith("/"):
+            if not target.exists():
                 print(f"  {rel(p)}: {ref} doesn't exist")
                 problems += 1
     return problems
@@ -793,7 +817,8 @@ def cmd_doctor():
     steps = [("Theme and hardcoded colours", cmd_check)]
     if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
         def hypr():
-            out = subprocess.run(["hyprctl", "configerrors"], capture_output=True, text=True).stdout.strip()
+            out = subprocess.run(["hyprctl", "configerrors"], capture_output=True, text=True,
+                                 timeout=10).stdout.strip()
             if out and out != "no errors":
                 print("  " + out.replace("\n", "\n  "))
                 return 1
@@ -804,7 +829,7 @@ def cmd_doctor():
               ("Shell scripts and ~/.config paths", doctor_scripts)]
     for title, fn in steps:
         print(f"{title}:")
-        n = fn() if fn is not cmd_check else (1 if cmd_check() else 0)
+        n = fn()
         if not n:
             print("  ok")
         total += n

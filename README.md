@@ -244,7 +244,7 @@ It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without ov
 
 | Page | What you can change |
 |---|---|
-| 🎨 **Appearance** | Colour theme, wallpaper, interface and monospace fonts, text size for GTK and Qt apps (px), corner radius, gaps, window border, glass opacity (the bar's on its own) and blur |
+| 🎨 **Appearance** | Colour theme (a searchable list), wallpaper, interface and monospace fonts, text size for GTK and Qt apps (px), corner radius, gaps, window border, glass opacity (the bar's on its own) and blur |
 | 🧪 **Theme maker** | A new theme from ten colours, with a live preview and contrast warnings; save it, use it, or delete your own |
 | 📊 **Bar** | Height, text size, 24-hour clock and seconds. Each status icon can **Show**, wait **Behind ‹** (a button that slides them out when clicked) or **Hide** |
 | 🚀 **Launcher** | Which installed apps the app drawer shows, plus your own entries for any command |
@@ -279,7 +279,7 @@ They're not installed unless you ask: `./install.sh --with-ai` adds `webkitgtk-6
 | 🧪 a theme of your own | Theme maker | copy a file in `themes/`, or add a palette to `tools/make-themes.py` |
 | 🔤 fonts and app text size, corner radius, gaps, border | Appearance | `rice.toml` `[font]` `[shape]` `[layout]` |
 | 🧊 how see-through or blurred things are | Appearance | `rice.toml` `[glass]` |
-| 🖼️ the wallpaper | Appearance | `rice wallpaper`, `rice set wallpaper.path FILE` or `SUPER` `W` |
+| 🖼️ the wallpaper | Appearance | `SUPER` `W` or `rice wallpaper` (a picker), `rice wallpaper FILE` |
 | 📊 bar height, clock, which icons show | Bar | `rice.toml` `[bar]` |
 | 🚀 the apps in the app drawer | Launcher | `rofi/apps.txt` |
 | 🖱️ keyboard layout, mouse, touchpad | Input devices | `rice.toml` `[input]` `[input.touchpad]` |

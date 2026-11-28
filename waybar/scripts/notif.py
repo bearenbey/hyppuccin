@@ -8,6 +8,7 @@ bar module that has one), so the count and do-not-disturb state change instantly
 import json
 import os
 import sys
+from contextlib import closing
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa
 
@@ -41,18 +42,27 @@ def view(state):
 
 
 def updates():
-    for line in lines("swaync-client", "-swb"):
-        try:
-            yield view(json.loads(line))
-        except (json.JSONDecodeError, ValueError):
-            continue
+    """view() of every swaync-client -swb update, until it ends."""
+    with closing(lines("swaync-client", "-swb")) as stream:
+        for line in stream:
+            try:
+                state = json.loads(line)
+                if isinstance(state, dict):
+                    yield view(state)
+            except ValueError:   # a line that isn't JSON, a count that isn't a number
+                continue
 
 
 def run(show):
     """bard.py: show(*view(...)) for every swaync update."""
-    for v in updates():
-        show(*v)
+    with closing(updates()) as stream:   # stops swaync-client at once, also when show() fails
+        for v in stream:
+            show(*v)
 
 
 if __name__ == "__main__":
-    emit(sys.argv[1] if len(sys.argv) > 1 else "icon", *next(updates()))
+    with closing(updates()) as stream:
+        first = next(stream, None)
+    if not first:
+        sys.exit("notif.py: no state from swaync-client")
+    emit(sys.argv[1] if len(sys.argv) > 1 else "icon", *first)

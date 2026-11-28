@@ -1,14 +1,15 @@
 # {{ generated }}
 #
 # Matte boot splash: theme background, the hyppuccin mark (a steaming mug and
-# the wordmark), and a wave of palette-coloured dots under it. Fades in; the password prompt (LUKS) replaces the
-# spinner with a field. Images come from plymouth/build.py.
+# the wordmark), and a wave of palette-coloured dots under it. Fades in; the
+# password prompt (LUKS) replaces the spinner with a field. Images come from
+# plymouth/build.py.
 <% macro rgb(col) %>{{ '%.4f, %.4f, %.4f' | format(col.hex[0:2]|int(base=16) / 255, col.hex[2:4]|int(base=16) / 255, col.hex[4:6]|int(base=16) / 255) }}<% endmacro %>
 Window.SetBackgroundTopColor({{ rgb(c.crust) }});
 Window.SetBackgroundBottomColor({{ rgb(c.crust) }});
 
 FONT = "{{ font.ui }} 12";
-SPIN_FRAMES = 72;
+SPIN_FRAMES = 72;         # as many as plymouth/build.py draws (its SPIN_FRAMES)
 FADE_TICKS = 25;          # 0.5 s at 50 Hz
 
 cx = Window.GetX() + Window.GetWidth() / 2;

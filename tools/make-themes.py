@@ -8,7 +8,8 @@ Each theme fills every colour role of catppuccin-mocha.toml (same order and comm
 the in-between roles (header, hover, selection, accent_bg, *_hi …) are mixed from the
 palette. Light themes set variant = "light" and use their faint-text roles one step
 stronger, or inactive text vanishes on a pale bar. To add a theme: add its palette and
-a write(...) call at the end, run this, then `rice check` and `rice theme NAME`.
+a write(), palette() or steps() call at the end, run this, then `rice check` and
+`rice theme NAME`.
 """
 import sys
 from pathlib import Path
@@ -17,7 +18,9 @@ from themekit import BLACK, WHITE, THEMES as OUT, mix, render  # noqa: E402
 
 
 def write(name, title, url, variant, r):
-    (OUT / f"{name}.toml").write_text(render(title, url, variant, r))
+    path, text = OUT / f"{name}.toml", render(title, url, variant, r)
+    if not path.exists() or path.read_text() != text:   # unchanged themes keep their mtime
+        path.write_text(text)
 
 
 def catppuccin(p, variant):
@@ -47,7 +50,7 @@ CAT={
  'macchiato':'f4dbd6 f0c6c6 f5bde6 c6a0f6 ed8796 ee99a0 f5a97f eed49f a6da95 8bd5ca 91d7e3 7dc4e4 8aadf4 b7bdf8 cad3f5 b8c0e0 a5adcb 939ab7 8087a2 6e738d 5b6078 494d64 363a4f 24273a 1e2030 181926',
 }
 for flav,vals in CAT.items():
-    p={k:'#'+v for k,v in zip(K,vals.split())}
+    p={k:'#'+v for k,v in zip(K,vals.split(),strict=True)}
     var='light' if flav=='latte' else 'dark'
     pretty={'latte':'Latte','frappe':'Frappé','macchiato':'Macchiato'}[flav]
     write(f'catppuccin-{flav}', f'Catppuccin {pretty}', 'https://catppuccin.com/palette', var, catppuccin(p,var))
@@ -539,8 +542,6 @@ palette('alucard','Alucard','https://draculatheme.com/spec','light',dict(
     accent='#644ac9', red='#cb3a2a', orange='#a34d14', yellow='#846e15', green='#14710a', cyan='#036a96',
     blue='#036a96', magenta='#644ac9', magenta_hi='#a3144d', sel='#cfcfde'))
 
-# ── Added 2026-11-28 ─────────────────────────────────────────────────────
-
 # Doom One — https://github.com/doomemacs/themes
 palette('doom-one','Doom One','https://github.com/doomemacs/themes','dark',dict(
     deep='#1b2229', base='#282c34', s1='#2e323b', s2='#3f444a', s3='#4b5059', s4='#5b6268',
@@ -697,11 +698,10 @@ def steps(name, title, url, variant, base, fg, hues, hi=None, **own):
 
 
 def H(red, orange, yellow, green, cyan, blue, magenta, magenta_hi):
+    """steps()'s hues, positionally in this order."""
     return dict(red=red, orange=orange, yellow=yellow, green=green, cyan=cyan, blue=blue,
                 magenta=magenta, magenta_hi=magenta_hi)
 
-
-# ── Added 2026-11-28 (to 100) ────────────────────────────────────────────
 
 # Material Darker / Lighter — https://github.com/material-theme/vsc-material-theme
 steps('material-darker','Material Darker','https://github.com/material-theme/vsc-material-theme','dark','#212121','#eeffff',

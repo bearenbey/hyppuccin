@@ -10,10 +10,11 @@ from common import *  # noqa
 
 SIGNAL = 18
 ICONS = ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"]
-prev = {}
+_counted = {}   # device → (rx bytes, tx bytes, when) at the last rates() call
 
 
 def split(line):
+    """The fields of an `nmcli -t` line (":" separated, "\\:" inside a field)."""
     return [f.replace("\\:", ":") for f in re.split(r"(?<!\\):", line)]
 
 
@@ -30,13 +31,13 @@ def human(bps):
 
 
 def rates(dev):
-    try:
-        rx = int(open(f"/sys/class/net/{dev}/statistics/rx_bytes").read())
-        tx = int(open(f"/sys/class/net/{dev}/statistics/tx_bytes").read())
-    except OSError:
+    """(down, up) bytes per second on `dev` since the previous call (netpanel.py)."""
+    rx = read(f"/sys/class/net/{dev}/statistics/rx_bytes", int)
+    tx = read(f"/sys/class/net/{dev}/statistics/tx_bytes", int)
+    if rx is None or tx is None:
         return 0, 0
     now = time.monotonic()
-    p, prev[dev] = prev.get(dev), (rx, tx, now)
+    p, _counted[dev] = _counted.get(dev), (rx, tx, now)
     if not p:
         return 0, 0
     dt = max(now - p[2], 0.1)
@@ -76,7 +77,8 @@ def vpns(details=True):
 
 def links():
     """(wifi, ethernet): the connected device rows [DEVICE, TYPE, STATE, CONNECTION] or None."""
-    devs = [split(l) for l in cmd_out("nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "dev").splitlines()]
+    devs = [d for d in map(split, cmd_out("nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "dev").splitlines())
+            if len(d) >= 4]
     wifi = next((d for d in devs if d[1] == "wifi" and d[2] == "connected"), None)
     eth = next((d for d in devs if d[1] == "ethernet" and d[2] == "connected"), None)
     return wifi, eth
@@ -85,10 +87,10 @@ def links():
 def networks():
     """Visible Wi-Fi networks [ACTIVE, SSID, SIGNAL, FREQ, CHAN, RATE, SECURITY], one per
     SSID: the active access point first, then the strongest."""
-    rows = [split(l) for l in cmd_out("nmcli", "-t", "-f", "ACTIVE,SSID,SIGNAL,FREQ,CHAN,RATE,SECURITY",
-                                  "dev", "wifi", "list", "--rescan", "no").splitlines()]
-    rows = [r[:7] for r in rows if len(r) >= 7 and r[1]]
-    rows.sort(key=lambda r: (r[0] != "yes", -int(r[2] or 0)))
+    rows = map(split, cmd_out("nmcli", "-t", "-f", "ACTIVE,SSID,SIGNAL,FREQ,CHAN,RATE,SECURITY",
+                              "dev", "wifi", "list", "--rescan", "no").splitlines())
+    rows = [r[:7] for r in rows if len(r) >= 7 and r[1] and r[2].isdigit()]
+    rows.sort(key=lambda r: (r[0] != "yes", -int(r[2])))
     nets, seen = [], set()
     for r in rows:
         if r[1] not in seen:

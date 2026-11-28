@@ -16,7 +16,6 @@ from common import *  # noqa
 SIGNAL = 16
 ICON = "\U000F05F6"            # heart pulse
 ICON_WARN = "\U000F0026"       # alert
-CPU_I, MEM_I, TEMP_I, DISK_I, GPU_I = "\U000F0EE0", "\U000F035B", "\U000F050F", "\U000F02CA", "\U000F08AE"
 
 # Thresholds (warning, critical). This i9 HX runs in the 90s under full load by
 # design (TjMax 100 °C), so the CPU only warns close to throttling.
@@ -30,14 +29,7 @@ DISK_USED = (90, 97)     # % used, only for SYSTEM_MOUNTS
 # in the drawer but never raise an alarm.
 SYSTEM_MOUNTS = ("/", "/boot", "/home", "/var")
 LEVELS = {"ok": 0, "warning": 1, "critical": 2}
-
-
-def read(path, cast=str):
-    try:
-        with open(path) as f:
-            return cast(f.read().strip())
-    except (OSError, ValueError):
-        return None
+ROLE = {"ok": "teal", "warning": "yellow", "critical": "red"}   # colour role of each level
 
 
 def level(value, limits, below=False):
@@ -48,9 +40,6 @@ def level(value, limits, below=False):
     if below:
         return "critical" if value <= crit else "warning" if value <= warn else "ok"
     return "critical" if value >= crit else "warning" if value >= warn else "ok"
-
-
-ROLE = {"ok": "teal", "warning": "yellow", "critical": "red"}
 
 
 # ── CPU ──
@@ -174,7 +163,7 @@ def temps():
             v = read(lab.replace("_label", "_input"), int)
             if v is None:
                 continue
-            if read(lab).startswith("Package"):
+            if (read(lab) or "").startswith("Package"):
                 pkg = v / 1000
             else:
                 cores.append(v / 1000)

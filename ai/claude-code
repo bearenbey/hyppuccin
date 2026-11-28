@@ -21,6 +21,7 @@ a notification.
 
 Login is Claude Code's own (`/login` with your Claude account; no API key).
 """
+import contextlib
 import json
 import os
 import shutil
@@ -57,32 +58,37 @@ def clean_env():
     os.environ["PATH"] = os.pathsep.join([str(HOME / ".local/bin"), os.environ.get("PATH", "/usr/bin:/bin")])
 
 
+def mtime(p):
+    try:
+        return p.stat().st_mtime
+    except OSError:       # deleted while we look (Claude Code running elsewhere)
+        return 0
+
+
+def session_cwd(f):
+    """The folder a session ran in: the first "cwd" in its transcript (nothing else is read)."""
+    try:
+        with open(f, errors="replace") as fh:
+            for line in fh:
+                if '"cwd"' in line:
+                    try:
+                        if cwd := json.loads(line).get("cwd"):
+                            return cwd
+                    except (ValueError, AttributeError):   # one bad line: try the next
+                        continue
+    except OSError:
+        pass
+    return None
+
+
 def recent():
     """[(folder, last used)] newest first, folders that still exist only."""
     seen = {}
-    def mtime(p):
-        try:
-            return p.stat().st_mtime
-        except OSError:       # deleted while we look (Claude Code running elsewhere)
-            return 0
     for proj in PROJECTS.glob("*"):
-        sessions = sorted(proj.glob("*.jsonl"), key=mtime, reverse=True)
-        for f in sessions[:1]:
-            cwd = None
-            try:
-                with open(f, errors="replace") as fh:
-                    for line in fh:
-                        if '"cwd"' in line:
-                            try:
-                                cwd = json.loads(line).get("cwd")
-                            except ValueError:   # one bad line: try the next
-                                continue
-                            if cwd:
-                                break
-            except OSError:
-                continue
-            if cwd and os.path.isdir(cwd):
-                seen[cwd] = max(mtime(f), seen.get(cwd, 0))
+        newest = max(proj.glob("*.jsonl"), key=mtime, default=None)
+        cwd = newest and session_cwd(newest)
+        if cwd and os.path.isdir(cwd):
+            seen[cwd] = max(mtime(newest), seen.get(cwd, 0))
     return sorted(seen.items(), key=lambda kv: -kv[1])
 
 
@@ -95,7 +101,20 @@ def ago(t):
 
 
 def short(path):
-    return path.replace(str(HOME), "~", 1)
+    home = str(HOME)
+    return "~" + path[len(home):] if path == home or path.startswith(home + "/") else path
+
+
+def folder_name(path):
+    return os.path.basename(path.rstrip("/")) or path
+
+
+def spawn(*argv):
+    """Start a helper and forget it: no terminal (started from Hyprland, stdin is the
+    login console, and a child touching it can get this app stopped), its own session."""
+    with contextlib.suppress(OSError):   # not installed: nothing to do
+        subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 def load_state():
@@ -227,7 +246,7 @@ class Window(Gtk.ApplicationWindow):
         row = Gtk.ListBoxRow()
         row.folder = folder
         text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
-        text.append(lbl(os.path.basename(folder.rstrip("/")) or folder, "pname"))
+        text.append(lbl(folder_name(folder), "pname"))
         text.append(lbl(f"{short(os.path.dirname(folder))} · {ago(t)}", "ppath",
                         ellipsize=Pango.EllipsizeMode.START))
         cont = Gtk.Button(label="󰑐", tooltip_text="Continue the last session here", valign=Gtk.Align.CENTER)
@@ -319,9 +338,8 @@ class Window(Gtk.ApplicationWindow):
         click.connect("pressed", self.on_click)
         t.add_controller(click)
 
-        self.folder = folder
-        name = os.path.basename(folder.rstrip("/")) or folder
-        self.set_title(f"Claude Code · {name}")
+        self.project = folder_name(folder)
+        self.set_title(f"Claude Code · {self.project}")
         self.set_child(Gtk.ScrolledWindow(child=t, hscrollbar_policy=Gtk.PolicyType.NEVER))
         t.grab_focus()
         if not exe:
@@ -335,8 +353,8 @@ class Window(Gtk.ApplicationWindow):
 
     def on_bell(self, _t):
         if not self.is_active():
-            subprocess.Popen(["notify-send", "-a", "Claude Code", "-i", "terminal",
-                              f"Claude Code · {os.path.basename(self.folder)}", "Waiting for you"])
+            spawn("notify-send", "-a", "Claude Code", "-i", "terminal",
+                  f"Claude Code · {self.project}", "Waiting for you")
 
     def on_click(self, gesture, _n, x, y):
         if not gesture.get_current_event_state() & Gdk.ModifierType.CONTROL_MASK:
@@ -345,7 +363,7 @@ class Window(Gtk.ApplicationWindow):
         if not uri:
             uri, _tag = self.term.check_match_at(x, y)
         if uri and uri.split(":", 1)[0] in ("http", "https", "mailto"):   # never other local handlers
-            subprocess.Popen(["xdg-open", uri], start_new_session=True)
+            spawn("xdg-open", uri)
 
     def add_term_keys(self, t):
         keys = Gtk.EventControllerKey()

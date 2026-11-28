@@ -27,17 +27,26 @@ unset WAYLAND_DISPLAY
 here=$(cd "$(dirname "$0")" && pwd)
 xallow() { sudo -u "${SUDO_USER:?run with sudo}" env DISPLAY="$DISPLAY" python3 -I "$here/xallow.py" "$1" root; }
 xallow add
-cleanup() { timeout 3 plymouth quit 2>/dev/null || true; sleep 0.5; pkill -9 -x plymouthd 2>/dev/null || true; exec 3<&- 2>/dev/null || true; xallow remove || true; }
+cleanup() {
+    timeout 3 plymouth quit 2>/dev/null || true
+    sleep 0.5
+    pkill -9 -x plymouthd 2>/dev/null || true
+    [[ -z ${pty_pid:-} ]] || kill "$pty_pid" 2>/dev/null || true   # the pseudo-terminal's holder
+    exec 3<&- 2>/dev/null || true
+    xallow remove || true
+    [[ -n ${keep_log:-} || -z ${log:-} ]] || rm -f "$log"   # kept only when plymouthd died
+}
 trap cleanup EXIT
 log=$(mktemp /tmp/plymouth-preview.XXXXXX)
 # plymouthd needs a real terminal; give it a throwaway pseudo-terminal so it
 # never touches a VT (and so can't take over the screen).
 exec 3< <(python3 -Ic 'import os, pty, time; m, s = pty.openpty(); print(os.ttyname(s), flush=True); time.sleep(60)')
+pty_pid=$!
 read -r pts <&3
 plymouthd --mode="$mode" --tty="$pts" --debug --debug-file="$log" >>"$log" 2>&1
 chmod 644 "$log" 2>/dev/null || true
 sleep 0.5
-plymouth --ping || { echo "plymouthd died; see $log" >&2; exit 1; }
+plymouth --ping || { keep_log=1; echo "plymouthd died; see $log" >&2; exit 1; }
 plymouth show-splash
 
 if [[ $mode == boot ]]; then

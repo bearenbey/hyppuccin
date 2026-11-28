@@ -12,40 +12,40 @@ its own pactl/nmcli/gdbus/udevadm/swaync-client follower) with one, saving ~90 M
 
 A watcher that ends (its event stream quit) or crashes is restarted after a few
 seconds without touching the others. If the whole daemon dies, Waybar's
-restart-interval starts it again.
+restart-interval starts it again; its followers die with it (common.follow).
 
   bard.py            run everything (what Waybar does)
   bard.py NAME …     run only these watchers, for testing
 """
 import os
+import signal
 import sys
 import threading
 import time
-import traceback
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import publish  # noqa
-
-import signal
 import tomllib
+import traceback
 
-import audio
-import battery
-import bluetooth
-import brightness
-import health
-import idle
-import media
-import nightlight
-import notif
-import updates
-import wifi
-import workspaces
-from common import BARD_PID, write_atomic  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import audio  # noqa: E402
+import battery  # noqa: E402
+import bluetooth  # noqa: E402
+import brightness  # noqa: E402
+import health  # noqa: E402
+import idle  # noqa: E402
+import media  # noqa: E402
+import nightlight  # noqa: E402
+import notif  # noqa: E402
+import updates  # noqa: E402
+import wifi  # noqa: E402
+import workspaces  # noqa: E402
+from common import BARD_PID, publish, write_atomic  # noqa: E402
+
+RICE_TOML = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../rice.toml")
 
 
-def module(name, mod, signal=None):
+def module(name, mod, sig=None):
     """A watcher whose updates go to custom/<name>#icon and #text."""
-    sig = signal or mod.SIGNAL
+    sig = sig or mod.SIGNAL
     return lambda: mod.run(lambda *view: publish(name, sig, *view))
 
 
@@ -84,7 +84,7 @@ WATCHERS = {
 def hidden():
     """Bar items hidden in rice.toml [bar] hidden: their watchers don't run."""
     try:
-        with open(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../rice.toml"), "rb") as f:
+        with open(RICE_TOML, "rb") as f:
             return set(tomllib.load(f).get("bar", {}).get("hidden", []))
     except (OSError, ValueError):
         return set()
@@ -113,11 +113,17 @@ def keep_running(name, fn):
         delay = min(delay * 2, 60)
 
 
-def main(names):
+def wake(*_):
+    for ev in WAKE.values():
+        ev.set()
+
+
+def main(names, own_pidfile):
     sys.stdout.write('{"text": ""}\n')   # custom/bard itself stays invisible
     sys.stdout.flush()
-    write_atomic(BARD_PID, str(os.getpid()))
-    signal.signal(signal.SIGUSR1, lambda *_: [ev.set() for ev in WAKE.values()])
+    signal.signal(signal.SIGUSR1, wake)  # before the pid is out: an early poke must not kill us
+    if own_pidfile:   # a test run (`bard.py audio`) doesn't take the real bard's pokes
+        write_atomic(BARD_PID, str(os.getpid()))
     for name in names:
         threading.Thread(target=keep_running, args=(name, WATCHERS[name]), name=name, daemon=True).start()
     while True:
@@ -129,4 +135,4 @@ if __name__ == "__main__":
     unknown = [n for n in names if n not in WATCHERS]
     if unknown:
         sys.exit(f"unknown watcher(s): {', '.join(unknown)}; known: {', '.join(WATCHERS)}")
-    main(names)
+    main(names, own_pidfile=not sys.argv[1:])

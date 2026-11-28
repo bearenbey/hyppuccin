@@ -2,10 +2,11 @@
 """Bluetooth drawer: adapter on/off, paired devices (click to connect/disconnect)
 with battery levels. Opened by clicking the bar's Bluetooth module."""
 import panel  # noqa: F401  (must be first: preload + toggle)
-import os
 from panel import (run_live, Jobs, header, section, hero, vbox, item, item_list, button, footer,
                    switch, label, in_terminal, C)
 
+import os
+import shlex
 import bluetooth as B  # adapter() and devices() are shared with the bar module
 
 jobs = Jobs()
@@ -24,7 +25,7 @@ def get():
 def bt_failed(r):
     """bluetoothctl often exits 0 and prints "Failed to …" instead."""
     if r.returncode != 0 or "Failed" in r.stdout:
-        return next((l for l in r.stdout.splitlines() if "Failed" in l or "Error" in l),
+        return next((line for line in r.stdout.splitlines() if "Failed" in line or "Error" in line),
                     "Bluetooth command failed")
     return None
 
@@ -39,7 +40,7 @@ def power(state):
 
 def pair():
     # trust whatever got paired once the bluetoothctl shell is closed
-    in_terminal("sh", "-c", f"bluetoothctl; {os.path.abspath(B.__file__)} trust")
+    in_terminal("sh", "-c", f"bluetoothctl; {shlex.quote(os.path.abspath(B.__file__))} trust")
 
 
 def build(d):

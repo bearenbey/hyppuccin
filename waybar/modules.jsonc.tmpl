@@ -1,11 +1,11 @@
 // Waybar: the workspace buttons and the icon + text halves of the status items.
 // {{ generated }}
 // config.jsonc includes this; each half `cat`s the file bard.py publishes for it.
-<% set out = {} %>
-<# Workspace buttons #>
-<% set WS = {"return-type": "json", "interval": "once", "signal": 13, "tooltip": false, "on-scroll-up": "hyprctl dispatch \"hl.dsp.focus({ workspace = 'e-1' })\"", "on-scroll-down": "hyprctl dispatch \"hl.dsp.focus({ workspace = 'e+1' })\""} %>
-<% for n in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "special"] %><% set _ = out.update({"custom/ws#" ~ n: merge(WS, {"exec": "cat $XDG_RUNTIME_DIR/rice-ws/" ~ n ~ ".json 2>/dev/null", "on-click": "~/.config/waybar/scripts/workspaces.py " ~ ("special" if n == "special" else "click " ~ n)})}) %><% endfor %>
-<# Status items: icon + text halves with the same handlers (bard.py writes both files).
+<%- set out = {} %>
+<#- Workspace buttons #>
+<%- set WS = {"return-type": "json", "interval": "once", "signal": 13, "tooltip": false, "on-scroll-up": "hyprctl dispatch \"hl.dsp.focus({ workspace = 'e-1' })\"", "on-scroll-down": "hyprctl dispatch \"hl.dsp.focus({ workspace = 'e+1' })\""} %>
+<%- for n in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "special"] %><% set _ = out.update({"custom/ws#" ~ n: merge(WS, {"exec": "cat $XDG_RUNTIME_DIR/rice-ws/" ~ n ~ ".json 2>/dev/null", "on-click": "~/.config/waybar/scripts/workspaces.py " ~ ("special" if n == "special" else "click " ~ n)})}) %><% endfor %>
+<#- Status items: icon + text halves with the same handlers (bard.py writes both files).
   idle    Keep awake: a systemd idle inhibitor that hypridle honours (scripts/idle.py)
   night   Night light via hyprsunset (scripts/nightlight.py)
   health  Health: CPU, RAM, temperature; icon turns yellow/red and becomes an alert on a problem (hot, low memory, full system disk, failed service) (scripts/health.py)
@@ -17,7 +17,7 @@
   bt      Bluetooth (BlueZ D-Bus, scripts/bluetooth.py)
   notif   Notifications via swaync (bard.py runs scripts/notif.py, which follows swaync-client -swb)
 #>
-<% set PAIRS = [
+<%- set PAIRS = [
   ("idle", {"return-type": "json", "interval": "once", "signal": 12, "on-click-right": "~/.config/waybar/scripts/idle.py hour", "tooltip": false, "on-click": "~/.config/waybar/scripts/idlepanel.py", "on-click-middle": "~/.config/waybar/scripts/idle.py toggle"}),
   ("night", {"return-type": "json", "interval": "once", "signal": 9, "smooth-scrolling-threshold": 1, "on-scroll-up": "~/.config/waybar/scripts/nightlight.py warmer", "on-scroll-down": "~/.config/waybar/scripts/nightlight.py cooler", "tooltip": false, "on-click": "~/.config/waybar/scripts/nightpanel.py", "on-click-middle": "~/.config/waybar/scripts/nightlight.py toggle"}),
   ("health", {"return-type": "json", "interval": "once", "signal": 16, "tooltip": false, "on-click": "~/.config/waybar/scripts/healthpanel.py", "on-click-middle": "~/.config/hypr/scripts/popup.sh sysmon 'System monitor' btop"}),
@@ -29,5 +29,5 @@
   ("bt", {"return-type": "json", "interval": "once", "signal": 19, "on-click-right": "if bluetoothctl show | grep -q 'Powered: yes'; then bluetoothctl power off; else bluetoothctl power on; fi", "tooltip": false, "on-click": "~/.config/waybar/scripts/btpanel.py", "on-click-middle": "kitty -e bluetoothctl"}),
   ("notif", {"return-type": "json", "interval": "once", "signal": 21, "on-click": "swaync-client -t -sw", "on-click-right": "swaync-client -d -sw"}),
 ] %>
-<% for name, conf in PAIRS %><% for half in ["icon", "text"] %><% set _ = out.update({"custom/" ~ name ~ "#" ~ half: merge(conf, {"exec": "cat $XDG_RUNTIME_DIR/rice-bar/" ~ name ~ "-" ~ half ~ ".json 2>/dev/null"})}) %><% endfor %><% endfor %>
+<%- for name, conf in PAIRS %><% for half in ["icon", "text"] %><% set _ = out.update({"custom/" ~ name ~ "#" ~ half: merge(conf, {"exec": "cat $XDG_RUNTIME_DIR/rice-bar/" ~ name ~ "-" ~ half ~ ".json 2>/dev/null"})}) %><% endfor %><% endfor %>
 {{ out | json }}

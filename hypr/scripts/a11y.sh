@@ -5,7 +5,7 @@
 #   a11y.sh keyboard   on-screen keyboard (squeekboard): show / hide
 #
 # Whether they start at login is Settings → Accessibility (rice.toml [accessibility]).
-. "$(dirname "$(readlink -f "$0")")/theme.sh" 2>/dev/null
+set -u
 
 need() {   # need <command> <package>
     command -v "$1" >/dev/null && return 0
@@ -13,7 +13,7 @@ need() {   # need <command> <package>
     exit 1
 }
 
-case $1 in
+case ${1:-} in
     reader)
         need orca orca
         if pgrep -x orca >/dev/null; then

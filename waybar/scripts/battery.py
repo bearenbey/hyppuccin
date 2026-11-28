@@ -14,13 +14,6 @@ CHARGING, PLUGGED, NONE = "\U000F0084", "\U000F06A5", "\U000F0091"
 WARN, CRIT = 25, 10
 
 
-def read(path, cast=str):
-    try:
-        return cast(open(path).read().strip())
-    except (OSError, ValueError):
-        return None
-
-
 def hm(hours):
     m = round(hours * 60)
     return f"{m // 60}h {m % 60:02d}m" if m >= 60 else f"{m} min"

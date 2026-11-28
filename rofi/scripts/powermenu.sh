@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# rofi power menu.
-# Keys: ←/→ move · Enter select · l e r p shortcuts
-# No Suspend: the screen stays black on resume on this machine (NVIDIA + dock). · Esc close
-
-THEME="$HOME/.config/rofi/powermenu.rasi"
-. "$HOME/.config/hypr/scripts/theme.sh"   # FONT_UI
-
-tile() { # glyph, label
-    printf "<span font='$FONT_UI 22'>%s</span>\n<span font='$FONT_UI Medium 11'>%s</span>" "$1" "$2"
-}
+# rofi power menu (SUPER+Escape, Waybar power button).
+# Keys: ←/→ move · Enter select · l e r p shortcuts · Esc close
+# No Suspend: the screen stays black on resume on this machine (NVIDIA + dock).
 
 # Toggle: pressing the key again closes it
 pkill -x rofi && exit 0
+
+THEME="$HOME/.config/rofi/powermenu.rasi"
+# shellcheck source=SCRIPTDIR/../../hypr/scripts/theme.sh
+. "$HOME/.config/hypr/scripts/theme.sh"   # FONT_UI
+
+tile() { # glyph, label
+    printf "<span font='%s 22'>%s</span>\n<span font='%s Medium 11'>%s</span>" "$FONT_UI" "$1" "$FONT_UI" "$2"
+}
 
 menu() {
     {

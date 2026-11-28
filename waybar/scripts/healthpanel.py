@@ -2,9 +2,10 @@
 """Health drawer: CPU, memory, GPU, temperatures, disks, top processes, failed services.
 Opened by clicking the bar's health item; run again (or Esc) to close."""
 import panel  # noqa: F401  (must be first: preload + toggle)
-from panel import (run_live, header, section, hero, kv, vbox, hbox, meter, button, label, item,
+from panel import (run_live, header, section, hero, kv, vbox, hbox, meter, button, item,
                    item_list, footer, sh, close, Gtk, C)
 
+import time
 import health as H
 
 POPUP = "~/.config/hypr/scripts/popup.sh"
@@ -15,7 +16,6 @@ _failed = {"at": -1e9, "names": []}
 
 
 def get():
-    import time
     cur = H.cpu_times()
     use = H.usage(_prev["cpu"], cur)
     _prev["cpu"] = cur
@@ -92,7 +92,7 @@ def build(d):
     box = vbox(header(H.ICON, "Health", d["up"]))
     box.append(hero(big, sub, C[H.ROLE[lv]]))
     if d["issues"]:
-        box.append(item_list([item(H.ICON_WARN, text, icon_color=C[H.ROLE[l]]) for l, text in d["issues"]]))
+        box.append(item_list([item(H.ICON_WARN, text, icon_color=C[H.ROLE[level]]) for level, text in d["issues"]]))
 
     # ── left column: CPU, memory, GPU
     left = vbox()
@@ -178,4 +178,5 @@ def build(d):
     return box
 
 
-run_live(get, build, 2000, 660, CSS)
+if __name__ == "__main__":
+    run_live(get, build, 2000, 660, CSS)

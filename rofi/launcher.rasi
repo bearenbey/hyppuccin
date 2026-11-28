@@ -43,7 +43,7 @@ element {
     border-color:  transparent;
     border-radius: @radius;
 }
-/* selected app: blue-slate tile */
+/* selected app: a tile in the selection colour */
 element selected.normal,
 element selected.active,
 element selected.urgent {

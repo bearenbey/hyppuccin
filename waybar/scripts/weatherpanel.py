@@ -6,12 +6,14 @@ Shows current conditions, today's details, the next hours and a 3-day forecast.
 Opens instantly from the cache; refreshes in the background if it's stale.
 """
 import panel  # noqa: F401  (must be first: preload + toggle)
-from panel import fs, C, GLib, Gtk, label, colored, card, button, footer, background, in_terminal, run
+from panel import fs, C, GLib, Gtk, label, colored, card, button, footer, background, bar_signal, in_terminal, run
 
+import contextlib
 import datetime as dt
 import json
 import os
 import time
+import urllib.parse
 
 import weather as W  # fetch(), icons and colours; reads the city from argv like the bar does
 
@@ -53,7 +55,8 @@ def build_content(data, mtime, stale, refreshing):
         return box
 
     cur = data["current_condition"][0]
-    today = data["weather"][0]
+    forecast = W.days(data)
+    today = forecast[0]
     now = dt.datetime.now()
     rise, sset, night = W.sun(today["astronomy"][0])
     code = cur["weatherCode"]
@@ -121,7 +124,7 @@ def build_content(data, mtime, stale, refreshing):
     # ── Forecast ──
     box.append(label("FORECAST", "caption", "section"))
     days = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-    for day in data["weather"][:3]:
+    for day in forecast[:3]:
         d = dt.date.fromisoformat(day["date"])
         mid = day["hourly"][4]  # midday conditions
         rain = max(int(h["chanceofrain"]) for h in day["hourly"])
@@ -150,12 +153,17 @@ def build(_win):
     outer.append(holder)
     outer.append(footer(button("\U000F0450  Refresh", lambda: update(force=True)),
                         right=[button("\U000F0954  Full forecast in terminal",
-                                      lambda: in_terminal("curl", "-s", f"wttr.in/{W.CITY}?M", hold=True))]))
+                                      lambda: in_terminal("curl", "-s", f"wttr.in/{urllib.parse.quote(W.CITY)}?M",
+                                                          hold=True))]))
 
     def show(data, mtime, stale=False, refreshing=False):
         if (child := holder.get_first_child()):
             holder.remove(child)
-        holder.append(build_content(data, mtime, stale, refreshing))
+        try:
+            content = build_content(data, mtime, stale, refreshing)
+        except (KeyError, IndexError, TypeError, ValueError):   # not what wttr.in normally sends
+            content = build_content(None, mtime, stale, False)
+        holder.append(content)
 
     def update(force=False):
         data, mtime = load_cache()
@@ -163,17 +171,15 @@ def build(_win):
         show(data, mtime, refreshing=not fresh or force)
         if fresh and not force:
             return
-        if force:
-            try:  # mark the cache as old so fetch() goes online but can still fall back to it
+        if force:   # mark the cache as old so fetch() goes online but can still fall back to it
+            with contextlib.suppress(OSError):
                 os.utime(W.CACHE, (0, 0))
-            except OSError:
-                pass
 
         def work():
             new, stale = W.fetch()
             _, m = load_cache()
             GLib.idle_add(lambda: show(new or data, m or mtime, stale) or False)
-            panel.bar_signal(W.SIGNAL)  # bar picks up the new data
+            bar_signal(W.SIGNAL)  # bar picks up the new data
 
         background(work)
 
@@ -181,4 +187,5 @@ def build(_win):
     return outer
 
 
-run(build, CSS)
+if __name__ == "__main__":
+    run(build, CSS)

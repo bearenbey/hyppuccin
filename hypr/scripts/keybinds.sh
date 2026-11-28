@@ -9,9 +9,9 @@ import json, sys
 MODS = [(64, "SUPER"), (4, "CTRL"), (8, "ALT"), (1, "SHIFT")]
 KEYS = {"left": "←", "right": "→", "up": "↑", "down": "↓", "Return": "Enter",
         "space": "Space", "ESCAPE": "Esc", "Escape": "Esc", "period": ".", "equal": "=",
-        "slash": "/", "Tab": "Tab", "Print": "PrtSc",
+        "minus": "-", "slash": "/", "Print": "PrtSc",
         "mouse:272": "Left drag", "mouse:273": "Right drag",
-        "mouse_down": "Scroll ↓", "mouse_up": "Scroll ↑",
+        "mouse_down": "Scroll ↓", "mouse_up": "Scroll ↑", "switch:on:Lid Switch": "Lid closed",
         "XF86AudioRaiseVolume": "Vol +", "XF86AudioLowerVolume": "Vol −",
         "XF86AudioMute": "Mute key", "XF86AudioMicMute": "Mic mute key",
         "XF86AudioNext": "Next key", "XF86AudioPrev": "Prev key",
@@ -39,6 +39,8 @@ for b in json.load(sys.stdin):
     seen.add((combo, text))
     rows.append((cat, combo, text))
 
+# columns as wide as their longest entry, plus a gap
+wc, wk = (max((len(r[i]) for r in rows), default=0) + 2 for i in (0, 1))
 for cat, combo, text in rows:
-    print(f"{cat:<13}{combo:<24}{text}")
+    print(f"{cat:<{wc}}{combo:<{wk}}{text}")
 ' | rofi -dmenu -i -no-custom -p "Keys" -theme ~/.config/rofi/cheatsheet.rasi >/dev/null

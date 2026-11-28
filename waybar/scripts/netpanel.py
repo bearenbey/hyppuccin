@@ -9,12 +9,11 @@ from panel import (live, run_live, Jobs, header, section, hero, kv, vbox, item, 
 import wifi as N  # links(), networks(), vpns() … are shared with the bar module
 
 jobs = Jobs()   # name -> "connecting…" / "disconnecting…" while nmcli works
-
-
 _ssid_of = {}   # saved Wi-Fi profile name → its SSID (a profile can be named anything)
 
 
 def profile_ssid(name):
+    """The SSID a saved Wi-Fi profile connects to (asked once per profile)."""
     if name not in _ssid_of:
         _ssid_of[name] = N.cmd_out("nmcli", "-g", "802-11-wireless.ssid", "connection", "show", "id", name).strip() or name
     return _ssid_of[name]
@@ -26,10 +25,9 @@ def get():
     radio = N.cmd_out("nmcli", "radio", "wifi").strip() == "enabled"
     nets = N.networks()
 
-    profiles = [N.split(l) for l in N.cmd_out("nmcli", "-t", "-f", "NAME,TYPE", "connection", "show").splitlines()]
+    profiles = list(map(N.split, N.cmd_out("nmcli", "-t", "-f", "NAME,TYPE", "connection", "show").splitlines()))
     # SSID → saved profile; matched by SSID, not by the profile's name ("Home 1" for "MyWifi")
     saved = {profile_ssid(p[0]): p[0] for p in profiles if len(p) > 1 and p[1] == "802-11-wireless"}
-    known = set(saved)
     vpn_profiles = [p[0] for p in profiles if len(p) > 1 and p[1] in ("wireguard", "vpn")]
 
     info = {}
@@ -40,7 +38,7 @@ def get():
                 "dns": ", ".join(x for x in out[2:] if x)}
         down, up = N.rates(active[0])
         info["down"], info["up"] = N.human(down), N.human(up)
-    return {"active": active, "eth": bool(eth), "radio": radio, "nets": nets, "known": sorted(known), "saved": saved,
+    return {"active": active, "eth": bool(eth), "radio": radio, "nets": nets, "known": sorted(saved), "saved": saved,
             "vpn_profiles": vpn_profiles, "vpns": N.vpns(), "info": info,
             "pending": dict(jobs.pending), "error": jobs.error}
 

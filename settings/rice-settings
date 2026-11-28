@@ -4,21 +4,29 @@
   rice-settings [PAGE]    open (or raise) it on PAGE:
                           appearance thememaker bar launcher keyboard input a11y weather displays power printing nightlight sound wifi bluetooth ai about
 
-Appearance, Bar and Weather edit rice.toml (comments and layout kept) and run
-`rice apply` a moment after the last change, exactly like editing the file by
-hand. Displays, Night light, Sound, Wi-Fi and Bluetooth change the live system;
-their pages reuse the bar drawers' views (waybar/scripts/*panel.py get/build),
-and monitor picks are saved by waybar/scripts/monitors.py."""
+Most pages edit rice.toml (comments and layout kept) and run `rice apply` a
+moment after the last change, exactly like editing the file by hand. Displays,
+Power, Night light, Sound, Wi-Fi and Bluetooth change the live system; their
+pages reuse the bar drawers' views and state readers (waybar/scripts/), and
+monitor picks are saved by waybar/scripts/monitors.py."""
+import functools
+import importlib.util
 import json
+import math
 import os
 import re
+import shlex
+import shutil
+import signal
+import sqlite3
 import subprocess
 import sys
-import threading
+import tempfile
 import time
 import tomllib
 import urllib.parse
 import urllib.request
+from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(os.path.realpath(__file__)).parent.parent
@@ -28,7 +36,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import panel  # noqa: E402  (first: layer-shell preload for the drawers' kit; closes an open drawer)
 from panel import (C, FONT_UI, RADIUS, GLASS_BLUR, Gtk, GLib, Live, background, button, colored, fs,  # noqa: E402
-                   glass, hbox, label, sh, slider, slider_row, switch, vbox)
+                   glass, hbox, in_terminal, label, sh, slider, slider_row, switch, vbox)
+import gi  # noqa: E402
 from gi.repository import Gdk, Gio, Pango  # noqa: E402
 
 import audio as A  # noqa: E402
@@ -42,9 +51,14 @@ import netpanel  # noqa: E402
 import wifi as NET  # noqa: E402
 import nightpanel  # noqa: E402
 import weather as W  # noqa: E402
+import leadfile  # noqa: E402  (tools/leadfile.py: locked, atomic, comment-keeping rice.toml edits)
 import themekit as TK  # noqa: E402
 
 REVERT_S = 15   # an unconfirmed monitor change undoes itself after this
+HOME = Path.home()
+DATA_HOME = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
+STATE_HOME = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state")
+CACHE_HOME = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache")
 
 # About page
 NAME = "hyppuccin"
@@ -119,19 +133,45 @@ button.pill.danger {{ background: {C['red']}; border-color: {C['red']}; color: {
 """
 
 
-# ── rice.toml ───────────────────────────────────────────
+# ── rice.toml, commands ─────────────────────────────────
 
 def lead():
     with open(LEAD, "rb") as f:
         return tomllib.load(f)
 
 
-import leadfile  # noqa: E402  (tools/leadfile.py: locked, atomic, comment-keeping rice.toml edits)
+def run(*cmd, timeout=15, **kw):
+    """Run a command to the end with its output captured and no terminal (see
+    detach_console). A missing program or a timeout comes back as a failed result
+    with the reason in stderr, so callers only ever look at the result."""
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+                              stdin=subprocess.DEVNULL, **kw)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(cmd, 1, "", f"timed out after {timeout} s")
+    except OSError as e:
+        return subprocess.CompletedProcess(cmd, 1, "", str(e))
 
 
-def set_key(section, key, value):
-    """Change one value in rice.toml in place (section None = the top level)."""
-    leadfile.set_key(LEAD, section, key, value)
+def last_line(r):
+    """The gist of a failed command: the last line it printed."""
+    return ((r.stderr or r.stdout).strip().splitlines() or ["?"])[-1]
+
+
+def later(fn, *args, ms=0):
+    """Call fn(*args) once on the UI thread: from a worker thread, or after the
+    current event. Unlike a bare GLib source, what fn returns can't make it repeat."""
+    def call():
+        fn(*args)
+        return False
+    if ms:
+        GLib.timeout_add(ms, call)
+    else:
+        GLib.idle_add(call)
+
+
+def submap(name):
+    run("hyprctl", "dispatch", f"hl.dsp.submap('{name}')")
 
 
 class Applier:
@@ -163,12 +203,8 @@ class Applier:
         self.running = True
 
         def work():
-            try:
-                r = subprocess.run([str(RICE), "apply"], capture_output=True, text=True, timeout=120)
-            except subprocess.TimeoutExpired:
-                r = subprocess.CompletedProcess([], 1, "", "timed out after 120 s")
-            GLib.idle_add(self._done, r)
-        threading.Thread(target=work, daemon=True).start()
+            later(self._done, run(str(RICE), "apply", timeout=120))
+        background(work)
         return False
 
     def _done(self, r):
@@ -177,18 +213,27 @@ class Applier:
             self.again = False
             self._start()
         elif r.returncode:
-            self.show("rice apply failed: " + ((r.stderr or r.stdout).strip().splitlines() or ["?"])[-1], "bad")
+            self.show("rice apply failed: " + last_line(r), "bad")
         else:
             self.show("Applied " + time.strftime("%H:%M:%S"))
-        return False
+
+    def flush(self):
+        """On the way out: a change still waiting for its apply (or saved while one
+        ran) gets a `rice apply` that outlives the window."""
+        if self.src:
+            GLib.source_remove(self.src)
+        if self.src or self.again:
+            self.src, self.again = 0, False
+            sh(str(RICE), "apply")
 
 
 applier = None   # set by Window
 
 
 def save(section, key, value):
+    """Change one rice.toml value in place (section None = the top level), apply soon."""
     try:
-        set_key(section, key, value)
+        leadfile.set_key(LEAD, section, key, value)
     except Exception as e:
         applier.show(f"Not saved: {e}", "bad")
         return
@@ -201,19 +246,15 @@ def live_refresh(**kw):
         panel.live.refresh(**kw)
 
 
-CLEANUPS = []   # run before the window goes away (restart, close, SIGTERM): leave capture mode …
-
-
 def cleanup():
-    for fn in CLEANUPS:
-        try:
-            fn()
-        except Exception:
-            pass
-    # never leave Hyprland in the key-capture submap (it has no normal binds)
+    """Before the window goes away (close, signal, restart): never leave Hyprland in
+    the key-capture submap (it has no normal binds), undo an unconfirmed display
+    change, and apply a change that's still waiting."""
     if sh("hyprctl", "submap", wait=True).strip() == "rice-capture":
-        sh("hyprctl", "dispatch", "hl.dsp.submap('reset')", wait=True)
+        submap("reset")
     revert()
+    if applier:
+        applier.flush()
 
 
 def switch_theme(win, name, page_id):
@@ -221,23 +262,18 @@ def switch_theme(win, name, page_id):
     applier.show(f"Switching to {name}…", "busy")
 
     def work():
-        r = subprocess.run([str(RICE), "theme", name], capture_output=True, text=True, timeout=120)
+        r = run(str(RICE), "theme", name, timeout=120)
         if r.returncode:
-            err = (r.stderr or r.stdout).strip().splitlines()
-            GLib.idle_add(lambda: applier.show("Theme not switched: " + (err[-1] if err else "?"), "bad") and False)
+            later(applier.show, "Theme not switched: " + last_line(r), "bad")
         else:
-            GLib.idle_add(lambda: win.restart(page_id) and False)
+            later(win.restart, page_id)
     background(work)
 
 
 # ── Building blocks ─────────────────────────────────────
 
 def page(title, sub, *children):
-    box = vbox(label(title, "ptitle"), label(sub, "psub", wrap=True), spacing=2)
-    for ch in children:
-        if ch is not None:
-            box.append(ch)
-    return box
+    return vbox(label(title, "ptitle"), label(sub, "psub", wrap=True), *children, spacing=2)
 
 
 def group(title, *rows):
@@ -247,16 +283,18 @@ def group(title, *rows):
 
 
 def row(title, sub=None, *widgets, icon=None, icon_color=None, active=False):
-    """One line of a group: [icon] title / sub ........ widgets"""
+    """One line of a group: [icon] title / sub ........ widgets (None ones skipped)"""
     t = label(title, "rtitle", ellipsize=Pango.EllipsizeMode.END)
     if active:
         t.add_css_class("ractive")
     text = vbox(t, label(sub, "rsub", wrap=True) if sub else None, hexpand=True, valign=Gtk.Align.CENTER)
-    lead = None
     if isinstance(icon, Gtk.Widget):
         lead = icon
     elif icon:
         lead = colored(icon, icon_color, "ricon", xalign=0.5) if icon_color else label(icon, "ricon", xalign=0.5)
+    else:
+        lead = None
+    widgets = [w for w in widgets if w is not None]
     for w in widgets:
         w.set_valign(Gtk.Align.CENTER)
     r = hbox(lead, text, *widgets, spacing=12)
@@ -287,16 +325,16 @@ def volume_slider(v, muted, set_cb, mute_cb, icon, muted_icon):
 
 def dropdown(options, current, on_pick, names=None, search=False, width=None):
     """names: what to show for each option (default: the options themselves)."""
-    shown = list(names or options)
-    dd = Gtk.DropDown(model=Gtk.StringList.new(shown))
+    options = list(options)
+    dd = Gtk.DropDown(model=Gtk.StringList.new(list(names or options)))
     if search:
         dd.set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
         dd.set_enable_search(True)
     if width:
         dd.set_size_request(width, -1)
     if current in options:
-        dd.set_selected(list(options).index(current))
-    dd.connect("notify::selected", lambda w, _p: on_pick(list(options)[w.get_selected()]))
+        dd.set_selected(options.index(current))
+    dd.connect("notify::selected", lambda w, _p: on_pick(options[w.get_selected()]))
     return dd
 
 
@@ -311,76 +349,89 @@ def toggle(section, key, value):
     return switch(value, lambda on: save(section, key, on))
 
 
-def fraction(section, key, value, lo, hi, step=0.05):
-    """Slider for 0..1 values with a percentage readout."""
-    val = label(f"{round(value * 100)}%", "rval", "mono", xalign=1)
+def number_slider(section, key, value, lo, hi, step, scale, fmt):
+    """Slider with a readout for a fractional value: it moves in whole steps of
+    value × scale (opacity 0.85 → 85 at scale 100); fmt(value) is the readout."""
+    readout = label(fmt(value), "rval", "mono", xalign=1)
 
     def changed(v):
-        val.set_label(f"{v}%")
-        save(section, key, round(v / 100, 2))
-    s = slider(round(value * 100), changed, round(lo * 100), round(hi * 100), round(step * 100))
+        v = round(v / scale, 2)
+        readout.set_label(fmt(v))
+        save(section, key, v)
+    s = slider(round(value * scale), changed, round(lo * scale), round(hi * scale), round(step * scale))
     s.set_size_request(220, -1)
-    return hbox(s, val, spacing=6)
+    return hbox(s, readout, spacing=6)
+
+
+def fraction(section, key, value, lo, hi):
+    """Slider for 0..1 values with a percentage readout."""
+    return number_slider(section, key, value, lo, hi, 0.05, 100, lambda v: f"{round(v * 100)}%")
 
 
 def embedded(get, build, interval=2000):
-    """A drawer's view (get/build from a *panel.py) as a page; its callbacks reach
-    it through panel.live while the page is shown."""
-    lv = Live(get, build, interval, first_sync=False)   # no freeze while nmcli & co. answer
-    lv.add_css_class("embed")
-    return lv
+    """A drawer's view (get/build from a *panel.py) as part of a page; its callbacks
+    reach it through panel.live while the page is shown."""
+    return Live(get, build, interval, first_sync=False)   # no freeze while nmcli & co. answer
+
+
+def framed(widget):
+    """A drawer's view drawn as one row of a group."""
+    widget.add_css_class("group")
+    widget.add_css_class("row")
+    return widget
 
 
 def fonts(mono=False):
-    out = subprocess.run(["fc-list", ":spacing=100" if mono else ":", "family"],
-                         capture_output=True, text=True).stdout
-    return sorted({l.split(",")[0].strip() for l in out.splitlines() if l.strip()}, key=str.lower)
+    out = run("fc-list", ":spacing=100" if mono else ":", "family").stdout
+    return sorted({f.split(",")[0].strip() for f in out.splitlines() if f.strip()}, key=str.lower)
+
+
+def font_sample(lab, family):
+    lab.set_markup(f"<span font_family='{GLib.markup_escape_text(family)}'>The quick brown fox · 0123</span>")
 
 
 # ── Pages ───────────────────────────────────────────────
 
+THEMES = ROOT / "themes"
+
+
+def theme_names():
+    return sorted(p.stem for p in THEMES.glob("*.toml"))
+
+
 def appearance_page(win):
     L = lead()
-    themes = sorted(p.stem for p in (ROOT / "themes").glob("*.toml"))
-
-    def pick_theme(name):
-        if name == L["theme"]:
-            return
-        switch_theme(win, name, "appearance")
-
     wp = os.path.basename(os.path.expanduser(L["wallpaper"]["path"]))
     wp_label = label(wp, "muted", ellipsize=Pango.EllipsizeMode.MIDDLE, max_width_chars=28)
 
-    def sample(fam):
-        lab = label("", "muted")
-        lab.set_markup(f"<span font_family='{GLib.markup_escape_text(fam)}'>The quick brown fox · 0123</span>")
-        return lab
-    ui_sample, mono_sample = sample(L["font"]["ui"]), sample(L["font"]["mono"])
+    def font_row(title, sub, key, families):
+        """A font dropdown with a sample of the picked one (the current one is always listed)."""
+        cur = L["font"][key]
+        sample = label("", "muted")
+        font_sample(sample, cur)
 
-    def pick_font(key, fam, smp):
-        smp.set_markup(f"<span font_family='{GLib.markup_escape_text(fam)}'>The quick brown fox · 0123</span>")
-        save("font", key, fam)
+        def pick(family):
+            font_sample(sample, family)
+            save("font", key, family)
+        return row(title, sub, sample, dropdown(families if cur in families else [cur, *families], cur, pick,
+                                                search=True, width=240))
 
-    ui_fonts, mono_fonts = fonts(), fonts(mono=True)
-    for fam, lst in ((L["font"]["ui"], ui_fonts), (L["font"]["mono"], mono_fonts)):
-        if fam not in lst:
-            lst.insert(0, fam)
+    def pick_theme(name):
+        if name != L["theme"]:
+            switch_theme(win, name, "appearance")
+
     g = L["glass"]
     return page(
         "Appearance", "Colours, fonts, shapes and glass for the whole desktop (rice.toml).",
         group("Theme",
               row("Colour theme", "Every app, the bar, menus, lock and login screen",
-                  dropdown(themes, L["theme"], pick_theme, search=True, width=220)),
+                  dropdown(theme_names(), L["theme"], pick_theme, search=True, width=220)),
               row("Make your own", "Theme maker: pick ten colours, preview, save",
-                  button("Open…", lambda: win.show_page("thememaker"), "pill")),
-              row("Wallpaper", None, wp_label,
-                  button("Choose…", lambda: sh(str(RICE), "wallpaper"), "pill"))),
+                  pill("Open…", lambda: win.show_page("thememaker"))),
+              row("Wallpaper", None, wp_label, pill("Choose…", lambda: sh(str(RICE), "wallpaper")))),
         group("Fonts",
-              row("Interface", None, ui_sample,
-                  dropdown(ui_fonts, L["font"]["ui"], lambda f: pick_font("ui", f, ui_sample), search=True, width=240)),
-              row("Monospace", "Terminal, tooltips, cheatsheet", mono_sample,
-                  dropdown(mono_fonts, L["font"]["mono"], lambda f: pick_font("mono", f, mono_sample),
-                           search=True, width=240)),
+              font_row("Interface", None, "ui", fonts()),
+              font_row("Monospace", "Terminal, tooltips, cheatsheet", "mono", fonts(mono=True)),
               row("GTK apps", "Text size in px (16 px = 12 pt). Most GTK apps follow straight away",
                   spin("font", "gtk_size", L["font"].get("gtk_size", 16), 8, 32)),
               row("Qt apps", "Text size in px. Qt and KDE apps pick it up when restarted",
@@ -449,6 +500,10 @@ def bar_page(_win):
         st["collapsed"] = shown[n:]
         write()
 
+    def show_all():
+        st["collapsed"].clear()
+        write()
+
     def refresh():
         for name, btns in segs.items():
             for m, btn in btns.items():
@@ -463,7 +518,7 @@ def bar_page(_win):
         box = hbox(spacing=0)
         box.add_css_class("linked")
         for m, text in MODES:
-            btns[m] = button(text, lambda m=m: set_mode(name, m), "pill")
+            btns[m] = pill(text, lambda m=m: set_mode(name, m))
             box.append(btns[m])
         segs[name] = btns
         return box
@@ -472,9 +527,9 @@ def bar_page(_win):
     n_spin = Gtk.SpinButton.new_with_range(0, len(STATUS), 1)
     n_spin.set_value(len([n for n in STATUS if mode(n) == "show"]))
     quick = row("Visible icons", None, n_spin,
-                button("Show only these first", lambda: only_first(int(n_spin.get_value())), "pill"),
-                button("Show all", lambda: (st["collapsed"].clear(), write()), "pill"))
-    quick.get_first_child().append(summary)
+                pill("Show only these first", lambda: only_first(int(n_spin.get_value()))),
+                pill("Show all", show_all))
+    quick.get_first_child().append(summary)   # under the row's title
 
     def show_other(name, on):
         if on and name in st["hidden"]:
@@ -525,10 +580,10 @@ def weather_page(_win):
                                   if x and x[0]["value"])
                 # prime the bar's cache for the new city, so it shows at once
                 W.write_atomic(W.cache_path(city), json.dumps(data))
-                GLib.idle_add(done, city, f"✓  {where} · {W.temp(cur, 'temp_')} "
-                                          f"{cur['weatherDesc'][0]['value'].strip()}", None)
+                later(done, city, f"✓  {where} · {W.temp(cur, 'temp_')} "
+                                  f"{cur['weatherDesc'][0]['value'].strip()}", None)
             except Exception as e:
-                GLib.idle_add(done, city, None, str(e))
+                later(done, city, None, str(e))
         background(work)
 
     def done(city, ok, err):
@@ -538,23 +593,21 @@ def weather_page(_win):
         else:
             found.add_css_class("bad")
             found.set_label(f"Couldn't find {city} ({err[:60]}); kept {lead()['weather']['city']}")
-        return False
 
     entry.connect("activate", lookup)
     return page(
         "Weather", "The bar's weather and its forecast drawer (wttr.in, rice.toml [weather]).",
         group("Location",
               row("City", "Press Enter or Save; it's checked before it's used", entry,
-                  button("Save", lookup, "pill", "on")),
+                  pill("Save", lookup, on=True)),
               vbox(found, margin_start=14, margin_end=14, margin_bottom=8)),
         group("Units",
               row("Units", None, dropdown(["metric", "imperial"], w["units"],
                                           lambda u: save("weather", "units", u),
                                           names=["Metric (°C, km/h)", "Imperial (°F, mph)"], width=200))),
         group(None, row("Forecast", "Next hours and three days",
-                        button("Open forecast", lambda: sh(str(ROOT / "waybar/scripts/weatherpanel.py")), "pill"),
-                        button("Refresh now", lambda: sh(str(ROOT / "waybar/scripts/weather.py"), "--refresh"),
-                               "pill"))),
+                        pill("Open forecast", lambda: sh(str(ROOT / "waybar/scripts/weatherpanel.py"))),
+                        pill("Refresh now", lambda: sh(str(ROOT / "waybar/scripts/weather.py"), "--refresh")))),
     )
 
 
@@ -653,10 +706,7 @@ def displays_build(d):
     if d["error"]:
         box.append(label(d["error"], "note", wrap=True))
     box.append(label("BRIGHTNESS", "caption", "gcap"))
-    bright = brightpanel.build(d["bright"])
-    bright.add_css_class("group")
-    bright.add_css_class("row")
-    box.append(bright)
+    box.append(framed(brightpanel.build(d["bright"])))
     return box
 
 
@@ -666,19 +716,12 @@ def displays_page(_win):
                 embedded(displays_get, displays_build, 3000))
 
 
-def drawer_page(title, sub, mod, interval=2000):
-    """A bar drawer's own view as a page (kept for Night light)."""
+def live_page(title, sub, get, build, interval=2000, frame=False):
+    """A page that is one live view: a build() of this file, or (frame=True) a bar
+    drawer's own view drawn as a row (Night light)."""
     def make(_win):
-        lv = embedded(mod.get, mod.build, interval)
-        lv.add_css_class("group")
-        lv.add_css_class("row")
-        return page(title, sub, lv)
-    return make
-
-
-def live_page(title, sub, get, build, interval=2000):
-    def make(_win):
-        return page(title, sub, embedded(get, build, interval))
+        lv = embedded(get, build, interval)
+        return page(title, sub, framed(lv) if frame else lv)
     return make
 
 
@@ -774,13 +817,14 @@ def wifi_build(d):
             sub = pend or " · ".join(x for x in ("Connected" if on else "Saved" if known else "",
                                                  "secured" if secured else "open", f"{sig}%") if x)
             action = label("Connected", "ok") if on else pill(
-                "Connect", lambda s_=ssid, sec=secured, k=known: N.connect(s_, sec, k), sensitive=not pend)
+                "Connect", lambda s_=ssid, sec=secured, k=known: N.connect(s_, sec, k, d["saved"].get(s_)),
+                sensitive=not pend)
             rows.append(row(ssid, sub, action, icon=NET.sig_icon(sig), icon_color=C["teal"] if on else None,
                             active=on))
         box.append(group("Networks", *(rows or [label("No networks found", "empty")])))
     box.append(hbox(pill("\U000F0450  Rescan", lambda: (sh("nmcli", "dev", "wifi", "rescan"),
                                                        live_refresh(delay=3000))),
-                    Gtk.Box(hexpand=True), pill("Advanced (nmtui)", lambda: N.in_terminal("nmtui")),
+                    Gtk.Box(hexpand=True), pill("Advanced (nmtui)", lambda: in_terminal("nmtui")),
                     spacing=6, margin_top=10))
     if (e := errors(d)):
         box.append(e)
@@ -823,48 +867,39 @@ def bt_build(d):
 # ── Launcher (rofi app grid) ──
 
 APPS_TXT = ROOT / "rofi/apps.txt"
-USER_APPS = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "applications"
+USER_APPS = DATA_HOME / "applications"
 CUSTOM = "X-Rice-Custom=true"     # entries made on this page (can be deleted)
 HIDDEN = "X-Rice-Hidden=true"     # your own entries hidden on this page
 
 
-_FILTER = []
-
-
-def _filter():
-    """rofi/scripts/apps-filter.py as a module (its name has a dash); loaded once."""
-    if _FILTER:
-        return _FILTER[0]
-    import importlib.util
+@functools.cache
+def apps_filter():
+    """rofi/scripts/apps-filter.py as a module (its name has a dash)."""
     spec = importlib.util.spec_from_file_location("apps_filter", ROOT / "rofi/scripts/apps-filter.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    _FILTER.append(mod)
     return mod
 
 
 def listed():
-    return [l.strip().removesuffix(".desktop") for l in APPS_TXT.read_text().splitlines()
-            if l.strip() and not l.lstrip().startswith("#")]
+    return [ln.strip().removesuffix(".desktop") for ln in APPS_TXT.read_text().splitlines()
+            if ln.strip() and not ln.lstrip().startswith("#")]
 
 
 def set_listed(app, on):
     """Add/remove one ID in apps.txt (comments kept); rofi-apps.path re-filters."""
-    lines = APPS_TXT.read_text().splitlines()
-    lines = [l for l in lines if l.strip().removesuffix(".desktop") != app]
+    lines = [ln for ln in APPS_TXT.read_text().splitlines() if ln.strip().removesuffix(".desktop") != app]
     if on:
         while lines and not lines[-1].strip():
             lines.pop()
         lines.append(app)
-    tmp = APPS_TXT.with_name(f".apps.txt.{os.getpid()}")
-    tmp.write_text("\n".join(lines) + "\n")
-    os.replace(tmp, APPS_TXT)
+    leadfile.write_atomic(APPS_TXT, "\n".join(lines) + "\n")
 
 
 def scan_apps():
     """{id: {name, icon, comment, kind}}; kind: system (apps.txt decides), own (a file of
     yours in ~/.local/share/applications: NoDisplay decides) or custom (made here)."""
-    F = _filter()
+    F = apps_filter()
     apps = {}
     for dpath in F.SYSTEM_DIRS:
         if dpath.is_dir():
@@ -920,34 +955,34 @@ def launcher_page(_win):
     search.add_css_class("search")
     state = {"apps": {}, "others": []}
 
-    def toggle_app(app_id, on):
-        a = state["apps"][app_id]
+    def change(fn, *args):
+        """fn(*args) changes apps.txt or an entry; then redraw (after this click is done)."""
         try:
-            if a["kind"] == "system":
-                set_listed(app_id, on)
-            else:
-                set_own_shown(a["path"], on)
+            fn(*args)
         except OSError as e:
             applier.show(f"Not saved: {e}", "bad")
             return
         applier.show("Launcher updated " + time.strftime("%H:%M:%S"))
-        GLib.timeout_add(150, lambda: rebuild() or False)
+        later(rebuild, ms=150)
 
-    def delete(app_id):
-        try:
-            state["apps"][app_id]["path"].unlink()
-        except OSError:
-            pass
-        rebuild()
+    def toggle_app(app_id, on):
+        a = state["apps"][app_id]
+        if a["kind"] == "system":
+            change(set_listed, app_id, on)
+        else:
+            change(set_own_shown, a["path"], on)
+
+    def delete(path):
+        path.unlink(missing_ok=True)
 
     def app_row(app_id, a):
         sub = {"system": app_id, "own": f"{app_id} · your entry", "custom": "added here"}[a["kind"]]
-        widgets = []
-        if a["kind"] == "custom":
-            widgets.append(button("\U000F0A7A", lambda: delete(app_id), tooltip="Delete this entry"))
-        widgets.append(pill("Remove", lambda: toggle_app(app_id, False)) if a["shown"]
-                       else pill("Add", lambda: toggle_app(app_id, True)))
-        r = row(a["name"], a["comment"] or sub, *widgets, icon=app_icon(a["icon"]), active=a["shown"])
+        r = row(a["name"], a["comment"] or sub,
+                button("\U000F0A7A", lambda: change(delete, a["path"]), tooltip="Delete this entry")
+                if a["kind"] == "custom" else None,
+                pill("Remove", lambda: toggle_app(app_id, False)) if a["shown"]
+                else pill("Add", lambda: toggle_app(app_id, True)),
+                icon=app_icon(a["icon"]), active=a["shown"])
         r.set_tooltip_text(sub)
         r.search_text = f"{a['name']} {app_id} {a['comment']}".lower()
         return r
@@ -965,7 +1000,7 @@ def launcher_page(_win):
         rest = sorted((k for k, a in apps.items() if not a["shown"]), key=lambda k: apps[k]["name"].lower())
         missing = [k for k in listed() if k not in apps]
         rows = [app_row(k, apps[k]) for k in shown]
-        rows += [row(k, "In apps.txt but not installed", pill("Remove", lambda k=k: (set_listed(k, False), rebuild())),
+        rows += [row(k, "In apps.txt but not installed", pill("Remove", lambda k=k: change(set_listed, k, False)),
                      icon="\U000F0026", icon_color=C["yellow"]) for k in missing]
         holder.append(group(f"In the launcher ({len(shown)})", *rows))
         holder.append(label("OTHER INSTALLED APPS", "caption", "gcap"))
@@ -983,25 +1018,33 @@ def launcher_page(_win):
     term = Gtk.CheckButton(label="Run in a terminal")
     msg = label("", "found", wrap=True)
 
-    def add_custom(*_):
+    def say(text, bad=False):
+        msg.set_label(text)
+        (msg.add_css_class if bad else msg.remove_css_class)("bad")
+
+    def one_line(text):
+        return text.replace("\n", " ").strip()
+
+    def add_custom():
         name, cmd = name_e.get_text().strip(), cmd_e.get_text().strip()
         if not name or not cmd:
-            msg.add_css_class("bad")
-            msg.set_label("A name and a command are needed.")
+            say("A name and a command are needed.", bad=True)
             return
         slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "app"
         path = USER_APPS / f"rice-custom-{slug}.desktop"
         if path.exists():
-            msg.add_css_class("bad")
-            msg.set_label(f"There's already an entry called “{name}”: delete it first or pick another name.")
+            say(f"There's already an entry called “{name}”: delete it first or pick another name.", bad=True)
             return
-        clean = lambda x: x.replace("\n", " ").strip()  # noqa: E731
-        USER_APPS.mkdir(parents=True, exist_ok=True)
-        path.write_text("[Desktop Entry]\nType=Application\n"
-                        f"Name={clean(name)}\nExec={clean(cmd).replace('%', '%%')}\nIcon={clean(icon_e.get_text()) or 'application-x-executable'}\n"
-                        f"Terminal={'true' if term.get_active() else 'false'}\n{CUSTOM}\n")
-        msg.remove_css_class("bad")
-        msg.set_label(f"✓  Added {name}; it's in the launcher now.")
+        try:
+            USER_APPS.mkdir(parents=True, exist_ok=True)
+            path.write_text("[Desktop Entry]\nType=Application\n"
+                            f"Name={one_line(name)}\nExec={one_line(cmd).replace('%', '%%')}\n"
+                            f"Icon={one_line(icon_e.get_text()) or 'application-x-executable'}\n"
+                            f"Terminal={'true' if term.get_active() else 'false'}\n{CUSTOM}\n")
+        except OSError as e:
+            say(f"Not saved: {e}", bad=True)
+            return
+        say(f"✓  Added {name}; it's in the launcher now.")
         for e in (name_e, cmd_e, icon_e):
             e.set_text("")
         rebuild()
@@ -1027,8 +1070,11 @@ def power_get():
 
 
 def keep_awake(seconds=None, on=True):
-    IDLE.start(seconds) if on else IDLE.stop()
-    sh("pkill", f"-RTMIN+{IDLE.SIGNAL}", "-x", "waybar")
+    if on:
+        IDLE.start(seconds)
+    else:
+        IDLE.stop()
+    panel.bar_signal(IDLE.SIGNAL)   # also wakes bard.py, which draws the bar's idle icon
     live_refresh(delay=300)
 
 
@@ -1085,11 +1131,9 @@ def power_build(d):
     return box
 
 
-def confirm_button(text, action, confirm_text=None):
-    """A button that needs a second click within 3 s. action: an argv list to run,
-    or a function to call."""
-    b = Gtk.Button(label=text)
-    b.add_css_class("pill")
+def confirm_button(text, action):
+    """A pill that needs a second click within 3 s. action: an argv list to run, or a
+    function to call."""
     st = {"armed": False, "timer": 0}
 
     def disarm():
@@ -1098,25 +1142,29 @@ def confirm_button(text, action, confirm_text=None):
         b.remove_css_class("danger")
         return False
 
-    def click(_b):
+    def click():
         if st["timer"]:
             GLib.source_remove(st["timer"])
-        if st["armed"]:
-            disarm()
-            action() if callable(action) else sh(*action)
+        if not st["armed"]:
+            st["armed"] = True
+            b.set_label(f"{text}? Click again")
+            b.add_css_class("danger")
+            st["timer"] = GLib.timeout_add(3000, disarm)
             return
-        st["armed"] = True
-        b.set_label(confirm_text or f"{text}? Click again")
-        b.add_css_class("danger")
-        st["timer"] = GLib.timeout_add(3000, disarm)
-    b.connect("clicked", click)
+        disarm()
+        if callable(action):
+            action()
+        else:
+            sh(*action)
+    b = pill(text, click)
     return b
 
 
 def power_page(_win):
-    i = lead()["idle"]
-    minutes = lambda key: spin("idle", key, i[key], 0, 240)  # noqa: E731
-    lock = os.path.expanduser("~/.config/hypr/scripts/lock.sh")
+    idle = lead()["idle"]
+
+    def minutes(key):
+        return spin("idle", key, idle[key], 0, 240)
     return page(
         "Power", "Power mode, battery, staying awake, idle timers and the session.",
         embedded(power_get, power_build, 3000),
@@ -1130,7 +1178,7 @@ def power_page(_win):
                   value("Does nothing"))),
         group("Session",
               row("Lock, log out, reboot or shut down", "The last three ask for a second click", hbox(
-                  button("Lock", lambda: sh(lock), "pill"),
+                  pill("Lock", lambda: sh(str(ROOT / "hypr/scripts/lock.sh"))),
                   confirm_button("Log out", ["sh", "-c", "hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"]),
                   confirm_button("Reboot", ["systemctl", "reboot"]),
                   confirm_button("Shut down", ["systemctl", "poweroff"]), spacing=4))),
@@ -1140,16 +1188,25 @@ def power_page(_win):
 # ── About ──
 
 def first_line(*cmd):
+    return (run(*cmd, timeout=3).stdout.strip().splitlines() or ["?"])[0]
+
+
+def read_text(path):
+    """A small system file's text, "" if it can't be read."""
     try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=3).stdout.strip().splitlines()[0]
-    except Exception:
-        return "?"
+        return Path(path).read_text(errors="replace")
+    except OSError:
+        return ""
 
 
 def link_button(text, url):
     b = Gtk.LinkButton(uri=url, label=text)
     b.add_css_class("link")
-    b.connect("activate-link", lambda *_: (sh("xdg-open", url), True)[1])
+
+    def open_link(_b):
+        sh("xdg-open", url)
+        return True    # handled: GTK doesn't open it too
+    b.connect("activate-link", open_link)
     return b
 
 
@@ -1188,12 +1245,9 @@ def gpus():
         except OSError:
             continue
         driver = os.path.basename(os.readlink(dev / "driver")) if (dev / "driver").exists() else "no driver"
-        if driver == "nvidia":
-            try:
-                ver = re.search(r"\s(\d+\.\d+(?:\.\d+)?)\s", open("/proc/driver/nvidia/version").read())
-                driver += f" {ver.group(1)}" if ver else ""
-            except OSError:
-                pass
+        if driver == "nvidia" and (ver := re.search(r"\s(\d+\.\d+(?:\.\d+)?)\s",
+                                                     read_text("/proc/driver/nvidia/version"))):
+            driver += f" {ver.group(1)}"
         out.append((pci_name(vendor, device), f"Driver: {driver}"))
     return out
 
@@ -1213,13 +1267,11 @@ def human_bytes(n):
 def disks():
     """[(model, size, mounts summary)] for the built-in drives (no card readers or USB sticks)."""
     mounts = {}
-    try:
-        for line in open("/proc/self/mounts"):
-            src, mnt, fstype = line.split()[:3]
-            if src.startswith("/dev/") and mnt not in mounts.values():
-                mounts.setdefault(src, mnt)   # first mount point of each partition (btrfs subvolumes share one)
-    except OSError:
-        pass
+    for line in read_text("/proc/self/mounts").splitlines():
+        src, mnt = line.split()[:2]
+        mnt = re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), mnt)   # "\040" = a space in the path
+        if src.startswith("/dev/") and mnt not in mounts.values():
+            mounts.setdefault(src, mnt)   # first mount point of each partition (btrfs subvolumes share one)
     out = []
     for blk in sorted(Path("/sys/block").iterdir()):
         try:
@@ -1229,7 +1281,8 @@ def disks():
             if not size:
                 continue
             model = (blk / "device/model").read_text().strip() if (blk / "device/model").exists() else blk.name
-        except OSError:
+            kind = "SSD" if (blk / "queue/rotational").read_text().strip() == "0" else "HDD"
+        except (OSError, ValueError):
             continue
         used = []
         for src, mnt in mounts.items():
@@ -1240,7 +1293,6 @@ def disks():
                     used.append(f"{mnt}: {human_bytes(total - free)} of {human_bytes(total)} used")
                 except OSError:
                     pass
-        kind = "SSD" if (blk / "queue/rotational").read_text().strip() == "0" else "HDD"
         out.append((model, f"{human_bytes(size)} {kind}", " · ".join(used) or "not mounted"))
     return out
 
@@ -1248,7 +1300,7 @@ def disks():
 def memory():
     info = {}
     try:
-        for line in open("/proc/meminfo"):
+        for line in Path("/proc/meminfo").read_text().splitlines():
             k, v = line.split(":", 1)
             info[k] = int(v.split()[0]) * 1024
     except (OSError, ValueError):
@@ -1282,8 +1334,7 @@ def last_upgrade():
     ago = "today" if days == 0 else "yesterday" if days == 1 else f"{days} days ago"
     sub = f"{ago} · {count} package{'s' if count != 1 else ''}"
     try:
-        cache = json.load(open(os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")),
-                                            "waybar-updates.json")))
+        cache = json.loads((CACHE_HOME / "waybar-updates.json").read_text())
         pending = len(cache.get("repo", [])) + len(cache.get("aur", []))
         sub += f" · {pending} pending" if pending else " · up to date"
     except (OSError, ValueError):
@@ -1298,18 +1349,11 @@ def about_page(_win):
     logo.set_size_request(240, 180)
     head = vbox(logo, label(TAGLINE, "about-tag", xalign=0.5, wrap=True), spacing=6, halign=Gtk.Align.CENTER)
     head.add_css_class("about-head")
-    os_name = "Linux"
-    try:
-        os_name = re.search(r'^PRETTY_NAME="?([^"\n]+)', open("/etc/os-release").read(), re.M).group(1)
-    except (OSError, AttributeError):
-        pass
+    m = re.search(r'^PRETTY_NAME="?([^"\n]+)', read_text("/etc/os-release"), re.M)
+    os_name = m.group(1) if m else "Linux"
     hypr = first_line("hyprctl", "version").removesuffix(".").split(" built")[0]
-    cpu = "?"
-    try:
-        cpu = re.search(r"^model name\s*:\s*(.+)$", open("/proc/cpuinfo").read(), re.M).group(1)
-        cpu = re.sub(r"\(R\)|\(TM\)|\d+(st|nd|rd|th) Gen |CPU |@.*", "", cpu).strip()
-    except (OSError, AttributeError):
-        pass
+    m = re.search(r"^model name\s*:\s*(.+)$", read_text("/proc/cpuinfo"), re.M)
+    cpu = re.sub(r"\(R\)|\(TM\)|\d+(st|nd|rd|th) Gen |CPU |@.*", "", m.group(1)).strip() if m else "?"
     try:
         dmi = [Path(f"/sys/class/dmi/id/{k}").read_text().strip() for k in ("sys_vendor", "product_name")]
         device = " ".join(x for x in dmi if x and "O.E.M" not in x and "System Product" not in x)
@@ -1344,10 +1388,11 @@ def about_page(_win):
 # ── AI ──
 
 # optional (./install.sh --with-ai): the page only shows when the apps are linked
-AI_INSTALLED = any((Path.home() / ".local/bin" / n).exists() for n in ("claude-chat", "claude-code"))
-AI_STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "rice"
-CHAT_DATA = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "rice-claude"
-CHAT_CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "rice-claude"
+LOCAL_BIN = HOME / ".local/bin"
+AI_INSTALLED = any((LOCAL_BIN / n).exists() for n in ("claude-chat", "claude-code"))
+AI_STATE = STATE_HOME / "rice"
+CHAT_DATA = DATA_HOME / "rice-claude"
+CHAT_CACHE = CACHE_HOME / "rice-claude"
 POPUP = ROOT / "hypr/scripts/popup.sh"
 
 
@@ -1356,12 +1401,11 @@ def clean_env():
     started from one), so `claude` subcommands behave as if run from a terminal."""
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(("CLAUDE_CODE_", "CLAUDECODE")) and k not in ("CLAUDE_PID", "CLAUDE_EFFORT", "AI_AGENT")}
-    env["PATH"] = os.pathsep.join([str(Path.home() / ".local/bin"), env.get("PATH", "/usr/bin:/bin")])
+    env["PATH"] = os.pathsep.join([str(LOCAL_BIN), env.get("PATH", "/usr/bin:/bin")])
     return env
 
 
 def claude_exe():
-    import shutil
     return shutil.which("claude", path=clean_env()["PATH"])
 
 
@@ -1384,55 +1428,46 @@ def ai_json_set(name, key, val):
 
 def chat_signed_in():
     """True when claude.ai's login cookie is stored (read from a copy: the app may hold a lock)."""
-    import shutil
-    import sqlite3
-    import tempfile
     db = CHAT_DATA / "cookies.sqlite"
     if not db.exists():
         return False
     with tempfile.TemporaryDirectory() as tmp:
         try:
             shutil.copy(db, f"{tmp}/c.sqlite")
-            con = sqlite3.connect(f"{tmp}/c.sqlite")
-            n = con.execute("SELECT count(*) FROM moz_cookies WHERE host LIKE '%claude.ai' AND name = 'sessionKey'"
-                            ).fetchone()[0]
-            con.close()
-            return n > 0
-        except Exception:
+            with closing(sqlite3.connect(f"{tmp}/c.sqlite")) as con:
+                return con.execute("SELECT count(*) FROM moz_cookies WHERE host LIKE '%claude.ai' "
+                                   "AND name = 'sessionKey'").fetchone()[0] > 0
+        except (OSError, sqlite3.Error):
             return False
 
 
-def code_status():
-    """(version, auth dict) of Claude Code; ("", {}) when it isn't installed.
+def run_claude(*args, timeout):
+    """`claude ARGS` with no terminal at all (stdin /dev/null, own session): started
+    from Hyprland, Settings has the login console (tty1) as stdin, and `claude` sets
+    up a terminal it finds there, which makes the kernel stop the whole process
+    group with SIGTTOU: Settings froze on the AI page."""
+    return run(claude_exe() or "claude", *args, timeout=timeout, env=clean_env(), cwd=HOME,
+               start_new_session=True)
 
-    Run with no terminal at all (stdin /dev/null, own session): started from
-    Hyprland, Settings has the login console (tty1) as stdin, and `claude` sets up
-    a terminal it finds there, which makes the kernel stop the whole process
-    group with SIGTTOU: Settings froze on this page."""
-    exe = claude_exe()
-    if not exe:
+
+def code_status():
+    """(version, auth dict) of Claude Code; ("", {}) when it isn't installed."""
+    if not claude_exe():
         return "", {}
-    env = clean_env()
+    ver = (run_claude("--version", timeout=10).stdout.split() or ["?"])[0]
     try:
-        ver = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=10, env=env,
-                             cwd=str(Path.home()), stdin=subprocess.DEVNULL,
-                             start_new_session=True).stdout.split()[0]
-    except Exception:
-        ver = "?"
-    try:
-        auth = json.loads(subprocess.run([exe, "auth", "status"], capture_output=True, text=True, timeout=15,
-                                         env=env, cwd=str(Path.home()), stdin=subprocess.DEVNULL,
-                                         start_new_session=True).stdout)
-    except Exception:
+        auth = json.loads(run_claude("auth", "status", timeout=15).stdout)
+    except ValueError:
         auth = {}
     return ver, auth
 
 
 def in_popup(cls, title, shell_cmd):
     """Run a shell command in a floating kitty that waits for Enter at the end."""
-    subprocess.Popen([str(POPUP), cls, title, "sh", "-c",
-                      f"{shell_cmd}; echo; printf 'Press Enter to close'; read _"],
-                     env=clean_env(), cwd=str(Path.home()), start_new_session=True)
+    proc = subprocess.Popen([str(POPUP), cls, title, "sh", "-c",
+                             f"{shell_cmd}; echo; printf 'Press Enter to close'; read _"],
+                            env=clean_env(), cwd=HOME, start_new_session=True)
+    background(proc.wait)   # reap it when the window closes (no zombie)
 
 
 def gi_has(ns, ver):
@@ -1448,12 +1483,16 @@ def ai_page(_win):
     exe = claude_exe()
 
     def size_spin(name, key, default):
-        cur = round(ai_json(name).get(key, default) * 100)
+        def changed(w):
+            ai_json_set(name, key, round(w.get_value() / 100, 2))
+            applier.show("Saved · used the next time it opens")
         sp = Gtk.SpinButton.new_with_range(50, 250, 10)
-        sp.set_value(cur)
-        sp.connect("value-changed", lambda w: (ai_json_set(name, key, round(w.get_value() / 100, 2)),
-                                               applier.show("Saved · used the next time it opens")))
+        sp.set_value(round(ai_json(name).get(key, default) * 100))
+        sp.connect("value-changed", changed)
         return hbox(sp, label("%", "muted"), spacing=4)
+
+    def claude_popup(title, *args):
+        in_popup("claude-popup", title, shlex.join([exe, *args]))
 
     # Claude (chat)
     chat_acct = value("Signed in" if chat_signed_in() else "Not signed in")
@@ -1464,80 +1503,73 @@ def ai_page(_win):
         applier.show("Claude chat: signing out…", "busy")
 
         def work():
-            import shutil
             pat = r"/claude-cha[t]( |$)"
-            subprocess.run(["pkill", "-f", pat])
+            run("pkill", "-f", pat)
             for _ in range(30):
-                if subprocess.run(["pgrep", "-f", pat], stdout=subprocess.DEVNULL).returncode:
+                if run("pgrep", "-f", pat).returncode:
                     break
                 time.sleep(0.1)
             else:
-                subprocess.run(["pkill", "-KILL", "-f", pat])
+                run("pkill", "-KILL", "-f", pat)
                 time.sleep(0.3)
             for d in (CHAT_DATA, CHAT_CACHE):
                 shutil.rmtree(d, ignore_errors=True)
-            GLib.idle_add(lambda: (chat_acct.set_label("Not signed in"),
-                                   applier.show("Claude chat: signed out, data cleared")) and False)
+            later(signed_out)
         background(work)
 
-    sign_out_btn = confirm_button("Sign out", sign_out, "Sign out? Click again")
+    def signed_out():
+        chat_acct.set_label("Not signed in")
+        applier.show("Claude chat: signed out, data cleared")
 
     chat_rows = [
         row("Claude", "claude.ai in its own window · SUPER+A · notifications and clipboard only, "
             "never the microphone or camera",
-            button("Open", lambda: sh(str(Path.home() / ".local/bin/claude-chat")), "pill", sensitive=chat_ok),
-            icon="\U000F0B79"),
+            pill("Open", lambda: sh(str(LOCAL_BIN / "claude-chat")), sensitive=chat_ok), icon="\U000F0B79"),
+        None if chat_ok else row("Needs webkitgtk-6.0", "sudo pacman -S webkitgtk-6.0", icon="\U000F0026"),
         row("Account", "You sign in on the page itself; it stays signed in until you sign out",
             chat_acct, icon="\U000F0004"),
         row("Page zoom", "Also Ctrl+= / Ctrl+- / Ctrl+0 in the window", size_spin("claude-chat.json", "zoom", 1.0),
             icon="\U000F0349"),
         row("Sign out and clear data", "Closes the window and deletes its cookies, storage and cache",
-            sign_out_btn, icon="\U000F0343"),
+            confirm_button("Sign out", sign_out), icon="\U000F0343"),
     ]
-    if not chat_ok:
-        chat_rows.insert(1, row("Needs webkitgtk-6.0", "sudo pacman -S webkitgtk-6.0", icon="\U000F0026"))
 
     # Claude Code
     code_acct, code_ver = value("Checking…"), value("Checking…")
-    login_btn = button("Log in", lambda: in_popup("claude-popup", "Claude Code login", f"'{exe}' auth login"), "pill")
+    login_btn = pill("Log in", lambda: claude_popup("Claude Code login", "auth", "login"))
     login_btn.set_visible(False)
 
     def load_status():
-        ver, auth = code_status()
+        later(show_status, *code_status())
 
-        def show():
-            code_ver.set_label(ver or "not installed")
-            if auth.get("loggedIn"):
-                plan = (auth.get("subscriptionType") or auth.get("planTier") or "").capitalize()
-                code_acct.set_label(" · ".join(x for x in (auth.get("email"), plan) if x))
-                login_btn.set_visible(False)
-            else:
-                code_acct.set_label("Not logged in" if exe else "—")
-                login_btn.set_visible(bool(exe))
-            return False
-        GLib.idle_add(show)
+    def show_status(ver, auth):
+        code_ver.set_label(ver or "not installed")
+        if auth.get("loggedIn"):
+            plan = (auth.get("subscriptionType") or auth.get("planTier") or "").capitalize()
+            code_acct.set_label(" · ".join(x for x in (auth.get("email"), plan) if x))
+            login_btn.set_visible(False)
+        else:
+            code_acct.set_label("Not logged in" if exe else "—")
+            login_btn.set_visible(bool(exe))
     background(load_status)
 
     code_rows = [
         row("Claude Code", "Asks for the project, then runs Claude Code there · SUPER+SHIFT+A",
-            button("Open", lambda: sh(str(Path.home() / ".local/bin/claude-code")), "pill",
-                   sensitive=vte_ok and bool(exe)), icon="\U000F018D"),
+            pill("Open", lambda: sh(str(LOCAL_BIN / "claude-code")), sensitive=vte_ok and bool(exe)),
+            icon="\U000F018D"),
+        None if vte_ok else row("Needs vte4", "sudo pacman -S vte4", icon="\U000F0026"),
+        None if exe else row("Claude Code isn't installed", "curl -fsSL https://claude.ai/install.sh | bash",
+                             icon="\U000F0026"),
         row("Account", "Claude Code's own login (your Claude plan, no API key)",
             hbox(code_acct, login_btn, spacing=8), icon="\U000F0004"),
-        row("Version", None, hbox(code_ver, button(
-            "Update", lambda: in_popup("claude-popup", "Claude Code update", f"'{exe}' update"), "pill",
-            sensitive=bool(exe)), spacing=8), icon="\U000F06B0"),
+        row("Version", None, hbox(code_ver, pill("Update", lambda: claude_popup("Claude Code update", "update"),
+                                                 sensitive=bool(exe)), spacing=8), icon="\U000F06B0"),
         row("Terminal text size", "Also Ctrl+= / Ctrl+- / Ctrl+0 in a session",
             size_spin("claude-code.json", "scale", 1.0), icon="\U000F0349"),
         row("Health check", "claude doctor: install, settings and connection",
-            button("Run", lambda: in_popup("claude-popup", "Claude Code doctor", f"'{exe}' doctor"), "pill",
-                   sensitive=bool(exe)), icon="\U000F04D9"),
+            pill("Run", lambda: claude_popup("Claude Code doctor", "doctor"), sensitive=bool(exe)),
+            icon="\U000F04D9"),
     ]
-    if not exe:
-        code_rows.insert(1, row("Claude Code isn't installed", "curl -fsSL https://claude.ai/install.sh | bash",
-                                icon="\U000F0026"))
-    if not vte_ok:
-        code_rows.insert(1, row("Needs vte4", "sudo pacman -S vte4", icon="\U000F0026"))
 
     return page("AI", "The two Claude apps: chat on claude.ai, and Claude Code for your projects. "
                 "Both use your Claude account; no API key. Unofficial: part of this desktop, "
@@ -1592,14 +1624,12 @@ def choice(section, key, options, current):
                     names=[n for _, n in options])
 
 
-def input_page(win):
-    L = lead()
-    i = L.get("input", {})
+def input_page(_win):
+    i = lead().get("input", {})
     tp = i.get("touchpad", {})
-    g = lambda k, d: i.get(k, d)  # noqa: E731
     known = xkb_layouts()
     names = dict(known)
-    state = {"layouts": list(g("layouts", ["us"]))}
+    state = {"layouts": list(i.get("layouts", ["us"]))}
     lay_box = vbox()
 
     def set_layouts(new):
@@ -1608,72 +1638,63 @@ def input_page(win):
         add_dd.set_selected(0)
         draw_layouts()
 
+    def add_layout(code):
+        if code and code not in state["layouts"]:
+            set_layouts(state["layouts"] + [code])
+
     def draw_layouts():
         while (c := lay_box.get_first_child()):
             lay_box.remove(c)
         ls = state["layouts"]
         for n, code in enumerate(ls):
-            widgets = []
-            if n > 0:
-                widgets.append(button("\U000F0737", lambda c=code: set_layouts([c] + [x for x in ls if x != c]),
-                                      tooltip="Make it the default"))
-            if len(ls) > 1:
-                widgets.append(button("\U000F0156", lambda c=code: set_layouts([x for x in ls if x != c]),
-                                      tooltip="Remove"))
-            lay_box.append(row(names.get(code, code), ("default · " if n == 0 else "") + code, *widgets,
-                               icon="\U000F030C", active=n == 0))
+            lay_box.append(row(
+                names.get(code, code), ("default · " if n == 0 else "") + code,
+                button("\U000F0737", lambda c=code: set_layouts([c] + [x for x in ls if x != c]),
+                       tooltip="Make it the default") if n > 0 else None,
+                button("\U000F0156", lambda c=code: set_layouts([x for x in ls if x != c]),
+                       tooltip="Remove") if len(ls) > 1 else None,
+                icon="\U000F030C", active=n == 0))
         lay_box.append(row("Add a layout", "Type to search, e.g. “turkish” or “german”", add_dd))
         switch_row.set_visible(len(ls) > 1)
 
-    codes = [c for c, _ in known]
-    add_dd = dropdown([""] + codes, "", lambda c: c and c not in state["layouts"]
-                      and set_layouts(state["layouts"] + [c]), names=["Choose…"] + [f"{d}  ({c})" for c, d in known],
+    add_dd = dropdown(["", *(c for c, _ in known)], "", add_layout, names=["Choose…"] + [f"{d}  ({c})" for c, d in known],
                       search=True, width=300)
     switch_row = row("Switch layouts with", None,
-                     choice("input", "switch", LAYOUT_SWITCHES, g("switch", "grp:alt_shift_toggle")))
+                     choice("input", "switch", LAYOUT_SWITCHES, i.get("switch", "grp:alt_shift_toggle")))
     draw_layouts()
 
     test = Gtk.Entry(placeholder_text="Type here to try the keyboard", hexpand=True)
     keyboard = group("Keyboard",
-                     row("Caps Lock key works as", None, choice("input", "caps", CAPS_MODES, g("caps", ""))),
-                     row("Delay before a held key repeats", "ms", spin("input", "repeat_delay", g("repeat_delay", 600), 150, 1500, 50)),
-                     row("Repeat speed", "keys per second", spin("input", "repeat_rate", g("repeat_rate", 25), 5, 80)),
-                     row("Num Lock on at login", None, toggle("input", "numlock", g("numlock", False))),
+                     row("Caps Lock key works as", None, choice("input", "caps", CAPS_MODES, i.get("caps", ""))),
+                     row("Delay before a held key repeats", "ms",
+                         spin("input", "repeat_delay", i.get("repeat_delay", 600), 150, 1500, 50)),
+                     row("Repeat speed", "keys per second", spin("input", "repeat_rate", i.get("repeat_rate", 25), 5, 80)),
+                     row("Num Lock on at login", None, toggle("input", "numlock", i.get("numlock", False))),
                      row("Try it", None, test))
 
-    speed_val = label(f"{g('sensitivity', 0.0):+.2f}", "rval", "mono", xalign=1)
-
-    def speed(v):
-        speed_val.set_label(f"{v / 100:+.2f}")
-        save("input", "sensitivity", round(v / 100, 2))
-    sp = slider(round(g("sensitivity", 0.0) * 100), speed, -100, 100, 5)
-    sp.set_size_request(220, -1)
     mouse = group("Mouse",
-                  row("Pointer speed", "-1 slowest · 0 unchanged · 1 fastest", hbox(sp, speed_val, spacing=6)),
+                  row("Pointer speed", "-1 slowest · 0 unchanged · 1 fastest",
+                      number_slider("input", "sensitivity", i.get("sensitivity", 0.0), -1, 1, 0.05, 100,
+                                    lambda v: f"{v:+.2f}")),
                   row("Pointer acceleration", "Off: the pointer moves exactly as far as the mouse (gaming)",
-                      switch(g("accel", "adaptive") != "flat",
+                      switch(i.get("accel", "adaptive") != "flat",
                              lambda on: save("input", "accel", "adaptive" if on else "flat"))),
-                  row("Left-handed", "Swap the left and right buttons", toggle("input", "left_handed", g("left_handed", False))),
+                  row("Left-handed", "Swap the left and right buttons",
+                      toggle("input", "left_handed", i.get("left_handed", False))),
                   row("Natural scrolling", "The wheel moves the content, like on a phone",
-                      toggle("input", "natural_scroll", g("natural_scroll", False))))
+                      toggle("input", "natural_scroll", i.get("natural_scroll", False))))
 
     touch = None
     if has_touchpad():
-        sf = tp.get("scroll_factor", 1.0)
-        sf_val = label(f"{sf:.1f}×", "rval", "mono", xalign=1)
-
-        def scroll(v):
-            sf_val.set_label(f"{v / 10:.1f}×")
-            save("input.touchpad", "scroll_factor", round(v / 10, 1))
-        ss = slider(round(sf * 10), scroll, 2, 30, 1)
-        ss.set_size_request(220, -1)
         touch = group("Touchpad",
                       row("Tap to click", None, toggle("input.touchpad", "tap_to_click", tp.get("tap_to_click", True))),
                       row("Natural scrolling", "Two fingers move the content, like on a phone",
                           toggle("input.touchpad", "natural_scroll", tp.get("natural_scroll", False))),
                       row("Ignore while typing", "No stray clicks from your palms",
                           toggle("input.touchpad", "disable_while_typing", tp.get("disable_while_typing", True))),
-                      row("Scroll speed", None, hbox(ss, sf_val, spacing=6)))
+                      row("Scroll speed", None,
+                          number_slider("input.touchpad", "scroll_factor", tp.get("scroll_factor", 1.0), 0.2, 3, 0.1,
+                                        10, lambda v: f"{v:.1f}×")))
 
     return page("Input devices", "Keyboard layouts and keys, mouse and touchpad. Saved in rice.toml [input]; "
                 "Hyprland reloads, so changes work right away.",
@@ -1682,57 +1703,48 @@ def input_page(win):
 
 # ── Accessibility ──
 
-import shutil  # noqa: E402
-
-
 def running(name):
-    return subprocess.run(["pgrep", "-x", name], stdout=subprocess.DEVNULL).returncode == 0
+    return run("pgrep", "-x", name).returncode == 0
 
 
-def a11y_page(win):
+def a11y_page(_win):
     a = lead().get("accessibility", {})
-    g = lambda k, d: a.get(k, d)  # noqa: E731
-    scales = [0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0]
-    sizes = [18, 24, 32, 48, 64]
-    steps = [0.25, 0.5, 1.0]
 
-    def nearest(v, opts):
-        return min(opts, key=lambda o: abs(o - v))
+    def pick(key, options, default, fmt):
+        """A dropdown of fixed steps; a hand-edited value shows as the nearest one."""
+        cur = min(options, key=lambda o: abs(o - a.get(key, default)))
+        return dropdown(options, cur, lambda v: save("accessibility", key, v), names=[fmt(o) for o in options])
 
     seeing = group("Seeing",
                    row("Text size in apps", "Scales the GTK and Qt sizes set in Appearance → Fonts",
-                       dropdown(scales, nearest(g("text_scale", 1.0), scales), lambda v: save("accessibility", "text_scale", v),
-                                names=[f"{round(s * 100)} %" for s in scales])),
-                   row("Cursor size", None,
-                       dropdown(sizes, nearest(g("cursor_size", 18), sizes), lambda v: save("accessibility", "cursor_size", v),
-                                names=[f"{s} px" for s in sizes])),
+                       pick("text_scale", [0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0], 1.0,
+                            lambda s: f"{round(s * 100)} %")),
+                   row("Cursor size", None, pick("cursor_size", [18, 24, 32, 48, 64], 18, lambda s: f"{s} px")),
                    row("Reduce motion", "No window or workspace animations; apps are asked to cut theirs too",
-                       toggle("accessibility", "reduce_motion", g("reduce_motion", False))),
+                       toggle("accessibility", "reduce_motion", a.get("reduce_motion", False))),
                    row("Zoom", "SUPER+ALT+= zooms in around the pointer, SUPER+ALT+- out, SUPER+ALT+0 off. Step:",
-                       dropdown(steps, nearest(g("zoom_step", 0.5), steps), lambda v: save("accessibility", "zoom_step", v),
-                                names=[f"{s:g}×" for s in steps])))
+                       pick("zoom_step", [0.25, 0.5, 1.0], 0.5, lambda s: f"{s:g}×")))
 
     def tool(key, title, sub, exe, pkg, start, stop):
-        """A switch that turns it on now and at login, or an Install button."""
+        """A switch that turns it on now and at login (start/stop: argv), or an Install button."""
         if not shutil.which(exe):
             return row(title, f"{sub.split('. ')[0]}. Needs the {pkg} package.",
-                       button("Install", lambda: in_popup("rice-popup", f"Install {pkg}",
-                                                          f"sudo pacman -S --needed {pkg}"), "pill"),
+                       pill("Install", lambda: in_popup("rice-popup", f"Install {pkg}", f"sudo pacman -S --needed {pkg}")),
                        icon="\U000F0026", icon_color=C["yellow"])
 
         def flip(on):
             save("accessibility", key, on)
-            (start if on else stop)()
-        return row(title, sub, switch(g(key, False) or running(exe), flip))
+            if on != running(exe):
+                sh(*(start if on else stop))
+        return row(title, sub, switch(a.get(key, False) or running(exe), flip))
 
+    reader_toggle = [str(ROOT / "hypr/scripts/a11y.sh"), "reader"]
     reader = tool("screen_reader", "Screen reader", "Orca reads windows, menus and text aloud. SUPER+ALT+S "
                   "turns it on or off for now; this switch also starts it at login.", "orca", "orca",
-                  lambda: running("orca") or sh(str(ROOT / "hypr/scripts/a11y.sh"), "reader"),
-                  lambda: running("orca") and sh(str(ROOT / "hypr/scripts/a11y.sh"), "reader"))
+                  reader_toggle, reader_toggle)
     osk = tool("keyboard", "On-screen keyboard", "squeekboard pops up when you type in a text field; "
                "SUPER+ALT+K shows or hides it.", "squeekboard", "squeekboard",
-               lambda: running("squeekboard") or sh("squeekboard"),
-               lambda: sh("pkill", "-x", "squeekboard"))
+               ["squeekboard"], ["pkill", "-x", "squeekboard"])
     return page("Accessibility", "Bigger text and cursor, zoom, less motion, a screen reader and an on-screen "
                 "keyboard. Saved in rice.toml [accessibility].",
                 seeing, group("Screen reader", reader), group("On-screen keyboard", osk))
@@ -1745,26 +1757,20 @@ PRINT_INSTALLED = Path("/usr/bin/lpadmin").exists()
 
 def printers():
     """{'ok': bool, 'error': str, 'printers': [{name, uri, state}], 'default': str, 'jobs': [str]}"""
-    def run_(*cmd):
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
-        return r.stdout, r.stderr.strip()
     out = {"ok": True, "error": "", "printers": [], "default": "", "jobs": []}
-    try:
-        uris, err = run_("lpstat", "-v")
-        if err and "No destinations" not in err:
-            return {**out, "ok": False, "error": err}
-        states = {}
-        for line in run_("lpstat", "-p")[0].splitlines():
-            if (m := re.match(r"printer (\S+) (?:is )?(.*?)(?:\.\s|$)", line)):
-                states[m[1]] = m[2]
-        for line in uris.splitlines():
-            if (m := re.match(r"device for (\S+): (\S+)", line)):
-                out["printers"].append({"name": m[1], "uri": m[2], "state": states.get(m[1], "")})
-        d = run_("lpstat", "-d")[0]
-        out["default"] = d.split(":", 1)[1].strip() if "destination:" in d else ""
-        out["jobs"] = [l.split()[0] for l in run_("lpstat", "-o")[0].splitlines() if l.strip()]
-    except Exception as e:
-        return {**out, "ok": False, "error": str(e)}
+    r = run("lpstat", "-v", timeout=10)
+    if (err := r.stderr.strip()) and "No destinations" not in err:
+        return {**out, "ok": False, "error": err}
+    states = {}
+    for line in run("lpstat", "-p", timeout=10).stdout.splitlines():
+        if (m := re.match(r"printer (\S+) (?:is )?(.*?)(?:\.\s|$)", line)):
+            states[m[1]] = m[2]
+    for line in r.stdout.splitlines():
+        if (m := re.match(r"device for (\S+): (\S+)", line)):
+            out["printers"].append({"name": m[1], "uri": m[2], "state": states.get(m[1], "")})
+    d = run("lpstat", "-d", timeout=10).stdout
+    out["default"] = d.split(":", 1)[1].strip() if "destination:" in d else ""
+    out["jobs"] = [ln.split()[0] for ln in run("lpstat", "-o", timeout=10).stdout.splitlines() if ln.strip()]
     return out
 
 
@@ -1774,7 +1780,7 @@ def printer_name(uri):
     return re.sub(r"[^A-Za-z0-9_-]+", "-", host).strip("-")[:60] or "Printer"
 
 
-def printing_page(win):
+def printing_page(_win):
     holder, found = vbox(), vbox()
     msg = label("", "found", wrap=True, xalign=0)
 
@@ -1783,18 +1789,20 @@ def printing_page(win):
         (msg.add_css_class if bad else msg.remove_css_class)("bad")
 
     def act(cmd, done_text):
+        """Run a CUPS command in the background, report how it went, show the new state."""
         def work():
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-            GLib.idle_add(lambda: (say(done_text) if r.returncode == 0 else
-                                   say("CUPS said: " + ((r.stderr or r.stdout).strip() or "error"), bad=True),
-                                   refresh()) and False)
+            later(acted, run(*cmd, timeout=60), done_text)
         background(work)
 
+    def acted(r, done_text):
+        if r.returncode:
+            say("CUPS said: " + ((r.stderr or r.stdout).strip() or "error"), bad=True)
+        else:
+            say(done_text)
+        refresh()
+
     def refresh():
-        def work():
-            d = printers()
-            GLib.idle_add(lambda: draw(d) or False)
-        background(work)
+        background(lambda: later(draw, printers()))
 
     def draw(d):
         while (c := holder.get_first_child()):
@@ -1802,27 +1810,27 @@ def printing_page(win):
         if not d["ok"]:
             holder.append(group("Printing service", row(
                 "The printing service isn't running", d["error"],
-                button("Start it", lambda: in_popup("rice-popup", "Start printing",
-                                                    "sudo systemctl enable --now cups.socket avahi-daemon.service"), "pill"),
+                pill("Start it", lambda: in_popup("rice-popup", "Start printing",
+                                                  "sudo systemctl enable --now cups.socket avahi-daemon.service")),
                 icon="\U000F0026", icon_color=C["yellow"])))
             return
         rows = []
         for p in d["printers"]:
-            is_def = p["name"] == d["default"]
-            rm = confirm_button("Remove", lambda n=p["name"]: act(["lpadmin", "-x", n], f"✓  Removed {n}"))
-            rows.append(row(p["name"], f"{p['state'] or '?'} · {p['uri']}",
-                            pill("Default", lambda n=p["name"]: act(["lpoptions", "-d", n], f"✓  {n} is the default"),
+            n, is_def = p["name"], p["name"] == d["default"]
+            rows.append(row(n, f"{p['state'] or '?'} · {p['uri']}",
+                            pill("Default", lambda n=n: act(["lpoptions", "-d", n], f"✓  {n} is the default"),
                                  on=is_def),
-                            pill("Test page", lambda n=p["name"]: act(
+                            pill("Test page", lambda n=n: act(
                                 ["lp", "-d", n, "/usr/share/cups/data/testprint"], f"✓  Test page sent to {n}")),
-                            rm, icon="\U000F042A", active=is_def))
+                            confirm_button("Remove", lambda n=n: act(["lpadmin", "-x", n], f"✓  Removed {n}")),
+                            icon="\U000F042A", active=is_def))
         holder.append(group(f"Printers ({len(rows)})", *rows) if rows else
                       group("Printers", row("No printers yet", "Search the network below, or add one by its address")))
         jobs = d["jobs"]
         holder.append(group("Print queue", row(
             f"{len(jobs)} job{'s' if len(jobs) != 1 else ''} waiting" if jobs else "Nothing waiting",
             ", ".join(jobs[:6]) or None,
-            *([pill("Cancel all", lambda: act(["cancel", "-a"], "✓  Queue cleared"))] if jobs else []))))
+            pill("Cancel all", lambda: act(["cancel", "-a"], "✓  Queue cleared")) if jobs else None)))
 
     def search():
         say("Searching the network and USB… (this takes about 15 s)")
@@ -1830,33 +1838,35 @@ def printing_page(win):
             found.remove(c)
 
         def work():
-            try:
-                out = subprocess.run(["lpinfo", "-v", "--include-schemes", "dnssd,ipp,ipps,usb", "--timeout", "12"],
-                                     capture_output=True, text=True, timeout=40, stdin=subprocess.DEVNULL).stdout
-            except Exception as e:
-                out, err = "", str(e)
-                GLib.idle_add(lambda: say(f"Search failed: {err}", bad=True) and False)
-                return
-            uris = [l.split(None, 1)[1] for l in out.splitlines() if l.split(None, 1)[1:] and "://" in l]
-            GLib.idle_add(lambda: show_found(uris) or False)
+            later(show_found, run("lpinfo", "-v", "--include-schemes", "dnssd,ipp,ipps,usb", "--timeout", "12",
+                                  timeout=40))
         background(work)
 
-    def show_found(uris):
+    def show_found(r):
+        # "network dnssd://…" for a printer found; a backend on its own is just "network ipp"
+        uris = [ln.split(None, 1)[1] for ln in r.stdout.splitlines() if ln.split(None, 1)[1:] and "://" in ln]
+        if r.returncode and not uris:
+            say(f"Search failed: {last_line(r)}", bad=True)
+            return
         say(f"Found {len(uris)} printer{'s' if len(uris) != 1 else ''}." if uris else
             "No printers found. Is it on and on the same network? You can also add it by address.")
         rows = [row(printer_name(u), u, pill("Add", lambda u=u: add(u), on=True), icon="\U000F042A") for u in uris]
         if rows:
             found.append(group("Found", *rows))
 
-    def add(uri, name=None):
-        name = name or printer_name(uri)
+    def add(uri):
+        name = printer_name(uri)
         say(f"Adding {name}…")
         # IPP Everywhere: driverless, works with nearly every printer made since ~2013
         act(["lpadmin", "-p", name, "-E", "-v", uri, "-m", "everywhere"],
             f"✓  Added {name}. Apps' print dialogs show it now.")
 
+    def add_typed():
+        if (uri := addr.get_text().strip()):
+            add(uri)
+
     addr = Gtk.Entry(placeholder_text="ipp://printer.local/ipp/print", hexpand=True)
-    form = hbox(addr, pill("Add", lambda: addr.get_text().strip() and add(addr.get_text().strip()), on=True), spacing=8)
+    form = hbox(addr, pill("Add", add_typed, on=True), spacing=8)
     form.add_css_class("row")
 
     refresh()
@@ -1876,7 +1886,8 @@ def printing_page(win):
 
 def theme_colors(name):
     try:
-        return tomllib.load(open(ROOT / "themes" / f"{name}.toml", "rb")).get("colors", {})
+        with open(THEMES / f"{name}.toml", "rb") as f:
+            return tomllib.load(f).get("colors", {})
     except (OSError, tomllib.TOMLDecodeError):
         return {}
 
@@ -1894,8 +1905,6 @@ def rgba_hex(c):
 def draw_preview(r, cr, w, h, font):
     """A small desktop in the derived roles: bar, a window with text levels, a
     selected row, an accent button, terminal colours."""
-    import math
-
     def col(name, a=1.0):
         x = TK.rgb(r[name])
         cr.set_source_rgba(x[0] / 255, x[1] / 255, x[2] / 255, a)
@@ -1956,7 +1965,6 @@ def draw_preview(r, cr, w, h, font):
 
 def theme_maker_page(win):
     L = lead()
-    themes = sorted(p.stem for p in (ROOT / "themes").glob("*.toml"))
     st = {"seeds": TK.seeds_of(theme_colors(L["theme"])), "from": L["theme"]}
     buttons, entries = {}, {}
     status = label("", "rsub", wrap=True)
@@ -1980,7 +1988,7 @@ def theme_maker_page(win):
         warn.set_visible(bool(notes))
         area.queue_draw()
         slugged = TK.slug(name.get_text())
-        if slugged and (ROOT / "themes" / f"{slugged}.toml").exists():
+        if slugged and (THEMES / f"{slugged}.toml").exists():
             status.set_label(f"Replaces your theme “{slugged}”." if TK.user_made(slugged)
                              else f"“{slugged}” is a bundled theme: choose another name.")
         else:
@@ -2025,26 +2033,30 @@ def theme_maker_page(win):
         if not slugged:
             applier.show("Give the theme a name first", "bad")
             return
-        path = ROOT / "themes" / f"{slugged}.toml"
+        path = THEMES / f"{slugged}.toml"
         if path.exists() and not TK.user_made(slugged):
             applier.show(f"“{slugged}” is a bundled theme; choose another name", "bad")
             return
         variant = "light" if TK.is_light(st["seeds"]["base"]) else "dark"
-        path.write_text(TK.render(title, "", variant, TK.derive(st["seeds"]), extra_head=TK.MADE_MARK + "\n"))
-        if not use:
-            applier.show(f"Saved {slugged}")
-            win.forget("appearance")
+        try:
+            path.write_text(TK.render(title, "", variant, TK.derive(st["seeds"]), extra_head=TK.MADE_MARK + "\n"))
+        except OSError as e:
+            applier.show(f"Not saved: {e}", "bad")
             return
-        switch_theme(win, slugged, "thememaker")
+        win.forget("appearance")   # its theme list
+        if use:
+            switch_theme(win, slugged, "thememaker")
+        else:
+            applier.show(f"Saved {slugged}")
 
     def delete_theme():
         theme = st["from"]
         if not TK.user_made(theme) or theme == lead()["theme"]:
             return
-        (ROOT / "themes" / f"{theme}.toml").unlink(missing_ok=True)
+        (THEMES / f"{theme}.toml").unlink(missing_ok=True)
         applier.show(f"Deleted {theme}")
         win.forget("appearance")
-        GLib.idle_add(lambda: win.restart("thememaker"))
+        later(win.reload, "thememaker")   # this page again, without the deleted theme
 
     delete_btn = button("Delete this theme", delete_theme, "pill", "danger")
     delete_btn.set_visible(TK.user_made(st["from"]) and st["from"] != L["theme"])
@@ -2056,21 +2068,21 @@ def theme_maker_page(win):
         "brights …) is mixed from them, like the bundled themes.",
         group("Start",
               row("Start from", "Loads that theme's main colours", hbox(
-                  delete_btn, dropdown(themes, st["from"], start_from, search=True, width=220), spacing=8)),
+                  delete_btn, dropdown(theme_names(), st["from"], start_from, search=True, width=220), spacing=8)),
               row("Name", None, name),
               row("Style", "Follows the background colour", kind)),
         group("Preview", vbox(area, warn, spacing=6, margin_top=10, margin_bottom=10,
                               margin_start=10, margin_end=10)),
         group("Colours", *colour_rows),
-        vbox(hbox(button("Save", lambda: save_theme(False), "pill"),
-                  button("Save and use", lambda: save_theme(True), "pill", "on"), spacing=6),
+        vbox(hbox(pill("Save", lambda: save_theme(False)),
+                  pill("Save and use", lambda: save_theme(True), on=True), spacing=6),
              status, spacing=6, margin_top=14),
     )
 
 
 # ── Keyboard ──
 
-BINDS_JSON = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "rice/keybinds.json"
+BINDS_JSON = STATE_HOME / "rice/keybinds.json"
 KEY_NAMES = {"left": "←", "right": "→", "up": "↑", "down": "↓", "Return": "Enter", "space": "Space",
              "ESCAPE": "Esc", "Escape": "Esc", "period": ".", "comma": ",", "equal": "=", "minus": "-",
              "slash": "/", "backslash": "\\", "semicolon": ";", "apostrophe": "'", "grave": "`",
@@ -2103,29 +2115,14 @@ def combo_pretty(keys):
                        for m in mods] + [key])
 
 
-def custom_binds():
-    return dict(lead().get("keybinds", {}))
-
-
-def write_keybinds(custom):
-    """Rewrite the key lines of rice.toml [keybinds] (its comments stay)."""
-    leadfile.set_section(LEAD, "keybinds", custom)
-
-
-def submap(name):
-    subprocess.run(["hyprctl", "dispatch", f"hl.dsp.submap('{name}')"], capture_output=True)
-
-
 def keyboard_page(win):
     try:
         binds = json.loads(BINDS_JSON.read_text())
     except (OSError, ValueError):
         return page("Keyboard", "No list of shortcuts yet: reload Hyprland (it writes "
                     f"{BINDS_JSON}) and open this page again.")
-    st = {"custom": custom_binds(), "capturing": None, "rows": {}, "pending": None}
+    st = {"custom": dict(lead().get("keybinds", {})), "capturing": None, "rows": {}, "pending": None, "timer": 0}
     msg = label("", "found", wrap=True, xalign=0)
-    fix = pill("Take it", lambda: take_over(), on=True)
-    fix.set_visible(False)
     search = Gtk.SearchEntry(placeholder_text="Search shortcuts…", hexpand=True)
     search.add_css_class("search")
 
@@ -2138,9 +2135,10 @@ def keyboard_page(win):
         fix.set_visible(offer)
 
     def commit():
+        """Rewrite the key lines of rice.toml [keybinds] (its comments stay) and apply."""
         st["custom"] = {k: v for k, v in st["custom"].items() if v != k}
         try:
-            write_keybinds(st["custom"])
+            leadfile.set_section(LEAD, "keybinds", st["custom"])
         except Exception as e:
             say(f"Not saved: {e}", bad=True)
             return
@@ -2149,6 +2147,10 @@ def keyboard_page(win):
 
     def assign(b, keys):
         st["custom"][b["default"]] = keys
+        commit()
+
+    def back_to_default(b):
+        st["custom"].pop(b["default"], None)
         commit()
 
     def owner(keys, skip):
@@ -2165,6 +2167,9 @@ def keyboard_page(win):
         say(f"✓  {combo_pretty(keys)} → {b['desc'].partition('|')[2]}; "
             f"{other['desc'].partition('|')[2] if other else 'the other shortcut'} is off now.")
 
+    fix = pill("Take it", take_over, on=True)
+    fix.set_visible(False)
+
     def stop_capture():
         if st["capturing"]:
             st["capturing"] = None
@@ -2177,7 +2182,7 @@ def keyboard_page(win):
         submap("rice-capture")
         say("Press the new shortcut. Esc cancels, Backspace turns it off.")
         refresh()
-        if st.get("timer"):
+        if st["timer"]:
             GLib.source_remove(st["timer"])
 
         def timeout():
@@ -2188,7 +2193,8 @@ def keyboard_page(win):
             return False
         st["timer"] = GLib.timeout_add_seconds(15, timeout)
 
-    def on_key(_c, kv, code, state):
+    def on_key(kv, code, state):
+        """Every key press reaches this first (Window.key_hook); True: it was the new shortcut."""
         b = st["capturing"]
         if not b:
             return False
@@ -2222,17 +2228,14 @@ def keyboard_page(win):
         say(f"✓  {b['desc'].partition('|')[2]}: {combo_pretty(keys)}")
         return True
 
-    keys_ctl = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
-    keys_ctl.connect("key-pressed", on_key)
-    win.add_controller(keys_ctl)
-    CLEANUPS.append(stop_capture)        # also on restart (theme switch) and SIGTERM
+    win.key_hook = on_key
 
     def bind_row(b):
         cat, _, text = b["desc"].partition("|")
         now, changed = current(b), b["default"] in st["custom"]
         widgets = []
         if changed:
-            widgets.append(button("\U000F0450", lambda b=b: (st["custom"].pop(b["default"], None), commit()),
+            widgets.append(button("\U000F0450", lambda b=b: back_to_default(b),
                                   tooltip=f"Back to {combo_pretty(b['default'])}"))
         if b["fixed"]:
             widgets.append(value(combo_pretty(now)))
@@ -2252,8 +2255,9 @@ def keyboard_page(win):
     def filter_rows(*_):
         q = search.get_text().strip().lower()
         for g, rows in st["rows"].items():
-            shown = [r.set_visible(not q or q in r.search_text) or r.get_visible() for r in rows]
-            g.set_visible(any(shown))
+            for r in rows:
+                r.set_visible(not q or q in r.search_text)
+            g.set_visible(any(r.get_visible() for r in rows))
 
     def refresh():
         while (c := holder.get_first_child()):
@@ -2295,7 +2299,8 @@ PAGES = [   # (id, icon, title, builder)
     ("power", "\U000F0425", "Power", power_page),
     *([("printing", "\U000F042A", "Printing", printing_page)] if PRINT_INSTALLED else []),
     ("nightlight", "\U000F0594", "Night light",
-     drawer_page("Night light", "hyprsunset: warmer colours in the evening.", nightpanel)),
+     live_page("Night light", "hyprsunset: warmer colours in the evening.", nightpanel.get, nightpanel.build,
+               frame=True)),
     ("sound", "\U000F057E", "Sound",
      live_page("Sound", "Output, microphone and per-app volume.", audiopanel.get, sound_build, 1500)),
     ("wifi", "\U000F05A9", "Wi-Fi & VPN",
@@ -2337,10 +2342,22 @@ class Window(Gtk.ApplicationWindow):
         root.add_css_class("root")
         self.set_child(root)
 
-        keys = Gtk.EventControllerKey()
-        keys.connect("key-pressed", lambda _c, kv, _k, _s: kv == Gdk.KEY_Escape and (self.close() or True))
-        self.add_controller(keys)
-        self.connect("close-request", lambda *_: cleanup() or False)
+        # key_hook(keyval, keycode, state) sees every key first (the Keyboard page
+        # recording a shortcut, Esc included); Esc otherwise closes the window, after
+        # the focused widget had its turn (a search entry clears itself)
+        self.key_hook = None
+        first = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        first.connect("key-pressed", lambda _c, kv, code, state: bool(self.key_hook and self.key_hook(kv, code, state)))
+        self.add_controller(first)
+        last = Gtk.EventControllerKey()
+        last.connect("key-pressed", self._on_key)
+        self.add_controller(last)
+
+    def _on_key(self, _c, keyval, _code, _state):
+        if keyval == Gdk.KEY_Escape:
+            self.close()   # cleanup() runs as the app shuts down
+            return True
+        return False
 
     def show_page(self, pid):
         entry = next((p for p in PAGES if p[0] == pid), PAGES[0])
@@ -2361,7 +2378,6 @@ class Window(Gtk.ApplicationWindow):
         self.stack.set_visible_child_name(pid)
         for p, b in self.navs.items():
             (b.add_css_class if p == pid else b.remove_css_class)("active")
-        self.current = pid
 
     def _find_live(self, w):
         if isinstance(w, Live):
@@ -2380,9 +2396,13 @@ class Window(Gtk.ApplicationWindow):
             self.lives.pop(pid, None)
             self.stack.remove(sw)
 
+    def reload(self, pid):
+        self.forget(pid)
+        self.show_page(pid)
+
     def restart(self, pid):
         """After a theme switch: start again so this window takes the new colours."""
-        cleanup()   # execv skips close-request/shutdown: leave capture mode, undo an unconfirmed display change
+        cleanup()   # execv skips the app's shutdown, where it runs otherwise
         os.execv(sys.executable, [sys.executable, "-B", os.path.realpath(__file__), pid])
 
 
@@ -2420,20 +2440,19 @@ def main():
         return 0
 
     app.connect("command-line", command_line)
-    app.connect("shutdown", lambda *_: cleanup())
-    import signal
+    app.connect("shutdown", lambda _app: cleanup())   # every way out but restart(): Esc, close, signals
 
-    def on_signal():
-        cleanup()
+    def quit_():
         app.quit()
         return False
     try:
+        gi.require_version("GLibUnix", "2.0")
         from gi.repository import GLibUnix
         add = GLibUnix.signal_add
-    except ImportError:            # older PyGObject
+    except (ValueError, ImportError):   # older PyGObject
         add = GLib.unix_signal_add
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-        add(GLib.PRIORITY_DEFAULT, sig, on_signal)
+        add(GLib.PRIORITY_DEFAULT, sig, quit_)
     app.run(sys.argv)
 
 

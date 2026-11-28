@@ -1,4 +1,5 @@
-# Terminal colours for the popup scripts ({{ theme }}). Source it:
+# shellcheck shell=bash disable=SC2034
+# Terminal colours for the popup scripts ({{ theme }}), sourced by them:
 #   . ~/.config/hypr/scripts/theme.sh
 # {{ generated }}
 #
@@ -7,5 +8,5 @@ B=$'\e[1m'; D=$'\e[2m'; R=$'\e[0m'
 <% for name, value in c.items() %>C_{{ name }}=$'\e[38;2;{{ value.ansi }}m'
 <% endfor %>
 # Meanings used by the scripts
-FONT_UI='{{ font.ui }}'
+FONT_UI='{{ font.ui | replace("'", "'\\''") }}'
 OK=$C_green; BAD=$C_red; WARN=$C_yellow; ACC=$C_accent

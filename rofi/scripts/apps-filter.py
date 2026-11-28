@@ -19,9 +19,11 @@ HOME = Path.home()
 LIST = HOME / ".config/rofi/apps.txt"
 USER_APPS = Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share")) / "applications"
 SYSTEM_DIRS = [Path(d) / "applications" for d in
-               os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":")]
+               os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":") if d]
 SYSTEM_DIRS += [Path("/var/lib/flatpak/exports/share/applications"),
                 HOME / ".local/share/flatpak/exports/share/applications"]
+# Never read our own copies back as the originals (when XDG_DATA_DIRS lists ~/.local/share)
+SYSTEM_DIRS = [d for d in SYSTEM_DIRS if d != USER_APPS]
 MARK = "X-Rofi-Hidden=true"
 
 
@@ -30,14 +32,15 @@ def wanted():
         lines = LIST.read_text().splitlines()
     except FileNotFoundError:
         return None  # no list: hide nothing
-    return {l.strip().removesuffix(".desktop") for l in lines if l.strip() and not l.startswith("#")}
+    ids = (line.strip() for line in lines)
+    return {i.removesuffix(".desktop") for i in ids if i and not i.startswith("#")}
 
 
 def entry(text):
     """Key/values of the [Desktop Entry] group only."""
-    m = re.search(r"^\[Desktop Entry\]\s*$(.*?)(?=^\[|\Z)", text, re.M | re.S)
+    m = re.search(r"^\[Desktop Entry\]\s*$(.*?)(?=^\[|\Z)", text, re.MULTILINE | re.DOTALL)
     body = m.group(1) if m else ""
-    return dict(re.findall(r"^([A-Za-z0-9-]+)\s*=\s*(.*)$", body, re.M))
+    return dict(re.findall(r"^([A-Za-z0-9-]+)\s*=\s*(.*)$", body, re.MULTILINE))
 
 
 def visible(e):
@@ -49,10 +52,10 @@ def visible(e):
 def hide(text):
     """Copy of a desktop file with NoDisplay=true in its main group."""
     head, sep, rest = text.partition("[Desktop Entry]")
-    parts = re.split(r"(^\[.*\]\s*$)", rest, maxsplit=1, flags=re.M)
+    parts = re.split(r"(^\[.*\]\s*$)", rest, maxsplit=1, flags=re.MULTILINE)
     group = parts[0]
     tail = "".join(parts[1:])
-    group = re.sub(r"^NoDisplay\s*=.*\n?", "", group, flags=re.M).rstrip("\n")
+    group = re.sub(r"^NoDisplay\s*=.*\n?", "", group, flags=re.MULTILINE).rstrip("\n")
     return f"{head}{sep}{group}\nNoDisplay=true\n{MARK}\n\n{tail}".rstrip("\n") + "\n"
 
 
@@ -95,7 +98,7 @@ def main():
         if f.stem not in system and managed(f):
             f.unlink()
 
-    subprocess.run(["update-desktop-database", "-q", str(USER_APPS)], stderr=subprocess.DEVNULL)
+    subprocess.run(["update-desktop-database", "-q", str(USER_APPS)], stderr=subprocess.DEVNULL, check=False)
     missing = sorted((keep or set()) - set(system))
     print(f"launcher: {shown} shown, {hidden} hidden")
     if missing:

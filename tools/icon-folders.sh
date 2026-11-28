@@ -11,16 +11,18 @@ COLOR="${1:-bluegrey}"
 SRC=/usr/share/icons
 NAME=Papirus-Crossing
 DEST="$HOME/.local/share/icons/$NAME"
+RICE=$(dirname "$(dirname "$(readlink -f "$0")")")
 
 [[ -e "$SRC/Papirus/64x64/places/folder-$COLOR.svg" ]] || {
     echo "No Papirus folder colour '$COLOR'. Available:"
-    ls "$SRC/Papirus/64x64/places" | sed -n 's/^folder-\([a-z]*\)\.svg$/\1/p' | tr '\n' ' '; echo
+    printf '%s\n' "$SRC"/Papirus/64x64/places/folder-*.svg | sed -n 's|.*/folder-\([a-z]*\)\.svg$|\1|p' | tr '\n' ' '; echo
     exit 1
 }
 
 # light or dark glyphs to match the active theme (rice apply keeps this in sync later)
 INHERITS="Papirus-Dark,breeze-dark,hicolor"
-if grep -q '^variant *= *"light"' "$(dirname "$(readlink -f "$0")")/../themes/$(sed -n 's/^theme *= *"\([^"]*\)".*/\1/p' "$(dirname "$(readlink -f "$0")")/../rice.toml").toml" 2>/dev/null; then
+THEME=$(sed -n 's/^theme *= *"\([^"]*\)".*/\1/p' "$RICE/rice.toml" 2>/dev/null || true)
+if grep -q '^variant *= *"light"' "$RICE/themes/$THEME.toml" 2>/dev/null; then
     INHERITS="Papirus,breeze,hicolor"
 fi
 
@@ -32,10 +34,9 @@ sed -e "s/^Name=.*/Name=$NAME/" \
     "$SRC/Papirus-Dark/index.theme" > "$DEST/index.theme"
 
 links=0
-for theme in Papirus Papirus-Dark; do
+for theme in Papirus Papirus-Dark; do   # Papirus-Dark second: its own small places icons win
     for dir in "$SRC/$theme"/*/places; do
         size=$(basename "$(dirname "$dir")")
-        # Papirus-Dark's own small places icons win over Papirus's
         out="$DEST/$size/places"; mkdir -p "$out"
         for link in "$dir"/*.svg; do
             [[ -L "$link" ]] || continue

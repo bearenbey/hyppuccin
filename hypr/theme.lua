@@ -15,11 +15,8 @@ local M = {
     tiling      = "dwindle",   -- default layout (rice.toml [tiling])
 }
 
--- Frosted surfaces (rice.toml [glass])
-M.glass = { opacity = 0.7, blur_size = 12, blur_passes = 3 }
-
--- Layouts the workspace buttons cycle through, in order.
-M.tilings = { "dwindle", "master", "scrolling", }
+-- Blur behind frosted surfaces (rice.toml [glass]; their opacity is set by each app)
+M.glass = { blur_size = 12, blur_passes = 3 }
 
 
 -- Keyboard, mouse and touchpad (rice.toml [input], Settings → Input devices)

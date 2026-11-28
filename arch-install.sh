@@ -33,8 +33,8 @@ DRY=0
 for arg in "$@"; do
     case $arg in
         --dry-run) DRY=1 ;;
-        -h|--help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-        *) echo "unknown option: $arg (see --help)"; exit 1 ;;
+        -h|--help) sed -n '2,/^set -euo/ { /^#/ s/^# \{0,1\}//p }' "$0"; exit 0 ;;   # the header comment
+        *) echo "unknown option: $arg (see --help)" >&2; exit 1 ;;
     esac
 done
 
@@ -45,7 +45,14 @@ info() { printf '    %s\n' "$*"; }
 ok()   { printf '    %sok%s  %s\n' "$dim" "$off" "$*"; }
 warn() { printf '    %s! %s%s\n' "$yellow" "$*" "$off"; }
 die()  { printf '%serror: %s%s\n' "$red" "$*" "$off" >&2; exit 1; }
-run()  { if (( DRY )); then printf '    %s$ %s%s\n' "$dim" "$*" "$off"; else "$@"; fi; }
+run()  {   # run a command, or with --dry-run show it (quoted where needed, so it can be pasted)
+    if (( ! DRY )); then "$@"; return; fi
+    local a shown=()
+    for a; do
+        if [[ $a =~ ^[[:alnum:]_./:=@%+,-]+$ ]]; then shown+=( "$a" ); else shown+=( "${a@Q}" ); fi
+    done
+    printf '    %s$ %s%s\n' "$dim" "${shown[*]}" "$off"
+}
 
 write() {   # write <path> <content>: only when different
     local dst=$1 content=$2
@@ -129,7 +136,6 @@ if want_gpu nvidia "NVIDIA"; then
         NVIDIA=1; GPU_PKGS+=( nvidia-open-dkms nvidia-utils libva-nvidia-driver )
     fi
 fi
-[[ $RICE_GPU == none ]] && GPU_PKGS=( mesa )
 
 UEFI=0; [[ -d /sys/firmware/efi/efivars ]] && UEFI=1
 printf '\n'
@@ -214,7 +220,7 @@ if [[ $chain == *crypt* ]]; then
     info "encrypted root: LUKS $luks_uuid → /dev/mapper/$luks_name"
 fi
 if [[ $chain == *lvm* ]]; then
-    PKGS_LVM=( lvm2 ); run pacman -S --needed --noconfirm "${PKGS_LVM[@]}"; HOOKS_ADD+=( lvm2 )
+    run pacman -S --needed --noconfirm lvm2; HOOKS_ADD+=( lvm2 )
     info "LVM root"
 fi
 if [[ $chain == *crypt* || $chain == *lvm* ]]; then OPTS+=" root=$ROOT_DEV"
@@ -227,9 +233,9 @@ fi
 # initramfs hooks for an encrypted / LVM root, placed before `filesystems`
 REBUILD=0
 for h in "${HOOKS_ADD[@]}"; do
-    if grep -Eq "^HOOKS=.*\b$h\b" /etc/mkinitcpio.conf; then ok "initramfs hook $h"
-    else run sed -i -E "/^HOOKS=/ s/\bfilesystems\b/$h filesystems/" /etc/mkinitcpio.conf; REBUILD=1
-         info "${green}added${off} initramfs hook $h"; fi
+    if grep -Eq "^HOOKS=.*\b$h\b" /etc/mkinitcpio.conf; then ok "initramfs hook $h"; continue; fi
+    run sed -i -E "/^HOOKS=/ s/\bfilesystems\b/$h filesystems/" /etc/mkinitcpio.conf
+    REBUILD=1; info "${green}added${off} initramfs hook $h"
 done
 # NVIDIA: load its modules early so Hyprland gets KMS from the first frame
 if (( NVIDIA )) && ! grep -q '^MODULES=.*nvidia_drm' /etc/mkinitcpio.conf; then
@@ -262,20 +268,22 @@ linux   /vmlinuz-$k"
         body+=$'\n'"initrd  /initramfs-$k.img"$'\n'"options $OPTS"
         write "$entry" "$body"
     done
-    [[ -f $ESP/loader/loader.conf ]] && grep -q '^default' "$ESP/loader/loader.conf" && ok "loader.conf" || \
-        write "$ESP/loader/loader.conf" "default $first
+    if grep -qs '^default' "$ESP/loader/loader.conf"; then ok "$ESP/loader/loader.conf"
+    else write "$ESP/loader/loader.conf" "default $first
 timeout 3
 console-mode max
 editor  no"
+    fi
 else
     boot_src=$(findmnt -no SOURCE /boot 2>/dev/null || echo "$ROOT_DEV")
-    disk=/dev/$(lsblk -rsno NAME,TYPE "${boot_src%%\[*}" | awk '$2 == "disk" {print $1; exit}')
+    disk=$(lsblk -rsno NAME,TYPE "${boot_src%%\[*}" | awk '$2 == "disk" {print $1; exit}')
+    [[ -n $disk ]] || die "couldn't find the disk /boot is on (GRUB goes in its boot sector)"
     if [[ -f /boot/grub/grub.cfg ]]; then ok "GRUB installed"
     else
         # GRUB finds root= and the btrfs subvolume itself; it only needs the LUKS option
         extra=$(sed -E 's/^rw//; s/ root=[^ ]+//; s/ rootflags=[^ ]+//' <<<"$OPTS")
         [[ -n ${extra// } ]] && run sed -i -E "s|^GRUB_CMDLINE_LINUX=\"(.*)\"|GRUB_CMDLINE_LINUX=\"\1$extra\"|" /etc/default/grub
-        run grub-install --target=i386-pc "$disk"
+        run grub-install --target=i386-pc "/dev/$disk"
         run grub-mkconfig -o /boot/grub/grub.cfg
     fi
 fi
@@ -293,15 +301,17 @@ else
     run runuser -u "$RICE_USER" -- git clone "$REPO_URL" "$DEST"
 fi
 # install.sh runs as you and uses sudo; nobody can type a password for it in
-# here, so allow it without one until this script exits.
+# here, so allow it without one until this script exits (also when interrupted:
+# the signal traps exit, and exiting runs cleanup).
 NOPASS=/etc/sudoers.d/99-hyppuccin-install
 cleanup() { (( DRY )) || rm -f "$NOPASS"; }
 cleanup                         # a leftover from an earlier, interrupted run
-trap cleanup EXIT INT TERM HUP
+trap cleanup EXIT
+trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
 if (( ! DRY )); then
-    printf '%s ALL=(ALL:ALL) NOPASSWD: ALL\n' "$RICE_USER" > "$NOPASS"; chmod 440 "$NOPASS"
+    (umask 337; printf '%s ALL=(ALL:ALL) NOPASSWD: ALL\n' "$RICE_USER" > "$NOPASS")   # 0440, like visudo
 fi
-run runuser -l "$RICE_USER" -c "'$DEST/install.sh' --chroot"
+run runuser -l "$RICE_USER" -c "$(printf '%q' "$DEST/install.sh") --chroot"
 cleanup
 
 # ── Done ────────────────────────────────────────────────────────────────

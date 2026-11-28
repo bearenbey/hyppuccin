@@ -2,7 +2,12 @@
 # focus — toggle focus mode (SUPER+Z): hide Waybar, remove gaps and rounding,
 # silence notifications. Toggling again puts everything back the way it was
 # (including Do Not Disturb, if it was already on before).
-STATE="${XDG_RUNTIME_DIR:-/tmp}/focus-mode"
+#
+# The state lives in this Hyprland instance's runtime folder, so a state left
+# behind by a Hyprland that crashed or logged out doesn't flip the toggle the
+# wrong way round in the next one (a fresh Waybar is always shown).
+set -u
+STATE="${XDG_RUNTIME_DIR:-/tmp}/hypr/${HYPRLAND_INSTANCE_SIGNATURE:?not run from Hyprland}/focus-mode"
 
 set_look() {  # off: no gaps or rounding; on: the theme's (rice.toml via theme.lua)
     if [ "$1" = off ]; then
