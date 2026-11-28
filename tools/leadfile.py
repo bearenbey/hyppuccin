@@ -34,7 +34,14 @@ def toml_value(v):
         return str(v)
     if isinstance(v, (list, tuple)):
         return "[" + ", ".join(toml_value(x) for x in v) + "]"
+    if isinstance(v, dict):   # an inline table, on one line
+        return "{ " + ", ".join(f"{toml_key(k)} = {toml_value(x)}" for k, x in v.items()) + " }"
     return json.dumps(str(v), ensure_ascii=False)
+
+
+def toml_key(k):
+    """A key as TOML wants it: bare when it can be, quoted otherwise."""
+    return k if re.fullmatch(r"[\w-]+", k) else json.dumps(k, ensure_ascii=False)
 
 
 def write_atomic(path, text, mode=None):
@@ -151,8 +158,7 @@ def set_key(path, section, key, value):
                     text = text[:vstart] + new_val + text[vend:]
                 break
         else:
-            qkey = key if re.fullmatch(r"[\w-]+", key) else json.dumps(key)
-            line = f"{qkey} = {new_val}"
+            line = f"{toml_key(key)} = {new_val}"
             if section is None and last_end is None:      # no top-level keys yet: above the first table
                 first = re.search(r"(?m)^[ \t]*\[", text)
                 ins = first.start() if first else len(text)

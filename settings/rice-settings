@@ -10,15 +10,18 @@ Power, Night light, Sound, Wi-Fi and Bluetooth change the live system; their
 pages reuse the bar drawers' views and state readers (waybar/scripts/), and
 monitor picks are saved by waybar/scripts/monitors.py."""
 import functools
+import grp
 import importlib.util
 import json
 import math
 import os
+import pwd
 import re
 import shlex
 import shutil
 import signal
 import sqlite3
+import struct
 import subprocess
 import sys
 import tempfile
@@ -38,7 +41,13 @@ import panel  # noqa: E402  (first: layer-shell preload for the drawers' kit; cl
 from panel import (C, FONT_UI, RADIUS, GLASS_BLUR, Gtk, GLib, Live, background, button, colored, fs,  # noqa: E402
                    glass, hbox, in_terminal, label, sh, slider, slider_row, switch, vbox)
 import gi  # noqa: E402
-from gi.repository import Gdk, Gio, Pango  # noqa: E402
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Gdk, GdkPixbuf, Gio, Pango  # noqa: E402
+try:
+    gi.require_version("GLibUnix", "2.0")
+    from gi.repository import GLibUnix  # noqa: E402  (unix signal/fd watches since GLib 2.80)
+except (ValueError, ImportError):   # older PyGObject: the same calls are GLib.unix_*
+    GLibUnix = None
 
 import audio as A  # noqa: E402
 import battery as BAT  # noqa: E402
@@ -118,6 +127,15 @@ popover listview row:hover, popover listview row:selected {{ background: {C['hov
 .hero-row .rtitle {{ font-size: {fs(18)}px; font-weight: 700; color: {C['bright']}; }}
 .search {{ margin: 0 0 8px 0; }}
 .empty {{ color: {C['muted']}; padding: 12px 14px; }}
+.row.subrow {{ padding-left: 52px; }}
+expander-widget.more {{ border-top: 1px solid {C['border']}; }}
+expander-widget.more > box > title {{ padding: 0; }}   /* the row inside brings its own */
+expander-widget.more > box > title > expander {{ -gtk-icon-source: none; -gtk-icon-size: 0; min-width: 0; min-height: 0;
+                                              margin: 0; padding: 0; }}   /* the row has its own chevron */
+expander-widget.more > box > title:hover {{ background: {C['hover']}; }}
+expander-widget.more > box > box > .row {{ border-top: 1px solid {C['border']}; }}
+.avatar {{ border-radius: 9999px; background: {C['accent_bg']}; }}
+.avatar .initials {{ color: {C['bright']}; font-size: {fs(26)}px; font-weight: 700; }}
 .page .note {{ margin: 8px 2px 0 2px; }}
 .linked button.pill {{ border-radius: 0; margin-left: -1px; }}
 .linked button.pill:first-child {{ border-radius: {RADIUS}px 0 0 {RADIUS}px; margin-left: 0; }}
@@ -231,9 +249,13 @@ applier = None   # set by Window
 
 
 def save(section, key, value):
-    """Change one rice.toml value in place (section None = the top level), apply soon."""
+    """Change one rice.toml value in place (section None = the top level), apply soon.
+    A section an older rice.toml doesn't have yet ([displays] …) is added."""
     try:
-        leadfile.set_key(LEAD, section, key, value)
+        try:
+            leadfile.set_key(LEAD, section, key, value)
+        except KeyError:
+            leadfile.set_section(LEAD, section, {key: value})
     except Exception as e:
         applier.show(f"Not saved: {e}", "bad")
         return
@@ -349,7 +371,7 @@ def toggle(section, key, value):
     return switch(value, lambda on: save(section, key, on))
 
 
-def number_slider(section, key, value, lo, hi, step, scale, fmt):
+def value_slider(value, lo, hi, step, scale, fmt, on_change):
     """Slider with a readout for a fractional value: it moves in whole steps of
     value × scale (opacity 0.85 → 85 at scale 100); fmt(value) is the readout."""
     readout = label(fmt(value), "rval", "mono", xalign=1)
@@ -357,10 +379,15 @@ def number_slider(section, key, value, lo, hi, step, scale, fmt):
     def changed(v):
         v = round(v / scale, 2)
         readout.set_label(fmt(v))
-        save(section, key, v)
+        on_change(v)
     s = slider(round(value * scale), changed, round(lo * scale), round(hi * scale), round(step * scale))
     s.set_size_request(220, -1)
     return hbox(s, readout, spacing=6)
+
+
+def number_slider(section, key, value, lo, hi, step, scale, fmt):
+    """value_slider that saves to rice.toml [section] key."""
+    return value_slider(value, lo, hi, step, scale, fmt, lambda v: save(section, key, v))
 
 
 def fraction(section, key, value, lo, hi):
@@ -612,7 +639,7 @@ def weather_page(_win):
 
 
 # Displays: monitor mode / scale / VRR with keep-or-revert, plus the brightness view.
-confirm = {"name": None, "old": None, "new": None, "until": 0, "label": None, "timer": 0, "error": ""}
+confirm = {"name": None, "key": None, "old": None, "new": None, "until": 0, "label": None, "timer": 0, "error": ""}
 
 
 def change_monitor(mon, mode=None, scale=None, vrr=None):
@@ -627,7 +654,7 @@ def change_monitor(mon, mode=None, scale=None, vrr=None):
     err = M.apply(mon["name"], *new)
     confirm["error"] = err or ""
     if not err:
-        confirm.update(name=mon["name"], old=old, new=new, until=time.monotonic() + REVERT_S)
+        confirm.update(name=mon["name"], key=mon["key"], old=old, new=new, until=time.monotonic() + REVERT_S)
         if not confirm["timer"]:
             confirm["timer"] = GLib.timeout_add(250, _countdown)
     live_refresh(delay=600)
@@ -649,7 +676,7 @@ def _countdown():
 
 def keep():
     if confirm["name"]:
-        M.save(confirm["name"], *confirm["new"])
+        M.save(confirm["key"], *confirm["new"])
         confirm["name"] = None
         live_refresh(force=True)
 
@@ -662,8 +689,87 @@ def revert():
 
 
 def displays_get():
-    return {"mons": M.outputs(), "confirm": confirm["name"], "error": confirm["error"],
-            "bright": brightpanel.get()}
+    return {"mons": M.outputs(), "saved": M.saved(), "displays": lead().get("displays", {}),
+            "confirm": confirm["name"], "error": confirm["error"], "bright": brightpanel.get()}
+
+
+def detect_displays():
+    """Look again: re-apply the display rules (the laptop panel follows what's plugged
+    in, and a screen that stayed dark gets its mode), wake every screen, then say what
+    is there."""
+    revert()   # a change waiting for Keep would be undone by the reload anyway
+    applier.show("Looking for displays…", "busy")
+
+    def work():
+        run("hyprctl", "reload")
+        run("hyprctl", "dispatch", 'hl.dsp.dpms({ action = "on" })')
+        time.sleep(1.5)   # outputs come back a moment after the reload
+        mons = M.outputs()
+        on = [m["desc"] for m in mons if not m["disabled"]]
+        off = [m["desc"] for m in mons if m["disabled"]]
+        later(applier.show, f"Found {len(mons)}: " + ", ".join(on) + (f" (off: {', '.join(off)})" if off else ""))
+        later(lambda: live_refresh(force=True))
+    background(work)
+
+
+def display_title(m):
+    return f"Laptop screen · {m['desc']}" if m["kind"] == "Laptop screen" else m["desc"]
+
+
+def displays_overview(d):
+    """What's connected and why the laptop screen is on or off, Detect displays; then
+    the main display and the laptop screen next to an external one."""
+    mons, saved, disp = d["mons"], d["saved"], d["displays"]
+    external = [m for m in mons if m["kind"] != "Laptop screen"]
+    rows = []
+    for m in mons:
+        if m["disabled"]:
+            sub = (f"{m['name']} · off while an external screen is connected" if m["kind"] == "Laptop screen"
+                   else f"{m['kind']} · {m['name']} · off")
+        else:
+            w, h = m["res"]
+            how = "Built in" if m["kind"] == "Laptop screen" else m["kind"]
+            sub = f"{how} · {m['name']} · {w}×{h} at {m['hz']:g} Hz · scale {m['scale']:g}"
+            if m["key"] not in saved:
+                sub += " · new: on its own preferred settings, pick yours below"
+        rows.append(row(display_title(m), sub, icon="\U000F0379" if m["kind"] != "Laptop screen" else "\U000F0322",
+                        icon_color=None if m["disabled"] else C["teal"], active=not m["disabled"]))
+    rows.append(row("Detect displays", "Plugged one in or out and something looks wrong? This looks again "
+                    "and wakes every screen", pill("Detect", detect_displays), icon="\U000F0450"))
+    setup = []
+    if any(m["kind"] == "Laptop screen" for m in mons):
+        setup.append(row("Laptop screen with an external one", "Off: only the external screen is used",
+                         switch(bool(disp.get("laptop_screen", False)),
+                                lambda on: save("displays", "laptop_screen", on))))
+    # the main display: where workspaces 1–10 open (connected screens, then remembered ones)
+    keys = [m["key"] for m in external] + [k for k in saved if k.startswith("desc:")]
+    keys = list(dict.fromkeys([*keys, *([disp["main"]] if disp.get("main") else [])]))
+    names = {m["key"]: m["desc"] for m in mons}
+    setup.append(row("Main display", "Workspaces 1–10 open on it whenever it's connected",
+                    dropdown(["", *keys], disp.get("main", ""), lambda k: save("displays", "main", k),
+                             names=["Any screen", *(names.get(k) or k.removeprefix("desc:") for k in keys)],
+                             width=240)))
+    return vbox(group("Connected", *rows), group("Setup", *setup))
+
+
+def remembered_displays(d):
+    """Screens set up before that aren't plugged in now; their settings come back with them."""
+    here = {m["key"] for m in d["mons"]}
+    gone = [k for k in d["saved"] if k.startswith("desc:") and k not in here]
+    if not gone:
+        return None
+
+    def forget(k):
+        M.forget(k)
+        live_refresh(force=True)
+    rows = []
+    for k in gone:
+        v = d["saved"][k]
+        w, h, hz = M.parse_mode(v["mode"])
+        rows.append(row(k.removeprefix("desc:"), f"Not connected · {w}×{h} at {hz:g} Hz, scale {v['scale']}: "
+                        "used again when it's plugged in", pill("Forget", lambda k=k: forget(k)),
+                        icon="\U000F0379"))
+    return group("Remembered displays", *rows)
 
 
 def monitor_group(m):
@@ -675,7 +781,7 @@ def monitor_group(m):
     rates = sorted(by_res.get(cur, []), reverse=True)
     scales = hbox(*[button(f"{s:g}×", lambda s=s: change_monitor(m, scale=s), "pill",
                            *(["on"] if abs(m["scale"] - s) < 0.01 else [])) for s in M.SCALES], spacing=4)
-    return group(f"{m['name']} · {m['desc']}",
+    return group(f"{display_title(m)} · {m['name']}",
                  row("Resolution", None, dropdown(list(by_res), cur,
                                                   lambda r: r != cur and change_monitor(m, mode=max(by_res[r])[1]),
                                                   width=200)),
@@ -688,13 +794,12 @@ def monitor_group(m):
 
 
 def displays_build(d):
-    box = vbox()
+    box = vbox(displays_overview(d))
     for m in d["mons"]:
         if not m["disabled"]:
             box.append(monitor_group(m))
-    off = [m["name"] for m in d["mons"] if m["disabled"]]
-    if off:
-        box.append(label(f"{', '.join(off)}: off while an external screen is connected", "hint"))
+    if (gone := remembered_displays(d)):
+        box.append(gone)
     if d["confirm"]:
         confirm["label"] = label("Keep these display settings?", "ctext", hexpand=True, wrap=True)
         _countdown()
@@ -711,8 +816,8 @@ def displays_build(d):
 
 
 def displays_page(_win):
-    return page("Displays", "Mode, scale and adaptive sync apply at once and revert after "
-                f"{REVERT_S} s unless you keep them. Kept ones survive reloads and logins.",
+    return page("Displays", "What's connected, and each screen's mode, scale and adaptive sync: changes apply at "
+                f"once and revert after {REVERT_S} s unless you keep them. Kept ones follow that monitor to any port.",
                 embedded(displays_get, displays_build, 3000))
 
 
@@ -1342,6 +1447,123 @@ def last_upgrade():
     return time.strftime("%-d %b %Y, %H:%M", time.localtime(t)), sub
 
 
+FACE_PX = 256   # ~/.face is saved this size (square)
+
+
+def account():
+    """This user: (passwd entry, full name or "", ~/.face)."""
+    pw = pwd.getpwuid(os.getuid())
+    return pw, pw.pw_gecos.split(",")[0].strip(), Path(pw.pw_dir) / ".face"
+
+
+def save_face(src, face):
+    """A square from the middle of the image src, FACE_PX wide, as face (PNG)."""
+    pix = GdkPixbuf.Pixbuf.new_from_file(src)
+    pix = pix.apply_embedded_orientation() or pix   # photos taken sideways
+    w, h = pix.get_width(), pix.get_height()
+    side = min(w, h)
+    square = pix.new_subpixbuf((w - side) // 2, (h - side) // 2, side, side)
+    _ok, png = square.scale_simple(FACE_PX, FACE_PX, GdkPixbuf.InterpType.HYPER).save_to_bufferv("png", [], [])
+    tmp = face.with_name(".face.tmp")
+    tmp.write_bytes(bytes(png))
+    tmp.chmod(0o644)   # other apps (a greeter, a lock screen) may read it
+    tmp.replace(face)
+
+
+def avatar(face, name, size=72):
+    """The picture as a circle, or the name's initials without one."""
+    if face.is_file():
+        inner = Gtk.Picture.new_for_filename(str(face))
+        inner.set_content_fit(Gtk.ContentFit.COVER)
+        inner.set_can_shrink(True)   # its natural size is the file's (256 px)
+    else:
+        inner = label("".join(w[0] for w in name.split()[:2]).upper() or "?", "initials", xalign=0.5)
+    inner.set_size_request(size, size)
+    # fixed size: no expanding child may stretch the circle into a pill
+    circle = Gtk.Box(halign=Gtk.Align.START, valign=Gtk.Align.CENTER, hexpand=False, vexpand=False)
+    circle.append(inner)
+    circle.add_css_class("avatar")
+    circle.set_overflow(Gtk.Overflow.HIDDEN)
+    return circle
+
+
+def user_page(win):
+    pw, full, face = account()
+    login = pw.pw_name
+    groups = sorted({grp.getgrgid(g).gr_name for g in {pw.pw_gid, *os.getgroups()}})
+    greetd = read_text("/etc/greetd/config.toml")
+
+    def changed():
+        applier.soon()   # the lock screen shows the name and picture
+        win.reload("user")
+
+    name = Gtk.Entry(text=full, placeholder_text=login, width_chars=22)
+
+    def save_name():
+        new = " ".join(name.get_text().split())
+        if new == full:
+            return
+        if any(ch in new for ch in ":,\\") or len(new) > 64:   # /etc/passwd's separators
+            applier.show("A name can't have : , or \\ in it", "bad")
+            return
+        in_popup("rice-popup", "Your name", f"sudo usermod -c {shlex.quote(new)} {shlex.quote(login)}",
+                 on_done=changed)
+    name.connect("activate", lambda _e: save_name())
+
+    def choose_picture():
+        images = Gtk.FileFilter(name="Images")
+        images.add_pixbuf_formats()
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(images)
+        dialog = Gtk.FileDialog(title="Choose a picture", filters=filters)
+        if (HOME / "Pictures").is_dir():
+            dialog.set_initial_folder(Gio.File.new_for_path(str(HOME / "Pictures")))
+
+        def picked(d, result):
+            try:
+                path = d.open_finish(result).get_path()
+            except GLib.Error:   # cancelled
+                return
+            try:
+                save_face(path, face)
+            except (GLib.Error, OSError) as e:
+                applier.show(f"Not saved: {e}", "bad")
+                return
+            changed()
+        dialog.open(win, None, picked)
+
+    def remove_picture():
+        face.unlink(missing_ok=True)
+        changed()
+
+    if not greetd:
+        signin = None
+    elif re.search(rf'^user\s*=\s*"{re.escape(login)}"', greetd, re.M):
+        signin = "Automatically at boot, straight to the lock screen"
+    else:
+        signin = "Another user signs in automatically"
+    hero = row(full or login, login if full else "No full name yet", icon=avatar(face, full or login))
+    hero.add_css_class("hero-row")
+    return page(
+        "User", "Your account on this computer.",
+        group("", hero),
+        group("Name and picture",
+              row("Full name", "On the lock screen and in apps. Saving asks for your password (sudo)",
+                  name, pill("Save", save_name)),
+              row("Picture", f"A square from the middle of any image, saved as {face}",
+                  pill("Choose…", choose_picture), pill("Remove", remove_picture) if face.is_file() else None)),
+        group("Account",
+              row("Login name", None, value(login)),
+              row("Administrator", "Members of wheel can use sudo", value("Yes" if "wheel" in groups else "No")),
+              row("Groups", ", ".join(groups)),
+              row("Shell", None, value(pw.pw_shell)),
+              row("Home folder", None, value(pw.pw_dir)),
+              row("Signing in", "greetd, /etc/greetd/config.toml", value(signin)) if signin else None),
+        group("Password",
+              row("Password", "Asks for your current password, then the new one twice, in a terminal",
+                  pill("Change…", lambda: in_popup("rice-popup", "Change password", "passwd")))))
+
+
 def about_page(_win):
     logo = Gtk.Picture.new_for_filename(str(LOGO))
     logo.set_can_shrink(True)
@@ -1361,6 +1583,7 @@ def about_page(_win):
         device = ""
     mem, mem_sub = memory()
     upd, upd_sub = last_upgrade()
+    pw, full, _face = account()
     return vbox(
         head,
         group("Project",
@@ -1372,6 +1595,7 @@ def about_page(_win):
         group("Developer",
               row(DEVELOPER, None, link_button(EMAIL, f"mailto:{EMAIL}"), icon="\U000F0004")),
         group("System",
+              row("User", None, value(f"{full} ({pw.pw_name})" if full else pw.pw_name), icon="\U000F0009"),
               row("Operating system", None, value(os_name), icon="\U000F08C7"),
               row("Kernel", None, value(os.uname().release), icon="\U000F061A"),
               row("Compositor", None, value(hypr), icon="\U000F0379"),
@@ -1462,12 +1686,18 @@ def code_status():
     return ver, auth
 
 
-def in_popup(cls, title, shell_cmd):
-    """Run a shell command in a floating kitty that waits for Enter at the end."""
+def in_popup(cls, title, shell_cmd, on_done=None):
+    """Run a shell command in a floating kitty that waits for Enter at the end;
+    on_done() runs (on the UI thread) once that window is closed."""
     proc = subprocess.Popen([str(POPUP), cls, title, "sh", "-c",
                              f"{shell_cmd}; echo; printf 'Press Enter to close'; read _"],
                             env=clean_env(), cwd=HOME, start_new_session=True)
-    background(proc.wait)   # reap it when the window closes (no zombie)
+
+    def wait():
+        proc.wait()   # reaps it when the window closes (no zombie)
+        if on_done:
+            later(on_done)
+    background(wait)
 
 
 def gi_has(ns, ver):
@@ -1624,6 +1854,111 @@ def choice(section, key, options, current):
                     names=[n for _, n in options])
 
 
+MICE_SEEN = STATE_HOME / "rice/mice-seen.json"   # models that have moved the pointer
+MOUSE_ICON = "\U000F037D"
+EV_REL, REL_X, REL_Y = 2, 0, 1
+INPUT_EVENT = struct.Struct("llHHi")   # struct input_event: timeval, type, code, value
+
+
+def mouse_model(name):
+    """One name per mouse: "Acme Acme Glide 2 Mouse" → "Acme Glide 2" (some vendors
+    repeat their name, and a mouse shows up as several interfaces: "… Mouse", "…",
+    and once more per way it's connected)."""
+    words = name.split()
+    words = [w for n, w in enumerate(words) if n == 0 or w.lower() != words[n - 1].lower()]
+    if len(words) > 1 and words[-1].lower() == "mouse":
+        words.pop()
+    return " ".join(words)
+
+
+def pointer_devices():
+    """{model: {"names": {device names}, "nodes": [/dev/input/eventN]}} for everything
+    that moves a pointer (relative X and Y), touchpads aside: they have their own group."""
+    models = {}
+    for block in read_text("/proc/bus/input/devices").split("\n\n"):
+        name = re.search(r'^N: Name="(.*)"$', block, re.M)
+        rel = re.search(r"^B: REL=([0-9a-f]+)$", block, re.M)
+        node = re.search(r"^H: Handlers=.*?\b(event\d+)\b", block, re.M)
+        if name and rel and node and int(rel[1], 16) & 3 == 3 and "touchpad" not in name[1].lower():
+            m = models.setdefault(mouse_model(name[1]), {"names": set(), "nodes": []})
+            m["names"].add(name[1])
+            m["nodes"].append(f"/dev/input/{node[1]}")
+    return models
+
+
+def mice_seen():
+    try:
+        return set(json.loads(MICE_SEEN.read_text()))
+    except (OSError, ValueError):
+        return set()
+
+
+def remember_mouse(model):
+    MICE_SEEN.parent.mkdir(parents=True, exist_ok=True)
+    leadfile.write_atomic(MICE_SEEN, json.dumps(sorted(mice_seen() | {model})))
+
+
+def watch_fd(fd, on_ready):
+    """A GLib source calling on_ready() when fd can be read (or is gone); it stays
+    while on_ready() returns True."""
+    add = GLibUnix.fd_add_full if GLibUnix else GLib.unix_fd_add_full
+    cond = GLib.IOCondition.IN | GLib.IOCondition.HUP | GLib.IOCondition.ERR
+    return add(GLib.PRIORITY_DEFAULT, fd, cond, lambda *_: on_ready())
+
+
+class MotionWatch:
+    """Tells real mice from the rest: RGB mouse pads, docks, laptop stands and keyboards'
+    extra keys say they're mice too, but only a mouse moves the pointer. While its page
+    is shown, this reads the pointer devices (relative motion only; needs the `input`
+    group) of models not seen yet, and calls moved(model) the first time one moves."""
+
+    def __init__(self, models, moved):
+        self.models, self.moved, self.fds = models, moved, {}   # fd → (model, GLib source)
+
+    def start(self, *_):
+        seen = mice_seen()
+        for model, dev in self.models.items():
+            if model in seen:
+                continue
+            for node in dev["nodes"]:
+                try:
+                    fd = os.open(node, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
+                except OSError:
+                    continue
+                self.fds[fd] = (model, watch_fd(fd, lambda fd=fd: self._read(fd)))
+
+    def stop(self, *_):
+        for fd, (_model, src) in list(self.fds.items()):
+            self._close(fd, src)
+
+    def _close(self, fd, src=None):
+        if src:
+            GLib.source_remove(src)
+        os.close(fd)
+        del self.fds[fd]
+
+    def _read(self, fd):
+        model = self.fds[fd][0]
+        try:
+            data = os.read(fd, INPUT_EVENT.size * 64)
+        except BlockingIOError:
+            return True
+        except OSError:   # unplugged
+            data = b""
+        if not data:
+            self._close(fd)
+            return False
+        events = INPUT_EVENT.iter_unpack(data[:len(data) - len(data) % INPUT_EVENT.size])
+        if not any(t == EV_REL and c in (REL_X, REL_Y) for _s, _us, t, c, _v in events):
+            return True
+        # found: stop reading this model (this source ends by returning False)
+        for other, (m, src) in list(self.fds.items()):
+            if m == model:
+                self._close(other, None if other == fd else src)
+        later(self.moved, model)
+        return False
+
+
 def input_page(_win):
     i = lead().get("input", {})
     tp = i.get("touchpad", {})
@@ -1672,7 +2007,7 @@ def input_page(_win):
                      row("Num Lock on at login", None, toggle("input", "numlock", i.get("numlock", False))),
                      row("Try it", None, test))
 
-    mouse = group("Mouse",
+    mouse = group("All mice",
                   row("Pointer speed", "-1 slowest · 0 unchanged · 1 fastest",
                       number_slider("input", "sensitivity", i.get("sensitivity", 0.0), -1, 1, 0.05, 100,
                                     lambda v: f"{v:+.2f}")),
@@ -1683,6 +2018,8 @@ def input_page(_win):
                       toggle("input", "left_handed", i.get("left_handed", False))),
                   row("Natural scrolling", "The wheel moves the content, like on a phone",
                       toggle("input", "natural_scroll", i.get("natural_scroll", False))))
+
+    mice = mice_group(i)
 
     touch = None
     if has_touchpad():
@@ -1696,9 +2033,105 @@ def input_page(_win):
                           number_slider("input.touchpad", "scroll_factor", tp.get("scroll_factor", 1.0), 0.2, 3, 0.1,
                                         10, lambda v: f"{v:.1f}×")))
 
-    return page("Input devices", "Keyboard layouts and keys, mouse and touchpad. Saved in rice.toml [input]; "
+    return page("Input devices", "Keyboard layouts and keys, mice and touchpad. Saved in rice.toml [input]; "
                 "Hyprland reloads, so changes work right away.",
-                group("Keyboard layouts", lay_box, switch_row), keyboard, mouse, touch)
+                group("Keyboard layouts", lay_box, switch_row), keyboard, mouse, mice, touch)
+
+
+def disclosure(title, sub, rows):
+    """A row that opens to show more rows under it, laid out like the rows around it."""
+    chevron = label("\U000F0142", "ricon", xalign=0.5)
+    head = row(title, sub, icon=chevron)
+    more = Gtk.Expander(label_widget=head, child=vbox(*rows))
+    more.add_css_class("more")
+    more.connect("notify::expanded",
+                 lambda e, _p: chevron.set_label("\U000F0140" if e.get_expanded() else "\U000F0142"))
+    return more
+
+
+def mice_group(i):
+    """Your mice, each on the [input] mouse settings or its own speed and acceleration
+    (rice.toml [input.mice], one Hyprland device rule per name it shows up as)."""
+    connected = pointer_devices()
+    own = {m: dict(cfg) for m, cfg in i.get("mice", {}).items()}
+    # without the `input` group nothing can be watched: then every pointer device is listed
+    watchable = any(os.access(n, os.R_OK) for d in connected.values() for n in d["nodes"])
+    box = vbox()
+
+    def commit():
+        try:
+            leadfile.set_section(LEAD, "input.mice", own)
+        except Exception as e:
+            applier.show(f"Not saved: {e}", "bad")
+            return
+        applier.soon()
+
+    # a configured mouse plugged in another way (cable instead of receiver): its rule covers that name too
+    grown = False
+    for model, dev in connected.items():
+        if model in own and not dev["names"] <= set(own[model].get("names", [])):
+            own[model]["names"] = sorted(dev["names"] | set(own[model].get("names", [])))
+            grown = True
+    if grown:
+        commit()
+
+    def set_own(model, on):
+        if on:
+            own[model] = {"sensitivity": float(i.get("sensitivity", 0.0)), "accel": i.get("accel", "adaptive"),
+                          "names": sorted(connected[model]["names"])}
+        else:
+            own.pop(model, None)
+        commit()
+        draw()
+
+    def set_value(model, key, v):
+        own[model][key] = v
+        commit()
+
+    def rows(model):
+        cfg = own.get(model)
+        if model not in connected:
+            return [row(model, "Not connected · its own settings stay for when it's back",
+                        pill("Forget", lambda: set_own(model, False)), icon=MOUSE_ICON)]
+        out = [row(model, "Its own speed and acceleration" if cfg else "Uses All mice",
+                   switch(bool(cfg), lambda on: set_own(model, on)), icon=MOUSE_ICON, active=bool(cfg))]
+        if cfg:
+            speed = value_slider(cfg["sensitivity"], -1, 1, 0.05, 100, lambda v: f"{v:+.2f}",
+                                 lambda v: set_value(model, "sensitivity", v))
+            accel = switch(cfg["accel"] != "flat", lambda on: set_value(model, "accel", "adaptive" if on else "flat"))
+            out += [row("Pointer speed", "-1 slowest · 0 unchanged · 1 fastest", speed),
+                    row("Pointer acceleration", "Off: the pointer moves exactly as far as the mouse", accel)]
+            for r in out[1:]:
+                r.add_css_class("subrow")
+        return out
+
+    def draw(*_):
+        while (c := box.get_first_child()):
+            box.remove(c)
+        seen = mice_seen() if watchable else set(connected)
+        shown = sorted(m for m in connected if m in seen or m in own)
+        others = sorted(m for m in connected if m not in shown)
+        gone = sorted(m for m in own if m not in connected)
+        if not shown:
+            box.append(label("Move your mouse and it shows up here.", "empty", wrap=True))
+        for model in shown + gone:
+            for r in rows(model):
+                box.append(r)
+        if others:
+            box.append(disclosure(f"Other pointer devices ({len(others)})",
+                                  "They say they're mice but haven't moved the pointer: RGB mouse pads, docks, "
+                                  "stands, keyboards' extra keys. Move a mouse and it moves up.",
+                                  [r for model in others for r in rows(model)]))
+
+    def moved(model):
+        remember_mouse(model)
+        draw()
+
+    watch = MotionWatch(connected, moved)
+    box.connect("map", watch.start)      # only while the page is shown
+    box.connect("unmap", watch.stop)
+    draw()
+    return group("Your mice", box)
 
 
 # ── Accessibility ──
@@ -2308,6 +2741,7 @@ PAGES = [   # (id, icon, title, builder)
     ("bluetooth", "\U000F00AF", "Bluetooth",
      live_page("Bluetooth", "Paired devices; connect, disconnect or pair a new one.", btpanel.get, bt_build, 3000)),
     *([("ai", "\U000F06A9", "AI", ai_page)] if AI_INSTALLED else []),
+    ("user", "\U000F0009", "User", user_page),
     ("about", "\U000F02FD", "About", about_page),
 ]
 
@@ -2445,12 +2879,7 @@ def main():
     def quit_():
         app.quit()
         return False
-    try:
-        gi.require_version("GLibUnix", "2.0")
-        from gi.repository import GLibUnix
-        add = GLibUnix.signal_add
-    except (ValueError, ImportError):   # older PyGObject
-        add = GLib.unix_signal_add
+    add = GLibUnix.signal_add if GLibUnix else GLib.unix_signal_add
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         add(GLib.PRIORITY_DEFAULT, sig, quit_)
     app.run(sys.argv)

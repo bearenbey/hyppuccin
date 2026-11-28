@@ -250,12 +250,13 @@ It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without ov
 | 🚀 **Launcher** | Which installed apps the app drawer shows, plus your own entries for any command |
 | ⌨️ **Keyboard** | Every Hyprland shortcut, searchable. Click one and press the new keys; Esc cancels, Backspace turns it off. A combo that's already taken offers to take it over. Saved in `rice.toml` `[keybinds]` |
 | ☁️ **Weather** | City (checked before it's used) and units, °C/km/h or °F/mph |
-| 🖥️ **Displays** | Resolution, refresh rate, scale and adaptive sync. Changes revert after 15 s unless you press **Keep**. Brightness over DDC/CI |
-| 🖱️ **Input devices** | Keyboard layouts (any layout or variant, a shortcut to switch between them), what Caps Lock does, key repeat, Num Lock; pointer speed, acceleration, left-handed, natural scrolling; touchpad tap to click, natural scrolling, ignore while typing, scroll speed |
+| 🖥️ **Displays** | What's connected, and why the laptop screen is on or off; a new screen is marked as new. **Detect displays** looks again and wakes every screen. The main display (where workspaces 1–10 open) and whether the laptop screen stays on next to an external one. Resolution, refresh rate, scale and adaptive sync per monitor: they follow that monitor to any port, and revert after 15 s unless you press **Keep**. Screens set up before that aren't plugged in now, with **Forget**. Brightness over DDC/CI. Plugging a screen in or out also shows a notification with a **Display settings** button |
+| 🖱️ **Input devices** | Keyboard layouts (any layout or variant, a shortcut to switch between them), what Caps Lock does, key repeat, Num Lock; pointer speed, acceleration, left-handed, natural scrolling for all mice, and **Your mice**: each mouse you've moved can have its own speed and acceleration (RGB pads, docks and stands that only say they're mice stay out of the way); touchpad tap to click, natural scrolling, ignore while typing, scroll speed |
 | ♿ **Accessibility** | Text size in apps (80–200 %, on top of the GTK/Qt sizes), cursor size, reduce motion, zoom step; the Orca screen reader and the squeekboard on-screen keyboard (with an Install button if they're missing), started at login when on |
 | 🖨️ **Printing** | Only with printing installed (`./install.sh --with-printing`). Printers, default, test page, print queue; search the network and USB and add a printer without a driver (IPP Everywhere), or by address |
 | 🔋 **Power** | Power mode, battery health, keep awake, idle timers (dim, lock, screens off) and lock / log out / reboot / shut down |
 | 🌙 **Night light** · 🔊 **Sound** · 📶 **Wi-Fi & VPN** · 🔵 **Bluetooth** | The same controls as the bar's drawers, as full pages |
+| 👤 **User** | Your picture and full name, shown on the lock screen; account details (login name, admin or not, groups, shell, home, how you sign in); change your password |
 | 🤖 **AI** | Only with the optional [Claude apps](#-claude-apps-optional): open them, sign-in state, zoom and text size, sign out, Claude Code version / update / doctor |
 
 Appearance, Bar and Weather edit `rice.toml` in place (your comments stay) and run `rice apply` for you, so editing by hand and using the app always agree. `rice-settings PAGE` opens a page directly, e.g. `rice-settings power`.
@@ -282,11 +283,11 @@ They're not installed unless you ask: `./install.sh --with-ai` adds `webkitgtk-6
 | 🖼️ the wallpaper | Appearance | `SUPER` `W` or `rice wallpaper` (a picker), `rice wallpaper FILE` |
 | 📊 bar height, clock, which icons show | Bar | `rice.toml` `[bar]` |
 | 🚀 the apps in the app drawer | Launcher | `rofi/apps.txt` |
-| 🖱️ keyboard layout, mouse, touchpad | Input devices | `rice.toml` `[input]` `[input.touchpad]` |
+| 🖱️ keyboard layout, mouse, touchpad | Input devices | `rice.toml` `[input]` `[input.mice]` `[input.touchpad]` |
 | ♿ text size, cursor, motion, screen reader | Accessibility | `rice.toml` `[accessibility]` |
 | ⌨️ a keyboard shortcut | Keyboard | `rice.toml` `[keybinds]`: `"default keys" = "new keys"` (`""` = off) |
 | ☁️ weather city and units | Weather | `rice.toml` `[weather]` |
-| 🖥️ monitor mode, scale, adaptive sync | Displays | `hl.monitor` in `hypr/hyprland.lua` |
+| 🖥️ monitor mode, scale, adaptive sync; main display, laptop screen | Displays | `~/.local/state/rice/monitors` (per monitor); `rice.toml` `[displays]` |
 | 💤 idle timers | Power | `rice.toml` `[idle]` |
 | 🪟 default tiling layout, layout colours, cycle order | — | `rice.toml` `[tiling]` |
 | 🎨 a single colour everywhere | — | `themes/<active>.toml` |

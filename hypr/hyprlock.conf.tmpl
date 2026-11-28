@@ -115,7 +115,7 @@ input-field {
     dots_rounding = -1
 
     fade_on_empty = false
-    placeholder_text = <span foreground='#{{ c.subtle }}'>󰌾   $USER</span>
+    placeholder_text = <span foreground='#{{ c.subtle }}'>󰌾   {{ user.name | markup | hyprlang }}</span>
     hide_input = false
 
     check_color = $yellow
@@ -126,6 +126,22 @@ input-field {
     zindex = 1
 }
 
+<% if user.face -%>
+# ── Your picture (Settings → User), left of the password pill ─
+image {
+    monitor =
+    path = {{ user.face | hyprlang }}
+    size = 54
+    rounding = -1
+    border_size = 2
+    border_color = rgb({{ c.magenta.hex }}) rgb({{ c.accent.hex }}) rgb({{ c.teal.hex }}) 0deg
+    position = -217, -10
+    halign = center
+    valign = center
+    zindex = 1
+}
+
+<% endif -%>
 # ── Bottom status pill ────────────────────────────────────
 shape {
     monitor =

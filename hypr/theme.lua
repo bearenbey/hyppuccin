@@ -37,6 +37,15 @@ M.input = {
         disable_while_typing = true,
         scroll_factor        = 1.0,
     },
+    -- mice with their own speed/acceleration ([input.mice]): every Hyprland name each shows up as
+    mice = {
+    },
+}
+
+-- Displays (rice.toml [displays], Settings → Displays)
+M.displays = {
+    main          = "",   -- workspaces 1–10 open here ("" = wherever)
+    laptop_screen = false,   -- the laptop panel stays on next to an external one
 }
 
 -- Accessibility (rice.toml [accessibility], Settings → Accessibility)

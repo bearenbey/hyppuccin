@@ -37,6 +37,22 @@ M.input = {
         disable_while_typing = {{ b(input.touchpad.disable_while_typing) }},
         scroll_factor        = {{ input.touchpad.scroll_factor }},
     },
+    -- mice with their own speed/acceleration ([input.mice]): every Hyprland name each shows up as
+    mice = {
+<%- for m in input.mice %>
+        { -- {{ m.model | replace("\n", " ") }}
+            sensitivity = {{ m.sensitivity }},
+            accel       = {{ m.accel | lua }},
+            devices     = { <% for d in m.devices %>{{ d | lua }}<% if not loop.last %>, <% endif %><% endfor %> },
+        },
+<%- endfor %>
+    },
+}
+
+-- Displays (rice.toml [displays], Settings → Displays)
+M.displays = {
+    main          = {{ displays.main | lua }},   -- workspaces 1–10 open here ("" = wherever)
+    laptop_screen = {{ b(displays.laptop_screen) }},   -- the laptop panel stays on next to an external one
 }
 
 -- Accessibility (rice.toml [accessibility], Settings → Accessibility)

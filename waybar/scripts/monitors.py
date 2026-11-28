@@ -4,9 +4,12 @@ outputs, apply a mode / scale / VRR change live, and remember it.
 
   monitors.py            print the outputs and their current settings
 
-Picks are saved as "<output> <mode> <scale> <vrr>" lines in
+Picks are saved as "<screen>\t<mode>\t<scale>\t<vrr>" lines in
 ~/.local/state/rice/monitors; hyprland.lua reads them, so they survive reloads
-and logins. Positions stay "auto" (as in hyprland.lua)."""
+and logins. <screen> is the monitor itself ("desc:<make model serial>"), so its
+settings follow it to any port and another monitor in that port starts fresh;
+the laptop's own panel is kept by its port (eDP-1). Older files have
+"<port> <mode> <scale> <vrr>" lines, which still load. Positions stay "auto"."""
 import json
 import os
 import subprocess
@@ -29,6 +32,23 @@ def parse_mode(s):
     return int(w), int(h), float(hz)
 
 
+def key(name, description):
+    """What a screen's settings are kept under: the monitor ("desc:…"), the laptop
+    panel by its port."""
+    return name if name.startswith("eDP") or not description else f"desc:{description}"
+
+
+def kind(name):
+    """How a screen is connected, in words."""
+    if name.startswith("eDP"):
+        return "Laptop screen"
+    if name.startswith("HDMI"):
+        return "HDMI"
+    if name.startswith("DP"):
+        return "DisplayPort / USB-C"
+    return name.split("-")[0]
+
+
 def outputs():
     """Every output Hyprland knows (also disabled ones), with its current mode, the
     modes it offers (best first) and its scale / VRR."""
@@ -46,6 +66,7 @@ def outputs():
         if same:
             cur = min(same, key=lambda x: abs(x[2] - cur[2]))
         out.append({"name": m["name"], "desc": f"{m.get('make', '')} {m.get('model', '')}".strip() or m["description"],
+                    "key": key(m["name"], m.get("description", "")), "kind": kind(m["name"]),
                     "disabled": m.get("disabled", False), "mode": _mode(*cur), "res": cur[:2], "hz": cur[2],
                     "modes": [_mode(*x) for x in modes], "scale": round(m.get("scale", 1), 2),
                     "vrr": bool(m.get("vrr")), "focused": m.get("focused", False)})
@@ -68,19 +89,29 @@ def apply(name, mode, scale, vrr):
 
 
 def saved():
-    """{output: {"mode", "scale", "vrr"}} as saved by save()."""
+    """{screen: {"mode", "scale", "vrr"}} as saved by save() (screen: see key())."""
     out = {}
     for line in (read(STATE) or "").splitlines():
-        p = line.split()
+        p = line.split("\t") if "\t" in line else line.split()   # tabs: a description has spaces
         if len(p) == 4:
             out[p[0]] = {"mode": p[1], "scale": p[2], "vrr": p[3] == "1"}
     return out
 
 
-def save(name, mode, scale, vrr):
+def _write(s):
+    write_atomic(STATE, "".join(f"{k}\t{v['mode']}\t{v['scale']}\t{1 if v['vrr'] else 0}\n" for k, v in s.items()))
+
+
+def save(screen, mode, scale, vrr):
     s = saved()
-    s[name] = {"mode": mode, "scale": fmt_scale(scale), "vrr": vrr}
-    write_atomic(STATE, "".join(f"{n} {v['mode']} {v['scale']} {1 if v['vrr'] else 0}\n" for n, v in s.items()))
+    s[screen] = {"mode": mode, "scale": fmt_scale(scale), "vrr": vrr}
+    _write(s)
+
+
+def forget(screen):
+    s = saved()
+    if s.pop(screen, None):
+        _write(s)
 
 
 if __name__ == "__main__":

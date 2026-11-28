@@ -43,33 +43,34 @@ end
 ------------------
 
 -- See https://wiki.hypr.land/configuring/core/monitors/
--- Mode, scale and adaptive sync picked (and kept) in Settings → Displays
--- (waybar/scripts/monitors.py saves "<output> <mode> <scale> <vrr>" lines)
--- override the values written below.
+-- Each screen's mode, scale and adaptive sync, as kept in Settings → Displays
+-- (waybar/scripts/monitors.py): "desc:<make model serial>" lines follow that
+-- monitor to any port, so another monitor in the same port starts fresh; the
+-- laptop panel is kept by its port. Older "<port> <mode> <scale> <vrr>" lines
+-- still load.
 local saved_monitors = {}
 for _, line in ipairs(state_lines("monitors")) do
-    local out, mode, scale, vrr = line:match("^(%S+)%s+(%S+)%s+(%S+)%s+(%d)$")
-    if out then saved_monitors[out] = { mode = mode, scale = scale, vrr = tonumber(vrr) } end
-end
-local function monitor(conf)
-    local s = saved_monitors[conf.output]
-    if s then conf.mode, conf.scale, conf.vrr = s.mode, s.scale, s.vrr end
-    hl.monitor(conf)
+    local screen, mode, scale, vrr = line:match("^([^\t]+)\t(%S+)\t(%S+)\t(%d)$")
+    if not screen then screen, mode, scale, vrr = line:match("^(%S+)%s+(%S+)%s+(%S+)%s+(%d)$") end
+    if screen then saved_monitors[screen] = { mode = mode, scale = scale, vrr = tonumber(vrr) } end
 end
 
-monitor({
-    output   = "DP-2",
-    mode     = "1920x1080@144",
-    position = "auto",
-    scale    = "1",
-})
--- The laptop panel is turned off only while an external screen is plugged in,
--- so the laptop alone still has a display. The glob matches DP-*/HDMI-*
--- connectors but not eDP-1.
+-- A screen nobody has set up yet: its preferred mode, scaled for its size.
+hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
+for screen, s in pairs(saved_monitors) do
+    if not screen:match("^eDP") then   -- the laptop panel: below
+        hl.monitor({ output = screen, mode = s.mode, position = "auto", scale = s.scale, vrr = s.vrr })
+    end
+end
+
+-- The laptop panel is off while an external screen is plugged in (unless
+-- rice.toml [displays] laptop_screen), so the laptop alone still has a display.
+-- The glob matches DP-*/HDMI-* connectors but not eDP-1.
 -- With boot autologin Hyprland starts (~5 s) before nvidia-drm has probed DP-2,
 -- so the start-up check sees no external screen. DP-2 then arrives as a hotplug,
 -- and the handlers below react to external outputs only (reacting to eDP-1's own
 -- event while DP-2 is still unprobed would light eDP-1).
+local displays = theme.displays or {}
 local function external_connected()
     local p = io.popen("cat /sys/class/drm/card*-DP-*/status /sys/class/drm/card*-HDMI-*/status 2>/dev/null")
     if not p then return false end
@@ -78,32 +79,45 @@ local function external_connected()
     return status:find("\nconnected") ~= nil
 end
 
-local function laptop_panel()
-    monitor({
+local function laptop_panel()   -- returns whether the panel is on
+    local s = saved_monitors["eDP-1"] or {}
+    local off = external_connected() and not displays.laptop_screen
+    hl.monitor({
         output   = "eDP-1",
-        mode     = "1920x1200@240",
+        mode     = s.mode or "preferred",
         position = "auto",
-        scale    = "1",
-        disabled = external_connected(),
+        scale    = s.scale or "auto",
+        vrr      = s.vrr,
+        disabled = off,
     })
+    return not off
 end
 laptop_panel()
 
-local function is_external(m)
-    local name = type(m) == "string" and m or (m and m.name) or ""
+local function output_name(m)
+    return type(m) == "string" and m or (m and m.name) or ""
+end
+local function is_external(name)
     return name:match("^DP%-") or name:match("^HDMI%-")
 end
-hl.on("monitor.added", function(m)
-    if is_external(m) then laptop_panel() end
-end)
-hl.on("monitor.removed", function(m)
-    if is_external(m) then laptop_panel() end
-end)
+-- Plugged in or out: the laptop panel follows, and a notification says what
+-- happened (hypr/scripts/display-notify.sh; not at login).
+local function hotplug(event)
+    return function(m)
+        local name = output_name(m)
+        if not is_external(name) or not name:match("^[%w-]+$") then return end
+        local laptop = laptop_panel() and "on" or "off"
+        hl.exec_cmd("~/.config/hypr/scripts/display-notify.sh " .. event .. " " .. name .. " " .. laptop)
+    end
+end
+hl.on("monitor.added", hotplug("added"))
+hl.on("monitor.removed", hotplug("removed"))
 
--- Workspaces 1-10 belong to DP-2, starting at 1. With boot autologin eDP-1 is
--- briefly the only output and takes 1-5, so the late DP-2 hotplug started at 6.
--- These rules move them to DP-2 when it arrives; with the laptop alone they
--- fall back to eDP-1.
+-- Workspaces 1-10 belong to the main display (rice.toml [displays] main, picked
+-- in Settings → Displays), starting at 1. With boot autologin the laptop panel is
+-- briefly the only output and takes 1-5, so a late external hotplug started at 6.
+-- These rules move them to the main display when it arrives; without it they
+-- stay wherever they are.
 -- Each workspace also gets its tiling layout: rice.toml [tiling] default, or the
 -- one picked by clicking its number in Waybar (waybar/scripts/workspaces.py saves
 -- the picks as "<workspace> <layout>" lines).
@@ -115,7 +129,7 @@ end
 
 for i = 1, 10 do
     local ws = tostring(i)
-    hl.workspace_rule({ workspace = ws, monitor = "DP-2", default = (i == 1),
+    hl.workspace_rule({ workspace = ws, monitor = displays.main ~= "" and displays.main or nil, default = (i == 1),
                         layout = saved_layouts[ws] or theme.tiling })
 end
 
@@ -346,13 +360,14 @@ hl.gesture({
     action    = "workspace",
 })
 
--- Per-device config, see https://wiki.hypr.land/configuring/core/devices/
--- Device names come from `hyprctl devices`
-hl.device({
-    name          = "my-mouse",
-    sensitivity   = 0,
-    accel_profile = "flat", -- raw 1:1 movement, no pointer acceleration
-})
+-- Mice with their own speed and acceleration (rice.toml [input.mice], Settings →
+-- Input devices); anything they don't set comes from the input block above.
+-- See https://wiki.hypr.land/configuring/core/devices/
+for _, m in ipairs(theme.input.mice or {}) do
+    for _, name in ipairs(m.devices) do
+        hl.device({ name = name, sensitivity = m.sensitivity, accel_profile = m.accel })
+    end
+end
 
 
 ---------------------

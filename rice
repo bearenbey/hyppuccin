@@ -23,13 +23,16 @@ Templates use {{ … }} (Jinja2). In a template:
     {{ c.accent.ansi }}     137;180;250       (for \\e[38;2;…m)
     {{ font.ui }}  {{ font.mono }}  {{ font.size }}  {{ shape.radius }}  {{ layout.gaps_in }}
     {{ light }} / {{ variant }} (the theme's dark|light)  {{ wallpaper.path }} (with ~)  {{ wallpaper.screen }} (scaled to the monitor)  {{ theme }}
+    {{ user.name }} (full name, else hyprlock's $USER)  {{ user.face }} ("~/.face", or "" without a picture)
     {{ generated }}         a "don't edit, generated from …" note
     <% for … %> … <% endfor %>   statements, if ever needed
 """
 import contextlib
 import getpass
+import html
 import json
 import os
+import pwd
 import re
 import select
 import signal
@@ -257,21 +260,34 @@ def sync_variant(variant):
     return changed
 
 
-# Defaults for the optional sections (Settings → Input devices / Accessibility write them)
+# Defaults for the optional sections (Settings → Input devices, Displays and Accessibility write them)
 INPUT_DEFAULTS = {"layouts": ["us"], "switch": "grp:alt_shift_toggle", "caps": "", "repeat_rate": 25,
                   "repeat_delay": 600, "numlock": False, "sensitivity": 0.0, "accel": "adaptive",
                   "left_handed": False, "natural_scroll": False}
 TOUCHPAD_DEFAULTS = {"natural_scroll": False, "tap_to_click": True, "disable_while_typing": True,
                      "scroll_factor": 1.0}
+DISPLAY_DEFAULTS = {"main": "", "laptop_screen": False}
 A11Y_DEFAULTS = {"text_scale": 1.0, "cursor_size": 18, "reduce_motion": False, "zoom_step": 0.5,
                  "screen_reader": False, "keyboard": False}
 
 
+def hypr_device_names(name):
+    """The names Hyprland gives an input device called `name`: lower case with dashes,
+    and -1, -2 … when several of its interfaces share the name (which one gets the
+    suffix can change between boots, so a rule covers them all)."""
+    base = "-".join(name.lower().split())
+    return [base, f"{base}-1", f"{base}-2"]
+
+
 def input_ctx(lead):
-    """[input] (+ [input.touchpad]) with defaults, plus Hyprland's kb_* strings:
-    layouts = ["us", "tr:f"] → kb_layout "us,tr", kb_variant ",f"."""
+    """[input] (+ [input.touchpad], [input.mice]) with defaults, plus Hyprland's kb_*
+    strings: layouts = ["us", "tr:f"] → kb_layout "us,tr", kb_variant ",f"."""
     raw = dict(lead.get("input", {}))
     tp = {**TOUCHPAD_DEFAULTS, **raw.pop("touchpad", {})}
+    # mice with their own speed/acceleration: one Hyprland device rule per name
+    mice = [NS(model=model, sensitivity=float(m.get("sensitivity", 0.0)), accel=m.get("accel", "adaptive"),
+               devices=[d for n in m.get("names", []) for d in hypr_device_names(n)])
+            for model, m in raw.pop("mice", {}).items()]
     i = {**INPUT_DEFAULTS, **raw}
     pairs = [(*layout.split(":", 1), "")[:2] for layout in (i["layouts"] or ["us"])]
     i["kb_layout"] = ",".join(layout for layout, _ in pairs)
@@ -279,7 +295,17 @@ def input_ctx(lead):
     opts = [i["caps"]] + ([i["switch"]] if len(pairs) > 1 and i["switch"] else [])
     i["kb_options"] = ",".join(o for o in opts if o)
     i["touchpad"] = NS(tp)
+    i["mice"] = mice
     return NS(i)
+
+
+def user_ctx():
+    """Who's logged in, for the lock screen: the full name (Settings → User sets it in
+    /etc/passwd), else hyprlock's own $USER; "~/.face" if there's a picture, else ""."""
+    pw = pwd.getpwuid(os.getuid())
+    full = pw.pw_gecos.split(",")[0].strip()
+    face = Path(pw.pw_dir) / ".face"
+    return NS(name=full or "$USER", face="~/.face" if face.is_file() else "")
 
 
 def context():
@@ -304,6 +330,8 @@ def context():
         "keybinds": lead.get("keybinds", {}),    # default keys → your keys ("" = off)
         "input": input_ctx(lead),
         "a11y": NS({**A11Y_DEFAULTS, **lead.get("accessibility", {})}),
+        "user": user_ctx(),
+        "displays": NS({**DISPLAY_DEFAULTS, **lead.get("displays", {})}),
         # path: as written in rice.toml; screen: what hyprpaper/hyprlock load
         "wallpaper": NS(path=wp, screen=screen_wallpaper(wp)),
     }
@@ -336,6 +364,7 @@ def render_all(ctx):
     env.filters["json"] = lambda v: json.dumps(v, indent=2, ensure_ascii=False)
     env.filters["lua"] = lambda v: json.dumps(str(v), ensure_ascii=False)       # a "quoted" Lua string
     env.filters["hyprlang"] = lambda v: str(v).replace("#", "##").replace("\n", " ")  # # starts a comment
+    env.filters["markup"] = lambda v: html.escape(str(v), quote=False)               # text inside Pango markup
     changed = []
     for tmpl in sorted(templates()):
         out = tmpl.with_suffix("")

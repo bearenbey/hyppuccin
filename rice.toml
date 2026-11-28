@@ -77,9 +77,15 @@ units = "metric"   # metric (°C, km/h) or imperial (°F, mph)
 # `rice wallpaper` sets it; hyprpaper and hyprlock load a copy scaled to the screen
 path = "~/Pictures/wallpapers/hyppuccin-hacker-clean-catppuccin-mocha-4k.png"
 
+[displays]
+# Settings → Displays. Each screen's mode, scale and adaptive sync are kept in
+# ~/.local/state/rice/monitors, per monitor, so they follow it to any port.
+main          = ""      # workspaces 1–10 open on this screen when it's connected ("desc:<make model serial>"; "" = wherever)
+laptop_screen = false   # keep the laptop screen on next to an external one (false: off while one is connected)
+
 [input]
-# Keyboard, mouse and touchpad. Settings → Input devices. (A device with its own
-# hl.device rule in hypr/hyprland.lua keeps that rule's speed/acceleration.)
+# Keyboard, mouse and touchpad. Settings → Input devices. The mouse values are for
+# every mouse without its own entry in [input.mice] below.
 layouts        = ["us"]                  # keyboard layouts, "layout" or "layout:variant" (e.g. "tr:f"); the first is the default
 switch         = "grp:alt_shift_toggle"  # how to switch layouts when there are several (xkb option)
 caps           = ""                      # Caps Lock: "" as usual, "caps:escape", "ctrl:nocaps" (another Ctrl), "caps:none"
@@ -96,6 +102,12 @@ natural_scroll       = false
 tap_to_click         = true
 disable_while_typing = true
 scroll_factor        = 1.0               # scroll speed
+
+[input.mice]
+# A mouse with its own speed and acceleration (Settings → Input devices lists the
+# ones connected). Keyed by model; names = the device names it shows up as, one per
+# way it's connected (receiver, cable, Bluetooth). For example:
+# "Logitech G502" = { sensitivity = -0.2, accel = "flat", names = ["Logitech G502 HERO Gaming Mouse"] }
 
 [accessibility]
 # Settings → Accessibility. `rice apply` also sets the GNOME settings GTK/Qt apps read.
