@@ -1,5 +1,6 @@
 #!/usr/bin/env -S python3 -B
-"""Waybar audio module. Usage: audio.py icon|text (state() is also audiopanel.py's)"""
+"""Waybar audio module, run by bard.py; `audio.py icon|text` prints it once.
+(state() is also audiopanel.py's)"""
 import json
 import os
 import re
@@ -7,7 +8,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa
 
-MODE = sys.argv[1] if len(sys.argv) > 1 else "icon"
+SIGNAL = 17
 
 
 def short(desc):
@@ -48,23 +49,25 @@ def state(apps=False):
     }
 
 
-def render():
+def view():
+    """(icon, text, class) for the bar."""
     st = state()
     sink, src = st["sink"], st["src"]
     if not sink:
-        emit(MODE, "󰝟", "no audio", "muted")
-        return
+        return "󰝟", "no audio", "muted"
     v, muted = vol(sink), sink["mute"]
     icon = "󰝟" if muted else out_icon(v)
     if "bluez" in sink["name"]:
         icon += "󰂯"
     text = ("muted" if muted else f"{v}%") + ("  󰍭" if src and src["mute"] else "")
-    emit(MODE, icon, text, "muted" if muted else "")
+    return icon, text, "muted" if muted else ""
+
+
+def run(show):
+    """bard.py: show(*view()) now and on every sink/source/server event."""
+    watch(["pactl", "subscribe"], lambda: show(*view()),
+          wanted=lambda text: any(k in text for k in ("sink", "source", "server")), settle=0.05)
 
 
 if __name__ == "__main__":
-    render()
-    proc = follow("pactl", "subscribe")
-    for line in proc.stdout:
-        if any(k in line for k in ("sink", "source", "server")):
-            render()
+    emit(sys.argv[1] if len(sys.argv) > 1 else "icon", *view())

@@ -1,7 +1,8 @@
 #!/usr/bin/env -S python3 -B
-"""Waybar notifications module (swaync). Usage: notif.py icon|text
+"""Waybar notifications module (swaync), run by bard.py; `notif.py icon|text`
+prints it once.
 
-Follows `swaync-client -swb` and re-emits each update with a tooltip (the only
+Follows `swaync-client -swb` and re-publishes each update with a tooltip (the only
 bar module that has one), so the count and do-not-disturb state change instantly.
 """
 import json
@@ -10,11 +11,12 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa
 
-MODE = sys.argv[1] if len(sys.argv) > 1 else "icon"
+SIGNAL = 21
 BELL, NEW, DND = "\U000F009A", "\U000F116B", "\U000F009B"
 
 
-def render(state):
+def view(state):
+    """(icon, text, class, tooltip lines) for one swaync-client -swb update."""
     count = int(state.get("text") or 0)
     alt = state.get("alt", "none")
     dnd = alt.startswith("dnd")
@@ -35,12 +37,22 @@ def render(state):
     if inhibited:
         L.append(kv("Popups", "held by an app", MUTED))
     L += [gap(), hints(("click", "panel"), ("right", "turn off DND" if dnd else "do not disturb"))]
-    emit(MODE, icon, text, alt, L)
+    return icon, text, alt, L
 
 
-proc = follow("swaync-client", "-swb")
-for line in proc.stdout:
-    try:
-        render(json.loads(line))
-    except (json.JSONDecodeError, ValueError):
-        continue
+def updates():
+    for line in lines("swaync-client", "-swb"):
+        try:
+            yield view(json.loads(line))
+        except (json.JSONDecodeError, ValueError):
+            continue
+
+
+def run(show):
+    """bard.py: show(*view(...)) for every swaync update."""
+    for v in updates():
+        show(*v)
+
+
+if __name__ == "__main__":
+    emit(sys.argv[1] if len(sys.argv) > 1 else "icon", *next(updates()))

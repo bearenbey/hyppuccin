@@ -1,13 +1,14 @@
 #!/usr/bin/env -S python3 -B
-"""Waybar bluetooth module. Usage: bluetooth.py icon|text (adapter() and devices()
-are also btpanel.py's). `bluetooth.py trust` trusts every paired device."""
+"""Waybar bluetooth module, run by bard.py; `bluetooth.py icon|text` prints it once.
+(adapter() and devices() are also btpanel.py's). `bluetooth.py trust` trusts every
+paired device."""
 import os
 import re
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa
 
-MODE = sys.argv[1] if len(sys.argv) > 1 else "icon"
+SIGNAL = 19
 DEV_ICONS = {
     "input-keyboard": ("󰌌", "keyboard"), "input-mouse": ("󰍽", "mouse"),
     "input-gaming": ("󰊴", "controller"), "audio-headset": ("󰋎", "headset"),
@@ -53,30 +54,37 @@ def trust_paired(devs=None):
             cmd_out("bluetoothctl", "trust", d["mac"])
 
 
-def render():
+def view():
+    """(icon, text, class) for the bar."""
     a = adapter()
     if not a:
-        emit(MODE, "󰂲", "No adapter", "disabled")
-        return
+        return "󰂲", "No adapter", "disabled"
     if not a["powered"]:
-        emit(MODE, "󰂲", "Off", "off")
-        return
+        return "󰂲", "Off", "off"
     conn = devices("Connected")
     if not conn:
-        emit(MODE, "󰂯", "On", "on")
-        return
+        return "󰂯", "On", "on"
     d = conn[0]
     text = trunc(d["name"], 16) + (f" {d['battery']}%" if d["battery"] is not None else "")
     if len(conn) > 1:
         text += f" +{len(conn) - 1}"
-    emit(MODE, "󰂱", esc(text), "connected")
+    return "󰂱", esc(text), "connected"
 
 
 # D-Bus properties that change what the bar shows (scans add lots of other noise)
 EVENTS = ("'Powered'", "'Connected'", "'Percentage'", "'Alias'", "InterfacesRemoved", "NameOwnerChanged")
 
-if __name__ == "__main__" and MODE == "trust":
-    trust_paired()
-elif __name__ == "__main__":
-    watch(["gdbus", "monitor", "--system", "--dest", "org.bluez"], render,
+
+
+def run(show):
+    """bard.py: re-read on the BlueZ D-Bus events above (and every 2 min)."""
+    watch(["gdbus", "monitor", "--system", "--dest", "org.bluez"], lambda: show(*view()),
           wanted=lambda text: any(k in text for k in EVENTS), every=120)
+
+
+if __name__ == "__main__":
+    mode = sys.argv[1] if len(sys.argv) > 1 else "icon"
+    if mode == "trust":
+        trust_paired()
+    else:
+        emit(mode, *view())

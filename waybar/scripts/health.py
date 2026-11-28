@@ -1,6 +1,7 @@
 #!/usr/bin/env -S python3 -B
 """Waybar health module: CPU load, memory, temperatures, disks, failed services.
-Usage: health.py icon|text (a loop; the readers below are also used by healthpanel.py)
+Run by bard.py (every 3 s); `health.py icon|text` prints it once. The readers below
+are also healthpanel.py's.
 
 Everything comes from /proc and /sys (no subprocess per update) except the failed
 unit count, which is asked from systemd once a minute. The GPU is read only by the
@@ -12,7 +13,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa
 
-MODE = sys.argv[1] if len(sys.argv) > 1 else "icon"
+SIGNAL = 16
 ICON = "\U000F05F6"            # heart pulse
 ICON_WARN = "\U000F0026"       # alert
 CPU_I, MEM_I, TEMP_I, DISK_I, GPU_I = "\U000F0EE0", "\U000F035B", "\U000F050F", "\U000F02CA", "\U000F08AE"
@@ -352,7 +353,8 @@ def worst(issue_list):
 
 # ── Bar ──
 
-def main():
+def run(show, once=False):
+    """bard.py: show(icon, text, class) every 3 s."""
     prev = cpu_times()
     time.sleep(0.5)
     failed, failed_at = (0, 0), 0
@@ -367,9 +369,12 @@ def main():
         cpu_t = max((t[1] for t in tl if t[3] == "cpu"), default=None)
         lv = worst(issues(mem=mem, temp_list=tl, disk_list=disks(), failed=failed))
         temp = f" · {cpu_t}°" if cpu_t is not None else ""
-        emit(MODE, ICON if lv == "ok" else ICON_WARN, f"{cpu}% · {mem['used']:.1f}G{temp}", lv)
+        show(ICON if lv == "ok" else ICON_WARN, f"{cpu}% · {mem['used']:.1f}G{temp}", lv)
+        if once:
+            return
         time.sleep(3)
 
 
 if __name__ == "__main__":
-    main()
+    mode = sys.argv[1] if len(sys.argv) > 1 else "icon"
+    run(lambda *v: emit(mode, *v), once=True)

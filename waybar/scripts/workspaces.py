@@ -3,8 +3,8 @@
 
   workspaces.py watch     -> follow Hyprland's event socket and keep one JSON file per
                              button up to date in $XDG_RUNTIME_DIR/rice-ws/ (1..10,
-                             special), signalling Waybar when one changes. This is the
-                             exec of the invisible custom/ws-watch module.
+                             special), signalling Waybar when one changes. bard.py runs
+                             this (run()); the command is for testing.
   workspaces.py click N   -> another workspace: go there. The active one: move it to
                              the next layout in rice.toml [tiling.colors] and save it.
   workspaces.py next      -> move the active workspace to its next layout (SUPER+T)
@@ -109,9 +109,8 @@ def render():
         bar_signal(SIGNAL)
 
 
-def watch():
-    sys.stdout.write('{"text": ""}\n')   # this module itself stays invisible
-    sys.stdout.flush()
+def run():
+    """Follow Hyprland's event socket until Hyprland goes away (bard.py retries)."""
     sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     sock.connect(f"{RUNTIME_DIR}/hypr/{sig}/.socket2.sock")
@@ -120,7 +119,7 @@ def watch():
     while True:
         data = sock.recv(65536)
         if not data:
-            sys.exit(1)   # Hyprland went away; Waybar's restart-interval starts us again
+            return   # Hyprland went away
         buf += data
         *lines, buf = buf.split(b"\n")
         if not any(l.split(b">>", 1)[0].decode(errors="replace") in EVENTS for l in lines):
@@ -128,7 +127,7 @@ def watch():
         while select.select([sock], [], [], 0.05)[0]:   # merge a burst into one render
             more = sock.recv(65536)
             if not more:
-                sys.exit(1)
+                return
             buf = (buf + more).rsplit(b"\n", 1)[-1]
         render()
 
@@ -154,7 +153,7 @@ def cycle(ws):
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "watch"
     if cmd == "watch":
-        watch()
+        run()
     elif cmd == "click" and len(sys.argv) > 2:
         click(int(sys.argv[2]))
     elif cmd == "next":

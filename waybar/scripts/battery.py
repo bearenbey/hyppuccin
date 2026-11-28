@@ -1,12 +1,13 @@
 #!/usr/bin/env -S python3 -B
-"""Waybar battery module (follows udev). Usage: battery.py icon|text (state() and look() also used by batterypanel.py)"""
+"""Waybar battery module (follows udev), run by bard.py; `battery.py icon|text` prints
+it once. (state() and look() are also batterypanel.py's)"""
 import glob
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa
 
-MODE = sys.argv[1] if len(sys.argv) > 1 else "icon"
+SIGNAL = 20
 ICONS = ["\U000F008E", "\U000F007A", "\U000F007B", "\U000F007C", "\U000F007D", "\U000F007E",
          "\U000F007F", "\U000F0080", "\U000F0081", "\U000F0082", "\U000F0079"]
 CHARGING, PLUGGED, NONE = "\U000F0084", "\U000F06A5", "\U000F0091"
@@ -77,16 +78,21 @@ def look(st):
     return ICONS[min(10, cap // 10)], color, cls, "on battery"
 
 
-def main():
+def view():
+    """(icon, text, class) for the bar."""
     st = state()
     if not st:
-        emit(MODE, NONE, "", "none")
-        return
+        return NONE, "", "none"
     icon, _, cls, _ = look(st)
-    emit(MODE, icon, f"{st['cap']}%", cls)
+    return icon, f"{st['cap']}%", cls
+
+
+def run(show):
+    """bard.py: udev reports plugging/unplugging the charger at once; the percentage
+    is also re-read every minute, as not every battery driver sends events for it."""
+    watch(["udevadm", "monitor", "--udev", "--subsystem-match=power_supply"],
+          lambda: show(*view()), every=60)
 
 
 if __name__ == "__main__":
-    # udev reports plugging/unplugging the charger at once; the percentage is also
-    # re-read every minute, as not every battery driver sends events for it
-    watch(["udevadm", "monitor", "--udev", "--subsystem-match=power_supply"], main, every=60)
+    emit(sys.argv[1] if len(sys.argv) > 1 else "icon", *view())

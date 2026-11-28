@@ -1,5 +1,6 @@
 #!/usr/bin/env -S python3 -B
-"""Waybar network module. Usage: wifi.py icon|text (the nmcli readers are also netpanel.py's)"""
+"""Waybar network module, run by bard.py; `wifi.py icon|text` prints it once.
+(the nmcli readers are also netpanel.py's)"""
 import os
 import re
 import sys
@@ -7,7 +8,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa
 
-MODE = sys.argv[1] if len(sys.argv) > 1 else "icon"
+SIGNAL = 18
 ICONS = ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"]
 prev = {}
 
@@ -96,7 +97,8 @@ def networks():
     return nets
 
 
-def render():
+def view():
+    """(icon, text, class) for the bar."""
     wifi, eth = links()
     if eth:
         icon, text, cls = "󰈀", "Wired", "ethernet"
@@ -111,10 +113,14 @@ def render():
         name = tunnels[0]["name"]
         text = f"{text}  󰖂 {name}" if eth or wifi else f"󰖂 {name}"
         cls = [cls, "vpn"]
-    emit(MODE, icon, esc(text), cls)
+    return icon, esc(text), cls
+
+
+def run(show):
+    """bard.py: nmcli monitor reports connects, disconnects and VPNs; the
+    signal-strength icon has no event, so it is also refreshed every 30 s."""
+    watch(["nmcli", "monitor"], lambda: show(*view()), every=30)
 
 
 if __name__ == "__main__":
-    # nmcli monitor reports connects, disconnects and VPNs; the signal-strength
-    # icon has no event, so it is also refreshed every 30 s
-    watch(["nmcli", "monitor"], render, every=30)
+    emit(sys.argv[1] if len(sys.argv) > 1 else "icon", *view())

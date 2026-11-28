@@ -1,7 +1,7 @@
 #!/usr/bin/env -S python3 -B
 """Waybar now-playing module (playerctl) and its control buttons.
 
-  media.py main               -> follows the player; the track in the bar
+  media.py main               -> the track in the bar, once (bard.py follows the players)
   media.py prev|play|next     -> one control button (empty when nothing is playing)
   media.py ctl <action>       -> previous / play-pause / next on the chosen player
 
@@ -15,7 +15,8 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa
 
-SIGNAL = 14
+SIGNAL = 14          # the control buttons
+MAIN_SIGNAL = 22     # custom/media (bard.py publishes it)
 MAXLEN = 35
 SEP = "\x1f"
 FIELDS = ["status", "playerName", "title", "artist", "album", "position", "mpris:length", "volume"]
@@ -62,21 +63,20 @@ def emit_json(obj):
     sys.stdout.flush()
 
 
-def run_main():
-    """Follow every player: playerctl prints a line when one appears, quits, changes
-    track or plays/pauses (not as the position moves), so this costs nothing idle.
-    The control buttons are run-once modules, re-run by signal when their look changes."""
-    last = [None, None]
+def run(show):
+    """bard.py: follow every player. playerctl prints a line when one appears, quits,
+    changes track or plays/pauses (not as the position moves), so this costs nothing
+    idle. The control buttons are run-once modules, re-run by signal when their look
+    changes."""
+    last = [None]
 
     def render():
         out = main_view(state())
-        if out != last[0]:
-            emit_json(out)
-            last[0] = out
-        if out["class"] != last[1]:     # stopped / playing / paused: what the buttons show
-            if last[1] is not None:
+        show(out["text"], out["text"], out["class"])
+        if out["class"] != last[0]:     # stopped / playing / paused: what the buttons show
+            if last[0] is not None:
                 bar_signal(SIGNAL)
-            last[1] = out["class"]
+            last[0] = out["class"]
 
     watch(["playerctl", "-a", "--follow", "metadata", "--format", "{{playerName}} {{status}} {{title}} {{artist}}"],
           render, every=60)
@@ -104,7 +104,7 @@ def ctl(action):
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "main"
     if cmd == "main":
-        run_main()
+        emit_json(main_view(state()))
     elif cmd in ("prev", "play", "next"):
         button(cmd)
     elif cmd == "ctl" and len(sys.argv) > 2:

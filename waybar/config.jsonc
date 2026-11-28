@@ -20,7 +20,7 @@
   // ── Sections ────────────────────────────────────────────
   "group/left": {
     "orientation": "horizontal",
-    "modules": ["custom/launcher", "custom/ws-watch", "custom/ws#1", "custom/ws#2", "custom/ws#3", "custom/ws#4", "custom/ws#5", "custom/ws#6", "custom/ws#7", "custom/ws#8", "custom/ws#9", "custom/ws#10", "custom/ws#special"]
+    "modules": ["custom/launcher", "custom/bard", "custom/ws#1", "custom/ws#2", "custom/ws#3", "custom/ws#4", "custom/ws#5", "custom/ws#6", "custom/ws#7", "custom/ws#8", "custom/ws#9", "custom/ws#10", "custom/ws#special"]
   },
 
   "group/media": {
@@ -110,11 +110,16 @@
 
   // Workspaces: one button per workspace, coloured by its tiling layout
   // (rice.toml [tiling]). Click another workspace to go there; click the active
-  // one to cycle its layout. ws-watch (invisible) follows Hyprland and writes the
+  // one to cycle its layout. bard (invisible, below) follows Hyprland and writes the
   // buttons' state to $XDG_RUNTIME_DIR/rice-ws/; each button reads its file on
   // signal 13. 1-5 always show, 6-10 only while they exist.
-  "custom/ws-watch": {
-    "exec": "~/.config/waybar/scripts/workspaces.py watch",
+  //
+  // bard = the bar daemon (scripts/bard.py): one process follows workspaces, health,
+  // audio, network, bluetooth, battery, notifications and media, and writes each
+  // module's state to $XDG_RUNTIME_DIR/rice-bar/<name>-icon|text.json; those
+  // modules just `cat` their file on their signal (16-22).
+  "custom/bard": {
+    "exec": "~/.config/waybar/scripts/bard.py",
     "return-type": "json",
     "restart-interval": 2,
     "tooltip": false
@@ -157,12 +162,12 @@
 
   // ── Right ───────────────────────────────────────────────
   // Now playing via playerctl (scripts/media.py); controls slide out on hover.
-  // media.py main follows the players and re-runs the buttons (signal 14) when needed
+  // bard.py follows the players (media.run) and re-runs the buttons (signal 14) when needed
   "custom/media": {
-    "exec": "~/.config/waybar/scripts/media.py main",
+    "exec": "cat $XDG_RUNTIME_DIR/rice-bar/media-text.json 2>/dev/null",
     "return-type": "json",
-    "restart-interval": 5,
-    "signal": 14,
+    "interval": "once",
+    "signal": 22,
     "on-click-right": "~/.config/waybar/scripts/media.py ctl next",
     "tooltip": false,
     "on-click": "~/.config/waybar/scripts/mediapanel.py",
@@ -241,17 +246,19 @@
   // Health: CPU, RAM, temperature; icon turns yellow/red and becomes an alert on a
   // problem (hot, low memory, full system disk, failed service) (scripts/health.py)
   "custom/health#icon": {
-    "exec": "~/.config/waybar/scripts/health.py icon",
+    "exec": "cat $XDG_RUNTIME_DIR/rice-bar/health-icon.json 2>/dev/null",
     "return-type": "json",
-    "restart-interval": 5,
+    "interval": "once",
+    "signal": 16,
     "tooltip": false,
     "on-click": "~/.config/waybar/scripts/healthpanel.py",
     "on-click-middle": "~/.config/hypr/scripts/popup.sh sysmon 'System monitor' btop"
   },
   "custom/health#text": {
-    "exec": "~/.config/waybar/scripts/health.py text",
+    "exec": "cat $XDG_RUNTIME_DIR/rice-bar/health-text.json 2>/dev/null",
     "return-type": "json",
-    "restart-interval": 5,
+    "interval": "once",
+    "signal": 16,
     "tooltip": false,
     "on-click": "~/.config/waybar/scripts/healthpanel.py",
     "on-click-middle": "~/.config/hypr/scripts/popup.sh sysmon 'System monitor' btop"
@@ -281,16 +288,18 @@
 
   // Battery from /sys/class/power_supply, updated on udev events (scripts/battery.py)
   "custom/bat#icon": {
-    "exec": "~/.config/waybar/scripts/battery.py icon",
+    "exec": "cat $XDG_RUNTIME_DIR/rice-bar/bat-icon.json 2>/dev/null",
     "return-type": "json",
-    "restart-interval": 5,
+    "interval": "once",
+    "signal": 20,
     "tooltip": false,
     "on-click": "~/.config/waybar/scripts/batterypanel.py"
   },
   "custom/bat#text": {
-    "exec": "~/.config/waybar/scripts/battery.py text",
+    "exec": "cat $XDG_RUNTIME_DIR/rice-bar/bat-text.json 2>/dev/null",
     "return-type": "json",
-    "restart-interval": 5,
+    "interval": "once",
+    "signal": 20,
     "tooltip": false,
     "on-click": "~/.config/waybar/scripts/batterypanel.py"
   },
@@ -325,9 +334,10 @@
 
   // Status modules (scripts in ./scripts): icon + text halves, click opens the drawer
   "custom/audio#icon": {
-    "exec": "~/.config/waybar/scripts/audio.py icon",
+    "exec": "cat $XDG_RUNTIME_DIR/rice-bar/audio-icon.json 2>/dev/null",
     "return-type": "json",
-    "restart-interval": 5,
+    "interval": "once",
+    "signal": 17,
     "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
     "on-scroll-up": "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+",
     "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
@@ -336,9 +346,10 @@
     "on-click-middle": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
   },
   "custom/audio#text": {
-    "exec": "~/.config/waybar/scripts/audio.py text",
+    "exec": "cat $XDG_RUNTIME_DIR/rice-bar/audio-text.json 2>/dev/null",
     "return-type": "json",
-    "restart-interval": 5,
+    "interval": "once",
+    "signal": 17,
     "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
     "on-scroll-up": "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+",
     "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
@@ -348,53 +359,59 @@
   },
 
   "custom/net#icon": {
-    "exec": "~/.config/waybar/scripts/wifi.py icon",
+    "exec": "cat $XDG_RUNTIME_DIR/rice-bar/net-icon.json 2>/dev/null",
     "return-type": "json",
-    "restart-interval": 5,
+    "interval": "once",
+    "signal": 18,
     "tooltip": false,
     "on-click": "~/.config/waybar/scripts/netpanel.py",
     "on-click-middle": "kitty -e nmtui"
   },
   "custom/net#text": {
-    "exec": "~/.config/waybar/scripts/wifi.py text",
+    "exec": "cat $XDG_RUNTIME_DIR/rice-bar/net-text.json 2>/dev/null",
     "return-type": "json",
-    "restart-interval": 5,
+    "interval": "once",
+    "signal": 18,
     "tooltip": false,
     "on-click": "~/.config/waybar/scripts/netpanel.py",
     "on-click-middle": "kitty -e nmtui"
   },
 
   "custom/bt#icon": {
-    "exec": "~/.config/waybar/scripts/bluetooth.py icon",
+    "exec": "cat $XDG_RUNTIME_DIR/rice-bar/bt-icon.json 2>/dev/null",
     "return-type": "json",
-    "restart-interval": 5,
+    "interval": "once",
+    "signal": 19,
     "on-click-right": "bluetoothctl show | grep -q 'Powered: yes' && bluetoothctl power off || bluetoothctl power on",
     "tooltip": false,
     "on-click": "~/.config/waybar/scripts/btpanel.py",
     "on-click-middle": "kitty -e bluetoothctl"
   },
   "custom/bt#text": {
-    "exec": "~/.config/waybar/scripts/bluetooth.py text",
+    "exec": "cat $XDG_RUNTIME_DIR/rice-bar/bt-text.json 2>/dev/null",
     "return-type": "json",
-    "restart-interval": 5,
+    "interval": "once",
+    "signal": 19,
     "on-click-right": "bluetoothctl show | grep -q 'Powered: yes' && bluetoothctl power off || bluetoothctl power on",
     "tooltip": false,
     "on-click": "~/.config/waybar/scripts/btpanel.py",
     "on-click-middle": "kitty -e bluetoothctl"
   },
 
-  // Notifications via swaync (scripts/notif.py follows swaync-client -swb)
+  // Notifications via swaync (bard.py runs scripts/notif.py, which follows swaync-client -swb)
   "custom/notif#icon": {
-    "exec": "~/.config/waybar/scripts/notif.py icon",
+    "exec": "cat $XDG_RUNTIME_DIR/rice-bar/notif-icon.json 2>/dev/null",
     "return-type": "json",
-    "restart-interval": 5,
+    "interval": "once",
+    "signal": 21,
     "on-click": "swaync-client -t -sw",
     "on-click-right": "swaync-client -d -sw"
   },
   "custom/notif#text": {
-    "exec": "~/.config/waybar/scripts/notif.py text",
+    "exec": "cat $XDG_RUNTIME_DIR/rice-bar/notif-text.json 2>/dev/null",
     "return-type": "json",
-    "restart-interval": 5,
+    "interval": "once",
+    "signal": 21,
     "on-click": "swaync-client -t -sw",
     "on-click-right": "swaync-client -d -sw"
   },

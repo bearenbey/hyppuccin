@@ -56,29 +56,89 @@ def watch(cmd, render, wanted=None, every=None, settle=0.3):
     gdbus monitor, ...) prints something; wanted(text) can ignore noise. Bursts are
     merged: render waits until the stream has been quiet for `settle` seconds. With
     `every`, also re-render after that many quiet seconds (for values that change
-    without an event, like Wi-Fi signal). Exits when the stream ends, so Waybar's
-    restart-interval starts it again."""
+    without an event, like Wi-Fi signal). Returns when the stream ends (bard.py then
+    starts it again) and never leaves the stream's process behind."""
     import select
     render()
-    fd = follow(*cmd).stdout.fileno()   # raw reads: select() can't see Python's buffer
+    proc = follow(*cmd)
+    fd = proc.stdout.fileno()   # raw reads: select() can't see Python's buffer
 
     def read():
         data = os.read(fd, 65536)
         if not data:
-            sys.exit(1)
+            raise EOFError
         return data.decode(errors="replace")
 
-    while True:
-        if select.select([fd], [], [], every)[0] and wanted and not wanted(read()):
-            continue
-        while select.select([fd], [], [], settle)[0]:
-            read()
-        render()
+    try:
+        while True:
+            if select.select([fd], [], [], every)[0] and wanted and not wanted(read()):
+                continue
+            while select.select([fd], [], [], settle)[0]:
+                read()
+            render()
+    except EOFError:
+        return
+    finally:
+        proc.kill()
+        proc.wait()
+
+
+def lines(*cmd):
+    """Yield the stdout lines of a long-running command (pactl subscribe,
+    swaync-client -swb) until it ends; its process never outlives the loop."""
+    proc = follow(*cmd)
+    try:
+        yield from proc.stdout
+    finally:
+        proc.kill()
+        proc.wait()
+
+
+def _waybar_pids():
+    pids = []
+    for pid in os.listdir("/proc"):
+        if pid.isdigit():
+            try:
+                with open(f"/proc/{pid}/comm") as f:
+                    if f.read().strip() == "waybar":
+                        pids.append(int(pid))
+            except OSError:
+                pass
+    return pids
 
 
 def bar_signal(n):
-    """Make Waybar re-run the module that has "signal": n."""
-    subprocess.run(["pkill", f"-RTMIN+{n}", "-x", "waybar"])
+    """Make Waybar re-run the module that has "signal": n (like `pkill -RTMIN+n -x
+    waybar`, without starting a process: bard.py does this every few seconds)."""
+    import signal
+    for pid in _waybar_pids():
+        try:
+            os.kill(pid, signal.SIGRTMIN + n)
+        except OSError:
+            pass
+
+
+BAR_DIR = f"{RUNTIME_DIR}/rice-bar"
+_published = {}
+
+
+def publish(name, signal, icon, text, cls="", tooltip=None):
+    """bard.py's emit(): write the module's state to $XDG_RUNTIME_DIR/rice-bar/
+    <name>-icon.json and <name>-text.json, which custom/<name>#icon and #text `cat`
+    on `signal`, and signal Waybar when either changed."""
+    changed = False
+    for mode in ("icon", "text"):
+        out = {"text": icon if mode == "icon" else text, "class": cls}
+        if tooltip is not None:
+            out["tooltip"] = "\n".join(tooltip)
+        line = json.dumps(out) + "\n"
+        key = f"{name}-{mode}"
+        if _published.get(key) != line:
+            write_atomic(f"{BAR_DIR}/{key}.json", line)
+            _published[key] = line
+            changed = True
+    if changed:
+        bar_signal(signal)
 
 
 def esc(s):
