@@ -214,3 +214,327 @@ write('tokyonight-day','Tokyo Night Day','https://github.com/folke/tokyonight.nv
     teal=td['teal'], yellow=td['yellow'], yellow_hi=td['orange'], green=td['green'], green_hi=td['green1'],
     blue=td['blue1'], blue_hi=td['cyan'], magenta=td['magenta'], magenta_hi=td['purple'],
     cyan=td['cyan'], cyan_hi=td['blue1'], red=td['red'], red_hi=td['red1'], red_dark=td['red1']))
+
+# Tokyo Night Storm / Moon — https://github.com/folke/tokyonight.nvim (extras)
+def tokyonight(t):
+    b=t['bg']
+    return dict(
+        shadow=mix(t['bg_dark'],BLACK,0.5), crust=mix(t['bg_dark'],BLACK,0.2), field=t['bg_dark'], sidebar=mix(t['bg_dark'],b,0.5), base=b,
+        header=mix(b,t['hl'],0.4), hover=t['hl'], border=mix(t['hl'],t['gutter'],0.5), surface=t['gutter'],
+        selection=mix(b,t['blue'],0.22), border_hi=t['tblack'], black_hi=t['tblack'],
+        overlay=t['dark3'], muted=t['comment'], comment=t['dark5'], subtle=t['fg_dark'], fg=t['fg'],
+        bright=mix(t['fg'],WHITE,0.35), white=mix(t['fg'],WHITE,0.75),
+        accent=t['blue'], accent_hi=mix(t['blue'],WHITE,0.25), accent_bg=t['blue7'], accent_dim=mix(b,t['blue'],0.25),
+        critical_bg=mix(b,t['red'],0.08), urgent_bg=mix(b,t['red'],0.14),
+        teal=t['green1'], yellow=t['yellow'], yellow_hi=t['orange'], green=t['green'], green_hi=mix(t['green'],WHITE,0.2),
+        blue=t['blue1'], blue_hi=t['blue5'], magenta=t['magenta'], magenta_hi=t['purple'],
+        cyan=t['cyan'], cyan_hi=t['blue6'], red=t['red'], red_hi=mix(t['red'],WHITE,0.2), red_dark=t['red1'])
+tn_common=dict(gutter='#3b4261',dark3='#545c7e',dark5='#737aa2',blue7='#394b70',blue5='#89ddff',blue6='#b4f9f8')
+write('tokyonight-storm','Tokyo Night Storm','https://github.com/folke/tokyonight.nvim','dark',tokyonight(dict(tn_common,
+    bg='#24283b',bg_dark='#1f2335',hl='#292e42',tblack='#414868',fg='#c0caf5',fg_dark='#a9b1d6',comment='#565f89',
+    blue='#7aa2f7',cyan='#7dcfff',blue1='#2ac3de',magenta='#bb9af7',purple='#9d7cd8',orange='#ff9e64',yellow='#e0af68',
+    green='#9ece6a',green1='#73daca',red='#f7768e',red1='#db4b4b')))
+write('tokyonight-moon','Tokyo Night Moon','https://github.com/folke/tokyonight.nvim','dark',tokyonight(dict(tn_common,
+    bg='#222436',bg_dark='#1e2030',hl='#2f334d',tblack='#444a73',fg='#c8d3f5',fg_dark='#828bb8',comment='#636da6',
+    blue='#82aaff',cyan='#86e1fc',blue1='#65bcff',magenta='#c099ff',purple='#fca7ea',orange='#ff966c',yellow='#ffc777',
+    green='#c3e88d',green1='#4fd6be',red='#ff757f',red1='#c53b53')))
+
+# Kanagawa Dragon / Lotus — https://github.com/rebelot/kanagawa.nvim
+kd=dict(b0='#0d0c0c',b1='#12120f',b2='#1d1c19',b3='#181616',b4='#282727',b5='#393836',b6='#625e5a',white='#c5c9c5',green='#87a987',green2='#8a9a7b',
+    pink='#a292a3',orange='#b6927b',orange2='#b98d7b',gray='#a6a69c',gray2='#9e9b93',gray3='#7a8382',blue2='#8ba4b0',violet='#8992a7',
+    red='#c4746e',aqua='#8ea4a2',ash='#737c73',teal='#949fb5',yellow='#c4b28a',wb1='#223249',wb2='#2d4f67')
+write('kanagawa-dragon','Kanagawa Dragon','https://github.com/rebelot/kanagawa.nvim','dark',dict(
+    shadow=kd['b0'], crust=kd['b1'], field=mix(kd['b1'],kd['b3'],0.5), sidebar=mix(kd['b3'],kd['b1'],0.3), base=kd['b3'],
+    header=kd['b2'], hover=kd['b4'], border=mix(kd['b4'],kd['b5'],0.5), surface=kd['b5'],
+    selection=mix(kd['b3'],kd['blue2'],0.22), border_hi=mix(kd['b5'],kd['b6'],0.5), black_hi=kd['b6'],
+    overlay=mix(kd['ash'],kd['gray3'],0.5), muted=kd['ash'], comment=kd['gray3'], subtle=kd['gray2'], fg=kd['white'],
+    bright=mix(kd['white'],WHITE,0.35), white=mix(kd['white'],WHITE,0.7),
+    accent=kd['blue2'], accent_hi=mix(kd['blue2'],WHITE,0.25), accent_bg=mix(kd['b3'],kd['blue2'],0.35), accent_dim=mix(kd['b3'],kd['blue2'],0.25),
+    critical_bg=mix(kd['b3'],kd['red'],0.08), urgent_bg=mix(kd['b3'],kd['red'],0.14),
+    teal=kd['aqua'], yellow=kd['yellow'], yellow_hi=kd['orange'], green=kd['green'], green_hi=mix(kd['green'],WHITE,0.2),
+    blue=kd['teal'], blue_hi=mix(kd['teal'],WHITE,0.25), magenta=kd['pink'], magenta_hi=kd['violet'],
+    cyan=kd['aqua'], cyan_hi=mix(kd['aqua'],WHITE,0.25), red=kd['red'], red_hi=mix(kd['red'],WHITE,0.2), red_dark=mix(kd['red'],BLACK,0.15)))
+kl=dict(ink1='#545464',ink2='#43436c',gray2='#716e61',gray3='#8a8980',w0='#d5cea3',w1='#dcd5ac',w2='#e5ddb0',w3='#f2ecbc',w4='#e7dba0',w5='#e4d794',
+    violet1='#a09cac',violet2='#766b90',violet4='#624c83',blue4='#4d699b',blue5='#5d57a3',green='#6f894e',green2='#6e915f',pink='#b35b79',
+    orange='#cc6d00',yellow2='#836f4a',red='#c84053',red2='#d7474b',aqua='#597b75',teal1='#4e8ca2',teal2='#6693bf',blue3='#9fb5c9')
+write('kanagawa-lotus','Kanagawa Lotus','https://github.com/rebelot/kanagawa.nvim','light',dict(
+    shadow=mix(kl['gray2'],BLACK,0.4), crust=kl['w0'], field=kl['w1'], sidebar=mix(kl['w3'],kl['w2'],0.6), base=kl['w3'],
+    header=mix(kl['w3'],kl['w2'],0.4), hover=kl['w2'], border=kl['w4'], surface=kl['w5'],
+    selection=mix(kl['w3'],kl['blue4'],0.18), border_hi=mix(kl['w0'],kl['gray3'],0.35), black_hi=kl['violet1'],
+    overlay=mix(kl['gray3'],kl['gray2'],0.6), muted=kl['gray3'], comment=kl['gray2'], subtle=mix(kl['gray2'],kl['ink1'],0.6), fg=kl['ink1'],
+    bright=kl['ink2'], white=mix(kl['ink2'],BLACK,0.45),
+    accent=kl['blue4'], accent_hi=kl['blue5'], accent_bg=mix(kl['w3'],kl['blue4'],0.3), accent_dim=mix(kl['w3'],kl['blue4'],0.2),
+    critical_bg=mix(kl['w3'],kl['red'],0.08), urgent_bg=mix(kl['w3'],kl['red'],0.15),
+    teal=kl['aqua'], yellow=kl['yellow2'], yellow_hi=kl['orange'], green=kl['green'], green_hi=kl['green2'],
+    blue=kl['teal1'], blue_hi=kl['teal2'], magenta=kl['violet4'], magenta_hi=kl['pink'],
+    cyan=kl['aqua'], cyan_hi=kl['teal1'], red=kl['red'], red_hi=kl['red2'], red_dark=mix(kl['red'],BLACK,0.12)))
+
+# Nightfox / Dayfox — https://github.com/EdenEast/nightfox.nvim
+nf=dict(bg0='#131a24',bg1='#192330',bg2='#212e3f',bg3='#29394f',bg4='#39506d',fg0='#d6d6d7',fg1='#cdcecf',fg2='#aeafb0',fg3='#71839b',
+    sel0='#2b3b51',sel1='#3c5372',comment='#738091',black='#393b44',red='#c94f6d',green='#81b29a',yellow='#dbc074',blue='#719cd6',
+    magenta='#9d79d6',cyan='#63cdcf',orange='#f4a261',pink='#d67ad2',red_b='#d16983',green_b='#8ebaa4',blue_b='#86abdc',magenta_b='#baa1e2',cyan_b='#7ad5d6')
+write('nightfox','Nightfox','https://github.com/EdenEast/nightfox.nvim','dark',dict(
+    shadow=mix(nf['bg0'],BLACK,0.5), crust=mix(nf['bg0'],BLACK,0.2), field=nf['bg0'], sidebar=mix(nf['bg0'],nf['bg1'],0.5), base=nf['bg1'],
+    header=mix(nf['bg1'],nf['bg2'],0.5), hover=nf['bg2'], border=nf['bg3'], surface=mix(nf['bg3'],nf['bg4'],0.4),
+    selection=nf['sel0'], border_hi=nf['bg4'], black_hi=mix(nf['bg4'],nf['fg3'],0.4),
+    overlay=nf['fg3'], muted=mix(nf['fg3'],nf['bg4'],0.3), comment=nf['comment'], subtle=nf['fg2'], fg=nf['fg1'],
+    bright=nf['fg0'], white=mix(nf['fg0'],WHITE,0.6),
+    accent=nf['blue'], accent_hi=nf['blue_b'], accent_bg=nf['sel1'], accent_dim=mix(nf['bg1'],nf['blue'],0.25),
+    critical_bg=mix(nf['bg1'],nf['red'],0.08), urgent_bg=mix(nf['bg1'],nf['red'],0.14),
+    teal=nf['cyan'], yellow=nf['yellow'], yellow_hi=nf['orange'], green=nf['green'], green_hi=nf['green_b'],
+    blue=nf['blue'], blue_hi=nf['blue_b'], magenta=nf['magenta'], magenta_hi=nf['pink'],
+    cyan=nf['cyan'], cyan_hi=nf['cyan_b'], red=nf['red'], red_hi=nf['red_b'], red_dark=mix(nf['red'],BLACK,0.15)))
+dx=dict(bg0='#e4dcd4',bg1='#f6f2ee',bg2='#dbd1dd',bg3='#d3c7bb',bg4='#aab0ad',fg0='#302b5d',fg1='#3d2b5a',fg2='#643f61',fg3='#824d5b',
+    sel0='#e7d2be',sel1='#a4c1c2',comment='#837a72',red='#a5222f',green='#396847',yellow='#ac5402',blue='#2848a9',magenta='#6e33ce',
+    cyan='#287980',orange='#955f61',pink='#a440b5')
+write('dayfox','Dayfox','https://github.com/EdenEast/nightfox.nvim','light',dict(
+    shadow=mix(dx['comment'],BLACK,0.45), crust=mix(dx['bg0'],dx['bg3'],0.4), field=dx['bg0'], sidebar=mix(dx['bg1'],dx['bg0'],0.4), base=dx['bg1'],
+    header=mix(dx['bg1'],dx['bg0'],0.25), hover=mix(dx['bg1'],dx['bg0'],0.6), border=dx['bg3'], surface=mix(dx['bg3'],dx['bg4'],0.4),
+    selection=dx['sel0'], border_hi=mix(dx['bg3'],dx['bg4'],0.6), black_hi=dx['bg4'],
+    overlay=mix(dx['comment'],dx['bg4'],0.3), muted=mix(dx['comment'],dx['bg4'],0.15), comment=dx['comment'], subtle=dx['fg3'], fg=dx['fg1'],
+    bright=dx['fg0'], white=mix(dx['fg0'],BLACK,0.45),
+    accent=dx['blue'], accent_hi=mix(dx['blue'],BLACK,0.2), accent_bg=mix(dx['bg1'],dx['blue'],0.3), accent_dim=mix(dx['bg1'],dx['blue'],0.2),
+    critical_bg=mix(dx['bg1'],dx['red'],0.08), urgent_bg=mix(dx['bg1'],dx['red'],0.15),
+    teal=dx['cyan'], yellow=dx['yellow'], yellow_hi=dx['orange'], green=dx['green'], green_hi=mix(dx['green'],BLACK,0.2),
+    blue=dx['blue'], blue_hi=mix(dx['blue'],BLACK,0.2), magenta=dx['magenta'], magenta_hi=dx['pink'],
+    cyan=dx['cyan'], cyan_hi=mix(dx['cyan'],BLACK,0.2), red=dx['red'], red_hi=mix(dx['red'],WHITE,0.15), red_dark=mix(dx['red'],BLACK,0.12)))
+
+# GitHub Dark / Light — https://primer.style/foundations/color (default schemes, terminal ANSI)
+gd=dict(inset='#010409',canvas='#0d1117',subtle='#161b22',muted='#21262d',border='#30363d',neutral='#484f58',fgs='#6e7681',fgm='#8b949e',fg='#e6edf3',
+    blue='#58a6ff',blue_b='#79c0ff',accent_bg='#1f6feb',green='#3fb950',green_b='#56d364',yellow='#d29922',yellow_b='#e3b341',orange='#db6d28',
+    red='#f85149',red_a='#ff7b72',red_b='#ffa198',purple='#bc8cff',purple_b='#d2a8ff',pink='#db61a2',cyan='#39c5cf',cyan_b='#56d4dd')
+write('github-dark','GitHub Dark','https://primer.style/foundations/color','dark',dict(
+    shadow=gd['inset'], crust=mix(gd['inset'],gd['canvas'],0.5), field=gd['inset'], sidebar=mix(gd['canvas'],gd['subtle'],0.5), base=gd['canvas'],
+    header=gd['subtle'], hover=gd['muted'], border=gd['border'], surface=mix(gd['border'],gd['neutral'],0.4),
+    selection=mix(gd['canvas'],gd['blue'],0.2), border_hi=gd['neutral'], black_hi=gd['fgs'],
+    overlay=mix(gd['fgs'],gd['fgm'],0.5), muted=gd['fgs'], comment=gd['fgm'], subtle=mix(gd['fgm'],gd['fg'],0.45), fg=gd['fg'],
+    bright=mix(gd['fg'],WHITE,0.45), white=WHITE,
+    accent=gd['blue'], accent_hi=gd['blue_b'], accent_bg=mix(gd['canvas'],gd['accent_bg'],0.45), accent_dim=mix(gd['canvas'],gd['blue'],0.25),
+    critical_bg=mix(gd['canvas'],gd['red'],0.08), urgent_bg=mix(gd['canvas'],gd['red'],0.14),
+    teal=gd['cyan'], yellow=gd['yellow'], yellow_hi=gd['orange'], green=gd['green'], green_hi=gd['green_b'],
+    blue=gd['blue'], blue_hi=gd['blue_b'], magenta=gd['purple'], magenta_hi=gd['pink'],
+    cyan=gd['cyan'], cyan_hi=gd['cyan_b'], red=gd['red_a'], red_hi=gd['red_b'], red_dark=mix(gd['red'],BLACK,0.2)))
+gl=dict(canvas='#ffffff',inset='#f6f8fa',muted='#eaeef2',border='#d0d7de',neutral='#afb8c1',fgs='#6e7781',fgm='#57606a',fg='#1f2328',fgb='#24292f',
+    blue='#0969da',blue_b='#218bff',green='#1a7f37',green_d='#116329',yellow='#9a6700',orange='#bc4c00',red='#cf222e',red_d='#a40e26',
+    purple='#8250df',pink='#bf3989',cyan='#1b7c83',cyan_b='#3192aa')
+write('github-light','GitHub Light','https://primer.style/foundations/color','light',dict(
+    shadow=mix(gl['fgm'],BLACK,0.4), crust=mix(gl['muted'],gl['border'],0.4), field=gl['inset'], sidebar=mix(gl['canvas'],gl['inset'],0.6), base=gl['canvas'],
+    header=gl['inset'], hover=gl['muted'], border=gl['border'], surface=mix(gl['border'],gl['neutral'],0.4),
+    selection=mix(gl['canvas'],gl['blue'],0.15), border_hi=gl['neutral'], black_hi=mix(gl['neutral'],gl['fgs'],0.5),
+    overlay=mix(gl['fgs'],gl['neutral'],0.2), muted=gl['fgs'], comment=gl['fgm'], subtle=mix(gl['fgm'],gl['fg'],0.5), fg=gl['fg'],
+    bright=mix(gl['fg'],BLACK,0.4), white=BLACK,
+    accent=gl['blue'], accent_hi=mix(gl['blue'],BLACK,0.2), accent_bg=mix(gl['canvas'],gl['blue'],0.25), accent_dim=mix(gl['canvas'],gl['blue'],0.18),
+    critical_bg=mix(gl['canvas'],gl['red'],0.07), urgent_bg=mix(gl['canvas'],gl['red'],0.13),
+    teal=gl['cyan'], yellow=gl['yellow'], yellow_hi=gl['orange'], green=gl['green'], green_hi=gl['green_d'],
+    blue=gl['blue'], blue_hi=gl['blue_b'], magenta=gl['purple'], magenta_hi=gl['pink'],
+    cyan=gl['cyan'], cyan_hi=gl['cyan_b'], red=gl['red'], red_hi=gl['red_d'], red_dark=gl['red_d']))
+
+# Flexoki — https://stephango.com/flexoki (dark uses the 400 accents, light the 600s)
+fx=dict(black='#100f0f',b950='#1c1b1a',b900='#282726',b850='#343331',b800='#403e3c',b700='#575653',b600='#6f6e69',b500='#878580',b300='#b7b5ac',
+    b200='#cecdc3',b150='#dad8ce',b100='#e6e4d9',b50='#f2f0e5',paper='#fffcf0')
+a4=dict(red='#d14d41',orange='#da702c',yellow='#d0a215',green='#879a39',cyan='#3aa99f',blue='#4385be',purple='#8b7ec8',magenta='#ce5d97')
+a6=dict(red='#af3029',orange='#bc5215',yellow='#ad8301',green='#66800b',cyan='#24837b',blue='#205ea6',purple='#5e409d',magenta='#a02f6f')
+write('flexoki-dark','Flexoki Dark','https://stephango.com/flexoki','dark',dict(
+    shadow=mix(fx['black'],BLACK,0.5), crust=mix(fx['black'],BLACK,0.2), field=fx['black'], sidebar=mix(fx['black'],fx['b950'],0.5), base=fx['b950'],
+    header=mix(fx['b950'],fx['b900'],0.5), hover=fx['b900'], border=fx['b850'], surface=fx['b800'],
+    selection=mix(fx['b950'],a4['blue'],0.22), border_hi=mix(fx['b800'],fx['b700'],0.5), black_hi=fx['b700'],
+    overlay=mix(fx['b600'],fx['b500'],0.5), muted=fx['b600'], comment=fx['b500'], subtle=fx['b300'], fg=fx['b200'],
+    bright=fx['b100'], white=fx['paper'],
+    accent=a4['blue'], accent_hi=mix(a4['blue'],WHITE,0.25), accent_bg=mix(fx['b950'],a4['blue'],0.35), accent_dim=mix(fx['b950'],a4['blue'],0.25),
+    critical_bg=mix(fx['b950'],a4['red'],0.08), urgent_bg=mix(fx['b950'],a4['red'],0.14),
+    teal=a4['cyan'], yellow=a4['yellow'], yellow_hi=a4['orange'], green=a4['green'], green_hi=mix(a4['green'],WHITE,0.2),
+    blue=a4['blue'], blue_hi=mix(a4['blue'],WHITE,0.25), magenta=a4['purple'], magenta_hi=a4['magenta'],
+    cyan=a4['cyan'], cyan_hi=mix(a4['cyan'],WHITE,0.25), red=a4['red'], red_hi=mix(a4['red'],WHITE,0.2), red_dark=a6['red']))
+write('flexoki-light','Flexoki Light','https://stephango.com/flexoki','light',dict(
+    shadow=mix(fx['b600'],BLACK,0.4), crust=fx['b100'], field=fx['b50'], sidebar=mix(fx['paper'],fx['b50'],0.6), base=fx['paper'],
+    header=mix(fx['paper'],fx['b50'],0.5), hover=fx['b50'], border=fx['b150'], surface=fx['b200'],
+    selection=mix(fx['paper'],a6['blue'],0.15), border_hi=mix(fx['b200'],fx['b300'],0.5), black_hi=fx['b300'],
+    overlay=mix(fx['b500'],fx['b300'],0.25), muted=fx['b500'], comment=fx['b600'], subtle=fx['b700'], fg=fx['b900'],
+    bright=fx['b950'], white=fx['black'],
+    accent=a6['blue'], accent_hi=a4['blue'], accent_bg=mix(fx['paper'],a6['blue'],0.28), accent_dim=mix(fx['paper'],a6['blue'],0.18),
+    critical_bg=mix(fx['paper'],a6['red'],0.07), urgent_bg=mix(fx['paper'],a6['red'],0.13),
+    teal=a6['cyan'], yellow=a6['yellow'], yellow_hi=a6['orange'], green=a6['green'], green_hi=mix(a6['green'],BLACK,0.2),
+    blue=a6['blue'], blue_hi=a4['blue'], magenta=a6['purple'], magenta_hi=a6['magenta'],
+    cyan=a6['cyan'], cyan_hi=mix(a6['cyan'],BLACK,0.2), red=a6['red'], red_hi=a4['red'], red_dark=mix(a6['red'],BLACK,0.12)))
+
+
+def palette(name, title, url, variant, p, hi=None):
+    """A theme from a palette's own steps. p: deep (darkest bg, light: most recessed), base,
+    s1..s4 (surfaces/borders, base → text), faint, comment, subtle, fg (text, faint → main),
+    accent, red, orange, yellow, green, cyan, blue, magenta, magenta_hi; optional sel, accent_bg.
+    hi: the palette's own bright hues (green_hi, blue_hi, cyan_hi, red_hi, accent_hi)."""
+    light = variant == 'light'
+    ink = BLACK if light else WHITE
+    b, hi = p['base'], hi or {}
+    k = 0.2 if light else 0.25            # how far "_hi" hues move towards ink
+    write(name, title, url, variant, dict(
+        shadow=mix(p['faint'],BLACK,0.45) if light else mix(p['deep'],BLACK,0.5),
+        crust=p['deep'] if light else mix(p['deep'],BLACK,0.2), field=mix(p['deep'],b,0.3) if light else p['deep'],
+        sidebar=mix(p['deep'],b,0.6), base=b, header=mix(b,p['s1'],0.5), hover=p['s1'], border=p['s2'],
+        surface=mix(p['s2'],p['s3'],0.5), selection=p.get('sel', mix(b,p['accent'],0.18 if light else 0.22)),
+        border_hi=p['s3'], black_hi=p['s4'],
+        overlay=mix(p['faint'],p['comment'],0.4), muted=p['faint'], comment=p['comment'], subtle=p['subtle'], fg=p['fg'],
+        bright=mix(p['fg'],ink,0.3 if light else 0.35), white=mix(p['fg'],ink,0.6 if light else 0.75),
+        accent=p['accent'], accent_hi=hi.get('accent_hi', mix(p['accent'],ink,k)),
+        accent_bg=p.get('accent_bg', mix(b,p['accent'],0.3 if light else 0.35)), accent_dim=mix(b,p['accent'],0.2 if light else 0.25),
+        critical_bg=mix(b,p['red'],0.08), urgent_bg=mix(b,p['red'],0.15 if light else 0.14),
+        teal=p['cyan'], yellow=p['yellow'], yellow_hi=p['orange'], green=p['green'], green_hi=hi.get('green_hi', mix(p['green'],ink,k)),
+        blue=p['blue'], blue_hi=hi.get('blue_hi', mix(p['blue'],ink,k)), magenta=p['magenta'], magenta_hi=p['magenta_hi'],
+        cyan=p['cyan'], cyan_hi=hi.get('cyan_hi', mix(p['cyan'],ink,k)), red=p['red'], red_hi=hi.get('red_hi', mix(p['red'],ink,0.15 if light else 0.2)),
+        red_dark=mix(p['red'],BLACK,0.12 if light else 0.15)))
+
+
+# Monokai (classic) — https://monokai.pro/ (original TextMate theme by Wimer Hazenberg)
+palette('monokai','Monokai','https://monokai.pro/','dark',dict(
+    deep='#1e1f1c', base='#272822', s1='#3e3d32', s2='#49483e', s3='#5b5a4c', s4='#6f6d5c',
+    faint='#75715e', comment='#90908a', subtle='#cfcfc2', fg='#f8f8f2',
+    accent='#66d9ef', red='#f92672', orange='#fd971f', yellow='#e6db74', green='#a6e22e', cyan='#a1efe4',
+    blue='#66d9ef', magenta='#ae81ff', magenta_hi='#f92672', sel='#49483e'))
+
+# Night Owl — https://github.com/sdras/night-owl-vscode-theme
+palette('night-owl','Night Owl','https://github.com/sdras/night-owl-vscode-theme','dark',dict(
+    deep='#010e1a', base='#011627', s1='#0b2942', s2='#122d42', s3='#1d3b53', s4='#4b6479',
+    faint='#4b6479', comment='#637777', subtle='#a7b3c4', fg='#d6deeb',
+    accent='#82aaff', red='#ef5350', orange='#f78c6c', yellow='#ecc48d', green='#addb67', cyan='#7fdbca',
+    blue='#82aaff', magenta='#c792ea', magenta_hi='#ff5874', sel='#1d3b53'),
+    dict(green_hi='#22da6e', cyan_hi='#21c7a8', yellow_hi='#ffeb95'))
+
+# Palenight — https://github.com/whizkydee/vscode-palenight-theme (Material Theme)
+palette('palenight','Palenight','https://github.com/whizkydee/vscode-palenight-theme','dark',dict(
+    deep='#202331', base='#292d3e', s1='#32374d', s2='#3a3f58', s3='#444267', s4='#4e5579',
+    faint='#676e95', comment='#7f85a3', subtle='#959dcb', fg='#a6accd',
+    accent='#82aaff', red='#f07178', orange='#f78c6c', yellow='#ffcb6b', green='#c3e88d', cyan='#89ddff',
+    blue='#82aaff', magenta='#c792ea', magenta_hi='#ff5370', sel='#3c435e'))
+
+# Oxocarbon — https://github.com/nyoom-engineering/oxocarbon.nvim (IBM Carbon)
+palette('oxocarbon','Oxocarbon','https://github.com/nyoom-engineering/oxocarbon.nvim','dark',dict(
+    deep='#0f0f0f', base='#161616', s1='#262626', s2='#393939', s3='#525252', s4='#6f6f6f',
+    faint='#6f6f6f', comment='#8d8d8d', subtle='#c6c6c6', fg='#dde1e6',
+    accent='#78a9ff', red='#ee5396', orange='#ff7eb6', yellow='#ffe97b', green='#42be65', cyan='#08bdba',
+    blue='#33b1ff', magenta='#be95ff', magenta_hi='#ff7eb6'),
+    dict(cyan_hi='#3ddbd9', blue_hi='#82cfff'))
+
+# Rosé Pine Moon — https://rosepinetheme.com/palette
+palette('rose-pine-moon','Rosé Pine Moon','https://rosepinetheme.com/palette','dark',dict(
+    deep='#1d1b2c', base='#232136', s1='#2a273f', s2='#393552', s3='#44415a', s4='#56526e',
+    faint='#6e6a86', comment='#908caa', subtle='#b9b6d2', fg='#e0def4',
+    accent='#c4a7e7', red='#eb6f92', orange='#ea9a97', yellow='#f6c177', green='#3e8fb0', cyan='#9ccfd8',
+    blue='#9ccfd8', magenta='#c4a7e7', magenta_hi='#ea9a97'),
+    dict(green_hi='#9ccfd8'))
+
+# Duskfox / Terafox — https://github.com/EdenEast/nightfox.nvim
+palette('duskfox','Duskfox','https://github.com/EdenEast/nightfox.nvim','dark',dict(
+    deep='#191726', base='#232136', s1='#2d2a45', s2='#373354', s3='#4b4673', s4='#63577d',
+    faint='#6e6a86', comment='#817c9c', subtle='#cdcbe0', fg='#e0def4',
+    accent='#569fba', red='#eb6f92', orange='#ea9a97', yellow='#f6c177', green='#a3be8c', cyan='#9ccfd8',
+    blue='#569fba', magenta='#c4a7e7', magenta_hi='#eb98c3', sel='#433c59', accent_bg='#63577d'),
+    dict(red_hi='#f083a2', green_hi='#b1d196', blue_hi='#65b1cd', cyan_hi='#a6dae3'))
+palette('terafox','Terafox','https://github.com/EdenEast/nightfox.nvim','dark',dict(
+    deep='#0f1c1e', base='#152528', s1='#1d3337', s2='#254147', s3='#2d4f56', s4='#425e5e',
+    faint='#587b7b', comment='#6d7f8b', subtle='#cbd9d8', fg='#e6eaea',
+    accent='#5a93aa', red='#e85c51', orange='#ff8349', yellow='#fda47f', green='#7aa4a1', cyan='#a1cdd8',
+    blue='#5a93aa', magenta='#ad5c7c', magenta_hi='#cb7985', sel='#293e40', accent_bg='#425e5e'),
+    dict(red_hi='#eb746b', green_hi='#8eb2af', blue_hi='#73a3b7', cyan_hi='#afd4de'))
+
+# Gruvbox Material (dark, medium) — https://github.com/sainnhe/gruvbox-material
+palette('gruvbox-material','Gruvbox Material','https://github.com/sainnhe/gruvbox-material','dark',dict(
+    deep='#1d2021', base='#282828', s1='#32302f', s2='#3c3836', s3='#45403d', s4='#5a524c',
+    faint='#7c6f64', comment='#928374', subtle='#a89984', fg='#d4be98',
+    accent='#7daea3', red='#ea6962', orange='#e78a4e', yellow='#d8a657', green='#a9b665', cyan='#89b482',
+    blue='#7daea3', magenta='#d3869b', magenta_hi='#e78a4e'))
+
+# One Light (Atom) — https://github.com/atom/atom/tree/master/packages/one-light-syntax
+palette('one-light','One Light','https://github.com/atom/atom/tree/master/packages/one-light-ui','light',dict(
+    deep='#e5e5e6', base='#fafafa', s1='#f0f0f1', s2='#e5e5e6', s3='#d4d4d6', s4='#bfbfc2',
+    faint='#a0a1a7', comment='#7f818a', subtle='#696c77', fg='#383a42',
+    accent='#4078f2', red='#e45649', orange='#986801', yellow='#c18401', green='#50a14f', cyan='#0184bc',
+    blue='#4078f2', magenta='#a626a4', magenta_hi='#ca1243'))
+
+# Selenized Light — https://github.com/jan-warchol/selenized
+palette('selenized-light','Selenized Light','https://github.com/jan-warchol/selenized','light',dict(
+    deep='#e4dbc3', base='#fbf3db', s1='#f2ead1', s2='#ece3cc', s3='#d5cdb6', s4='#b9b2a0',
+    faint='#909995', comment='#7e8a87', subtle='#53676d', fg='#3a4d53',
+    accent='#0072d4', red='#d2212d', orange='#c25d1e', yellow='#ad8900', green='#489100', cyan='#009c8f',
+    blue='#0072d4', magenta='#ca4898', magenta_hi='#8762c6'),
+    dict(red_hi='#cc1729', green_hi='#428b00', blue_hi='#006dce', cyan_hi='#00978a'))
+
+# Nordfox / Dawnfox — https://github.com/EdenEast/nightfox.nvim
+palette('nordfox','Nordfox','https://github.com/EdenEast/nightfox.nvim','dark',dict(
+    deep='#232831', base='#2e3440', s1='#39404f', s2='#444c5e', s3='#4f6074', s4='#5a657d',
+    faint='#60728a', comment='#7e8188', subtle='#abb1bb', fg='#cdcecf',
+    accent='#81a1c1', red='#bf616a', orange='#c9826b', yellow='#ebcb8b', green='#a3be8c', cyan='#88c0d0',
+    blue='#81a1c1', magenta='#b48ead', magenta_hi='#bf88bc', sel='#3e4a5b', accent_bg='#4f6074'),
+    dict(red_hi='#d06f79', green_hi='#b1d196', blue_hi='#8cafd2', cyan_hi='#93ccdc'))
+palette('dawnfox','Dawnfox','https://github.com/EdenEast/nightfox.nvim','light',dict(
+    deep='#ebe5df', base='#faf4ed', s1='#f2ebe4', s2='#ebe0df', s3='#d8d3d8', s4='#bdbfc9',
+    faint='#9893a5', comment='#797593', subtle='#625c87', fg='#575279',
+    accent='#286983', red='#b4637a', orange='#d7827e', yellow='#ea9d34', green='#618774', cyan='#56949f',
+    blue='#286983', magenta='#907aa9', magenta_hi='#d685af', sel='#d0d8d8'))
+
+# Selenized Dark — https://github.com/jan-warchol/selenized
+palette('selenized-dark','Selenized Dark','https://github.com/jan-warchol/selenized','dark',dict(
+    deep='#0c3440', base='#103c48', s1='#184956', s2='#1f5260', s3='#2d5b69', s4='#4a6d75',
+    faint='#72898f', comment='#8a9fa1', subtle='#adbcbc', fg='#cad8d9',
+    accent='#4695f7', red='#fa5750', orange='#ed8649', yellow='#dbb32d', green='#75b938', cyan='#41c7b9',
+    blue='#4695f7', magenta='#f275be', magenta_hi='#af88eb'),
+    dict(red_hi='#ff665c', green_hi='#84c747', blue_hi='#58a3ff', cyan_hi='#53d6c7'))
+
+# Horizon — https://github.com/jolbol1/vscode-theme-horizon
+palette('horizon','Horizon','https://github.com/jolbol1/vscode-theme-horizon','dark',dict(
+    deep='#16161c', base='#1c1e26', s1='#232530', s2='#2e303e', s3='#3d4051', s4='#4b4e63',
+    faint='#6c6f93', comment='#7f82a4', subtle='#bbbbbb', fg='#d5d8da',
+    accent='#e95678', red='#e95678', orange='#fab795', yellow='#fac29a', green='#29d398', cyan='#59e1e3',
+    blue='#26bbd9', magenta='#ee64ac', magenta_hi='#b877db'),
+    dict(accent_hi='#ec6a88', red_hi='#ec6a88', green_hi='#3fdaa4', cyan_hi='#6be4e6', blue_hi='#3fc4de'))
+
+# Synthwave '84 — https://github.com/robb0wen/synthwave-vscode
+palette('synthwave-84',"Synthwave '84",'https://github.com/robb0wen/synthwave-vscode','dark',dict(
+    deep='#171520', base='#262335', s1='#2a2139', s2='#34294f', s3='#463465', s4='#495495',
+    faint='#6d77b3', comment='#848bbd', subtle='#bbbbbb', fg='#f0eff1',
+    accent='#ff7edb', red='#fe4450', orange='#f97e72', yellow='#fede5d', green='#72f1b8', cyan='#36f9f6',
+    blue='#2ee2fa', magenta='#ff7edb', magenta_hi='#b893ce'))
+
+# Cyberdream — https://github.com/scottmckendry/cyberdream.nvim
+palette('cyberdream','Cyberdream','https://github.com/scottmckendry/cyberdream.nvim','dark',dict(
+    deep='#101213', base='#16181a', s1='#1e2124', s2='#2a2e33', s3='#3c4048', s4='#4f5560',
+    faint='#6b7385', comment='#7b8496', subtle='#c5c9d0', fg='#ffffff',
+    accent='#5ea1ff', red='#ff6e5e', orange='#ffbd5e', yellow='#f1ff5e', green='#5eff6c', cyan='#5ef1ff',
+    blue='#5ea1ff', magenta='#ff5ef1', magenta_hi='#bd5eff'))
+
+# Ayu Dark — https://github.com/ayu-theme/ayu-colors
+palette('ayu-dark','Ayu Dark','https://github.com/ayu-theme/ayu-colors','dark',dict(
+    deep='#07090d', base='#0b0e14', s1='#131721', s2='#1b1f29', s3='#2d3640', s4='#3e4b59',
+    faint='#565b66', comment='#6c7380', subtle='#acb6bf', fg='#bfbdb6',
+    accent='#e6b450', red='#f07178', orange='#ff8f40', yellow='#ffb454', green='#aad94c', cyan='#95e6cb',
+    blue='#59c2ff', magenta='#d2a6ff', magenta_hi='#f29668', sel='#1b3a5b'))
+
+# Sonokai / Edge — https://github.com/sainnhe/sonokai, https://github.com/sainnhe/edge
+palette('sonokai','Sonokai','https://github.com/sainnhe/sonokai','dark',dict(
+    deep='#222327', base='#2c2e34', s1='#33353f', s2='#363944', s3='#3b3e48', s4='#414550',
+    faint='#686e7e', comment='#7f8490', subtle='#b6b7b9', fg='#e2e2e3',
+    accent='#76cce0', red='#fc5d7c', orange='#f39660', yellow='#e7c664', green='#9ed072', cyan='#76cce0',
+    blue='#76cce0', magenta='#b39df3', magenta_hi='#fc5d7c'))
+palette('edge-dark','Edge Dark','https://github.com/sainnhe/edge','dark',dict(
+    deep='#202023', base='#2c2e34', s1='#33353f', s2='#363944', s3='#3b3e48', s4='#414550',
+    faint='#677080', comment='#758094', subtle='#a3abb7', fg='#c5cdd9',
+    accent='#6cb6eb', red='#ec7279', orange='#deb974', yellow='#deb974', green='#a0c980', cyan='#5dbbc1',
+    blue='#6cb6eb', magenta='#d38aea', magenta_hi='#ec7279'))
+palette('edge-light','Edge Light','https://github.com/sainnhe/edge','light',dict(
+    deep='#dde2e7', base='#fafafa', s1='#eef1f4', s2='#e8ebf0', s3='#dde2e7', s4='#bac3cb',
+    faint='#949cab', comment='#7f8899', subtle='#646a77', fg='#4b505b',
+    accent='#5079be', red='#d05858', orange='#be7e05', yellow='#be7e05', green='#608e32', cyan='#3a8b84',
+    blue='#5079be', magenta='#b05ccc', magenta_hi='#d05858'))
+
+# Gruvbox Material Light (medium) — https://github.com/sainnhe/gruvbox-material
+palette('gruvbox-material-light','Gruvbox Material Light','https://github.com/sainnhe/gruvbox-material','light',dict(
+    deep='#eee0b7', base='#fbf1c7', s1='#f4e8be', s2='#eee0b7', s3='#e5d5ad', s4='#ddccab',
+    faint='#a89984', comment='#928374', subtle='#7c6f64', fg='#654735',
+    accent='#45707a', red='#c14a4a', orange='#c35e0a', yellow='#b47109', green='#6c782e', cyan='#4c7a5d',
+    blue='#45707a', magenta='#945e80', magenta_hi='#c14a4a'))
+
+# Alucard (Dracula's light theme) — https://draculatheme.com/spec
+palette('alucard','Alucard','https://draculatheme.com/spec','light',dict(
+    deep='#efeddc', base='#fffbeb', s1='#f5f2df', s2='#e6e3d1', s3='#cfcfde', s4='#b8b5a6',
+    faint='#8f8a72', comment='#6c664b', subtle='#45403a', fg='#1f1f1f',
+    accent='#644ac9', red='#cb3a2a', orange='#a34d14', yellow='#846e15', green='#14710a', cyan='#036a96',
+    blue='#036a96', magenta='#644ac9', magenta_hi='#a3144d', sel='#cfcfde'))

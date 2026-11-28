@@ -1,0 +1,393 @@
+#!/usr/bin/env -S python3 -B
+"""Claude Code: a window that asks which project, then is just Claude Code.
+
+Unofficial: part of this desktop setup, not made by or affiliated with Anthropic.
+
+  claude-code                    ask for the project, then run `claude` there
+  claude-code DIR [--continue]   skip the question (--continue resumes the last session)
+
+The question lists your recent Claude Code projects, newest first. They come from
+the session files in ~/.claude/projects, which record the exact folder ("cwd");
+the folder names there turn every "/" and " " into "-". Type to filter, Enter or a
+click starts Claude Code there, ↻ continues the last session in that folder, and
+"Open folder…" picks any other one. After that the whole window is an embedded
+terminal (VTE, coloured like kitty) running `claude`; when it exits, the window
+closes. Each launch is its own window.
+
+Keys (Claude Code keeps every plain Ctrl key): Ctrl+Shift+C / Ctrl+Shift+V copy
+and paste · Ctrl+= / Ctrl+- / Ctrl+0 text size · Ctrl+click a link to open it.
+When Claude rings the bell (waiting for you) and the window isn't focused, you get
+a notification.
+
+Login is Claude Code's own (`/login` with your Claude account; no API key).
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
+gi.require_version("Vte", "3.91")
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango, Vte  # noqa: E402
+
+ROOT = Path(os.path.realpath(__file__)).parent.parent
+sys.path.insert(0, str(ROOT / "waybar/scripts"))
+from theme import COLORS as C, FONT_MONO, FONT_UI, FONT_SIZE, GLASS, GLASS_BLUR, LIGHT, RADIUS  # noqa: E402
+
+APP_ID = "rice.claude-code"
+HOME = Path.home()
+PROJECTS = HOME / ".claude/projects"
+STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "rice/claude-code.json"
+TERM_FONT_SIZE = 12.0   # like kitty.conf
+
+
+def clean_env():
+    """Drop the markers of a Claude Code session this app may have been started from
+    (e.g. `claude-code` typed inside Claude Code): the session would inherit them and
+    think it's a sub-agent, which turns transcript saving off. VTE gives the child
+    this process's environment, so it's cleaned here once."""
+    for k in list(os.environ):
+        if k.startswith(("CLAUDE_CODE_", "CLAUDECODE")) or k in ("CLAUDE_PID", "CLAUDE_EFFORT", "AI_AGENT"):
+            del os.environ[k]
+    os.environ["PATH"] = os.pathsep.join([str(HOME / ".local/bin"), os.environ.get("PATH", "/usr/bin:/bin")])
+
+
+def recent():
+    """[(folder, last used)] newest first, folders that still exist only."""
+    seen = {}
+    for proj in PROJECTS.glob("*"):
+        sessions = sorted(proj.glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
+        for f in sessions[:1]:
+            cwd = None
+            try:
+                with open(f, errors="replace") as fh:
+                    for line in fh:
+                        if '"cwd"' in line:
+                            cwd = json.loads(line).get("cwd")
+                            if cwd:
+                                break
+            except (OSError, ValueError):
+                continue
+            if cwd and os.path.isdir(cwd):
+                seen[cwd] = max(f.stat().st_mtime, seen.get(cwd, 0))
+    return sorted(seen.items(), key=lambda kv: -kv[1])
+
+
+def ago(t):
+    s = time.time() - t
+    for n, unit in ((86400, "d"), (3600, "h"), (60, "min")):
+        if s >= n:
+            return f"{int(s // n)} {unit} ago"
+    return "just now"
+
+
+def short(path):
+    return path.replace(str(HOME), "~", 1)
+
+
+def load_state():
+    try:
+        return json.loads(STATE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(st):
+    try:
+        STATE.parent.mkdir(parents=True, exist_ok=True)
+        STATE.write_text(json.dumps(st))
+    except OSError:
+        pass
+
+
+def rgba(hexstr, alpha=1.0):
+    c = Gdk.RGBA()
+    c.parse(hexstr)
+    c.alpha = alpha
+    return c
+
+
+def glass(role, alpha=GLASS):
+    h = C[role].lstrip("#")
+    return f"rgba({int(h[0:2], 16)}, {int(h[2:4], 16)}, {int(h[4:6], 16)}, {alpha})"
+
+
+# The 16 ANSI colours, as kitty/theme.conf.tmpl maps them
+if LIGHT:
+    ANSI = ["fg", "red", "green", "yellow", "accent", "magenta", "cyan", "black_hi",
+            "subtle", "red_hi", "green_hi", "yellow_hi", "accent_hi", "magenta_hi", "cyan_hi", "border_hi"]
+else:
+    ANSI = ["crust", "red", "green", "yellow", "accent", "magenta", "cyan", "subtle",
+            "black_hi", "red_hi", "green_hi", "yellow_hi", "accent_hi", "magenta_hi", "cyan_hi", "fg"]
+
+CSS = f"""
+window.claude-code {{ background: {glass('base')}; backdrop-filter: blur({GLASS_BLUR}px);
+                     font-family: "{FONT_UI}"; font-size: {FONT_SIZE}px; color: {C['fg']}; }}
+.picker {{ padding: 28px; }}
+.title {{ color: {C['bright']}; font-size: {FONT_SIZE + 10}px; font-weight: 700; }}
+.sub {{ color: {C['muted']}; margin-bottom: 10px; }}
+entry {{ background: {C['field']}; border: 1px solid {C['border']}; border-radius: {RADIUS}px;
+        color: {C['fg']}; box-shadow: none; min-height: 34px; padding: 0 10px; }}
+entry:focus-within {{ border-color: {C['accent']}; }}
+list.projects {{ background: none; }}
+list.projects row {{ border-radius: {RADIUS}px; padding: 7px 10px; margin: 1px 0; }}
+list.projects row:hover {{ background: {C['hover']}; }}
+list.projects row:selected, list.projects row:focus {{ background: {C['selection']}; outline: none; }}
+.pname {{ color: {C['fg']}; font-weight: 600; }}
+.ppath {{ color: {C['muted']}; font-size: {FONT_SIZE - 2}px; }}
+.frame {{ background: {glass('header', 0.5)}; border: 1px solid {C['border']}; border-radius: {RADIUS}px;
+         padding: 4px; }}
+button.flat-icon {{ background: none; border: none; box-shadow: none; min-width: 28px; min-height: 28px;
+                   padding: 0; border-radius: {RADIUS}px; color: {C['subtle']}; font-family: "Symbols Nerd Font"; }}
+button.flat-icon:hover {{ background: {C['border']}; color: {C['bright']}; }}
+button.pill {{ background: {C['header']}; border: 1px solid {C['border']}; border-radius: {RADIUS}px;
+              box-shadow: none; color: {C['fg']}; padding: 5px 14px; }}
+button.pill:hover {{ border-color: {C['accent']}; }}
+.hint {{ color: {C['muted']}; font-size: {FONT_SIZE - 2}px; }}
+vte-terminal {{ padding: 8px 10px; }}
+"""
+
+
+def lbl(text, *classes, **kw):
+    kw.setdefault("xalign", 0)
+    w = Gtk.Label(label=text, **kw)
+    for c in classes:
+        w.add_css_class(c)
+    return w
+
+
+class Window(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Claude Code", default_width=1100, default_height=760)
+        self.set_decorated(False)   # Hyprland draws the border, like the other rice apps
+        self.add_css_class("claude-code")
+        self.state = load_state()
+        self.term = None
+        self.show_picker()
+
+    # ── The question: which project? ──
+    def show_picker(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, halign=Gtk.Align.CENTER,
+                      valign=Gtk.Align.CENTER, width_request=620)
+        box.add_css_class("picker")
+        box.append(lbl("Claude Code", "title"))
+        box.append(lbl("Which project?", "sub"))
+        self.search = Gtk.Entry(placeholder_text="Type to filter…")
+        box.append(self.search)
+
+        self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
+        self.list.add_css_class("projects")
+        for folder, t in recent():
+            self.list.append(self.project_row(folder, t))
+        self.list.set_filter_func(self.filter_row)
+        self.list.connect("row-activated", lambda _l, row: self.start(row.folder))
+        scroll = Gtk.ScrolledWindow(child=self.list, hscrollbar_policy=Gtk.PolicyType.NEVER,
+                                    min_content_height=120, max_content_height=420, propagate_natural_height=True)
+        frame = Gtk.Box()
+        frame.add_css_class("frame")
+        frame.append(scroll)
+        scroll.set_hexpand(True)
+        box.append(frame)
+
+        self.search.connect("changed", lambda *_: (self.list.invalidate_filter(), self.select_first()))
+        self.search.connect("activate", lambda *_: self.open_selected())
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", self.picker_keys)
+        self.search.add_controller(keys)
+
+        foot = Gtk.Box(spacing=8, margin_top=8)
+        for text, cb in (("󰉋  Open folder…", self.pick_folder), ("󰋜  Home", lambda: self.start(str(HOME)))):
+            b = Gtk.Button(label=text)
+            b.add_css_class("pill")
+            b.connect("clicked", lambda _b, f=cb: f())
+            foot.append(b)
+        foot.append(Gtk.Box(hexpand=True))
+        foot.append(lbl("Enter: start  ·  ↻: continue the last session  ·  Esc: close", "hint"))
+        box.append(foot)
+
+        self.set_child(box)
+        self.set_title("Claude Code")
+        self.select_first()
+        self.search.grab_focus()
+
+    def project_row(self, folder, t):
+        row = Gtk.ListBoxRow()
+        row.folder = folder
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
+        text.append(lbl(os.path.basename(folder.rstrip("/")) or folder, "pname"))
+        text.append(lbl(f"{short(os.path.dirname(folder))} · {ago(t)}", "ppath",
+                        ellipsize=Pango.EllipsizeMode.START))
+        cont = Gtk.Button(label="󰑐", tooltip_text="Continue the last session here", valign=Gtk.Align.CENTER)
+        cont.add_css_class("flat-icon")
+        cont.connect("clicked", lambda _b: self.start(folder, cont=True))
+        box = Gtk.Box(spacing=6)
+        box.append(text)
+        box.append(cont)
+        row.set_child(box)
+        row.set_tooltip_text(short(folder))
+        return row
+
+    def filter_row(self, row):
+        q = self.search.get_text().strip().lower()
+        return not q or all(w in short(row.folder).lower() for w in q.split())
+
+    def visible_rows(self):
+        out, i = [], 0
+        while (row := self.list.get_row_at_index(i)) is not None:
+            if row.get_child_visible() and self.filter_row(row):
+                out.append(row)
+            i += 1
+        return out
+
+    def select_first(self):
+        rows = self.visible_rows()
+        self.list.select_row(rows[0] if rows else None)
+
+    def open_selected(self):
+        row = self.list.get_selected_row()
+        if row and self.filter_row(row):
+            self.start(row.folder)
+
+    def picker_keys(self, _c, kv, _code, _mods):
+        if kv == Gdk.KEY_Escape:
+            self.close()
+            return True
+        if kv in (Gdk.KEY_Down, Gdk.KEY_Up):
+            rows = self.visible_rows()
+            if rows:
+                cur = self.list.get_selected_row()
+                i = rows.index(cur) if cur in rows else -1
+                i = max(0, min(len(rows) - 1, i + (1 if kv == Gdk.KEY_Down else -1)))
+                self.list.select_row(rows[i])
+            return True
+        return False
+
+    def pick_folder(self):
+        dlg = Gtk.FileDialog(title="Open a folder in Claude Code")
+        start = HOME / "Development" if (HOME / "Development").is_dir() else HOME
+        dlg.set_initial_folder(Gio.File.new_for_path(str(start)))
+
+        def done(d, res):
+            try:
+                f = d.select_folder_finish(res)
+            except GLib.Error:
+                return
+            if f and f.get_path():
+                self.start(f.get_path())
+        dlg.select_folder(self, None, done)
+
+    # ── Then: just Claude Code ──
+    def start(self, folder, cont=False):
+        exe = shutil.which("claude", path=os.environ["PATH"])
+        t = self.term = Vte.Terminal(hexpand=True, vexpand=True)
+        t.set_colors(rgba(C["fg"]), rgba(C["base"], GLASS), [rgba(C[n]) for n in ANSI])
+        t.set_color_cursor(rgba(C["accent"]))
+        t.set_color_cursor_foreground(rgba(C["base"]))
+        t.set_color_highlight(rgba(C["selection"]))
+        t.set_color_highlight_foreground(rgba(C["bright"]))
+        t.set_bold_is_bright(False)
+        t.set_font(Pango.FontDescription.from_string(f"{FONT_MONO} {TERM_FONT_SIZE}"))
+        t.set_font_scale(self.state.get("scale", 1.0))
+        t.set_scrollback_lines(20000)
+        t.set_mouse_autohide(True)
+        t.set_allow_hyperlink(True)
+        t.set_cursor_blink_mode(Vte.CursorBlinkMode.OFF)
+        t.set_audible_bell(False)
+        t.connect("child-exited", lambda *_: self.close())
+        t.connect("bell", self.on_bell)
+        self.add_term_keys(t)
+        click = Gtk.GestureClick(button=1)
+        click.connect("pressed", self.on_click)
+        t.add_controller(click)
+
+        self.folder = folder
+        name = os.path.basename(folder.rstrip("/")) or folder
+        self.set_title(f"Claude Code · {name}")
+        self.set_child(Gtk.ScrolledWindow(child=t, hscrollbar_policy=Gtk.PolicyType.NEVER))
+        t.grab_focus()
+        if not exe:
+            t.feed(b"\r\n  Claude Code isn't installed:\r\n  curl -fsSL https://claude.ai/install.sh | bash\r\n")
+            return   # nothing runs, so the window stays open to show this
+        argv = [exe] + (["--continue"] if cont else [])
+        env = ["TERM=xterm-256color", "COLORTERM=truecolor", "TERM_PROGRAM=rice-claude-code"]
+        # VTE adds env to this process's environment (cleaned by clean_env())
+        t.spawn_async(Vte.PtyFlags.DEFAULT, folder, argv, env, GLib.SpawnFlags.DEFAULT,
+                      None, None, -1, None, None, None)
+
+    def on_bell(self, _t):
+        if not self.is_active():
+            subprocess.Popen(["notify-send", "-a", "Claude Code", "-i", "terminal",
+                              f"Claude Code · {os.path.basename(self.folder)}", "Waiting for you"])
+
+    def on_click(self, gesture, _n, x, y):
+        if not gesture.get_current_event_state() & Gdk.ModifierType.CONTROL_MASK:
+            return
+        uri = self.term.check_hyperlink_at(x, y)
+        if not uri:
+            uri, _tag = self.term.check_match_at(x, y)
+        if uri:
+            subprocess.Popen(["xdg-open", uri], start_new_session=True)
+
+    def add_term_keys(self, t):
+        keys = Gtk.EventControllerKey()
+        keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+
+        def pressed(_c, kv, _code, mods):
+            ctrl = bool(mods & Gdk.ModifierType.CONTROL_MASK)
+            shift = bool(mods & Gdk.ModifierType.SHIFT_MASK)
+            k = Gdk.keyval_to_lower(kv)
+            if ctrl and shift and k == Gdk.KEY_c:
+                t.copy_clipboard_format(Vte.Format.TEXT)
+            elif ctrl and shift and k == Gdk.KEY_v:
+                t.paste_clipboard()
+            elif ctrl and kv in (Gdk.KEY_equal, Gdk.KEY_plus, Gdk.KEY_KP_Add):
+                self.scale(0.1)
+            elif ctrl and kv in (Gdk.KEY_minus, Gdk.KEY_KP_Subtract):
+                self.scale(-0.1)
+            elif ctrl and kv in (Gdk.KEY_0, Gdk.KEY_KP_0):
+                self.scale(None)
+            else:
+                return False
+            return True
+        keys.connect("key-pressed", pressed)
+        t.add_controller(keys)
+
+    def scale(self, delta):
+        z = 1.0 if delta is None else max(0.6, min(2.5, round(self.state.get("scale", 1.0) + delta, 2)))
+        self.state["scale"] = z
+        save_state(self.state)
+        self.term.set_font_scale(z)
+
+
+def main():
+    clean_env()
+    # NON_UNIQUE: every launch is its own window and session
+    app = Gtk.Application(application_id=APP_ID,
+                          flags=Gio.ApplicationFlags.NON_UNIQUE | Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+
+    def command_line(app, cmd):
+        args = cmd.get_arguments()[1:]
+        cont = "--continue" in args
+        dirs = [a for a in args if a != "--continue"]
+        prov = Gtk.CssProvider()
+        prov.load_from_string(CSS)
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+        win = Window(app)
+        if dirs:
+            folder = os.path.abspath(os.path.expanduser(dirs[0]))
+            if os.path.isdir(folder):
+                win.start(folder, cont)
+        win.present()
+        return 0
+
+    app.connect("command-line", command_line)
+    return app.run(sys.argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

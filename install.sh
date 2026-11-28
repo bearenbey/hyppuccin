@@ -5,6 +5,8 @@
 #   ./install.sh              do everything (asks for your sudo password)
 #   ./install.sh --dry-run    only print what would be done
 #   ./install.sh --no-packages   skip pacman/paru (links, settings, services only)
+#   ./install.sh --with-ai    also the optional Claude apps (ai/: a claude.ai window and a
+#                             Claude Code window; unofficial, not affiliated with Anthropic)
 #   ./install.sh --chroot     inside arch-chroot on a fresh install (arch-install.sh
 #                             runs it so; detected automatically): no running session needed
 #
@@ -33,12 +35,14 @@ BACKUP="$HOME/.local/state/rice-install-backup-$(date +%Y%m%d-%H%M%S)"
 DRY=0
 PACKAGES=1
 CHROOT=0
+WITH_AI=0
 for arg in "$@"; do
     case $arg in
         --dry-run) DRY=1 ;;
         --no-packages) PACKAGES=0 ;;
         --chroot) CHROOT=1 ;;
-        -h|--help) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --with-ai) WITH_AI=1 ;;
+        -h|--help) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown option: $arg (see --help)"; exit 1 ;;
     esac
 done
@@ -64,6 +68,7 @@ BAR=(       # Waybar, its modules and the click drawers
     networkmanager bluez bluez-utils
 )
 RICE=( python-jinja )                           # the `rice` theme tool
+AI=( webkitgtk-6.0 vte4 )                       # only with --with-ai: ai/claude-chat (claude.ai window), ai/claude-code (embedded terminal)
 LOGIN=( greetd )                                # autologin into a locked Hyprland (hyprlock is the login screen; seats via logind)
 LOOK=(      # fonts and icons
     ttf-ubuntu-nerd ttf-ubuntu-mono-nerd ttf-nerd-fonts-symbols
@@ -88,6 +93,11 @@ LINKS=(
     "rice:$HOME/.local/bin/rice"
     "settings/rice-settings:$HOME/.local/bin/rice-settings"
 )
+AI_LINKS=(  # only with --with-ai
+    "ai/claude-chat:$HOME/.local/bin/claude-chat"
+    "ai/claude-code:$HOME/.local/bin/claude-code"
+)
+(( WITH_AI )) || AI=()
 
 # ── Helpers ─────────────────────────────────────────────────────────────
 bold=$'\e[1m'; dim=$'\e[2m'; green=$'\e[32m'; yellow=$'\e[33m'; red=$'\e[31m'; off=$'\e[0m'
@@ -154,7 +164,7 @@ fi
 if (( PACKAGES )); then
     step "Packages"
     run sudo pacman -Syu --needed --noconfirm base-devel git \
-        "${HYPRLAND[@]}" "${BAR[@]}" "${RICE[@]}" "${LOGIN[@]}" "${LOOK[@]}"
+        "${HYPRLAND[@]}" "${BAR[@]}" "${RICE[@]}" "${AI[@]}" "${LOGIN[@]}" "${LOOK[@]}"
 
     # paru: SUPER+U and the bar's updates module use it for AUR updates
     if ! command -v paru >/dev/null; then
@@ -175,6 +185,7 @@ fi
 # ── 2. Links ────────────────────────────────────────────────────────────
 step "Config links"
 for pair in "${LINKS[@]}"; do link "${pair%%:*}" "${pair#*:}"; done
+if (( WITH_AI )); then for pair in "${AI_LINKS[@]}"; do link "${pair%%:*}" "${pair#*:}"; done; fi
 # setwall: the wallpaper picker, also on PATH (rofi menus and docs call it so)
 if [[ ! -L $HOME/.local/bin/setwall ]]; then
     run mkdir -p "$HOME/.local/bin"
@@ -193,6 +204,19 @@ if (( DRY )); then info "${dim}write $desktop${off}"; else
         "StartupWMClass=rice.settings" > "$desktop"
     info "${green}wrote${off} $desktop"
 fi
+# Launcher entries for the two Claude apps (ai/, only with --with-ai)
+(( WITH_AI )) && for spec in "rice-claude|Claude|Chat with Claude (claude.ai)|claude-chat|internet-chat|rice.claude" \
+            "rice-claude-code|Claude Code|Pick a project, then Claude Code runs there|claude-code|terminal|rice.claude-code"; do
+    IFS='|' read -r id name comment bin icon class <<< "$spec"
+    desktop="$HOME/.local/share/applications/$id.desktop"
+    if (( DRY )); then info "${dim}write $desktop${off}"; continue; fi
+    printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=$name" "Comment=$comment" \
+        "Exec=$HOME/.local/bin/$bin" "Icon=$icon" "Categories=Network;Utility;" \
+        "StartupWMClass=$class" > "$desktop"
+    info "${green}wrote${off} $desktop"
+done
+(( ! WITH_AI )) || command -v claude >/dev/null || [[ -x $HOME/.local/bin/claude ]] ||
+    warn "Claude Code isn't installed (the Claude Code app needs it): curl -fsSL https://claude.ai/install.sh | bash, then run \`claude\` once to log in"
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) warn "~/.local/bin is not on your PATH; add it so \`rice\` works in a terminal" ;; esac
 
 # ── 3. Toolkit settings (files apps rewrite themselves, so written, not linked) ──

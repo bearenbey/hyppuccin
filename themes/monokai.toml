@@ -1,0 +1,54 @@
+# Monokai — https://monokai.pro/
+# Colour roles are the same in every theme; each app's module maps them to its own settings.
+# Values don't have to be unique.
+
+variant = "dark"   # dark | light: GTK/Qt colour scheme and icon set follow it
+
+[colors]
+
+# ── Backgrounds, darkest → lightest ───────────────────
+shadow      = "#0f100e"   # drop shadows
+crust       = "#181916"   # deepest background; text on accent
+field       = "#1e1f1c"   # recessed inputs: search bars, text fields
+sidebar     = "#232420"   # GTK sidebars
+base        = "#272822"   # main background: windows, bar islands, menus, terminal
+header      = "#32322a"   # header bars, cards, Qt alternate rows
+hover       = "#3e3d32"   # hovered and raised surfaces
+border      = "#49483e"   # 1px borders
+surface     = "#525145"   # inactive window borders, Qt mid tone
+selection   = "#49483e"   # selected rows, active border gradient end
+border_hi   = "#5b5a4c"   # hovered borders, dividers
+black_hi    = "#6f6d5c"   # terminal bright black
+overlay     = "#807d70"   # faint text: inactive tabs
+
+# ── Text, dimmest → brightest ─────────────────────────
+muted       = "#75715e"   # placeholders, inactive
+comment     = "#90908a"   # comments, dim secondary text
+subtle      = "#cfcfc2"   # secondary text
+fg          = "#f8f8f2"   # main text
+bright      = "#fafaf7"   # emphasised text
+white       = "#fdfdfc"   # text on selections
+
+# ── Accent ────────────────────────────────────────────
+accent      = "#66d9ef"   # THE accent (also terminal blue)
+accent_hi   = "#8ce2f3"   # hovered accent (terminal bright blue)
+accent_bg   = "#3d666a"   # selected background in GTK/Qt
+accent_dim  = "#375455"   # terminal cursor trail
+critical_bg = "#382828"   # critical notification background
+urgent_bg   = "#44282d"   # urgent tab / bell background
+
+# ── Hues ──────────────────────────────────────────────
+teal        = "#a1efe4"   # cool highlight: status icons, links
+yellow      = "#e6db74"   # warnings, night light on
+yellow_hi   = "#fd971f"   # terminal bright yellow
+green       = "#a6e22e"   # ok, charging
+green_hi    = "#bce962"   # terminal bright green
+blue        = "#66d9ef"   # btop graphs
+blue_hi     = "#8ce2f3"   # btop graphs
+magenta     = "#ae81ff"   # terminal magenta
+magenta_hi  = "#f92672"   # terminal bright magenta
+cyan        = "#a1efe4"   # terminal cyan
+cyan_hi     = "#b8f3eb"   # terminal bright cyan
+red         = "#f92672"   # errors, critical
+red_hi      = "#fa518e"   # terminal bright red, error text
+red_dark    = "#d42061"   # destructive buttons

@@ -47,6 +47,7 @@ scrolling = "green"     # columns on a strip that scrolls sideways
 # and Hyprland blurs what's behind it.
 opacity     = 0.70   # background opacity (1 = solid, lower = more glass)
 notifications = 0.95   # notification cards: they pop up over anything, so more solid
+bar         = 0.90   # the bar sits on the wallpaper, so it's more solid or it takes the wallpaper's colour
 blur_size   = 12     # blur radius (also behind see-through windows)
 blur_passes = 3      # more passes = smoother, stronger blur
 
@@ -71,3 +72,8 @@ units = "metric"   # metric (°C, km/h) or imperial (°F, mph)
 
 [wallpaper]
 path = "~/Pictures/wallpapers/hyppuccin-hacker-clean-catppuccin-mocha-4k.png"
+
+[keybinds]
+# Your changes to Hyprland's shortcuts; Settings → Keyboard writes this section.
+# "default keys" = "your keys" ("" turns the shortcut off). The defaults and the
+# full list live in hypr/hyprland.lua; SUPER+/ shows what's active.

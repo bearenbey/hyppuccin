@@ -3,6 +3,10 @@
 
 <% include "partials/gtk-colors.css" %>
 
+/* the bar itself sits on the wallpaper, so it has its own opacity (rice.toml glass.bar):
+   at the drawers' opacity a bright wallpaper tints it */
+@define-color glass_bar    alpha(@base, {{ glass.bar if glass.bar is defined else glass.opacity }});
+
 /* Waybar is GTK3, which has no CSS variables for sizes or fonts, so the shared
    font and corner radius are applied here. Rounded elements are listed by
    selector; add new ones here, not in style.css. */

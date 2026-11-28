@@ -15,7 +15,7 @@
 }
 
 window#waybar {
-  background-color: @glass;   /* rice.toml [glass]; Hyprland blurs behind it (layer rule glass-waybar) */
+  background-color: @glass_bar;   /* rice.toml glass.bar; Hyprland blurs behind it (layer rule glass-waybar) */
   border: 1px solid @border;   /* floats like a window: margins = gaps_out, corners from theme.css */
   color: @fg;
 }

@@ -337,10 +337,18 @@ local waybar_scripts = "~/.config/waybar/scripts/"
 
 -- Every bind carries a description "Category|What it does": SUPER+/ shows them
 -- all (scripts/keybinds.sh reads them live from `hyprctl binds`).
+-- The keys written below are the defaults; Settings → Keyboard saves your changes
+-- in rice.toml [keybinds] (default keys → new keys, "" = off), which reach this
+-- file as theme.keybinds.
+local custom_keys = theme.keybinds or {}
+local bind_list = {}   -- every bind, for Settings → Keyboard (written out below)
 local function bind(keys, action, desc, opts)
+    local new = custom_keys[keys]
+    bind_list[#bind_list + 1] = { default = keys, desc = desc, fixed = opts and (opts.mouse or nil) }
+    if new == "" then return end
     opts = opts or {}
     opts.description = desc
-    hl.bind(keys, action, opts)
+    hl.bind(new or keys, action, opts)
 end
 
 -- See https://wiki.hypr.land/configuring/core/binds/
@@ -349,6 +357,18 @@ end
 bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal),    "Apps|Terminal")
 bind(mainMod .. " + space",  hl.dsp.exec_cmd(menu),        "Apps|App drawer")
 bind(mainMod .. " + E",      hl.dsp.exec_cmd(fileManager), "Apps|File manager")
+-- The Claude apps (ai/) are optional (./install.sh --with-ai): bound only when linked
+local function installed(path)
+    local f = io.open(os.getenv("HOME") .. "/" .. path, "r")
+    if f then f:close() end
+    return f ~= nil
+end
+if installed(".local/bin/claude-chat") then
+    bind(mainMod .. " + A", hl.dsp.exec_cmd("~/.local/bin/claude-chat"), "Apps|Claude (chat, claude.ai)")
+end
+if installed(".local/bin/claude-code") then
+    bind(mainMod .. " + SHIFT + A", hl.dsp.exec_cmd("~/.local/bin/claude-code"), "Apps|Claude Code (pick a project)")
+end
 
 -- Windows
 bind(mainMod .. " + Q", hl.dsp.window.close(),                   "Windows|Close window")
@@ -461,6 +481,25 @@ bind("XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   "Media|Previous 
 -- and the lock happens here, through lock.sh, which also works after a logout.
 bind("switch:on:Lid Switch", hl.dsp.exec_cmd(scripts .. "lock.sh"), "System|Lid closed: lock", { locked = true })
 
+-- Settings → Keyboard: the list of binds with their default keys
+-- (~/.local/state/rice/keybinds.json, rewritten on every config load) …
+do
+    local function q(s) return '"' .. (tostring(s):gsub('[\\"]', '\\%0')) .. '"' end
+    local out = {}
+    for _, b in ipairs(bind_list) do
+        local fixed = b.fixed or b.default:find("^switch:") ~= nil
+        out[#out + 1] = string.format('{"default": %s, "desc": %s, "fixed": %s}', q(b.default), q(b.desc), tostring(fixed))
+    end
+    local f = io.open((os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/rice/keybinds.json", "w")
+    if f then f:write("[\n" .. table.concat(out, ",\n") .. "\n]\n"); f:close() end
+end
+-- … and an empty submap it switches to while you press a new shortcut, so the
+-- keys reach the Settings window instead of running their binds.
+-- (A submap needs one bind to exist: an unpressable combo that leaves it.)
+hl.define_submap("rice-capture", function()
+    hl.bind("SUPER + CTRL + ALT + SHIFT + F24", hl.dsp.submap("reset"))
+end)
+
 
 --------------------------------
 ---- WINDOWS AND WORKSPACES ----
@@ -562,6 +601,15 @@ hl.window_rule({
     float  = true,
     center = true,
     size   = "980 640",
+})
+
+-- Claude Code login / update / doctor from Settings → AI (popup.sh)
+hl.window_rule({
+    name  = "claude-popup",
+    match = { class = "^claude-popup$" },
+    float  = true,
+    center = true,
+    size   = "900 560",
 })
 
 -- Settings app (settings/rice-settings)

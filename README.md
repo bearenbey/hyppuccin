@@ -2,7 +2,7 @@
 
 # 🌸 hyppuccin
 
-**A soft, frosted Hyprland rice in Catppuccin Mocha, with 17 more themes and a theme maker. One `rice.toml` themes it all.**
+**A soft, frosted Hyprland rice in Catppuccin Mocha, with 49 more themes and a theme maker. One `rice.toml` themes it all.**
 
 <a href="https://hypr.land"><img src="https://img.shields.io/badge/Hyprland-Lua_config-89b4fa?style=for-the-badge&labelColor=1e1e2e&logo=hyprland&logoColor=89b4fa" alt="Hyprland"></a>
 <a href="https://catppuccin.com"><img src="https://img.shields.io/badge/Catppuccin-Mocha-cba6f7?style=for-the-badge&labelColor=1e1e2e&logo=catppuccin&logoColor=cba6f7" alt="Catppuccin Mocha"></a>
@@ -30,7 +30,7 @@
 <img src="https://img.shields.io/badge/%20-89b4fa?style=flat-square" alt="blue">
 <img src="https://img.shields.io/badge/%20-b4befe?style=flat-square" alt="lavender">
 
-[Features](#-features) • [Themes](#-themes) • [Wallpapers](#%EF%B8%8F-wallpapers) • [Install](#-install) • [Keybindings](#%EF%B8%8F-keybindings) • [Settings](#%EF%B8%8F-settings) • [Customise](#-make-it-yours) • [How it works](#-how-it-fits-together)
+[Features](#-features) • [Themes](#-themes) • [Wallpapers](#%EF%B8%8F-wallpapers) • [Install](#-install) • [Keybindings](#%EF%B8%8F-keybindings) • [Settings](#%EF%B8%8F-settings) • [Claude apps](#-claude-apps-optional) • [Customise](#-make-it-yours) • [How it works](#-how-it-fits-together)
 
 </div>
 
@@ -44,27 +44,41 @@
 - 🗂️ **Click-to-open drawers.** Wi-Fi, Bluetooth, audio, media, battery, brightness, night light, weather, clock, updates and system health, all built in GTK4.
 - 🔒 **A hyppuccin lock screen that doubles as the login screen.** The steaming mug over a clock in mauve, pink and teal, with a gradient-bordered password field. greetd autologins into it, so you only ever type your password once.
 - 🌙 **Themed from power-on.** A Plymouth boot splash with a steaming hyppuccin mug and a rainbow wave of dots.
-- ⚙️ **A settings app.** `SUPER` `C` opens one page each for appearance, a theme maker, the bar, launcher apps, weather, displays, power, night light, sound, Wi-Fi and Bluetooth. Changes are saved to `rice.toml` and applied right away.
+- ⚙️ **A settings app.** `SUPER` `C` opens one page each for appearance, a theme maker, the bar, launcher apps, keyboard shortcuts, weather, displays, power, night light, sound, Wi-Fi and Bluetooth. Changes are saved to `rice.toml` and applied right away.
 - 🩺 **`rice doctor`.** Lints themes, drawers, scripts and config paths in one go.
 - 🖼️ **Five hyppuccin wallpapers, drawn from the theme.** Steam, lo-fi, space, hacker and a clean hacker variant, in 4K, all built by `tools/wallpaper.py` from the active palette.
-- 🎀 **18 themes, dark and light.** All four Catppuccin flavours, Dracula, Everforest, Gruvbox, Kanagawa, Nord, One Dark, Rosé Pine, Solarized and Tokyo Night. Light themes switch GTK, Qt and the icon set to light too.
+- 🎀 **50 themes, dark and light.** All four Catppuccin flavours, Tokyo Night, Kanagawa, Rosé Pine and the Nightfox family, plus Dracula, Nord, Gruvbox, Everforest, Solarized, Flexoki, GitHub, Monokai, Synthwave '84, Cyberdream and more. Light themes switch GTK, Qt and the icon set to light too.
+- ⌨️ **Shortcuts you can change.** Settings → Keyboard: click a shortcut, press the new keys. Taken combos are caught before they clash.
+- 🤖 **Optional Claude apps.** claude.ai and Claude Code in their own themed windows, only if you ask for them (`./install.sh --with-ai`). Unofficial.
 - 🧪 **A theme maker.** Pick ten colours in Settings, watch a live preview, save. Every other shade is mixed for you, the same way the bundled themes are made.
 - 🪶 **Light on memory.** One small bar daemon follows audio, network, Bluetooth, battery, notifications, media, health and workspaces (~13 MB instead of 15 Python processes), and the wallpaper is kept in memory at your screen's size, not 4K.
 
 ## 🌈 Themes
 
-| Dark | Light |
-|---|---|
-| Catppuccin Mocha *(default)* · Catppuccin Macchiato · Catppuccin Frappé | Catppuccin Latte |
-| Dracula | Solarized Light |
-| Everforest Dark | Everforest Light |
-| Gruvbox Dark | Gruvbox Light |
-| Kanagawa | Rosé Pine Dawn |
-| Nord | Tokyo Night Day |
-| One Dark | |
-| Rosé Pine | |
-| Solarized Dark | |
-| Tokyo Night | |
+| Family | Dark | Light |
+|---|---|---|
+| Catppuccin | Mocha *(default)* · Macchiato · Frappé | Latte |
+| Tokyo Night | Night · Storm · Moon | Day |
+| Kanagawa | Wave · Dragon | Lotus |
+| Rosé Pine | Main · Moon | Dawn |
+| Nightfox | Nightfox · Duskfox · Nordfox · Terafox | Dayfox · Dawnfox |
+| Dracula | Dracula | Alucard |
+| Gruvbox | Dark · Material | Light · Material Light |
+| Everforest | Dark | Light |
+| Solarized / Selenized | Solarized Dark · Selenized Dark | Solarized Light · Selenized Light |
+| One | One Dark | One Light |
+| Flexoki | Dark | Light |
+| GitHub | Dark | Light |
+| Edge / Sonokai | Edge Dark · Sonokai | Edge Light |
+| Nord | Nord |  |
+| Monokai | Monokai |  |
+| Night Owl | Night Owl |  |
+| Palenight | Palenight |  |
+| Oxocarbon | Oxocarbon |  |
+| Ayu | Ayu Dark |  |
+| Horizon | Horizon |  |
+| Synthwave '84 | Synthwave '84 |  |
+| Cyberdream | Cyberdream |  |
 
 Switch in **Settings → Appearance** or with `rice theme NAME` (`rice theme` lists them). A theme file that says `variant = "light"` also sets the GTK/Qt colour scheme to light and makes the icons inherit Papirus instead of Papirus-Dark; switching back to a dark theme undoes it.
 
@@ -142,11 +156,11 @@ cd ~/Development/hyppuccin
 
 It installs what the desktop needs: Hyprland, Waybar and its drawers, rofi, swaync, kitty, fonts and icons, and greetd. It links the configs into `~/.config` (symlinks, so the project folder is the single copy of every config), writes the GTK/Qt settings and builds the icon theme. It then runs `rice apply` and enables NetworkManager, Bluetooth and the login screen.
 
-It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without overwriting anything already there. Your other apps, drivers, shell setup and your own wallpapers are not touched.
+It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without overwriting anything already there. Add `--with-ai` for the optional [Claude apps](#-claude-apps-optional). Your other apps, drivers, shell setup and your own wallpapers are not touched.
 
 ## ⌨️ Keybindings
 
-`SUPER` + `/` opens a searchable cheatsheet of every binding.
+`SUPER` + `/` opens a searchable cheatsheet of every binding. These are the defaults: change any of them in **Settings → Keyboard**.
 
 <table>
 <tr><td valign="top">
@@ -216,16 +230,29 @@ It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without ov
 
 | Page | What you can change |
 |---|---|
-| 🎨 **Appearance** | Colour theme, wallpaper, interface and monospace fonts, corner radius, gaps, window border, glass opacity and blur |
+| 🎨 **Appearance** | Colour theme, wallpaper, interface and monospace fonts, corner radius, gaps, window border, glass opacity (the bar's on its own) and blur |
 | 🧪 **Theme maker** | A new theme from ten colours, with a live preview and contrast warnings; save it, use it, or delete your own |
 | 📊 **Bar** | Height, text size, 24-hour clock and seconds. Each status icon can **Show**, wait **Behind ‹** (a button that slides them out when clicked) or **Hide** |
 | 🚀 **Launcher** | Which installed apps the app drawer shows, plus your own entries for any command |
+| ⌨️ **Keyboard** | Every Hyprland shortcut, searchable. Click one and press the new keys; Esc cancels, Backspace turns it off. A combo that's already taken offers to take it over. Saved in `rice.toml` `[keybinds]` |
 | ☁️ **Weather** | City (checked before it's used) and units, °C/km/h or °F/mph |
 | 🖥️ **Displays** | Resolution, refresh rate, scale and adaptive sync. Changes revert after 15 s unless you press **Keep**. Brightness over DDC/CI |
 | 🔋 **Power** | Power mode, battery health, keep awake, idle timers (dim, lock, screens off) and lock / log out / reboot / shut down |
 | 🌙 **Night light** · 🔊 **Sound** · 📶 **Wi-Fi & VPN** · 🔵 **Bluetooth** | The same controls as the bar's drawers, as full pages |
+| 🤖 **AI** | Only with the optional [Claude apps](#-claude-apps-optional): open them, sign-in state, zoom and text size, sign out, Claude Code version / update / doctor |
 
 Appearance, Bar and Weather edit `rice.toml` in place (your comments stay) and run `rice apply` for you, so editing by hand and using the app always agree. `rice-settings PAGE` opens a page directly, e.g. `rice-settings power`.
+
+## 🤖 Claude apps (optional)
+
+> **Unofficial.** These are part of hyppuccin, not made by or affiliated with Anthropic. They only wrap claude.ai and the `claude` command; you need your own Claude account.
+
+They're not installed unless you ask: `./install.sh --with-ai` adds `webkitgtk-6.0` and `vte4`, links `ai/claude-chat` and `ai/claude-code` into `~/.local/bin` and puts both in the app drawer. Without them there are no `SUPER` `A` bindings and no AI page in Settings. Neither app uses an API key.
+
+| App | Key | What it is |
+|---|---|---|
+| **Claude** (`ai/claude-chat`) | `SUPER` `A` | claude.ai in its own themed window. Sign in on the page once; the login stays in `~/.local/share/rice-claude/` until you sign out (Settings → AI clears it). Links to other sites open in your browser, downloads go to `~/Downloads`. The page may show notifications and use the clipboard; **the microphone, camera, screen sharing and location are always refused.** |
+| **Claude Code** (`ai/claude-code`) | `SUPER` `Shift` `A` | Asks which project (your recent Claude Code projects, a filter box, or any folder), then the whole window is Claude Code in an embedded terminal coloured like kitty. ↻ continues a folder's last session. Uses Claude Code's own login; install it first with `curl -fsSL https://claude.ai/install.sh \| bash`. |
 
 ## 🎨 Make it yours
 
@@ -238,6 +265,7 @@ Appearance, Bar and Weather edit `rice.toml` in place (your comments stay) and r
 | 🖼️ the wallpaper | Appearance | `rice wallpaper` or `SUPER` `W` |
 | 📊 bar height, clock, which icons show | Bar | `rice.toml` `[bar]` |
 | 🚀 the apps in the app drawer | Launcher | `rofi/apps.txt` |
+| ⌨️ a keyboard shortcut | Keyboard | `rice.toml` `[keybinds]`: `"default keys" = "new keys"` (`""` = off) |
 | ☁️ weather city and units | Weather | `rice.toml` `[weather]` |
 | 🖥️ monitor mode, scale, adaptive sync | Displays | `hl.monitor` in `hypr/hyprland.lua` |
 | 💤 idle timers | Power | `rice.toml` `[idle]` |
@@ -270,10 +298,11 @@ After editing a bar script, a drawer or a config, run **`rice doctor`**. It:
 ## 🧩 How it fits together
 
 ```
-rice.toml          the lead file: theme, fonts, radius, gaps, border, tiling, glass, bar, idle, weather, wallpaper
+rice.toml          the lead file: theme, fonts, radius, gaps, border, tiling, glass, bar, idle, weather, wallpaper, keybinds
 themes/*.toml      colour themes; every theme fills the same colour roles (variant = "light" for light ones)
 rice               the command that applies it all (also on PATH as `rice`)
 settings/          the Settings app (`rice-settings`), a GTK4 front end for the same files
+ai/                the optional Claude apps (./install.sh --with-ai)
 partials/          pieces shared by several modules (GTK colour definitions …)
 <app>/…*.tmpl      module templates; `rice apply` renders each into the file next to it
 <app>/…            the app's own config, which imports its generated module
@@ -308,7 +337,7 @@ Some files are generated whole, because they are nothing but theme settings. To 
 <summary><b>🧊 Frosted glass: how each surface gets its blur</b></summary>
 <br>
 
-The bar and its tooltips, the drawers, rofi menus, notifications, the volume pop-up and kitty have see-through backgrounds (`rice.toml` `[glass]` `opacity`). Hyprland blurs what's behind them (`blur_size`, `blur_passes`).
+The bar and its tooltips, the drawers, rofi menus, notifications, the volume pop-up and kitty have see-through backgrounds (`rice.toml` `[glass]` `opacity`). The bar has its own `bar` opacity (0.90): it sits on the wallpaper, not on windows, so at the drawers' opacity a bright wallpaper would tint it. Hyprland blurs what's behind them (`blur_size`, `blur_passes`).
 
 - **Waybar (GTK3) and rofi**: Hyprland layer rules `glass-waybar` and `glass-rofi` in `hypr/hyprland.lua`. rofi's layer covers the screen, so its rule has `ignore_alpha`. Waybar's rule must not have it, or GTK3 gets no blur.
 - **GTK4 apps (drawers, swaync, swayosd)**: they request blur themselves through the `ext-background-effect` protocol, and only for areas whose CSS has `backdrop-filter: blur(…)`. A layer rule can't add blur to them. So `.panel` in `panel.py`, swaync's notifications and control centre, and swayosd's window all have `backdrop-filter: blur(var(--glass-blur))`. Without it they stay see-through but sharp.

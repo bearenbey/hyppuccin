@@ -2,7 +2,7 @@
 """rice-settings: the desktop's settings app (bar button next to the tray, SUPER+C).
 
   rice-settings [PAGE]    open (or raise) it on PAGE:
-                          appearance thememaker bar launcher weather displays power nightlight sound wifi bluetooth about
+                          appearance thememaker bar launcher keyboard weather displays power nightlight sound wifi bluetooth ai about
 
 Appearance, Bar and Weather edit rice.toml (comments and layout kept) and run
 `rice apply` a moment after the last change, exactly like editing the file by
@@ -389,8 +389,10 @@ def appearance_page(win):
                   spin("layout", "gaps_out", L["layout"]["gaps_out"], 0, 40)),
               row("Window border", "px", spin("layout", "border_size", L["layout"]["border_size"], 0, 6))),
         group("Glass",
-              row("Opacity", "Bar, drawers, menus, kitty: lower is more see-through",
+              row("Opacity", "Drawers, menus, tooltips, kitty: lower is more see-through",
                   fraction("glass", "opacity", g["opacity"], 0.3, 1)),
+              row("Bar opacity", "The bar sits on the wallpaper: more solid keeps it the theme's colour",
+                  fraction("glass", "bar", g.get("bar", g["opacity"]), 0.3, 1)),
               row("Notification opacity", "Cards pop up over anything, so usually more solid",
                   fraction("glass", "notifications", g["notifications"], 0.5, 1)),
               row("Blur radius", None, spin("glass", "blur_size", g["blur_size"], 0, 30)),
@@ -1321,6 +1323,220 @@ def about_page(_win):
     )
 
 
+# ── AI ──
+
+# optional (./install.sh --with-ai): the page only shows when the apps are linked
+AI_INSTALLED = any((Path.home() / ".local/bin" / n).exists() for n in ("claude-chat", "claude-code"))
+AI_STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "rice"
+CHAT_DATA = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "rice-claude"
+CHAT_CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "rice-claude"
+POPUP = ROOT / "hypr/scripts/popup.sh"
+
+
+def clean_env():
+    """This environment minus the markers of a Claude Code session (if Settings was
+    started from one), so `claude` subcommands behave as if run from a terminal."""
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith(("CLAUDE_CODE_", "CLAUDECODE")) and k not in ("CLAUDE_PID", "CLAUDE_EFFORT", "AI_AGENT")}
+    env["PATH"] = os.pathsep.join([str(Path.home() / ".local/bin"), env.get("PATH", "/usr/bin:/bin")])
+    return env
+
+
+def claude_exe():
+    import shutil
+    return shutil.which("claude", path=clean_env()["PATH"])
+
+
+def ai_json(name):
+    try:
+        return json.loads((AI_STATE / name).read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def ai_json_set(name, key, val):
+    d = ai_json(name)
+    d[key] = val
+    try:
+        AI_STATE.mkdir(parents=True, exist_ok=True)
+        (AI_STATE / name).write_text(json.dumps(d))
+    except OSError as e:
+        applier.show(f"Not saved: {e}", "bad")
+
+
+def chat_signed_in():
+    """True when claude.ai's login cookie is stored (read from a copy: the app may hold a lock)."""
+    import shutil
+    import sqlite3
+    import tempfile
+    db = CHAT_DATA / "cookies.sqlite"
+    if not db.exists():
+        return False
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            shutil.copy(db, f"{tmp}/c.sqlite")
+            con = sqlite3.connect(f"{tmp}/c.sqlite")
+            n = con.execute("SELECT count(*) FROM moz_cookies WHERE host LIKE '%claude.ai' AND name = 'sessionKey'"
+                            ).fetchone()[0]
+            con.close()
+            return n > 0
+        except Exception:
+            return False
+
+
+def code_status():
+    """(version, auth dict) of Claude Code; ("", {}) when it isn't installed.
+
+    Run with no terminal at all (stdin /dev/null, own session): started from
+    Hyprland, Settings has the login console (tty1) as stdin, and `claude` sets up
+    a terminal it finds there, which makes the kernel stop the whole process
+    group with SIGTTOU: Settings froze on this page."""
+    exe = claude_exe()
+    if not exe:
+        return "", {}
+    env = clean_env()
+    try:
+        ver = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=10, env=env,
+                             cwd=str(Path.home()), stdin=subprocess.DEVNULL,
+                             start_new_session=True).stdout.split()[0]
+    except Exception:
+        ver = "?"
+    try:
+        auth = json.loads(subprocess.run([exe, "auth", "status"], capture_output=True, text=True, timeout=15,
+                                         env=env, cwd=str(Path.home()), stdin=subprocess.DEVNULL,
+                                         start_new_session=True).stdout)
+    except Exception:
+        auth = {}
+    return ver, auth
+
+
+def in_popup(cls, title, shell_cmd):
+    """Run a shell command in a floating kitty that waits for Enter at the end."""
+    subprocess.Popen([str(POPUP), cls, title, "sh", "-c",
+                      f"{shell_cmd}; echo; printf 'Press Enter to close'; read _"],
+                     env=clean_env(), cwd=str(Path.home()), start_new_session=True)
+
+
+def gi_has(ns, ver):
+    import importlib
+    try:
+        gi_mod = importlib.import_module("gi")
+        gi_mod.require_version(ns, ver)
+        importlib.import_module(f"gi.repository.{ns}")
+        return True
+    except (ValueError, ImportError):
+        return False
+
+
+def ai_page(_win):
+    chat_ok, vte_ok = gi_has("WebKit", "6.0"), gi_has("Vte", "3.91")
+    exe = claude_exe()
+
+    def size_spin(name, key, default):
+        cur = round(ai_json(name).get(key, default) * 100)
+        sp = Gtk.SpinButton.new_with_range(50, 250, 10)
+        sp.set_value(cur)
+        sp.connect("value-changed", lambda w: (ai_json_set(name, key, round(w.get_value() / 100, 2)),
+                                               applier.show("Saved · used the next time it opens")))
+        return hbox(sp, label("%", "muted"), spacing=4)
+
+    # Claude (chat)
+    chat_acct = value("Signed in" if chat_signed_in() else "Not signed in")
+
+    def sign_out():
+        subprocess.run(["pkill", "-f", "ai/claude-cha[t]"])
+        import shutil
+        for d in (CHAT_DATA, CHAT_CACHE):
+            shutil.rmtree(d, ignore_errors=True)
+        chat_acct.set_label("Not signed in")
+        applier.show("Claude chat: signed out, data cleared")
+
+    sign_out_btn = Gtk.Button(label="Sign out")
+    sign_out_btn.add_css_class("pill")
+    armed = {"on": False}
+
+    def sign_out_click(_b):
+        if armed["on"]:
+            armed["on"] = False
+            sign_out_btn.set_label("Sign out")
+            sign_out_btn.remove_css_class("danger")
+            sign_out()
+            return
+        armed["on"] = True
+        sign_out_btn.set_label("Sign out? Click again")
+        sign_out_btn.add_css_class("danger")
+
+        def disarm():
+            armed["on"] = False
+            sign_out_btn.set_label("Sign out")
+            sign_out_btn.remove_css_class("danger")
+            return False
+        GLib.timeout_add(3000, disarm)
+    sign_out_btn.connect("clicked", sign_out_click)
+
+    chat_rows = [
+        row("Claude", "claude.ai in its own window · SUPER+A · notifications and clipboard only, "
+            "never the microphone or camera",
+            button("Open", lambda: sh(str(Path.home() / ".local/bin/claude-chat")), "pill", sensitive=chat_ok),
+            icon="\U000F0B79"),
+        row("Account", "You sign in on the page itself; it stays signed in until you sign out",
+            chat_acct, icon="\U000F0004"),
+        row("Page zoom", "Also Ctrl+= / Ctrl+- / Ctrl+0 in the window", size_spin("claude-chat.json", "zoom", 1.0),
+            icon="\U000F0349"),
+        row("Sign out and clear data", "Closes the window and deletes its cookies, storage and cache",
+            sign_out_btn, icon="\U000F0343"),
+    ]
+    if not chat_ok:
+        chat_rows.insert(1, row("Needs webkitgtk-6.0", "sudo pacman -S webkitgtk-6.0", icon="\U000F0026"))
+
+    # Claude Code
+    code_acct, code_ver = value("Checking…"), value("Checking…")
+    login_btn = button("Log in", lambda: in_popup("claude-popup", "Claude Code login", f"'{exe}' auth login"), "pill")
+    login_btn.set_visible(False)
+
+    def load_status():
+        ver, auth = code_status()
+
+        def show():
+            code_ver.set_label(ver or "not installed")
+            if auth.get("loggedIn"):
+                plan = (auth.get("subscriptionType") or auth.get("planTier") or "").capitalize()
+                code_acct.set_label(" · ".join(x for x in (auth.get("email"), plan) if x))
+                login_btn.set_visible(False)
+            else:
+                code_acct.set_label("Not logged in" if exe else "—")
+                login_btn.set_visible(bool(exe))
+            return False
+        GLib.idle_add(show)
+    background(load_status)
+
+    code_rows = [
+        row("Claude Code", "Asks for the project, then runs Claude Code there · SUPER+SHIFT+A",
+            button("Open", lambda: sh(str(Path.home() / ".local/bin/claude-code")), "pill",
+                   sensitive=vte_ok and bool(exe)), icon="\U000F018D"),
+        row("Account", "Claude Code's own login (your Claude plan, no API key)",
+            hbox(code_acct, login_btn, spacing=8), icon="\U000F0004"),
+        row("Version", None, hbox(code_ver, button(
+            "Update", lambda: in_popup("claude-popup", "Claude Code update", f"'{exe}' update"), "pill",
+            sensitive=bool(exe)), spacing=8), icon="\U000F06B0"),
+        row("Terminal text size", "Also Ctrl+= / Ctrl+- / Ctrl+0 in a session",
+            size_spin("claude-code.json", "scale", 1.0), icon="\U000F0349"),
+        row("Health check", "claude doctor: install, settings and connection",
+            button("Run", lambda: in_popup("claude-popup", "Claude Code doctor", f"'{exe}' doctor"), "pill",
+                   sensitive=bool(exe)), icon="\U000F04D9"),
+    ]
+    if not exe:
+        code_rows.insert(1, row("Claude Code isn't installed", "curl -fsSL https://claude.ai/install.sh | bash",
+                                icon="\U000F0026"))
+    if not vte_ok:
+        code_rows.insert(1, row("Needs vte4", "sudo pacman -S vte4", icon="\U000F0026"))
+
+    return page("AI", "The two Claude apps: chat on claude.ai, and Claude Code for your projects. "
+                "Both use your Claude account; no API key. Unofficial: part of this desktop, "
+                "not made by or affiliated with Anthropic.",
+                group("Chat", *chat_rows), group("Claude Code", *code_rows))
+
+
 # ── Theme maker ──
 
 def theme_colors(name):
@@ -1522,11 +1738,232 @@ def theme_maker_page(win):
     )
 
 
+# ── Keyboard ──
+
+BINDS_JSON = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "rice/keybinds.json"
+KEY_NAMES = {"left": "←", "right": "→", "up": "↑", "down": "↓", "Return": "Enter", "space": "Space",
+             "ESCAPE": "Esc", "Escape": "Esc", "period": ".", "comma": ",", "equal": "=", "minus": "-",
+             "slash": "/", "backslash": "\\", "semicolon": ";", "apostrophe": "'", "grave": "`",
+             "bracketleft": "[", "bracketright": "]", "Print": "PrtSc", "BackSpace": "Backspace",
+             "mouse:272": "Left drag", "mouse:273": "Right drag", "mouse_down": "Scroll ↓", "mouse_up": "Scroll ↑",
+             "switch:on:Lid Switch": "Lid closed",
+             "XF86AudioRaiseVolume": "Vol +", "XF86AudioLowerVolume": "Vol −", "XF86AudioMute": "Mute key",
+             "XF86AudioMicMute": "Mic mute key", "XF86AudioNext": "Next key", "XF86AudioPrev": "Prev key",
+             "XF86AudioPlay": "Play key", "XF86AudioPause": "Pause key"}
+MOD_ORDER = ["SUPER", "CTRL", "ALT", "SHIFT"]
+MOD_ALIAS = {"CONTROL": "CTRL", "MOD4": "SUPER", "WIN": "SUPER", "MOD1": "ALT"}
+MODIFIER_KEYS = {"Super_L", "Super_R", "Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R",
+                 "Meta_L", "Meta_R", "ISO_Level3_Shift", "Hyper_L", "Hyper_R", "Caps_Lock", "Num_Lock"}
+
+
+def combo_norm(keys):
+    """'SUPER + shift + q' → ('SUPER+SHIFT', 'q'), for comparing combos."""
+    parts = [p.strip() for p in keys.split("+")]
+    mods = sorted({MOD_ALIAS.get(p.upper(), p.upper()) for p in parts[:-1] if p}, key=MOD_ORDER.index)
+    return "+".join(mods), parts[-1].lower()
+
+
+def combo_pretty(keys):
+    if not keys:
+        return "Off"
+    parts = [p.strip() for p in keys.split(" + ")] if " + " in keys else [keys]
+    *mods, key = parts
+    key = KEY_NAMES.get(key, key.upper() if len(key) == 1 else key)
+    return " + ".join([MOD_ALIAS.get(m.upper(), m.upper()).title() if m.upper() != "SUPER" else "Super"
+                       for m in mods] + [key])
+
+
+def custom_binds():
+    return dict(lead().get("keybinds", {}))
+
+
+def write_keybinds(custom):
+    """Rewrite the key lines of rice.toml [keybinds] (its comments stay)."""
+    lines = LEAD.read_text().splitlines(keepends=True)
+    start = next((i for i, l in enumerate(lines) if re.match(r"\s*\[keybinds\]\s*(#.*)?$", l)), None)
+    if start is None:
+        lines += ["\n", "[keybinds]\n"]
+        start = len(lines) - 1
+    end = next((i for i in range(start + 1, len(lines)) if re.match(r"\s*\[", lines[i])), len(lines))
+    keep = [l for l in lines[start + 1:end] if not re.match(r'\s*("|[\w-]+\s*=)', l)]
+    while keep and not keep[-1].strip():          # entries go right after the comments
+        keep.pop()
+    entries = [f"{json.dumps(k)} = {json.dumps(v)}\n" for k, v in custom.items()]
+    tail = ["\n"] if end < len(lines) else []
+    text = "".join(lines[:start + 1] + keep + entries + tail + lines[end:])
+    tomllib.loads(text)
+    tmp = LEAD.with_name(f".rice.toml.{os.getpid()}")
+    tmp.write_text(text)
+    os.replace(tmp, LEAD)
+
+
+def submap(name):
+    subprocess.run(["hyprctl", "dispatch", f"hl.dsp.submap('{name}')"], capture_output=True)
+
+
+def keyboard_page(win):
+    try:
+        binds = json.loads(BINDS_JSON.read_text())
+    except (OSError, ValueError):
+        return page("Keyboard", "No list of shortcuts yet: reload Hyprland (it writes "
+                    f"{BINDS_JSON}) and open this page again.")
+    st = {"custom": custom_binds(), "capturing": None, "rows": {}, "pending": None}
+    msg = label("", "found", wrap=True, xalign=0)
+    fix = pill("Take it", lambda: take_over(), on=True)
+    fix.set_visible(False)
+    search = Gtk.SearchEntry(placeholder_text="Search shortcuts…", hexpand=True)
+    search.add_css_class("search")
+
+    def current(b):
+        return st["custom"].get(b["default"], b["default"])
+
+    def say(text, bad=False, offer=False):
+        msg.set_label(text)
+        (msg.add_css_class if bad else msg.remove_css_class)("bad")
+        fix.set_visible(offer)
+
+    def commit():
+        st["custom"] = {k: v for k, v in st["custom"].items() if v != k}
+        try:
+            write_keybinds(st["custom"])
+        except Exception as e:
+            say(f"Not saved: {e}", bad=True)
+            return
+        applier.soon()
+        refresh()
+
+    def assign(b, keys):
+        st["custom"][b["default"]] = keys
+        commit()
+
+    def owner(keys, skip):
+        n = combo_norm(keys)
+        return next((o for o in binds if o is not skip and current(o) and combo_norm(current(o)) == n), None)
+
+    def take_over():
+        b, keys = st["pending"]
+        other = owner(keys, b)
+        if other:
+            st["custom"][other["default"]] = ""
+        st["pending"] = None
+        assign(b, keys)
+        say(f"✓  {combo_pretty(keys)} → {b['desc'].partition('|')[2]}; "
+            f"{other['desc'].partition('|')[2] if other else 'the other shortcut'} is off now.")
+
+    def stop_capture():
+        if st["capturing"]:
+            st["capturing"] = None
+            submap("reset")
+            refresh()
+
+    def start_capture(b):
+        stop_capture()
+        st["capturing"] = b
+        submap("rice-capture")
+        say("Press the new shortcut. Esc cancels, Backspace turns it off.")
+        refresh()
+        GLib.timeout_add_seconds(15, lambda: (st["capturing"] is b and (stop_capture() or say(""))) and False)
+
+    def on_key(_c, kv, code, state):
+        b = st["capturing"]
+        if not b:
+            return False
+        name = Gdk.keyval_name(kv) or ""
+        if name in MODIFIER_KEYS:
+            return True
+        mods = [m for m, mask in (("SUPER", Gdk.ModifierType.SUPER_MASK), ("CTRL", Gdk.ModifierType.CONTROL_MASK),
+                                  ("ALT", Gdk.ModifierType.ALT_MASK), ("SHIFT", Gdk.ModifierType.SHIFT_MASK))
+                if state & mask]
+        stop_capture()
+        if not mods and name == "Escape":
+            say("")
+            return True
+        if not mods and name == "BackSpace":
+            assign(b, "")
+            say(f"✓  {b['desc'].partition('|')[2]} is off.")
+            return True
+        # the key as Hyprland names it: without Shift (SHIFT + 1, not SHIFT + exclam)
+        ok, base, *_ = win.get_display().translate_key(code, 0, 0)
+        key = Gdk.keyval_name(base if ok else kv) or name
+        if len(key) == 1:
+            key = key.upper()
+        keys = " + ".join(mods + [key])
+        other = owner(keys, b)
+        if other:
+            st["pending"] = (b, keys)
+            say(f"{combo_pretty(keys)} is already “{other['desc'].partition('|')[2]}”. "
+                "Take it (that one turns off), or pick another.", bad=True, offer=True)
+            return True
+        assign(b, keys)
+        say(f"✓  {b['desc'].partition('|')[2]}: {combo_pretty(keys)}")
+        return True
+
+    keys_ctl = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+    keys_ctl.connect("key-pressed", on_key)
+    win.add_controller(keys_ctl)
+    win.connect("close-request", lambda *_: stop_capture() or False)
+
+    def bind_row(b):
+        cat, _, text = b["desc"].partition("|")
+        now, changed = current(b), b["default"] in st["custom"]
+        widgets = []
+        if changed:
+            widgets.append(button("\U000F0450", lambda b=b: (st["custom"].pop(b["default"], None), commit()),
+                                  tooltip=f"Back to {combo_pretty(b['default'])}"))
+        if b["fixed"]:
+            widgets.append(value(combo_pretty(now)))
+        elif st["capturing"] is b:
+            widgets.append(pill("Press keys…", stop_capture, on=True))
+        else:
+            k = pill(combo_pretty(now), lambda b=b: start_capture(b))
+            k.set_tooltip_text("Click, then press the new shortcut")
+            widgets.append(k)
+        sub = f"was {combo_pretty(b['default'])}" if changed else ("mouse / switch, fixed" if b["fixed"] else None)
+        r = row(text or cat, sub, *widgets, active=changed)
+        r.search_text = f"{b['desc']} {combo_pretty(now)} {now}".lower()
+        return r
+
+    holder = vbox()
+
+    def filter_rows(*_):
+        q = search.get_text().strip().lower()
+        for g, rows in st["rows"].items():
+            shown = [r.set_visible(not q or q in r.search_text) or r.get_visible() for r in rows]
+            g.set_visible(any(shown))
+
+    def refresh():
+        while (c := holder.get_first_child()):
+            holder.remove(c)
+        cats = {}
+        for b in binds:
+            cats.setdefault(b["desc"].partition("|")[0] if "|" in b["desc"] else "Other", []).append(b)
+        st["rows"] = {}
+        for cat, bs in cats.items():
+            rows = [bind_row(b) for b in bs]
+            g = group(cat, *rows)
+            st["rows"][g] = rows
+            holder.append(g)
+        filter_rows()
+
+    def reset_all():
+        st["custom"] = {}
+        commit()
+        say("✓  Every shortcut is back to its default.")
+
+    search.connect("search-changed", filter_rows)
+    refresh()
+    return page("Keyboard", "Hyprland's shortcuts. Click one and press the new keys; changes are saved in "
+                "rice.toml [keybinds] and apply right away. SUPER+/ shows the active ones.",
+                hbox(search, pill("Reset all", reset_all), spacing=8),
+                hbox(msg, fix, spacing=8), holder)
+
+
 PAGES = [   # (id, icon, title, builder)
     ("appearance", "\U000F03D8", "Appearance", appearance_page),
     ("thememaker", "\U000F08E1", "Theme maker", theme_maker_page),
     ("bar", "\U000F0E7F", "Bar", bar_page),
     ("launcher", "\U000F003B", "Launcher", launcher_page),
+    ("keyboard", "\U000F030C", "Keyboard", keyboard_page),
     ("weather", "\U000F0595", "Weather", weather_page),
     ("displays", "\U000F0379", "Displays", displays_page),
     ("power", "\U000F0425", "Power", power_page),
@@ -1538,6 +1975,7 @@ PAGES = [   # (id, icon, title, builder)
      live_page("Wi-Fi & VPN", "NetworkManager connections.", netpanel.get, wifi_build)),
     ("bluetooth", "\U000F00AF", "Bluetooth",
      live_page("Bluetooth", "Paired devices; connect, disconnect or pair a new one.", btpanel.get, bt_build, 3000)),
+    *([("ai", "\U000F06A9", "AI", ai_page)] if AI_INSTALLED else []),
     ("about", "\U000F02FD", "About", about_page),
 ]
 
@@ -1620,7 +2058,22 @@ class Window(Gtk.ApplicationWindow):
         os.execv(sys.executable, [sys.executable, "-B", os.path.realpath(__file__), pid])
 
 
+def detach_console():
+    """Started from Hyprland, this app inherits the login console (/dev/tty1) as stdin.
+    A command it runs that touches that terminal gets the whole process group stopped
+    (SIGTTOU/SIGTTIN), which freezes the window. Nothing here reads stdin, so swap a
+    console stdin for /dev/null; a terminal emulator's /dev/pts stays (for debugging)."""
+    try:
+        if os.isatty(0) and not os.ttyname(0).startswith("/dev/pts/"):
+            fd = os.open(os.devnull, os.O_RDONLY)
+            os.dup2(fd, 0)
+            os.close(fd)
+    except OSError:
+        pass
+
+
 def main():
+    detach_console()
     app = Gtk.Application(application_id="rice.settings", flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
 
     def command_line(app, cmd):

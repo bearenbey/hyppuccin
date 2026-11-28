@@ -21,6 +21,11 @@ M.glass = { opacity = {{ glass.opacity }}, blur_size = {{ glass.blur_size }}, bl
 -- Layouts the workspace buttons cycle through, in order.
 M.tilings = { <% for name in tiling.colors %>"{{ name }}", <% endfor %>}
 
+-- Your shortcuts (rice.toml [keybinds], Settings → Keyboard): default keys → new keys, "" = off
+M.keybinds = {
+<% for old, new in keybinds.items() %>    ["{{ old | replace('\\', '') | replace('"', '') }}"] = "{{ new | replace('\\', '') | replace('"', '') }}",
+<% endfor %>}
+
 M.colors = {
 <% for name, value in c.items() %>    {{ "%-12s" | format(name) }}= "{{ value.hex }}",
 <% endfor %>}

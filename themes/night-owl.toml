@@ -1,0 +1,54 @@
+# Night Owl — https://github.com/sdras/night-owl-vscode-theme
+# Colour roles are the same in every theme; each app's module maps them to its own settings.
+# Values don't have to be unique.
+
+variant = "dark"   # dark | light: GTK/Qt colour scheme and icon set follow it
+
+[colors]
+
+# ── Backgrounds, darkest → lightest ───────────────────
+shadow      = "#00070d"   # drop shadows
+crust       = "#010b15"   # deepest background; text on accent
+field       = "#010e1a"   # recessed inputs: search bars, text fields
+sidebar     = "#011322"   # GTK sidebars
+base        = "#011627"   # main background: windows, bar islands, menus, terminal
+header      = "#062034"   # header bars, cards, Qt alternate rows
+hover       = "#0b2942"   # hovered and raised surfaces
+border      = "#122d42"   # 1px borders
+surface     = "#18344a"   # inactive window borders, Qt mid tone
+selection   = "#1d3b53"   # selected rows, active border gradient end
+border_hi   = "#1d3b53"   # hovered borders, dividers
+black_hi    = "#4b6479"   # terminal bright black
+overlay     = "#556c78"   # faint text: inactive tabs
+
+# ── Text, dimmest → brightest ─────────────────────────
+muted       = "#4b6479"   # placeholders, inactive
+comment     = "#637777"   # comments, dim secondary text
+subtle      = "#a7b3c4"   # secondary text
+fg          = "#d6deeb"   # main text
+bright      = "#e4eaf2"   # emphasised text
+white       = "#f5f7fa"   # text on selections
+
+# ── Accent ────────────────────────────────────────────
+accent      = "#82aaff"   # THE accent (also terminal blue)
+accent_hi   = "#a1bfff"   # hovered accent (terminal bright blue)
+accent_bg   = "#2e4a73"   # selected background in GTK/Qt
+accent_dim  = "#213b5d"   # terminal cursor trail
+critical_bg = "#141b2a"   # critical notification background
+urgent_bg   = "#221f2d"   # urgent tab / bell background
+
+# ── Hues ──────────────────────────────────────────────
+teal        = "#7fdbca"   # cool highlight: status icons, links
+yellow      = "#ecc48d"   # warnings, night light on
+yellow_hi   = "#f78c6c"   # terminal bright yellow
+green       = "#addb67"   # ok, charging
+green_hi    = "#22da6e"   # terminal bright green
+blue        = "#82aaff"   # btop graphs
+blue_hi     = "#a1bfff"   # btop graphs
+magenta     = "#c792ea"   # terminal magenta
+magenta_hi  = "#ff5874"   # terminal bright magenta
+cyan        = "#7fdbca"   # terminal cyan
+cyan_hi     = "#21c7a8"   # terminal bright cyan
+red         = "#ef5350"   # errors, critical
+red_hi      = "#f27573"   # terminal bright red, error text
+red_dark    = "#cb4744"   # destructive buttons

@@ -1,0 +1,54 @@
+# Alucard — https://draculatheme.com/spec
+# Colour roles are the same in every theme; each app's module maps them to its own settings.
+# Values don't have to be unique.
+
+variant = "light"   # dark | light: GTK/Qt colour scheme and icon set follow it
+
+[colors]
+
+# ── Backgrounds, deepest → most raised (light theme: recessed = darker) ───────────────────
+shadow      = "#4f4c3f"   # drop shadows
+crust       = "#efeddc"   # deepest background; text on accent
+field       = "#f4f1e0"   # recessed inputs: search bars, text fields
+sidebar     = "#f9f5e5"   # GTK sidebars
+base        = "#fffbeb"   # main background: windows, bar islands, menus, terminal
+header      = "#faf6e5"   # header bars, cards, Qt alternate rows
+hover       = "#f5f2df"   # hovered and raised surfaces
+border      = "#e6e3d1"   # 1px borders
+surface     = "#dad9d8"   # inactive window borders, Qt mid tone
+selection   = "#cfcfde"   # selected rows, active border gradient end
+border_hi   = "#cfcfde"   # hovered borders, dividers
+black_hi    = "#b8b5a6"   # terminal bright black
+overlay     = "#817c62"   # faint text: inactive tabs
+
+# ── Text, faintest → strongest ─────────────────────────
+muted       = "#8f8a72"   # placeholders, inactive
+comment     = "#6c664b"   # comments, dim secondary text
+subtle      = "#45403a"   # secondary text
+fg          = "#1f1f1f"   # main text
+bright      = "#161616"   # emphasised text
+white       = "#0c0c0c"   # text on selections
+
+# ── Accent ────────────────────────────────────────────
+accent      = "#644ac9"   # THE accent (also terminal blue)
+accent_hi   = "#503ba1"   # hovered accent (terminal bright blue)
+accent_bg   = "#d0c6e1"   # selected background in GTK/Qt
+accent_dim  = "#e0d8e4"   # terminal cursor trail
+critical_bg = "#fbecdc"   # critical notification background
+urgent_bg   = "#f7dece"   # urgent tab / bell background
+
+# ── Hues ──────────────────────────────────────────────
+teal        = "#036a96"   # cool highlight: status icons, links
+yellow      = "#846e15"   # warnings, night light on
+yellow_hi   = "#a34d14"   # terminal bright yellow
+green       = "#14710a"   # ok, charging
+green_hi    = "#105a08"   # terminal bright green
+blue        = "#036a96"   # btop graphs
+blue_hi     = "#025578"   # btop graphs
+magenta     = "#644ac9"   # terminal magenta
+magenta_hi  = "#a3144d"   # terminal bright magenta
+cyan        = "#036a96"   # terminal cyan
+cyan_hi     = "#025578"   # terminal bright cyan
+red         = "#cb3a2a"   # errors, critical
+red_hi      = "#ad3124"   # terminal bright red, error text
+red_dark    = "#b33325"   # destructive buttons

@@ -223,6 +223,7 @@ def context():
         "bar": NS(lead["bar"]),
         "weather": NS(lead["weather"]),
         "idle": NS(lead["idle"]),
+        "keybinds": lead.get("keybinds", {}),    # default keys → your keys ("" = off)
         # path: as written in rice.toml; screen: what hyprpaper/hyprlock load
         "wallpaper": NS(path=wp, abs=os.path.expanduser(wp), screen=screen_wallpaper(wp)),
     }

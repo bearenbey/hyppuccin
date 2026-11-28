@@ -1,0 +1,54 @@
+# Kanagawa Dragon — https://github.com/rebelot/kanagawa.nvim
+# Colour roles are the same in every theme; each app's module maps them to its own settings.
+# Values don't have to be unique.
+
+variant = "dark"   # dark | light: GTK/Qt colour scheme and icon set follow it
+
+[colors]
+
+# ── Backgrounds, darkest → lightest ───────────────────
+shadow      = "#0d0c0c"   # drop shadows
+crust       = "#12120f"   # deepest background; text on accent
+field       = "#151412"   # recessed inputs: search bars, text fields
+sidebar     = "#161514"   # GTK sidebars
+base        = "#181616"   # main background: windows, bar islands, menus, terminal
+header      = "#1d1c19"   # header bars, cards, Qt alternate rows
+hover       = "#282727"   # hovered and raised surfaces
+border      = "#30302e"   # 1px borders
+surface     = "#393836"   # inactive window borders, Qt mid tone
+selection   = "#313538"   # selected rows, active border gradient end
+border_hi   = "#4e4b48"   # hovered borders, dividers
+black_hi    = "#625e5a"   # terminal bright black
+overlay     = "#76807a"   # faint text: inactive tabs
+
+# ── Text, dimmest → brightest ─────────────────────────
+muted       = "#737c73"   # placeholders, inactive
+comment     = "#7a8382"   # comments, dim secondary text
+subtle      = "#9e9b93"   # secondary text
+fg          = "#c5c9c5"   # main text
+bright      = "#d9dcd9"   # emphasised text
+white       = "#eeefee"   # text on selections
+
+# ── Accent ────────────────────────────────────────────
+accent      = "#8ba4b0"   # THE accent (also terminal blue)
+accent_hi   = "#a8bbc4"   # hovered accent (terminal bright blue)
+accent_bg   = "#40484c"   # selected background in GTK/Qt
+accent_dim  = "#353a3c"   # terminal cursor trail
+critical_bg = "#261e1d"   # critical notification background
+urgent_bg   = "#302322"   # urgent tab / bell background
+
+# ── Hues ──────────────────────────────────────────────
+teal        = "#8ea4a2"   # cool highlight: status icons, links
+yellow      = "#c4b28a"   # warnings, night light on
+yellow_hi   = "#b6927b"   # terminal bright yellow
+green       = "#87a987"   # ok, charging
+green_hi    = "#9fba9f"   # terminal bright green
+blue        = "#949fb5"   # btop graphs
+blue_hi     = "#afb7c8"   # btop graphs
+magenta     = "#a292a3"   # terminal magenta
+magenta_hi  = "#8992a7"   # terminal bright magenta
+cyan        = "#8ea4a2"   # terminal cyan
+cyan_hi     = "#aabbb9"   # terminal bright cyan
+red         = "#c4746e"   # errors, critical
+red_hi      = "#d0908b"   # terminal bright red, error text
+red_dark    = "#a7635e"   # destructive buttons

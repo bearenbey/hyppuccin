@@ -1,0 +1,54 @@
+# Selenized Dark — https://github.com/jan-warchol/selenized
+# Colour roles are the same in every theme; each app's module maps them to its own settings.
+# Values don't have to be unique.
+
+variant = "dark"   # dark | light: GTK/Qt colour scheme and icon set follow it
+
+[colors]
+
+# ── Backgrounds, darkest → lightest ───────────────────
+shadow      = "#061a20"   # drop shadows
+crust       = "#0a2a33"   # deepest background; text on accent
+field       = "#0c3440"   # recessed inputs: search bars, text fields
+sidebar     = "#0e3945"   # GTK sidebars
+base        = "#103c48"   # main background: windows, bar islands, menus, terminal
+header      = "#14424f"   # header bars, cards, Qt alternate rows
+hover       = "#184956"   # hovered and raised surfaces
+border      = "#1f5260"   # 1px borders
+surface     = "#265664"   # inactive window borders, Qt mid tone
+selection   = "#1c506e"   # selected rows, active border gradient end
+border_hi   = "#2d5b69"   # hovered borders, dividers
+black_hi    = "#4a6d75"   # terminal bright black
+overlay     = "#7c9296"   # faint text: inactive tabs
+
+# ── Text, dimmest → brightest ─────────────────────────
+muted       = "#72898f"   # placeholders, inactive
+comment     = "#8a9fa1"   # comments, dim secondary text
+subtle      = "#adbcbc"   # secondary text
+fg          = "#cad8d9"   # main text
+bright      = "#dde6e6"   # emphasised text
+white       = "#f2f5f6"   # text on selections
+
+# ── Accent ────────────────────────────────────────────
+accent      = "#4695f7"   # THE accent (also terminal blue)
+accent_hi   = "#74b0f9"   # hovered accent (terminal bright blue)
+accent_bg   = "#235b85"   # selected background in GTK/Qt
+accent_dim  = "#1e5274"   # terminal cursor trail
+critical_bg = "#233e49"   # critical notification background
+urgent_bg   = "#314049"   # urgent tab / bell background
+
+# ── Hues ──────────────────────────────────────────────
+teal        = "#41c7b9"   # cool highlight: status icons, links
+yellow      = "#dbb32d"   # warnings, night light on
+yellow_hi   = "#ed8649"   # terminal bright yellow
+green       = "#75b938"   # ok, charging
+green_hi    = "#84c747"   # terminal bright green
+blue        = "#4695f7"   # btop graphs
+blue_hi     = "#58a3ff"   # btop graphs
+magenta     = "#f275be"   # terminal magenta
+magenta_hi  = "#af88eb"   # terminal bright magenta
+cyan        = "#41c7b9"   # terminal cyan
+cyan_hi     = "#53d6c7"   # terminal bright cyan
+red         = "#fa5750"   # errors, critical
+red_hi      = "#ff665c"   # terminal bright red, error text
+red_dark    = "#d44a44"   # destructive buttons

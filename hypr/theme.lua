@@ -21,6 +21,10 @@ M.glass = { opacity = 0.7, blur_size = 12, blur_passes = 3 }
 -- Layouts the workspace buttons cycle through, in order.
 M.tilings = { "dwindle", "master", "scrolling", }
 
+-- Your shortcuts (rice.toml [keybinds], Settings → Keyboard): default keys → new keys, "" = off
+M.keybinds = {
+}
+
 M.colors = {
     shadow      = "0b0b12",
     crust       = "11111b",
