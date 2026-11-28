@@ -402,6 +402,8 @@ def greeter_hint():
     user = os.environ.get("USER", "")
     print("Login screen (needs sudo):")
     print(f"  sed 's/^user = .*/user = \"{user}\"/' {ROOT / 'greetd/config.toml'} | sudo tee /etc/greetd/config.toml >/dev/null")
+    print("greetd reads it only when it starts (a logout reuses the old config): reboot, or")
+    print("  sudo systemctl restart greetd   (ends the running session)")
 
 
 def plymouth_hint():
