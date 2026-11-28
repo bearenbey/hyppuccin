@@ -74,8 +74,7 @@ def run(show):
         out = main_view(state())
         show(out["text"], out["text"], out["class"])
         if out["class"] != last[0]:     # stopped / playing / paused: what the buttons show
-            if last[0] is not None:
-                bar_signal(SIGNAL)
+            bar_signal(SIGNAL)          # also on the first render: state may have changed while restarting
             last[0] = out["class"]
 
     watch(["playerctl", "-a", "--follow", "metadata", "--format", "{{playerName}} {{status}} {{title}} {{artist}}"],

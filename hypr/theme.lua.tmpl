@@ -7,31 +7,31 @@
 --   theme.argb("shadow", 0.93)  -> 0xEE<shadow hex> (number, for shadow colours)
 
 local M = {
-    font_ui     = "{{ font.ui }}",
+    font_ui     = {{ font.ui | lua }},
     radius      = {{ shape.radius }},
     gaps_in     = {{ layout.gaps_in }},
     gaps_out    = {{ layout.gaps_out }},
     border_size = {{ layout.border_size }},
-    tiling      = "{{ tiling.default }}",   -- default layout (rice.toml [tiling])
+    tiling      = {{ tiling.default | lua }},   -- default layout (rice.toml [tiling])
 }
 
 -- Frosted surfaces (rice.toml [glass])
 M.glass = { opacity = {{ glass.opacity }}, blur_size = {{ glass.blur_size }}, blur_passes = {{ glass.blur_passes }} }
 
 -- Layouts the workspace buttons cycle through, in order.
-M.tilings = { <% for name in tiling.colors %>"{{ name }}", <% endfor %>}
+M.tilings = { <% for name in tiling.colors %>{{ name | lua }}, <% endfor %>}
 
 <% macro b(x) %><% if x %>true<% else %>false<% endif %><% endmacro %>
 -- Keyboard, mouse and touchpad (rice.toml [input], Settings → Input devices)
 M.input = {
-    kb_layout    = "{{ input.kb_layout }}",
-    kb_variant   = "{{ input.kb_variant }}",
-    kb_options   = "{{ input.kb_options }}",
+    kb_layout    = {{ input.kb_layout | lua }},
+    kb_variant   = {{ input.kb_variant | lua }},
+    kb_options   = {{ input.kb_options | lua }},
     repeat_rate  = {{ input.repeat_rate }},
     repeat_delay = {{ input.repeat_delay }},
     numlock      = {{ b(input.numlock) }},
     sensitivity  = {{ input.sensitivity }},
-    accel        = "{{ input.accel }}",
+    accel        = {{ input.accel | lua }},
     left_handed  = {{ b(input.left_handed) }},
     natural_scroll = {{ b(input.natural_scroll) }},
     touchpad = {
@@ -53,7 +53,7 @@ M.a11y = {
 
 -- Your shortcuts (rice.toml [keybinds], Settings → Keyboard): default keys → new keys, "" = off
 M.keybinds = {
-<% for old, new in keybinds.items() %>    ["{{ old | replace('\\', '') | replace('"', '') }}"] = "{{ new | replace('\\', '') | replace('"', '') }}",
+<% for old, new in keybinds.items() %>    [{{ old | lua }}] = {{ new | lua }},
 <% endfor %>}
 
 M.colors = {

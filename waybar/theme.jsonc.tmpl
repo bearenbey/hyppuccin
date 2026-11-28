@@ -36,7 +36,7 @@
   "margin-right": {{ layout.gaps_out }},
   "clock#time": {
     "format": "<span color='{{ c.teal }}'>󰥔</span>  {:{{ hm }}{{ sec }}{{ "" if bar.clock_24h else " %p" }}}",
-    "interval": 1,
+    "interval": {{ 1 if bar.clock_seconds else 60 }},   // redraw every second only when seconds show
     "tooltip": false,
     "on-click": "~/.config/waybar/scripts/clockpanel.py"
   },

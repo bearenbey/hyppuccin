@@ -28,23 +28,36 @@ _tex = {}
 chosen = [None]  # player picked in the list (else media.py's choice)
 
 
+_fetching = set()
+
+
+def _download(url, p):
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=5) as r, open(p + ".tmp", "wb") as f:
+            f.write(r.read(5_000_000))
+        os.replace(p + ".tmp", p)
+    except Exception:
+        pass
+    finally:
+        _fetching.discard(url)
+
+
 def art_file(url):
-    """Local path for an mpris:artUrl (downloads http(s) art once into a cache)."""
+    """Local path for an mpris:artUrl. http(s) art is downloaded once into a cache, in
+    the background: until it's there the drawer shows the placeholder (never waits)."""
     if url.startswith("file://"):
         p = urllib.parse.unquote(url[7:])
         return p if os.path.exists(p) else None
     if url.startswith(("http://", "https://")):
         os.makedirs(ART_DIR, exist_ok=True)
         p = os.path.join(ART_DIR, hashlib.sha1(url.encode()).hexdigest())
-        if not os.path.exists(p):
-            try:
-                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-                with urllib.request.urlopen(req, timeout=5) as r, open(p + ".tmp", "wb") as f:
-                    f.write(r.read(5_000_000))
-                os.replace(p + ".tmp", p)
-            except Exception:
-                return None
-        return p
+        if os.path.exists(p):
+            return p
+        if url not in _fetching:
+            import threading
+            _fetching.add(url)
+            threading.Thread(target=_download, args=(url, p), daemon=True).start()
     return None
 
 

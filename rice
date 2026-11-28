@@ -9,6 +9,7 @@ import those modules and never contain colours or shared sizes themselves.
     rice apply              render all modules, then reload running apps
     rice theme              list themes (* = active)
     rice theme NAME         switch to themes/NAME.toml and apply
+    rice set SECTION.KEY V  set a string in rice.toml (locked, atomic; e.g. wallpaper.path)
     rice wallpaper [IMAGE]  set the wallpaper (picker without IMAGE)
     rice check              find hardcoded colours outside themes/ and modules
     rice doctor             check + run every bar script, lint drawers, scripts and config paths
@@ -41,6 +42,9 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent
 LEAD = ROOT / "rice.toml"
 THEMES = ROOT / "themes"
+sys.path.insert(0, str(ROOT / "tools"))
+import leadfile  # noqa: E402  (locked, atomic rice.toml edits; shared with Settings and setwall)
+STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "rice"
 SKIP_DIRS = {".git", "__pycache__", "node_modules"}
 
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -115,6 +119,25 @@ def load_theme(name):
     return NS({k: Color(v) for k, v in colors.items()})
 
 
+def image_size(src):
+    """(width, height) of an image; ffprobe only once per file version (cached)."""
+    memo = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "rice" / "image-sizes.json"
+    key = f"{src}:{os.path.getmtime(src)}"
+    try:
+        sizes = json.loads(memo.read_text())
+    except (OSError, ValueError):
+        sizes = {}
+    if key not in sizes:
+        out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                              "stream=width,height", "-of", "csv=p=0", src],
+                             capture_output=True, text=True, timeout=10).stdout.strip()
+        sizes = {k: v for k, v in sizes.items() if not k.startswith(f"{src}:")}
+        sizes[key] = [int(x) for x in out.split(",")[:2]]
+        memo.parent.mkdir(parents=True, exist_ok=True)
+        leadfile.write_atomic(memo, json.dumps(sizes))
+    return tuple(sizes[key])
+
+
 def screen_wallpaper(path):
     """The wallpaper scaled to the biggest connected monitor, cached in
     ~/.cache/rice/wallpaper/. hyprpaper and hyprlock keep the decoded image in
@@ -128,10 +151,7 @@ def screen_wallpaper(path):
         # transforms 1/3/5/7 are 90°/270° rotations: the panel is taller than wide
         w = max(m["height"] if m.get("transform", 0) % 2 else m["width"] for m in mons)
         h = max(m["width"] if m.get("transform", 0) % 2 else m["height"] for m in mons)
-        size = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                               "stream=width,height", "-of", "csv=p=0", src],
-                              capture_output=True, text=True, timeout=10).stdout.strip()
-        sw, sh = (int(x) for x in size.split(",")[:2])
+        sw, sh = image_size(src)
     except Exception:
         return src
     if sw <= w and sh <= h:
@@ -165,6 +185,17 @@ def theme_variant(name):
 ICON_THEME = Path.home() / ".local/share/icons/Papirus-Crossing/index.theme"   # tools/icon-folders.sh
 
 
+def gsettings(schema):
+    """{key: value} of a whole schema in one call (values as gsettings prints them)."""
+    out = subprocess.run(["gsettings", "list-recursively", schema], capture_output=True, text=True).stdout
+    vals = {}
+    for line in out.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3:
+            vals[parts[1]] = parts[2]
+    return vals
+
+
 def sync_variant(variant):
     """Make GTK, Qt/portal-aware apps and the icon set follow a dark or light theme:
     gsettings color-scheme + gtk-theme, prefer-dark in the GTK settings.ini files, and
@@ -174,9 +205,9 @@ def sync_variant(variant):
     changed = False
     want = {"color-scheme": "prefer-dark" if dark else "prefer-light",
             "gtk-theme": "Adwaita-dark" if dark else "Adwaita"}
+    have = gsettings("org.gnome.desktop.interface")
     for key, val in want.items():
-        cur = subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", key],
-                             capture_output=True, text=True).stdout.strip().strip("'")
+        cur = have.get(key, "").strip("'")
         if cur and cur != val:
             run("gsettings", "set", "org.gnome.desktop.interface", key, val)
             changed = True
@@ -190,14 +221,14 @@ def sync_variant(variant):
         new = re.sub(r"(?m)^gtk-theme-name=Adwaita(-dark)?$",
                      f"gtk-theme-name={want['gtk-theme']}", new)
         if new != text:
-            ini.write_text(new)
+            leadfile.write_atomic(ini, new)
             changed = True
     try:
         text = ICON_THEME.read_text()
         papirus = "Papirus-Dark,breeze-dark" if dark else "Papirus,breeze"
         new = re.sub(r"(?m)^Inherits=.*$", f"Inherits={papirus},hicolor", text)
         if new != text:
-            ICON_THEME.write_text(new)
+            leadfile.write_atomic(ICON_THEME, new)
             subprocess.run(["gtk-update-icon-cache", "-f", "-q", str(ICON_THEME.parent)],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             changed = True
@@ -278,6 +309,11 @@ def render_all(ctx):
         comment_start_string="<#", comment_end_string="#>",
     )
     env.globals["gradient"] = gradient
+    # escapes for text from rice.toml that lands inside generated files
+    env.globals["merge"] = lambda *ds: {k: v for d in ds for k, v in d.items()}
+    env.filters["json"] = lambda v: json.dumps(v, indent=2, ensure_ascii=False)
+    env.filters["lua"] = lambda v: json.dumps(str(v), ensure_ascii=False)       # a "quoted" Lua string
+    env.filters["hyprlang"] = lambda v: str(v).replace("#", "##").replace("\n", " ")  # # starts a comment
     changed = []
     for tmpl in sorted(templates()):
         out = tmpl.with_suffix("")
@@ -288,15 +324,22 @@ def render_all(ctx):
         except jinja2.TemplateError as e:
             sys.exit(f"rice: {rel(tmpl)}: {e}")
         if not out.exists() or out.read_text() != text:
-            out.write_text(text)
-            if os.access(tmpl, os.X_OK):
-                out.chmod(0o755)
+            # atomic: Hyprland/Waybar must never read a half-written module
+            leadfile.write_atomic(out, text, 0o755 if os.access(tmpl, os.X_OK) else 0o644)
             changed.append(rel(out))
     return changed
 
 
 def run(*cmd):
-    subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    """Run a reload command; a failure is reported (to stderr), not silently dropped."""
+    try:
+        r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(f"rice: {cmd[0]}: {e}", file=sys.stderr)
+        return False
+    if r.returncode and cmd[0] not in ("pkill",):    # pkill: 1 = nothing was running
+        print(f"rice: {' '.join(cmd)} failed: {r.stderr.strip()[:200]}", file=sys.stderr)
+    return r.returncode == 0
 
 
 def reload(changed, ctx):
@@ -304,7 +347,9 @@ def reload(changed, ctx):
         return any(c.startswith(prefix) for c in changed)
 
     done = []
-    if touched("hypr/"):
+    # only the module hyprland.lua reads; hyprlock/hyprpaper/hypridle have their own
+    # reloads below (a full reload resets zoom, focus mode and runtime state)
+    if touched("hypr/theme.lua"):
         run("hyprctl", "reload")
         done.append("Hyprland")
     if touched("hypr/hypridle.conf"):   # hypridle doesn't reload its config
@@ -338,11 +383,13 @@ def reload(changed, ctx):
         run("pkill", "-SIGUSR1", "-x", "kitty")
         done.append("kitty")
     if touched("plymouth/"):
-        subprocess.run([str(ROOT / "plymouth/build.py")], stdout=subprocess.DEVNULL)
-        print("Boot splash redrawn; `rice plymouth` prints the commands that install it")
+        if run(str(ROOT / "plymouth/build.py")):
+            print("Boot splash redrawn; `rice plymouth` prints the commands that install it")
     if done:
         print("Reloaded: " + ", ".join(done))
-    later = [n for p, n in [("rofi/", "rofi"), ("hypr/hyprlock", "hyprlock"), ("gtk-", "GTK apps"),
+    later = [n for p, n in [("rofi/", "rofi"), ("hypr/hyprlock", "hyprlock"),
+                            ("hypr/hyprtoolkit", "the password dialog (hyprpolkitagent)"),
+                            ("gtk-", "GTK apps"),
                             ("qt6ct/", "Qt apps")]
              if touched(p)]
     if later:
@@ -380,9 +427,20 @@ def sync_a11y(a):
             ("org.gnome.desktop.interface", "toolkit-accessibility", "true" if a.screen_reader else "false"),
             ("org.gnome.desktop.a11y.applications", "screen-reader-enabled", "true" if a.screen_reader else "false"),
             ("org.gnome.desktop.a11y.applications", "screen-keyboard-enabled", "true" if a.keyboard else "false")]
+    # Only push values that changed in rice.toml since the last apply, so a toggle made
+    # in the session (SUPER+ALT+S turning Orca on) isn't undone by an unrelated apply.
+    applied_file = STATE / "a11y-applied.json"
+    try:
+        applied = json.loads(applied_file.read_text())
+    except (OSError, ValueError):
+        applied = {}
     changed = False
+    have = {s: gsettings(s) for s in {s for s, _, _ in want}}
     for schema, key, val in want:
-        cur = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True).stdout.strip()
+        if applied.get(f"{schema}.{key}") == val:
+            continue
+        applied[f"{schema}.{key}"] = val
+        cur = have[schema].get(key, "")
         if not cur:
             continue
         try:
@@ -393,9 +451,13 @@ def sync_a11y(a):
             run("gsettings", "set", schema, key, val)
             changed = True
             if key == "cursor-size":
-                theme = subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", "cursor-theme"],
-                                       capture_output=True, text=True).stdout.strip().strip("'") or "default"
+                theme = have["org.gnome.desktop.interface"].get("cursor-theme", "'default'").strip("'") or "default"
                 run("hyprctl", "setcursor", theme, val)
+    try:
+        STATE.mkdir(parents=True, exist_ok=True)
+        leadfile.write_atomic(applied_file, json.dumps(applied))
+    except OSError:
+        pass
     return changed
 
 
@@ -424,10 +486,20 @@ def cmd_theme(args):
     missing = set(load_theme(active)) - set(load_theme(name))  # load_theme validates
     if missing:
         sys.exit(f"rice: {name} is missing colours: {', '.join(sorted(missing))}")
-    text = LEAD.read_text()
-    LEAD.write_text(re.sub(r'(?m)^theme\s*=\s*"[^"]*"', f'theme = "{name}"', text, count=1))
+    leadfile.set_key(LEAD, None, "theme", name)
     print(f"Theme: {name}")
     cmd_apply()
+
+
+def cmd_set(args):
+    """rice set SECTION.KEY VALUE: set a string value in rice.toml (scripts use it, e.g. setwall)."""
+    if len(args) != 2 or "." not in args[0]:
+        sys.exit("usage: rice set SECTION.KEY VALUE")
+    section, key = args[0].rsplit(".", 1)
+    try:
+        leadfile.set_key(LEAD, section, key, args[1])
+    except (KeyError, tomllib.TOMLDecodeError) as e:
+        sys.exit(f"rice: not saved: {e}")
 
 
 def cmd_wallpaper(args):
@@ -686,6 +758,8 @@ def main():
         cmd_apply()
     elif cmd == "theme":
         cmd_theme(args[1:])
+    elif cmd == "set":
+        cmd_set(args[1:])
     elif cmd in ("wallpaper", "wall"):
         cmd_wallpaper(args[1:])
     elif cmd == "check":

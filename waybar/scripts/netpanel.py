@@ -11,6 +11,15 @@ import wifi as N  # links(), networks(), vpns() … are shared with the bar modu
 jobs = Jobs()   # name -> "connecting…" / "disconnecting…" while nmcli works
 
 
+_ssid_of = {}   # saved Wi-Fi profile name → its SSID (a profile can be named anything)
+
+
+def profile_ssid(name):
+    if name not in _ssid_of:
+        _ssid_of[name] = N.cmd_out("nmcli", "-g", "802-11-wireless.ssid", "connection", "show", "id", name).strip() or name
+    return _ssid_of[name]
+
+
 def get():
     wifi, eth = N.links()
     active = eth or wifi
@@ -18,7 +27,9 @@ def get():
     nets = N.networks()
 
     profiles = [N.split(l) for l in N.cmd_out("nmcli", "-t", "-f", "NAME,TYPE", "connection", "show").splitlines()]
-    known = {p[0] for p in profiles if len(p) > 1 and p[1] == "802-11-wireless"}
+    # SSID → saved profile; matched by SSID, not by the profile's name ("Home 1" for "MyWifi")
+    saved = {profile_ssid(p[0]): p[0] for p in profiles if len(p) > 1 and p[1] == "802-11-wireless"}
+    known = set(saved)
     vpn_profiles = [p[0] for p in profiles if len(p) > 1 and p[1] in ("wireguard", "vpn")]
 
     info = {}
@@ -29,7 +40,7 @@ def get():
                 "dns": ", ".join(x for x in out[2:] if x)}
         down, up = N.rates(active[0])
         info["down"], info["up"] = N.human(down), N.human(up)
-    return {"active": active, "eth": bool(eth), "radio": radio, "nets": nets, "known": sorted(known),
+    return {"active": active, "eth": bool(eth), "radio": radio, "nets": nets, "known": sorted(known), "saved": saved,
             "vpn_profiles": vpn_profiles, "vpns": N.vpns(), "info": info,
             "pending": dict(jobs.pending), "error": jobs.error}
 
@@ -39,9 +50,9 @@ def nm(name, *args, done_msg="working…"):
     jobs.run(name, ["nmcli", *args], done_msg)
 
 
-def connect(ssid, secured, known):
+def connect(ssid, secured, known, profile=None):
     if known:
-        nm(ssid, "connection", "up", "id", ssid, done_msg="connecting…")
+        nm(ssid, "connection", "up", "id", profile or ssid, done_msg="connecting…")
     elif not secured:
         nm(ssid, "device", "wifi", "connect", ssid, done_msg="connecting…")
     else:  # needs a password: nmtui asks for it
@@ -104,7 +115,7 @@ def build(d):
             right = ("\U000F033E  " if secured else "") + f"{sig}%"
             rows.append(item(N.sig_icon(sig), n[1], sub, right, active=on,
                              on_click=None if on or p else (lambda s=n[1], sec=secured, k=known:
-                                                            connect(s, sec, k)),
+                                                            connect(s, sec, k, d["saved"].get(s))),
                              tooltip=None if on else ("Connect" if known or not secured
                                                       else "Connect (asks for the password)")))
         box.append(scrolled(item_list(rows, "No networks found"), 230))

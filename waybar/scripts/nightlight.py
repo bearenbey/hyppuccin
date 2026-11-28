@@ -66,10 +66,15 @@ def feel(t):
     return ("candlelight" if t <= 3000 else "warm" if t <= 4000 else "soft" if t <= 5000 else "barely tinted")
 
 
-def show(mode):
+def view():
+    """(icon, text, class) for the bar (bard.py publishes it)."""
     on = running()
     t = temp()
-    emit(mode, ON if on else OFF, f"{t}K" if on else "Off", "on" if on else "off")
+    return ON if on else OFF, f"{t}K" if on else "Off", "on" if on else "off"
+
+
+def show(mode):
+    emit(mode, *view())
 
 
 if __name__ == "__main__":

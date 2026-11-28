@@ -5,7 +5,7 @@
 # The whole file is a template (not a `source`d module) so the lock screen can
 # be checked by rendering it, without locking the session to try it.
 
-$font    = {{ font.ui }}
+$font    = {{ font.ui | hyprlang }}
 $fg      = rgb({{ c.fg.hex }})
 $bright  = rgb({{ c.bright.hex }})
 $subtle  = rgb({{ c.subtle.hex }})
@@ -30,7 +30,7 @@ animations {
 
 background {
     monitor =
-    path = {{ wallpaper.screen }}
+    path = {{ wallpaper.screen | hyprlang }}
     color = rgb({{ c.base.hex }})
     blur_passes = 3
     blur_size = 8

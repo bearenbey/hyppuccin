@@ -18,11 +18,17 @@ DEST="$HOME/.local/share/icons/$NAME"
     exit 1
 }
 
+# light or dark glyphs to match the active theme (rice apply keeps this in sync later)
+INHERITS="Papirus-Dark,breeze-dark,hicolor"
+if grep -q '^variant *= *"light"' "$(dirname "$(readlink -f "$0")")/../themes/$(sed -n 's/^theme *= *"\([^"]*\)".*/\1/p' "$(dirname "$(readlink -f "$0")")/../rice.toml").toml" 2>/dev/null; then
+    INHERITS="Papirus,breeze,hicolor"
+fi
+
 rm -rf "$DEST"
 mkdir -p "$DEST"
 sed -e "s/^Name=.*/Name=$NAME/" \
     -e "s/^Comment=.*/Comment=Papirus-Dark with $COLOR folders (Crossing theme)/" \
-    -e "s/^Inherits=.*/Inherits=Papirus-Dark,breeze-dark,hicolor/" \
+    -e "s/^Inherits=.*/Inherits=$INHERITS/" \
     "$SRC/Papirus-Dark/index.theme" > "$DEST/index.theme"
 
 links=0

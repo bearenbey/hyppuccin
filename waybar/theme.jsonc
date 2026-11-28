@@ -31,7 +31,7 @@
   "margin-right": 10,
   "clock#time": {
     "format": "<span color='#94e2d5'>󰥔</span>  {:%H:%M:%S}",
-    "interval": 1,
+    "interval": 1,   // redraw every second only when seconds show
     "tooltip": false,
     "on-click": "~/.config/waybar/scripts/clockpanel.py"
   },

@@ -60,7 +60,7 @@ ask() {   # ask VAR "question" default [validator]: keeps a preset value if it v
     ans=${!var:-}
     while true; do
         if [[ -z $ans ]]; then
-            read -rp "    $q [${def}]: " ans </dev/tty || true
+            read -rp "    $q [${def}]: " ans </dev/tty || die "can't read an answer (no terminal?); preset $var instead"
             ans=${ans:-$def}
         fi
         if "$check" "$ans"; then printf -v "$var" '%s' "$ans"; return; fi
@@ -296,7 +296,8 @@ fi
 # here, so allow it without one until this script exits.
 NOPASS=/etc/sudoers.d/99-hyppuccin-install
 cleanup() { (( DRY )) || rm -f "$NOPASS"; }
-trap cleanup EXIT
+cleanup                         # a leftover from an earlier, interrupted run
+trap cleanup EXIT INT TERM HUP
 if (( ! DRY )); then
     printf '%s ALL=(ALL:ALL) NOPASSWD: ALL\n' "$RICE_USER" > "$NOPASS"; chmod 440 "$NOPASS"
 fi

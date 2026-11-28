@@ -47,7 +47,8 @@ img=$(realpath "$img")
 short="${img/#$HOME/\~}"   # write ~/… into the configs, like they already use
 
 # ── rice.toml → hyprpaper, hyprlock, live wallpaper ──
-sed -i -E "/^\[wallpaper\]/,/^\[/ s|^(\s*path\s*=\s*)\"[^\"]*\"|\1\"$short\"|" "$RICE/rice.toml"
+# rice set: a locked, atomic TOML edit (any character in the file name is safe)
+"$RICE/rice" set wallpaper.path "$short" || { say "Couldn't save the wallpaper to rice.toml"; exit 1; }
 "$RICE/rice" apply >/dev/null
 
 say "$(basename "$img") set"

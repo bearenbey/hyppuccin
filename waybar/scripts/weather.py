@@ -19,7 +19,13 @@ from theme import WEATHER_CITY, WEATHER_UNITS  # rice.toml [weather], generated 
 
 CITY = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else WEATHER_CITY
 IMPERIAL = WEATHER_UNITS == "imperial"
-CACHE = os.path.join(CACHE_DIR, f"waybar-weather-{CITY.lower()}.json")
+def cache_path(city):
+    """Cache file for a city; any characters in the name are safe ("Frankfurt/Main")."""
+    import re
+    return os.path.join(CACHE_DIR, f"waybar-weather-{re.sub(r'[^a-z0-9]+', '-', city.lower()).strip('-') or 'here'}.json")
+
+
+CACHE = cache_path(CITY)
 SIGNAL = 10
 MAX_AGE = 600  # seconds; Waybar polls every 15 min, this just avoids double fetches
 

@@ -48,6 +48,22 @@ def hypr(*args):
         return None
 
 
+def hypr_batch(*queries):
+    """Several `hyprctl -j` queries in one process: [workspaces, activeworkspace, …]."""
+    try:
+        out = subprocess.run(["hyprctl", "--batch", ";".join(f"j/{q}" for q in queries)],
+                             capture_output=True, text=True, timeout=3).stdout
+        dec, pos, res = json.JSONDecoder(), 0, []
+        while len(res) < len(queries):
+            while pos < len(out) and out[pos].isspace():
+                pos += 1
+            obj, pos = dec.raw_decode(out, pos)
+            res.append(obj)
+        return res
+    except Exception:
+        return [hypr(q) for q in queries]   # fall back to one call each
+
+
 def saved():
     out = {}
     try:
@@ -82,11 +98,12 @@ _last = {}
 
 def render():
     """Rewrite the button files; signal Waybar if any changed."""
-    workspaces = hypr("workspaces") or []
-    active = (hypr("activeworkspace") or {}).get("id")
+    workspaces, act, monitors = hypr_batch("workspaces", "activeworkspace", "monitors")
+    workspaces = workspaces or []
+    active = (act or {}).get("id")
     by_id = {w["id"]: w for w in workspaces if "id" in w}
     special_shown = any((m.get("specialWorkspace") or {}).get("name") == f"special:{SPECIAL}"
-                        for m in hypr("monitors") or [] if m.get("focused"))
+                        for m in monitors or [] if m.get("focused"))
     files = {}
     for n in ALL:
         w = by_id.get(n)

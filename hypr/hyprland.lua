@@ -1,5 +1,25 @@
 -- Hyprland config — see https://wiki.hypr.land/configuring/
 
+-- Autologin lock. FIRST, before anything that could fail: a Lua error further
+-- down stops the rest of this file, and the lock must not depend on it.
+-- greetd (greetd/config.toml) autologins with RICE_AUTOLOGIN=1, and normally
+-- also starts Hyprland with --locked-cmd (RICE_LOCKED_CMD=1), so the compositor
+-- runs hyprlock itself, even in safe mode after a crash. This is the backstop:
+-- if hyprlock hasn't appeared within 3 s, start it here. If hyprlock fails
+-- (exits non-zero without an unlock), end the session: autologin must never
+-- leave the desktop open. A crash after locking is safe anyway: the screen
+-- stays locked (misc.allow_session_lock_restore).
+if os.getenv("RICE_AUTOLOGIN") == "1" then
+    hl.on("hyprland.start", function()
+        local lock = "hyprlock --grace 0 --immediate-render --no-fade-in || hyprctl dispatch 'hl.dsp.exit()'"
+        if os.getenv("RICE_LOCKED_CMD") == "1" then
+            hl.exec_cmd("for i in $(seq 30); do pidof hyprlock >/dev/null && exit 0; sleep 0.1; done; " .. lock)
+        else
+            hl.exec_cmd(lock)
+        end
+    end)
+end
+
 -- Colours, fonts, corner radius, gaps and border come from theme.lua, which
 -- `rice apply` generates from rice.toml + themes/ (don't hardcode them here).
 local theme = dofile(os.getenv("HOME") .. "/.config/hypr/theme.lua")
@@ -112,14 +132,6 @@ local menu        = "rofi -show drun -modi drun -theme ~/.config/rofi/launcher.r
 -------------------
 
 hl.on("hyprland.start", function ()
-    -- greetd autologin (greetd/config.toml) sets RICE_AUTOLOGIN: hyprlock is the
-    -- login screen, so lock straight away and ask only for the password.
-    -- If hyprlock fails (it exits non-zero without an unlock, e.g. it couldn't
-    -- start or lock), end the session: autologin must never leave the desktop
-    -- open. A crash after locking is safe anyway: the screen stays locked.
-    if os.getenv("RICE_AUTOLOGIN") == "1" then
-        hl.exec_cmd("hyprlock --grace 0 --immediate-render --no-fade-in || hyprctl dispatch 'hl.dsp.exit()'")
-    end
     hl.exec_cmd("waybar")
     hl.exec_cmd("hyprpaper")
     hl.exec_cmd("hypridle")
@@ -523,9 +535,10 @@ do
 end
 -- … and an empty submap it switches to while you press a new shortcut, so the
 -- keys reach the Settings window instead of running their binds.
--- (A submap needs one bind to exist: an unpressable combo that leaves it.)
+-- (A submap needs at least one bind to exist.)
+-- SUPER+CTRL+ALT+Escape leaves it by hand, should Settings ever die mid-capture.
 hl.define_submap("rice-capture", function()
-    hl.bind("SUPER + CTRL + ALT + SHIFT + F24", hl.dsp.submap("reset"))
+    hl.bind("SUPER + CTRL + ALT + Escape", hl.dsp.submap("reset"))
 end)
 
 

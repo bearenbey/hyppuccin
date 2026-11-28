@@ -60,21 +60,29 @@ def clean_env():
 def recent():
     """[(folder, last used)] newest first, folders that still exist only."""
     seen = {}
+    def mtime(p):
+        try:
+            return p.stat().st_mtime
+        except OSError:       # deleted while we look (Claude Code running elsewhere)
+            return 0
     for proj in PROJECTS.glob("*"):
-        sessions = sorted(proj.glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
+        sessions = sorted(proj.glob("*.jsonl"), key=mtime, reverse=True)
         for f in sessions[:1]:
             cwd = None
             try:
                 with open(f, errors="replace") as fh:
                     for line in fh:
                         if '"cwd"' in line:
-                            cwd = json.loads(line).get("cwd")
+                            try:
+                                cwd = json.loads(line).get("cwd")
+                            except ValueError:   # one bad line: try the next
+                                continue
                             if cwd:
                                 break
-            except (OSError, ValueError):
+            except OSError:
                 continue
             if cwd and os.path.isdir(cwd):
-                seen[cwd] = max(f.stat().st_mtime, seen.get(cwd, 0))
+                seen[cwd] = max(mtime(f), seen.get(cwd, 0))
     return sorted(seen.items(), key=lambda kv: -kv[1])
 
 
@@ -296,6 +304,12 @@ class Window(Gtk.ApplicationWindow):
         t.set_scrollback_lines(20000)
         t.set_mouse_autohide(True)
         t.set_allow_hyperlink(True)
+        # plain-text URLs are Ctrl+clickable too (not only OSC 8 hyperlinks)
+        try:
+            url_re = Vte.Regex.new_for_match(r"https?://[^\s<>\"'`]+[^\s<>\"'`.,;:!?)\]]", -1, 0x00000400)  # PCRE2_MULTILINE
+            t.match_add_regex(url_re, 0)
+        except GLib.Error:
+            pass
         t.set_cursor_blink_mode(Vte.CursorBlinkMode.OFF)
         t.set_audible_bell(False)
         t.connect("child-exited", lambda *_: self.close())
@@ -330,7 +344,7 @@ class Window(Gtk.ApplicationWindow):
         uri = self.term.check_hyperlink_at(x, y)
         if not uri:
             uri, _tag = self.term.check_match_at(x, y)
-        if uri:
+        if uri and uri.split(":", 1)[0] in ("http", "https", "mailto"):   # never other local handlers
             subprocess.Popen(["xdg-open", uri], start_new_session=True)
 
     def add_term_keys(self, t):

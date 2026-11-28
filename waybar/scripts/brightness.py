@@ -75,9 +75,10 @@ def lock(path, block=False):
         return None
 
 
-def sync():
-    """Read the monitor's real brightness into the cache."""
-    fd = lock(LOCK)
+def sync(block=False):
+    """Read the monitor's real brightness into the cache (block: wait for a change
+    that's talking to the monitor instead of giving up)."""
+    fd = lock(LOCK, block)
     if not fd:
         return
     try:
@@ -138,20 +139,24 @@ def change(fn):
         fd.close()
 
 
-def show(mode):
+def view():
+    """(icon, text, class) for the bar; bard.py is the only caller that reads the
+    monitor here, so the two bar halves no longer race for the DDC lock."""
     v = read_file(CACHE)
     try:
         stale = time.time() - os.path.getmtime(CACHE) > MAX_AGE
     except OSError:
         stale = True
     if (v is None or stale) and not os.path.exists(DIMMED):
-        sync()
+        sync(block=True)
         v = read_file(CACHE)
     if v is None:
-        emit(mode, ICONS[2], "--", "offline")   # monitor not answering over DDC/CI
-        return
+        return ICONS[2], "--", "offline"   # monitor not answering over DDC/CI
+    return icon(v), f"{v}%", "low" if v < 34 else ""
 
-    emit(mode, icon(v), f"{v}%", "low" if v < 34 else "")
+
+def show(mode):
+    emit(mode, *view())
 
 
 def main():

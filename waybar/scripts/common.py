@@ -40,15 +40,12 @@ def write_atomic(path, text):
 
 def follow(*cmd):
     """Start a long-running command (pactl subscribe, swaync-client -swb) and return
-    it; read its .stdout lines. It gets SIGTERM when this script dies (Waybar
-    restarting, logout), so it never lingers as an orphan."""
-    import ctypes
-    import signal
-
-    def die_with_parent():
-        ctypes.CDLL(None).prctl(1, signal.SIGTERM)   # 1 = PR_SET_PDEATHSIG
-
-    return subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True, preexec_fn=die_with_parent)
+    it; read its .stdout lines. It gets SIGTERM when the thread that started it (in
+    bard.py: one that never exits) dies, so it never lingers as an orphan.
+    `setpriv --pdeathsig` sets that up in the child itself: no Python preexec_fn,
+    which isn't safe in a multi-threaded process like bard.py."""
+    return subprocess.Popen(["setpriv", "--pdeathsig", "TERM", "--", *cmd],
+                            stdout=subprocess.PIPE, text=True, stdin=subprocess.DEVNULL)
 
 
 def watch(cmd, render, wanted=None, every=None, settle=0.3):
@@ -59,8 +56,8 @@ def watch(cmd, render, wanted=None, every=None, settle=0.3):
     without an event, like Wi-Fi signal). Returns when the stream ends (bard.py then
     starts it again) and never leaves the stream's process behind."""
     import select
+    proc = follow(*cmd)   # before the first render: an event in between isn't missed
     render()
-    proc = follow(*cmd)
     fd = proc.stdout.fileno()   # raw reads: select() can't see Python's buffer
 
     def read():
@@ -107,15 +104,45 @@ def _waybar_pids():
     return pids
 
 
+def _comm(pid):
+    try:
+        with open(f"/proc/{pid}/comm") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+_bar = []   # Waybar's pid(s), found once
+BARD_PID = f"{os.environ.get('XDG_RUNTIME_DIR', '/tmp')}/rice-bar/bard.pid"
+POLLED = {9, 11, 12, 15}   # night, bright, idle, upd: bard.py computes these, so wake it
+
+
+def poke_bard():
+    """Wake bard.py's polled watchers (SIGUSR1) so they publish a fresh state now."""
+    import signal
+    try:
+        pid = int(open(BARD_PID).read())
+        if pid != os.getpid() and "bard.py" in open(f"/proc/{pid}/cmdline").read():
+            os.kill(pid, signal.SIGUSR1)
+    except (OSError, ValueError):
+        pass
+
+
 def bar_signal(n):
     """Make Waybar re-run the module that has "signal": n (like `pkill -RTMIN+n -x
-    waybar`, without starting a process: bard.py does this every few seconds)."""
+    waybar`, without starting a process). bard.py, a Waybar module, has Waybar as its
+    parent, so it signals that directly; others look Waybar up in /proc once."""
     import signal
-    for pid in _waybar_pids():
+    if n in POLLED:
+        poke_bard()
+    if not _bar or any(_comm(p) != "waybar" for p in _bar):
+        ppid = os.getppid()
+        _bar[:] = [ppid] if _comm(ppid) == "waybar" else _waybar_pids()
+    for pid in _bar:
         try:
             os.kill(pid, signal.SIGRTMIN + n)
         except OSError:
-            pass
+            _bar.clear()
 
 
 BAR_DIR = f"{RUNTIME_DIR}/rice-bar"
@@ -128,10 +155,7 @@ def publish(name, signal, icon, text, cls="", tooltip=None):
     on `signal`, and signal Waybar when either changed."""
     changed = False
     for mode in ("icon", "text"):
-        out = {"text": icon if mode == "icon" else text, "class": cls}
-        if tooltip is not None:
-            out["tooltip"] = "\n".join(tooltip)
-        line = json.dumps(out) + "\n"
+        line = _line(mode, icon, text, cls, tooltip)
         key = f"{name}-{mode}"
         if _published.get(key) != line:
             write_atomic(f"{BAR_DIR}/{key}.json", line)
@@ -193,10 +217,15 @@ def hints(*pairs):
     return span("   ".join(parts), size="small")
 
 
-def emit(mode, icon, text, cls="", tooltip=None):
-    """Print one Waybar update: the icon in "icon" mode, else the text."""
+def _line(mode, icon, text, cls="", tooltip=None):
+    """One Waybar update as a JSON line: the icon in "icon" mode, else the text."""
     out = {"text": icon if mode == "icon" else text, "class": cls}
     if tooltip is not None:
         out["tooltip"] = "\n".join(tooltip)
-    sys.stdout.write(json.dumps(out) + "\n")
+    return json.dumps(out) + "\n"
+
+
+def emit(mode, icon, text, cls="", tooltip=None):
+    """Print one Waybar update (modules run on their own)."""
+    sys.stdout.write(_line(mode, icon, text, cls, tooltip))
     sys.stdout.flush()

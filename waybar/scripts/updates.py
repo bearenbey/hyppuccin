@@ -73,15 +73,20 @@ def ago(t):
     return "just now" if m < 1 else f"{m} min ago" if m < 60 else f"{m // 60} h ago"
 
 
-def render(data):
+def view():
+    """(icon, text, class) for the bar (bard.py publishes it every 10 min and when
+    poked). A cache older than MAX_AGE starts a check in the background, which pokes
+    bard again when it's done."""
+    data = load()
+    if not data or time.time() - data["time"] > MAX_AGE:
+        subprocess.Popen([sys.executable, "-B", os.path.abspath(__file__), "check"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     if not data:
-        emit(MODE, "", "", "none")                    # nothing known yet: stay hidden
-        return
+        return "", "", "none"                         # nothing known yet: stay hidden
     n = len(data["repo"]) + len(data["aur"])
     if n == 0 and not data.get("errors"):
-        emit(MODE, "", "", "none")                    # up to date: hide the module
-        return
-    emit(MODE, ICON, str(n) if n else "?", "many" if n >= 25 else "some" if n else "error")
+        return "", "", "none"                         # up to date: hide the module
+    return ICON, str(n) if n else "?", "many" if n >= 25 else "some" if n else "error"
 
 
 if __name__ == "__main__":
@@ -89,10 +94,4 @@ if __name__ == "__main__":
         check()
         sys.exit()
 
-    data = load()
-    if MODE == "icon" and (not data or time.time() - data["time"] > MAX_AGE):
-        # refresh in the background; Waybar gets the old value now and is
-        # signalled when the new one is ready
-        subprocess.Popen([sys.executable, "-B", os.path.abspath(__file__), "check"],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    render(data)
+    emit(MODE, *view())

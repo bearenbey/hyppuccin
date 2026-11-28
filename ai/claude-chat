@@ -58,6 +58,10 @@ def inside(uri):
 
 
 def open_outside(uri):
+    """Hand a link to the normal browser / mail app. Only web and mail links: a page
+    must never get to launch some other local handler (file://, custom schemes)."""
+    if urlparse(uri).scheme not in ("http", "https", "mailto"):
+        return
     subprocess.Popen(["xdg-open", uri], start_new_session=True,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -131,7 +135,8 @@ class ChatWindow(Gtk.ApplicationWindow):
         action = decision.get_navigation_action()
         uri = action.get_request().get_uri()
         if kind == WebKit.PolicyDecisionType.NEW_WINDOW_ACTION and not inside(uri):
-            open_outside(uri)
+            if action.is_user_gesture():          # a script alone can't open things outside
+                open_outside(uri)
             decision.ignore()
             return True
         # a click that leaves Claude (a link in an answer, docs, …); redirects and
@@ -146,7 +151,8 @@ class ChatWindow(Gtk.ApplicationWindow):
     def on_create(self, view, action):
         uri = action.get_request().get_uri()
         if uri and not inside(uri):
-            open_outside(uri)
+            if action.is_user_gesture():
+                open_outside(uri)
             return None
         popup = self.make_view(related=view)
         win = Gtk.Window(transient_for=self, default_width=520, default_height=680, title="Sign in")
@@ -215,11 +221,18 @@ def on_download(_session, download):
         d.set_destination(str(path))
         return True
 
+    failed = []
+
     def finished(d):
         dest = d.get_destination()
+        if failed:          # "finished" also comes after "failed": no false "Downloaded"
+            if dest:
+                Path(GLib.filename_from_uri(dest)[0] if dest.startswith("file:") else dest).unlink(missing_ok=True)
+            return
         if dest:
             subprocess.Popen(["notify-send", "-a", "Claude", "Downloaded", os.path.basename(dest)])
     download.connect("decide-destination", destination)
+    download.connect("failed", lambda _d, _e: failed.append(True))
     download.connect("finished", finished)
 
 
@@ -233,8 +246,11 @@ def main():
             win.present()
             return
         if "session" not in state:
-            DATA.mkdir(parents=True, exist_ok=True)
-            CACHE.mkdir(parents=True, exist_ok=True)
+            # the login cookie lives here: readable by you only
+            for d in (DATA, CACHE):
+                d.mkdir(parents=True, exist_ok=True)
+                d.chmod(0o700)
+            os.umask(0o077)
             session = WebKit.NetworkSession.new(str(DATA), str(CACHE))
             session.get_cookie_manager().set_persistent_storage(
                 str(DATA / "cookies.sqlite"), WebKit.CookiePersistentStorage.SQLITE)

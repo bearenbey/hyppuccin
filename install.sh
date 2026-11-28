@@ -160,6 +160,12 @@ command -v pacman >/dev/null || die "this script is for Arch Linux (pacman not f
 # units are enabled by symlink, NTP by unit, gsettings through a private bus.
 systemd-detect-virt -q --chroot 2>/dev/null && CHROOT=1
 (( CHROOT )) && info "Inside a chroot: session-only steps are done offline"
+# arch-install.sh's temporary passwordless sudo must never outlive the install
+# (a killed install or power loss skips its cleanup): remove a leftover one.
+if (( ! CHROOT )) && [[ -e /etc/sudoers.d/99-hyppuccin-install ]]; then
+    warn "removing a leftover passwordless-sudo rule from an interrupted install"
+    (( DRY )) || sudo rm -f /etc/sudoers.d/99-hyppuccin-install
+fi
 if (( ! DRY )); then
     sudo -v || die "sudo is needed for packages and system services"
     # keep the sudo timestamp alive while the script runs
@@ -169,7 +175,15 @@ fi
 # ── 1. Packages ─────────────────────────────────────────────────────────
 if (( PACKAGES )); then
     step "Packages"
-    run sudo pacman -Syu --needed --noconfirm base-devel git \
+    # pipewire-pulse replaces pulseaudio (and pipewire-jack jack2): --noconfirm alone
+    # answers "no" to "remove the conflicting package?" and the whole install stops.
+    conflicts=$(pacman -Qq pulseaudio pulseaudio-bluetooth jack2 2>/dev/null || true)
+    ask=()
+    if [[ -n $conflicts ]]; then
+        warn "replacing $(echo $conflicts) with PipeWire (the bar's sound controls need it)"
+        ask=( --ask 4 )                     # 4 = ALPM_QUESTION_CONFLICT_PKG: yes, replace
+    fi
+    run sudo pacman -Syu --needed --noconfirm "${ask[@]}" base-devel git \
         "${HYPRLAND[@]}" "${BAR[@]}" "${RICE[@]}" "${AI[@]}" "${PRINT[@]}" "${LOGIN[@]}" "${LOOK[@]}"
 
     # paru: SUPER+U and the bar's updates module use it for AUR updates
@@ -179,9 +193,10 @@ if (( PACKAGES )); then
             info "${dim}\$ git clone https://aur.archlinux.org/paru-bin.git && makepkg -si${off}"
         else
             tmp=$(mktemp -d)
+            trap 'rm -rf "$tmp"' EXIT          # also when the build fails
             git clone --depth 1 https://aur.archlinux.org/paru-bin.git "$tmp/paru-bin"
             (cd "$tmp/paru-bin" && makepkg -si --noconfirm)
-            rm -rf "$tmp"
+            rm -rf "$tmp"; trap - EXIT
         fi
     fi
 else
@@ -193,12 +208,8 @@ step "Config links"
 for pair in "${LINKS[@]}"; do link "${pair%%:*}" "${pair#*:}"; done
 if (( WITH_AI )); then for pair in "${AI_LINKS[@]}"; do link "${pair%%:*}" "${pair#*:}"; done; fi
 # setwall: the wallpaper picker, also on PATH (rofi menus and docs call it so)
-if [[ ! -L $HOME/.local/bin/setwall ]]; then
-    run mkdir -p "$HOME/.local/bin"
-    [[ -e $HOME/.local/bin/setwall ]] && backup "$HOME/.local/bin/setwall"
-    run ln -s "$CONFIG/hypr/scripts/setwall.sh" "$HOME/.local/bin/setwall"
-    info "${green}link${off} ~/.local/bin/setwall"
-fi
+link "hypr/scripts/setwall.sh" "$HOME/.local/bin/setwall"   # fixes a stale/dangling link too
+run mkdir -p "$HOME/.local/state/rice"     # state the desktop writes (keybind list, layouts, monitors)
 # Launcher entry for the settings app (absolute path: ~/.local/bin isn't on the
 # session's PATH, so rofi couldn't find a bare `rice-settings`)
 desktop="$HOME/.local/share/applications/rice-settings.desktop"
@@ -367,13 +378,18 @@ run xdg-user-dirs-update
 
 # ── 8. System services and login screen (sudo) ──────────────────────────
 step "System services"
-for svc in NetworkManager bluetooth power-profiles-daemon; do   # network, Bluetooth, battery drawers
-    run sudo systemctl enable "$svc"
-done
+enable() {   # enable units that are installed; with --no-packages some may not be
+    local u
+    for u in "$@"; do
+        if systemctl cat "$u" &>/dev/null; then run sudo systemctl enable "$u"
+        else warn "$u isn't installed, not enabled"; fi
+    done
+}
+enable NetworkManager bluetooth power-profiles-daemon   # network, Bluetooth, battery drawers
 if (( WITH_PRINTING )); then   # CUPS starts on first use; avahi lets it find network printers
-    run sudo systemctl enable cups.socket avahi-daemon.service
+    enable cups.socket avahi-daemon.service
 fi
-run sudo systemctl enable paccache.timer        # weekly: keep the last 3 versions of each package
+enable paccache.timer        # weekly: keep the last 3 versions of each package
 if (( CHROOT )); then                            # clock synced over NTP (systemd-timesyncd)
     run sudo systemctl enable systemd-timesyncd
 else
@@ -389,16 +405,23 @@ step "Login screen (greetd autologin + hyprlock)"
 # The project's config names its author's user; autologin this machine's user instead.
 greetd_conf=$(sed "s/^user = .*/user = \"$USER\"/" "$ROOT/greetd/config.toml")
 if [[ "$(cat /etc/greetd/config.toml 2>/dev/null)" != "$greetd_conf" ]]; then
-    [[ -f /etc/greetd/config.toml ]] && run sudo cp /etc/greetd/config.toml /etc/greetd/config.toml.bak
+    # keep every earlier version: into this run's backup folder, not over one .bak
+    if [[ -f /etc/greetd/config.toml ]]; then
+        run mkdir -p "$BACKUP/etc/greetd"
+        run sudo cp /etc/greetd/config.toml "$BACKUP/etc/greetd/config.toml"
+        (( DRY )) || sudo chown "$USER" "$BACKUP/etc/greetd/config.toml"
+    fi
     if (( DRY )); then info "${dim}write /etc/greetd/config.toml (autologin $USER)${off}"
     else printf '%s\n' "$greetd_conf" | sudo tee /etc/greetd/config.toml >/dev/null; fi
 fi
 # Only one display manager can own the login screen
-current=$(readlink -f /etc/systemd/system/display-manager.service 2>/dev/null || true)
+current=
+[[ -L /etc/systemd/system/display-manager.service ]] &&   # none on a fresh install
+    current=$(readlink -f /etc/systemd/system/display-manager.service)
 if [[ -n $current && $current != */greetd.service ]]; then
     run sudo systemctl disable "$(basename "$current")"
 fi
-run sudo systemctl enable greetd
+enable greetd
 
 # Quiet boot: no boot text or cursor on the console while greetd starts Hyprland.
 # Only systemd-boot entries are handled; on GRUB add them by hand. Listed with
@@ -406,7 +429,8 @@ run sudo systemctl enable greetd
 QUIET_BOOT=( quiet loglevel=3 systemd.show_status=auto rd.udev.log_level=3 )
 asroot=sudo; (( DRY )) && asroot=   # a dry run never asks for the password
 entries=$($asroot find /boot/loader/entries -name '*.conf' 2>/dev/null || true)
-[[ -n $entries ]] || warn "no systemd-boot entries found; add to your kernel command line by hand: ${QUIET_BOOT[*]}"
+if (( DRY )); then info "${dim}(dry run: /boot is read as root on a real run; boot entries not checked)${off}"
+elif [[ -z $entries ]]; then warn "no systemd-boot entries found; add to your kernel command line by hand: ${QUIET_BOOT[*]}"; fi
 for entry in $entries; do
     opts=" $($asroot sed -n 's/^options[[:space:]]*//p' "$entry" | tr '\n' ' ') "
     missing=()

@@ -20,7 +20,7 @@ DEV_ICONS = {
 def adapter():
     """{"powered", "alias"}, or None without a Bluetooth controller."""
     show = cmd_out("bluetoothctl", "show")
-    if not show.strip():
+    if not show.lstrip().startswith("Controller"):   # "No default controller available", or nothing
         return None
     m = re.search(r"Alias: (.+)", show) or re.search(r"Name: (.+)", show)
     return {"powered": "Powered: yes" in show, "alias": m.group(1) if m else "Bluetooth"}

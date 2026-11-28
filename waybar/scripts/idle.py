@@ -107,12 +107,16 @@ def status():
     return active, end
 
 
-def show(mode):
+def view():
+    """(icon, text, class) for the bar (bard.py publishes it; `idle.py icon` prints it)."""
     active, end = status()
     if not active:
-        emit(mode, OFF, "Off", "deactivated")
-    else:
-        emit(mode, ON, f"{(end - time.time()) / 60:.0f}m" if end else "On", "activated")
+        return OFF, "Off", "deactivated"
+    return ON, f"{(end - time.time()) / 60:.0f}m" if end else "On", "activated"
+
+
+def show(mode):
+    emit(mode, *view())
 
 
 if __name__ == "__main__":

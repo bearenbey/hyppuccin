@@ -126,44 +126,12 @@ def lead():
         return tomllib.load(f)
 
 
-def toml_value(v):
-    if isinstance(v, bool):
-        return "true" if v else "false"
-    if isinstance(v, (int, float)):
-        return f"{v:g}" if isinstance(v, float) else str(v)
-    if isinstance(v, list):
-        return "[" + ", ".join(toml_value(x) for x in v) + "]"
-    return json.dumps(str(v), ensure_ascii=False)
+import leadfile  # noqa: E402  (tools/leadfile.py: locked, atomic, comment-keeping rice.toml edits)
 
 
 def set_key(section, key, value):
-    """Change one value in rice.toml in place, keeping comments and alignment.
-    section None = the top level (theme = …)."""
-    lines = LEAD.read_text().splitlines(keepends=True)
-    cur, last = None, None
-    for i, line in enumerate(lines):
-        if (m := re.match(r"\s*\[([^\]]+)\]", line)):
-            cur = m.group(1).strip()
-            continue
-        if cur != section:
-            continue
-        if re.match(r"\s*[\w-]+\s*=", line):
-            last = i
-        if (m := re.match(rf"(\s*{re.escape(key)}\s*=\s*)(.*?)(\s+#.*)?(\n?)$", line)):
-            new = toml_value(value)
-            if m.group(3):
-                new = new.ljust(len(m.group(2)))   # keep the comment column
-            lines[i] = m.group(1) + new + (m.group(3) or "") + m.group(4)
-            break
-    else:
-        if last is None:
-            raise KeyError(f"[{section}] not in rice.toml")
-        lines.insert(last + 1, f"{key} = {toml_value(value)}\n")
-    text = "".join(lines)
-    tomllib.loads(text)   # never leave a broken lead file
-    tmp = LEAD.with_name(f".rice.toml.{os.getpid()}")
-    tmp.write_text(text)
-    os.replace(tmp, LEAD)
+    """Change one value in rice.toml in place (section None = the top level)."""
+    leadfile.set_key(LEAD, section, key, value)
 
 
 class Applier:
@@ -195,7 +163,10 @@ class Applier:
         self.running = True
 
         def work():
-            r = subprocess.run([str(RICE), "apply"], capture_output=True, text=True)
+            try:
+                r = subprocess.run([str(RICE), "apply"], capture_output=True, text=True, timeout=120)
+            except subprocess.TimeoutExpired:
+                r = subprocess.CompletedProcess([], 1, "", "timed out after 120 s")
             GLib.idle_add(self._done, r)
         threading.Thread(target=work, daemon=True).start()
         return False
@@ -222,6 +193,41 @@ def save(section, key, value):
         applier.show(f"Not saved: {e}", "bad")
         return
     applier.soon()
+
+
+def live_refresh(**kw):
+    """Refresh the visible page's Live view, if it has one (Appearance etc. don't)."""
+    if panel._LiveRef.obj is not None:
+        panel.live.refresh(**kw)
+
+
+CLEANUPS = []   # run before the window goes away (restart, close, SIGTERM): leave capture mode …
+
+
+def cleanup():
+    for fn in CLEANUPS:
+        try:
+            fn()
+        except Exception:
+            pass
+    # never leave Hyprland in the key-capture submap (it has no normal binds)
+    if sh("hyprctl", "submap", wait=True).strip() == "rice-capture":
+        sh("hyprctl", "dispatch", "hl.dsp.submap('reset')", wait=True)
+    revert()
+
+
+def switch_theme(win, name, page_id):
+    """`rice theme NAME` in the background; restart on success, show the error otherwise."""
+    applier.show(f"Switching to {name}…", "busy")
+
+    def work():
+        r = subprocess.run([str(RICE), "theme", name], capture_output=True, text=True, timeout=120)
+        if r.returncode:
+            err = (r.stderr or r.stdout).strip().splitlines()
+            GLib.idle_add(lambda: applier.show("Theme not switched: " + (err[-1] if err else "?"), "bad") and False)
+        else:
+            GLib.idle_add(lambda: win.restart(page_id) and False)
+    background(work)
 
 
 # ── Building blocks ─────────────────────────────────────
@@ -320,7 +326,7 @@ def fraction(section, key, value, lo, hi, step=0.05):
 def embedded(get, build, interval=2000):
     """A drawer's view (get/build from a *panel.py) as a page; its callbacks reach
     it through panel.live while the page is shown."""
-    lv = Live(get, build, interval)
+    lv = Live(get, build, interval, first_sync=False)   # no freeze while nmcli & co. answer
     lv.add_css_class("embed")
     return lv
 
@@ -340,12 +346,7 @@ def appearance_page(win):
     def pick_theme(name):
         if name == L["theme"]:
             return
-        applier.show(f"Switching to {name}…", "busy")
-
-        def work():
-            subprocess.run([str(RICE), "theme", name], capture_output=True)
-            GLib.idle_add(lambda: win.restart("appearance"))
-        background(work)
+        switch_theme(win, name, "appearance")
 
     wp = os.path.basename(os.path.expanduser(L["wallpaper"]["path"]))
     wp_label = label(wp, "muted", ellipsize=Pango.EllipsizeMode.MIDDLE, max_width_chars=28)
@@ -519,7 +520,7 @@ def weather_page(_win):
                 where = ", ".join(x[0]["value"] for x in (area["areaName"], area["region"], area["country"])
                                   if x and x[0]["value"])
                 # prime the bar's cache for the new city, so it shows at once
-                W.write_atomic(os.path.join(W.CACHE_DIR, f"waybar-weather-{city.lower()}.json"), json.dumps(data))
+                W.write_atomic(W.cache_path(city), json.dumps(data))
                 GLib.idle_add(done, city, f"✓  {where} · {W.temp(cur, 'temp_')} "
                                           f"{cur['weatherDesc'][0]['value'].strip()}", None)
             except Exception as e:
@@ -572,7 +573,7 @@ def change_monitor(mon, mode=None, scale=None, vrr=None):
         confirm.update(name=mon["name"], old=old, new=new, until=time.monotonic() + REVERT_S)
         if not confirm["timer"]:
             confirm["timer"] = GLib.timeout_add(250, _countdown)
-    panel.live.refresh(delay=600)
+    live_refresh(delay=600)
 
 
 def _countdown():
@@ -593,14 +594,14 @@ def keep():
     if confirm["name"]:
         M.save(confirm["name"], *confirm["new"])
         confirm["name"] = None
-        panel.live.refresh(force=True)
+        live_refresh(force=True)
 
 
 def revert():
     if confirm["name"]:
         M.apply(confirm["name"], *confirm["old"])
         confirm["name"] = None
-        panel.live.refresh(delay=600)
+        live_refresh(delay=600)
 
 
 def displays_get():
@@ -690,7 +691,7 @@ def sound_build(d):
             on = dev["name"] == default
             rows.append(row(A.short(dev["description"]), None,
                             label("In use", "ok") if on else
-                            pill("Use", lambda n=dev["name"]: (sh("pactl", cmd, n), panel.live.refresh(delay=200))),
+                            pill("Use", lambda n=dev["name"]: (sh("pactl", cmd, n), live_refresh(delay=200))),
                             icon=icon, icon_color=C["teal"] if on else None, active=on))
         return rows
 
@@ -699,7 +700,7 @@ def sound_build(d):
         what = {"sink": "sink", "source": "source"}.get(kind, "sink-input")
         return row(title, None, volume_slider(
             A.vol(obj), obj["mute"], lambda v: sh("pactl", f"set-{what}-volume", target, f"{v}%"),
-            lambda: (sh("pactl", f"set-{what}-mute", target, "toggle"), panel.live.refresh(delay=150)),
+            lambda: (sh("pactl", f"set-{what}-mute", target, "toggle"), live_refresh(delay=150)),
             icon, muted_icon))
 
     box = vbox()
@@ -774,7 +775,7 @@ def wifi_build(d):
                             active=on))
         box.append(group("Networks", *(rows or [label("No networks found", "empty")])))
     box.append(hbox(pill("\U000F0450  Rescan", lambda: (sh("nmcli", "dev", "wifi", "rescan"),
-                                                       panel.live.refresh(delay=3000))),
+                                                       live_refresh(delay=3000))),
                     Gtk.Box(hexpand=True), pill("Advanced (nmtui)", lambda: N.in_terminal("nmtui")),
                     spacing=6, margin_top=10))
     if (e := errors(d)):
@@ -823,12 +824,18 @@ CUSTOM = "X-Rice-Custom=true"     # entries made on this page (can be deleted)
 HIDDEN = "X-Rice-Hidden=true"     # your own entries hidden on this page
 
 
+_FILTER = []
+
+
 def _filter():
-    """rofi/scripts/apps-filter.py as a module (its name has a dash)."""
+    """rofi/scripts/apps-filter.py as a module (its name has a dash); loaded once."""
+    if _FILTER:
+        return _FILTER[0]
     import importlib.util
     spec = importlib.util.spec_from_file_location("apps_filter", ROOT / "rofi/scripts/apps-filter.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    _FILTER.append(mod)
     return mod
 
 
@@ -980,10 +987,14 @@ def launcher_page(_win):
             return
         slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "app"
         path = USER_APPS / f"rice-custom-{slug}.desktop"
+        if path.exists():
+            msg.add_css_class("bad")
+            msg.set_label(f"There's already an entry called “{name}”: delete it first or pick another name.")
+            return
         clean = lambda x: x.replace("\n", " ").strip()  # noqa: E731
         USER_APPS.mkdir(parents=True, exist_ok=True)
         path.write_text("[Desktop Entry]\nType=Application\n"
-                        f"Name={clean(name)}\nExec={clean(cmd)}\nIcon={clean(icon_e.get_text()) or 'application-x-executable'}\n"
+                        f"Name={clean(name)}\nExec={clean(cmd).replace('%', '%%')}\nIcon={clean(icon_e.get_text()) or 'application-x-executable'}\n"
                         f"Terminal={'true' if term.get_active() else 'false'}\n{CUSTOM}\n")
         msg.remove_css_class("bad")
         msg.set_label(f"✓  Added {name}; it's in the launcher now.")
@@ -1014,7 +1025,7 @@ def power_get():
 def keep_awake(seconds=None, on=True):
     IDLE.start(seconds) if on else IDLE.stop()
     sh("pkill", f"-RTMIN+{IDLE.SIGNAL}", "-x", "waybar")
-    panel.live.refresh(delay=300)
+    live_refresh(delay=300)
 
 
 def power_build(d):
@@ -1024,7 +1035,7 @@ def power_build(d):
         what = {"power-saver": "Quieter and cooler, longer on battery", "balanced": "The default",
                 "performance": "Fans and clocks up, for games and builds"}.get(prof, prof)
         box.append(group("Power mode", row("Power mode", what, hbox(
-            *[pill(lab, lambda n=name: (sh("powerprofilesctl", "set", n), panel.live.refresh(delay=400)),
+            *[pill(lab, lambda n=name: (sh("powerprofilesctl", "set", n), live_refresh(delay=400)),
                    on=name == prof) for name, lab in BAT.PROFILES], spacing=4), icon="\U000F0241")))
     else:
         box.append(group("Power mode", row("power-profiles-daemon isn't running", icon="\U000F0241")))
@@ -1070,27 +1081,30 @@ def power_build(d):
     return box
 
 
-def confirm_button(text, cmd):
-    """Session button that needs a second click within 3 s."""
+def confirm_button(text, action, confirm_text=None):
+    """A button that needs a second click within 3 s. action: an argv list to run,
+    or a function to call."""
     b = Gtk.Button(label=text)
     b.add_css_class("pill")
-    armed = {"on": False}
+    st = {"armed": False, "timer": 0}
 
     def disarm():
-        armed["on"] = False
+        st.update(armed=False, timer=0)
         b.set_label(text)
         b.remove_css_class("danger")
         return False
 
     def click(_b):
-        if armed["on"]:
-            sh("sh", "-c", cmd)
+        if st["timer"]:
+            GLib.source_remove(st["timer"])
+        if st["armed"]:
             disarm()
+            action() if callable(action) else sh(*action)
             return
-        armed["on"] = True
-        b.set_label(f"{text}? Click again")
+        st["armed"] = True
+        b.set_label(confirm_text or f"{text}? Click again")
         b.add_css_class("danger")
-        GLib.timeout_add(3000, disarm)
+        st["timer"] = GLib.timeout_add(3000, disarm)
     b.connect("clicked", click)
     return b
 
@@ -1113,9 +1127,9 @@ def power_page(_win):
         group("Session",
               row("Lock, log out, reboot or shut down", "The last three ask for a second click", hbox(
                   button("Lock", lambda: sh(lock), "pill"),
-                  confirm_button("Log out", "hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"),
-                  confirm_button("Reboot", "systemctl reboot"),
-                  confirm_button("Shut down", "systemctl poweroff"), spacing=4))),
+                  confirm_button("Log out", ["sh", "-c", "hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"]),
+                  confirm_button("Reboot", ["systemctl", "reboot"]),
+                  confirm_button("Shut down", ["systemctl", "poweroff"]), spacing=4))),
     )
 
 
@@ -1418,14 +1432,11 @@ def in_popup(cls, title, shell_cmd):
 
 
 def gi_has(ns, ver):
-    import importlib
-    try:
-        gi_mod = importlib.import_module("gi")
-        gi_mod.require_version(ns, ver)
-        importlib.import_module(f"gi.repository.{ns}")
-        return True
-    except (ValueError, ImportError):
-        return False
+    """Is a GObject-introspection library installed? (Checks for its typelib instead of
+    importing it: importing WebKit just to ask costs ~50 ms and lots of memory.)"""
+    return any(Path(d, f"{ns}-{ver}.typelib").exists()
+               for d in ("/usr/lib/girepository-1.0", "/usr/lib64/girepository-1.0",
+                         "/usr/lib/x86_64-linux-gnu/girepository-1.0"))
 
 
 def ai_page(_win):
@@ -1444,35 +1455,28 @@ def ai_page(_win):
     chat_acct = value("Signed in" if chat_signed_in() else "Not signed in")
 
     def sign_out():
-        subprocess.run(["pkill", "-f", "ai/claude-cha[t]"])
-        import shutil
-        for d in (CHAT_DATA, CHAT_CACHE):
-            shutil.rmtree(d, ignore_errors=True)
-        chat_acct.set_label("Not signed in")
-        applier.show("Claude chat: signed out, data cleared")
+        """Close the chat window (it runs as …/claude-chat, often via ~/.local/bin), wait
+        until it has exited, then delete its cookies, storage and cache."""
+        applier.show("Claude chat: signing out…", "busy")
 
-    sign_out_btn = Gtk.Button(label="Sign out")
-    sign_out_btn.add_css_class("pill")
-    armed = {"on": False}
+        def work():
+            import shutil
+            pat = r"/claude-cha[t]( |$)"
+            subprocess.run(["pkill", "-f", pat])
+            for _ in range(30):
+                if subprocess.run(["pgrep", "-f", pat], stdout=subprocess.DEVNULL).returncode:
+                    break
+                time.sleep(0.1)
+            else:
+                subprocess.run(["pkill", "-KILL", "-f", pat])
+                time.sleep(0.3)
+            for d in (CHAT_DATA, CHAT_CACHE):
+                shutil.rmtree(d, ignore_errors=True)
+            GLib.idle_add(lambda: (chat_acct.set_label("Not signed in"),
+                                   applier.show("Claude chat: signed out, data cleared")) and False)
+        background(work)
 
-    def sign_out_click(_b):
-        if armed["on"]:
-            armed["on"] = False
-            sign_out_btn.set_label("Sign out")
-            sign_out_btn.remove_css_class("danger")
-            sign_out()
-            return
-        armed["on"] = True
-        sign_out_btn.set_label("Sign out? Click again")
-        sign_out_btn.add_css_class("danger")
-
-        def disarm():
-            armed["on"] = False
-            sign_out_btn.set_label("Sign out")
-            sign_out_btn.remove_css_class("danger")
-            return False
-        GLib.timeout_add(3000, disarm)
-    sign_out_btn.connect("clicked", sign_out_click)
+    sign_out_btn = confirm_button("Sign out", sign_out, "Sign out? Click again")
 
     chat_rows = [
         row("Claude", "claude.ai in its own window · SUPER+A · notifications and clipboard only, "
@@ -1674,6 +1678,9 @@ def input_page(win):
 
 # ── Accessibility ──
 
+import shutil  # noqa: E402
+
+
 def running(name):
     return subprocess.run(["pgrep", "-x", name], stdout=subprocess.DEVNULL).returncode == 0
 
@@ -1703,7 +1710,7 @@ def a11y_page(win):
 
     def tool(key, title, sub, exe, pkg, start, stop):
         """A switch that turns it on now and at login, or an Install button."""
-        if not subprocess.run(["sh", "-c", f"command -v {exe}"], stdout=subprocess.DEVNULL).returncode == 0:
+        if not shutil.which(exe):
             return row(title, f"{sub.split('. ')[0]}. Needs the {pkg} package.",
                        button("Install", lambda: in_popup("rice-popup", f"Install {pkg}",
                                                           f"sudo pacman -S --needed {pkg}"), "pill"),
@@ -1798,8 +1805,7 @@ def printing_page(win):
         rows = []
         for p in d["printers"]:
             is_def = p["name"] == d["default"]
-            rm = confirm_button("Remove", f"lpadmin -x '{p['name']}'")
-            rm.connect("clicked", lambda *_: GLib.timeout_add(800, lambda: refresh() or False))
+            rm = confirm_button("Remove", lambda n=p["name"]: act(["lpadmin", "-x", n], f"✓  Removed {n}"))
             rows.append(row(p["name"], f"{p['state'] or '?'} · {p['uri']}",
                             pill("Default", lambda n=p["name"]: act(["lpoptions", "-d", n], f"✓  {n} is the default"),
                                  on=is_def),
@@ -1824,8 +1830,9 @@ def printing_page(win):
                 out = subprocess.run(["lpinfo", "-v", "--include-schemes", "dnssd,ipp,ipps,usb", "--timeout", "12"],
                                      capture_output=True, text=True, timeout=40, stdin=subprocess.DEVNULL).stdout
             except Exception as e:
-                out = ""
-                GLib.idle_add(lambda: say(f"Search failed: {e}", bad=True) and False)
+                out, err = "", str(e)
+                GLib.idle_add(lambda: say(f"Search failed: {err}", bad=True) and False)
+                return
             uris = [l.split(None, 1)[1] for l in out.splitlines() if l.split(None, 1)[1:] and "://" in l]
             GLib.idle_add(lambda: show_found(uris) or False)
         background(work)
@@ -2024,12 +2031,7 @@ def theme_maker_page(win):
             applier.show(f"Saved {slugged}")
             win.forget("appearance")
             return
-        applier.show(f"Switching to {slugged}…", "busy")
-
-        def work():
-            subprocess.run([str(RICE), "theme", slugged], capture_output=True)
-            GLib.idle_add(lambda: win.restart("thememaker"))
-        background(work)
+        switch_theme(win, slugged, "thememaker")
 
     def delete_theme():
         theme = st["from"]
@@ -2103,22 +2105,7 @@ def custom_binds():
 
 def write_keybinds(custom):
     """Rewrite the key lines of rice.toml [keybinds] (its comments stay)."""
-    lines = LEAD.read_text().splitlines(keepends=True)
-    start = next((i for i, l in enumerate(lines) if re.match(r"\s*\[keybinds\]\s*(#.*)?$", l)), None)
-    if start is None:
-        lines += ["\n", "[keybinds]\n"]
-        start = len(lines) - 1
-    end = next((i for i in range(start + 1, len(lines)) if re.match(r"\s*\[", lines[i])), len(lines))
-    keep = [l for l in lines[start + 1:end] if not re.match(r'\s*("|[\w-]+\s*=)', l)]
-    while keep and not keep[-1].strip():          # entries go right after the comments
-        keep.pop()
-    entries = [f"{json.dumps(k)} = {json.dumps(v)}\n" for k, v in custom.items()]
-    tail = ["\n"] if end < len(lines) else []
-    text = "".join(lines[:start + 1] + keep + entries + tail + lines[end:])
-    tomllib.loads(text)
-    tmp = LEAD.with_name(f".rice.toml.{os.getpid()}")
-    tmp.write_text(text)
-    os.replace(tmp, LEAD)
+    leadfile.set_section(LEAD, "keybinds", custom)
 
 
 def submap(name):
@@ -2186,7 +2173,16 @@ def keyboard_page(win):
         submap("rice-capture")
         say("Press the new shortcut. Esc cancels, Backspace turns it off.")
         refresh()
-        GLib.timeout_add_seconds(15, lambda: (st["capturing"] is b and (stop_capture() or say(""))) and False)
+        if st.get("timer"):
+            GLib.source_remove(st["timer"])
+
+        def timeout():
+            st["timer"] = 0
+            if st["capturing"] is b:
+                stop_capture()
+                say("")
+            return False
+        st["timer"] = GLib.timeout_add_seconds(15, timeout)
 
     def on_key(_c, kv, code, state):
         b = st["capturing"]
@@ -2225,7 +2221,7 @@ def keyboard_page(win):
     keys_ctl = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
     keys_ctl.connect("key-pressed", on_key)
     win.add_controller(keys_ctl)
-    win.connect("close-request", lambda *_: stop_capture() or False)
+    CLEANUPS.append(stop_capture)        # also on restart (theme switch) and SIGTERM
 
     def bind_row(b):
         cat, _, text = b["desc"].partition("|")
@@ -2340,7 +2336,7 @@ class Window(Gtk.ApplicationWindow):
         keys = Gtk.EventControllerKey()
         keys.connect("key-pressed", lambda _c, kv, _k, _s: kv == Gdk.KEY_Escape and (self.close() or True))
         self.add_controller(keys)
-        self.connect("close-request", lambda *_: revert() or False)
+        self.connect("close-request", lambda *_: cleanup() or False)
 
     def show_page(self, pid):
         entry = next((p for p in PAGES if p[0] == pid), PAGES[0])
@@ -2382,6 +2378,7 @@ class Window(Gtk.ApplicationWindow):
 
     def restart(self, pid):
         """After a theme switch: start again so this window takes the new colours."""
+        cleanup()   # execv skips close-request/shutdown: leave capture mode, undo an unconfirmed display change
         os.execv(sys.executable, [sys.executable, "-B", os.path.realpath(__file__), pid])
 
 
@@ -2419,7 +2416,20 @@ def main():
         return 0
 
     app.connect("command-line", command_line)
-    app.connect("shutdown", lambda *_: revert())
+    app.connect("shutdown", lambda *_: cleanup())
+    import signal
+
+    def on_signal():
+        cleanup()
+        app.quit()
+        return False
+    try:
+        from gi.repository import GLibUnix
+        add = GLibUnix.signal_add
+    except ImportError:            # older PyGObject
+        add = GLib.unix_signal_add
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        add(GLib.PRIORITY_DEFAULT, sig, on_signal)
     app.run(sys.argv)
 
 

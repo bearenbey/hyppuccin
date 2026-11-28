@@ -25,20 +25,44 @@ import traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import publish  # noqa
 
+import signal
+import tomllib
+
 import audio
 import battery
 import bluetooth
+import brightness
 import health
+import idle
 import media
+import nightlight
 import notif
+import updates
 import wifi
 import workspaces
+from common import BARD_PID, write_atomic  # noqa: E402
 
 
 def module(name, mod, signal=None):
     """A watcher whose updates go to custom/<name>#icon and #text."""
     sig = signal or mod.SIGNAL
     return lambda: mod.run(lambda *view: publish(name, sig, *view))
+
+
+WAKE = {}   # name → Event: SIGUSR1 (common.poke_bard) re-runs the polled watchers now
+
+
+def polled(name, mod, every):
+    """A module without an event stream (keep-awake, night light, brightness, updates):
+    publish mod.view() every `every` s, and at once when poked."""
+    ev = WAKE.setdefault(name, threading.Event())
+
+    def run():
+        while True:
+            publish(name, mod.SIGNAL, *mod.view())
+            ev.wait(every)
+            ev.clear()
+    return run
 
 
 WATCHERS = {
@@ -50,24 +74,50 @@ WATCHERS = {
     "bat": module("bat", battery),
     "notif": module("notif", notif),
     "media": module("media", media, media.MAIN_SIGNAL),
+    "idle": polled("idle", idle, 60),
+    "night": polled("night", nightlight, 300),
+    "bright": polled("bright", brightness, 60),
+    "upd": polled("upd", updates, 600),
 }
+
+
+def hidden():
+    """Bar items hidden in rice.toml [bar] hidden: their watchers don't run."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../rice.toml"), "rb") as f:
+            return set(tomllib.load(f).get("bar", {}).get("hidden", []))
+    except (OSError, ValueError):
+        return set()
 
 
 def keep_running(name, fn):
     # Every follower (pactl subscribe …) is started from this thread, which never
-    # exits, so PR_SET_PDEATHSIG (tied to the creating thread) fires only when the
-    # daemon itself dies.
+    # exits, so --pdeathsig (tied to the creating thread) fires only when the daemon
+    # itself dies. A watcher that keeps failing at once (a tool missing, D-Bus or
+    # swaync down) is retried with a growing pause, up to a minute, and its traceback
+    # is logged once per streak, not every few seconds.
+    delay, streak = 3, 0
     while True:
+        started = time.monotonic()
         try:
             fn()
+            err = None
         except Exception:
-            sys.stderr.write(f"bard: {name} failed:\n{traceback.format_exc()}")
-        time.sleep(3)
+            err = traceback.format_exc()
+        if time.monotonic() - started > 60:      # it ran fine for a while: start over
+            delay, streak = 3, 0
+        streak += 1
+        if err and streak == 1:
+            sys.stderr.write(f"bard: {name} failed (retrying with backoff):\n{err}")
+        time.sleep(delay)
+        delay = min(delay * 2, 60)
 
 
 def main(names):
     sys.stdout.write('{"text": ""}\n')   # custom/bard itself stays invisible
     sys.stdout.flush()
+    write_atomic(BARD_PID, str(os.getpid()))
+    signal.signal(signal.SIGUSR1, lambda *_: [ev.set() for ev in WAKE.values()])
     for name in names:
         threading.Thread(target=keep_running, args=(name, WATCHERS[name]), name=name, daemon=True).start()
     while True:
@@ -75,7 +125,7 @@ def main(names):
 
 
 if __name__ == "__main__":
-    names = sys.argv[1:] or list(WATCHERS)
+    names = sys.argv[1:] or [n for n in WATCHERS if n not in hidden()]
     unknown = [n for n in names if n not in WATCHERS]
     if unknown:
         sys.exit(f"unknown watcher(s): {', '.join(unknown)}; known: {', '.join(WATCHERS)}")

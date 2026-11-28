@@ -272,7 +272,7 @@ They're not installed unless you ask: `./install.sh --with-ai` adds `webkitgtk-6
 | 🧪 a theme of your own | Theme maker | copy a file in `themes/`, or add a palette to `tools/make-themes.py` |
 | 🔤 fonts, corner radius, gaps, border | Appearance | `rice.toml` `[font]` `[shape]` `[layout]` |
 | 🧊 how see-through or blurred things are | Appearance | `rice.toml` `[glass]` |
-| 🖼️ the wallpaper | Appearance | `rice wallpaper` or `SUPER` `W` |
+| 🖼️ the wallpaper | Appearance | `rice wallpaper`, `rice set wallpaper.path FILE` or `SUPER` `W` |
 | 📊 bar height, clock, which icons show | Bar | `rice.toml` `[bar]` |
 | 🚀 the apps in the app drawer | Launcher | `rofi/apps.txt` |
 | 🖱️ keyboard layout, mouse, touchpad | Input devices | `rice.toml` `[input]` `[input.touchpad]` |
@@ -316,6 +316,7 @@ rice               the command that applies it all (also on PATH as `rice`)
 settings/          the Settings app (`rice-settings`), a GTK4 front end for the same files
 ai/                the optional Claude apps (./install.sh --with-ai)
 partials/          pieces shared by several modules (GTK colour definitions …)
+tools/leadfile.py  the one way rice.toml is edited (rice, Settings, setwall): locked, atomic, comments kept
 <app>/…*.tmpl      module templates; `rice apply` renders each into the file next to it
 <app>/…            the app's own config, which imports its generated module
 ```
@@ -377,7 +378,7 @@ The active workspace's button is filled with its layout's colour. Another worksp
 
 `rice.toml` `[tiling]` sets the default layout, and `[tiling.colors]` sets each layout's colour role. The order of that table is the cycle order. Your picks are saved as `<workspace> <layout>` lines in `~/.local/state/rice/workspace-layouts`, which `hypr/hyprland.lua` reads into its workspace rules, so they survive reloads and logins. Delete the file to put every workspace back on the default.
 
-**How the bar does it:** the bar daemon `waybar/scripts/bard.py` (the invisible `custom/bard` module) follows Hyprland's event socket and writes each button's state to `$XDG_RUNTIME_DIR/rice-ws/<n>.json`. The buttons (`custom/ws#1` … `#10`, `#special`) `cat` their file when signalled (`RTMIN+13`), so ten buttons need no process of their own. The same daemon runs the health, audio, network, Bluetooth, battery, notification and now-playing watchers, one thread each, and writes `$XDG_RUNTIME_DIR/rice-bar/<name>-icon|text.json`, which those modules `cat` on signals 16–22. `bard.py audio net` runs only some watchers for testing; `audio.py text` and friends print their state once. Workspaces 1–5 always show; 6–10 show only while they exist. The layout colours are generated in `waybar/theme.css.tmpl`. The `SUPER` `J` moves are the `layout_action` table in `hypr/hyprland.lua`, next to the `master` and `scrolling` settings.
+**How the bar does it:** the bar daemon `waybar/scripts/bard.py` (the invisible `custom/bard` module) follows Hyprland's event socket and writes each button's state to `$XDG_RUNTIME_DIR/rice-ws/<n>.json`. The buttons (`custom/ws#1` … `#10`, `#special`) `cat` their file when signalled (`RTMIN+13`), so ten buttons need no process of their own. The same daemon runs the health, audio, network, Bluetooth, battery, notification and now-playing watchers, one thread each, and writes `$XDG_RUNTIME_DIR/rice-bar/<name>-icon|text.json`, which those modules `cat` on signals 16–22. Keep-awake, night light, brightness and updates have no event stream, so bard re-reads them on a timer and at once when something changes them (their `bar_signal` pokes bard with SIGUSR1). Items you hide in `[bar] hidden` get no watcher, a failing watcher is retried with a growing pause and logged once, and every follower process dies with bard (`setpriv --pdeathsig`). The workspace buttons and all icon/text halves are generated from one table in `waybar/modules.jsonc.tmpl`. `bard.py audio net` runs only some watchers for testing; `audio.py text` and friends print their state once. Workspaces 1–5 always show; 6–10 show only while they exist. The layout colours are generated in `waybar/theme.css.tmpl`. The `SUPER` `J` moves are the `layout_action` table in `hypr/hyprland.lua`, next to the `master` and `scrolling` settings.
 
 </details>
 
@@ -400,12 +401,12 @@ Every theme fills the same roles, and each theme file says what each role is for
 <summary><b>🔒 Login screen: greetd + hyprlock</b></summary>
 <br>
 
-There is no greeter: hyprlock is the login screen. `greetd/config.toml` logs you straight into Hyprland on VT 7 (away from the boot text on tty1), and Hyprland locks itself with hyprlock first thing (`RICE_AUTOLOGIN`, see the autostart in `hypr/hyprland.lua`). This happens at boot and again after every logout, so logging out restarts the desktop behind the lock.
+There is no greeter: hyprlock is the login screen. `greetd/config.toml` logs you straight into Hyprland on VT 7 (away from the boot text on tty1), started with `--locked-cmd hyprlock`: the compositor itself runs the lock first thing, before and independent of `hypr/hyprland.lua`, so a config error or a crash restart by `start-hyprland`'s watchdog (which comes back in safe mode, without your config) still comes up locked. The top of `hyprland.lua` is a backstop: if no hyprlock shows up within 3 s it starts one, and if hyprlock fails the session ends. This happens at boot and again after every logout, so logging out restarts the desktop behind the lock.
 
 > [!IMPORTANT]
 > The session starts before the password is typed, so this relies on **disk encryption**. If a broken config keeps Hyprland exiting, fix it from tty2.
 
-After a logout, logind treats the new session as a "greeter" session and won't lock it. So everything that locks (`SUPER` `L`, idle, closing the lid, the power menu) goes through `hypr/scripts/lock.sh`, which starts hyprlock directly when `loginctl lock-session` is refused.
+After a logout, logind treats the new session as a "greeter" session and won't lock it. So everything that locks (`SUPER` `L`, idle, closing the lid, the power menu) goes through `hypr/scripts/lock.sh`, which starts hyprlock directly when `loginctl lock-session` is refused, or when it "succeeds" but no hyprlock appears within a second (hypridle down or restarting).
 
 `/etc/greetd` needs root. After editing `greetd/config.toml`, `rice greeter` prints the `sudo` command that installs it, with your user filled in. `install.sh` installs it and adds the quiet-boot kernel options.
 
