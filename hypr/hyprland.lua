@@ -132,6 +132,9 @@ hl.on("hyprland.start", function ()
     -- items, so copied passwords don't pile up on disk across reboots.
     hl.exec_cmd("cliphist wipe; wl-paste --type text --watch cliphist -max-items 100 store")
     hl.exec_cmd("sleep 1; wl-paste --type image --watch cliphist -max-items 100 store")
+    -- Settings → Accessibility: screen reader and on-screen keyboard, when turned on
+    if theme.a11y.screen_reader then hl.exec_cmd("command -v orca && orca --replace") end
+    if theme.a11y.keyboard then hl.exec_cmd("command -v squeekboard && squeekboard") end
 end)
 
 
@@ -140,8 +143,9 @@ end)
 -------------------------------
 
 -- See https://wiki.hypr.land/configuring/core/environment-variables/
-hl.env("XCURSOR_SIZE", "18")
-hl.env("HYPRCURSOR_SIZE", "18")
+-- cursor size: rice.toml [accessibility] cursor_size (Settings → Accessibility)
+hl.env("XCURSOR_SIZE", tostring(theme.a11y.cursor_size))
+hl.env("HYPRCURSOR_SIZE", tostring(theme.a11y.cursor_size))
 
 -- Qt apps: theme/fonts/colours from ~/.config/qt6ct (needs the qt6ct package)
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
@@ -205,7 +209,7 @@ hl.config({
     },
 
     animations = {
-        enabled = true,
+        enabled = not theme.a11y.reduce_motion,   -- Settings → Accessibility → Reduce motion
     },
 })
 
@@ -295,19 +299,29 @@ hl.config({
 ---------------
 
 hl.config({
+    -- Keyboard, mouse and touchpad come from rice.toml [input] (Settings → Input devices)
     input = {
-        kb_layout  = "us",
-        kb_variant = "",
-        kb_model   = "",
-        kb_options = "",
-        kb_rules   = "",
+        kb_layout    = theme.input.kb_layout,
+        kb_variant   = theme.input.kb_variant,
+        kb_model     = "",
+        kb_options   = theme.input.kb_options,
+        kb_rules     = "",
+        repeat_rate  = theme.input.repeat_rate,
+        repeat_delay = theme.input.repeat_delay,
+        numlock_by_default = theme.input.numlock,
 
         follow_mouse = 1,
 
-        sensitivity = 0, -- -1.0 - 1.0, 0 means no modification.
+        sensitivity    = theme.input.sensitivity,   -- -1.0 … 1.0, 0 = unchanged
+        accel_profile  = theme.input.accel,         -- adaptive | flat
+        left_handed    = theme.input.left_handed,
+        natural_scroll = theme.input.natural_scroll,
 
         touchpad = {
-            natural_scroll = false,
+            natural_scroll       = theme.input.touchpad.natural_scroll,
+            tap_to_click         = theme.input.touchpad.tap_to_click,
+            disable_while_typing = theme.input.touchpad.disable_while_typing,
+            scroll_factor        = theme.input.touchpad.scroll_factor,
         },
     },
 })
@@ -446,6 +460,20 @@ bind(mainMod .. " + D", hl.dsp.exec_cmd(scripts .. "popup.sh vpncheck 'VPN check
 
 -- System update (pacman + AUR via paru) in a floating kitty; Waybar shows the count
 bind(mainMod .. " + U", hl.dsp.exec_cmd(scripts .. "popup.sh sysupdate 'System update' " .. scripts .. "sysupdate.sh"), "Tools|Update system")
+
+-- Accessibility: zoom around the pointer (step: rice.toml [accessibility] zoom_step)
+local function zoom(dir)
+    return function()
+        local z = hl.get_config("cursor.zoom_factor") or 1
+        z = dir == 0 and 1 or math.max(1, math.min(10, z + dir * theme.a11y.zoom_step))
+        hl.config({ cursor = { zoom_factor = z } })
+    end
+end
+bind(mainMod .. " + ALT + equal", zoom(1),  "Accessibility|Zoom in",  { repeating = true })
+bind(mainMod .. " + ALT + minus", zoom(-1), "Accessibility|Zoom out", { repeating = true })
+bind(mainMod .. " + ALT + 0",     zoom(0),  "Accessibility|Zoom off")
+bind(mainMod .. " + ALT + S", hl.dsp.exec_cmd(scripts .. "a11y.sh reader"),   "Accessibility|Screen reader on / off")
+bind(mainMod .. " + ALT + K", hl.dsp.exec_cmd(scripts .. "a11y.sh keyboard"), "Accessibility|On-screen keyboard: show / hide")
 
 -- Session
 bind(mainMod .. " + N",      hl.dsp.exec_cmd("swaync-client -t -sw"),              "Session|Notification center")
@@ -603,6 +631,14 @@ hl.window_rule({
     size   = "980 640",
 })
 
+-- Installs and service starts from Settings (Printing, Accessibility), in a floating kitty
+hl.window_rule({
+    name  = "rice-popup",
+    match = { class = "^rice-popup$" },
+    float  = true,
+    center = true,
+    size   = "900 560",
+})
 -- Claude Code login / update / doctor from Settings → AI (popup.sh)
 hl.window_rule({
     name  = "claude-popup",

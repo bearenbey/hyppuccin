@@ -206,6 +206,31 @@ def sync_variant(variant):
     return changed
 
 
+# Defaults for the optional sections (Settings → Input devices / Accessibility write them)
+INPUT_DEFAULTS = {"layouts": ["us"], "switch": "grp:alt_shift_toggle", "caps": "", "repeat_rate": 25,
+                  "repeat_delay": 600, "numlock": False, "sensitivity": 0.0, "accel": "adaptive",
+                  "left_handed": False, "natural_scroll": False}
+TOUCHPAD_DEFAULTS = {"natural_scroll": False, "tap_to_click": True, "disable_while_typing": True,
+                     "scroll_factor": 1.0}
+A11Y_DEFAULTS = {"text_scale": 1.0, "cursor_size": 18, "reduce_motion": False, "zoom_step": 0.5,
+                 "screen_reader": False, "keyboard": False}
+
+
+def input_ctx(lead):
+    """[input] (+ [input.touchpad]) with defaults, plus Hyprland's kb_* strings:
+    layouts = ["us", "tr:f"] → kb_layout "us,tr", kb_variant ",f"."""
+    raw = dict(lead.get("input", {}))
+    tp = {**TOUCHPAD_DEFAULTS, **raw.pop("touchpad", {})}
+    i = {**INPUT_DEFAULTS, **raw}
+    pairs = [(l.split(":", 1) + [""])[:2] for l in (i["layouts"] or ["us"])]
+    i["kb_layout"] = ",".join(l for l, _ in pairs)
+    i["kb_variant"] = ",".join(v for _, v in pairs)
+    opts = [i["caps"]] + ([i["switch"]] if len(pairs) > 1 and i["switch"] else [])
+    i["kb_options"] = ",".join(o for o in opts if o)
+    i["touchpad"] = NS(tp)
+    return NS(i)
+
+
 def context():
     lead = load(LEAD)
     name = lead["theme"]
@@ -224,6 +249,8 @@ def context():
         "weather": NS(lead["weather"]),
         "idle": NS(lead["idle"]),
         "keybinds": lead.get("keybinds", {}),    # default keys → your keys ("" = off)
+        "input": input_ctx(lead),
+        "a11y": NS({**A11Y_DEFAULTS, **lead.get("accessibility", {})}),
         # path: as written in rice.toml; screen: what hyprpaper/hyprlock load
         "wallpaper": NS(path=wp, abs=os.path.expanduser(wp), screen=screen_wallpaper(wp)),
     }
@@ -343,11 +370,42 @@ def plymouth_hint():
     print(f"  sudo sed -i '/^options/{{/ splash/!s/ quiet/ quiet splash/}}' {entries}")
 
 
+def sync_a11y(a):
+    """[accessibility] → the desktop-wide GNOME settings GTK/Qt apps read: text size,
+    cursor size, animations, and whether the screen reader / on-screen keyboard are on.
+    The cursor size is also set in the running Hyprland. Returns True when something changed."""
+    want = [("org.gnome.desktop.interface", "text-scaling-factor", f"{float(a.text_scale):g}"),
+            ("org.gnome.desktop.interface", "cursor-size", str(int(a.cursor_size))),
+            ("org.gnome.desktop.interface", "enable-animations", "false" if a.reduce_motion else "true"),
+            ("org.gnome.desktop.interface", "toolkit-accessibility", "true" if a.screen_reader else "false"),
+            ("org.gnome.desktop.a11y.applications", "screen-reader-enabled", "true" if a.screen_reader else "false"),
+            ("org.gnome.desktop.a11y.applications", "screen-keyboard-enabled", "true" if a.keyboard else "false")]
+    changed = False
+    for schema, key, val in want:
+        cur = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True).stdout.strip()
+        if not cur:
+            continue
+        try:
+            same = float(cur) == float(val)
+        except ValueError:
+            same = cur == val
+        if not same:
+            run("gsettings", "set", schema, key, val)
+            changed = True
+            if key == "cursor-size":
+                theme = subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", "cursor-theme"],
+                                       capture_output=True, text=True).stdout.strip().strip("'") or "default"
+                run("hyprctl", "setcursor", theme, val)
+    return changed
+
+
 def cmd_apply():
     ctx = context()
     changed = render_all(ctx)
     if sync_variant(ctx["variant"]):
         print(f"GTK, Qt and icons set to {ctx['variant']} (open apps pick it up on restart)")
+    if sync_a11y(ctx["a11y"]):
+        print("Accessibility settings applied (text size, cursor, animations)")
     if not changed:
         print(f"Everything is up to date ({ctx['theme']}).")
         return

@@ -7,6 +7,8 @@
 #   ./install.sh --no-packages   skip pacman/paru (links, settings, services only)
 #   ./install.sh --with-ai    also the optional Claude apps (ai/: a claude.ai window and a
 #                             Claude Code window; unofficial, not affiliated with Anthropic)
+#   ./install.sh --with-printing   also printing (CUPS + network printer discovery);
+#                             Settings shows a Printing page once it's installed
 #   ./install.sh --chroot     inside arch-chroot on a fresh install (arch-install.sh
 #                             runs it so; detected automatically): no running session needed
 #
@@ -36,13 +38,15 @@ DRY=0
 PACKAGES=1
 CHROOT=0
 WITH_AI=0
+WITH_PRINTING=0
 for arg in "$@"; do
     case $arg in
         --dry-run) DRY=1 ;;
         --no-packages) PACKAGES=0 ;;
         --chroot) CHROOT=1 ;;
         --with-ai) WITH_AI=1 ;;
-        -h|--help) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --with-printing) WITH_PRINTING=1 ;;
+        -h|--help) sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown option: $arg (see --help)"; exit 1 ;;
     esac
 done
@@ -69,6 +73,7 @@ BAR=(       # Waybar, its modules and the click drawers
 )
 RICE=( python-jinja )                           # the `rice` theme tool
 AI=( webkitgtk-6.0 vte4 )                       # only with --with-ai: ai/claude-chat (claude.ai window), ai/claude-code (embedded terminal)
+PRINT=( cups avahi )                            # only with --with-printing: CUPS, avahi finds network printers
 LOGIN=( greetd )                                # autologin into a locked Hyprland (hyprlock is the login screen; seats via logind)
 LOOK=(      # fonts and icons
     ttf-ubuntu-nerd ttf-ubuntu-mono-nerd ttf-nerd-fonts-symbols
@@ -98,6 +103,7 @@ AI_LINKS=(  # only with --with-ai
     "ai/claude-code:$HOME/.local/bin/claude-code"
 )
 (( WITH_AI )) || AI=()
+(( WITH_PRINTING )) || PRINT=()
 
 # ── Helpers ─────────────────────────────────────────────────────────────
 bold=$'\e[1m'; dim=$'\e[2m'; green=$'\e[32m'; yellow=$'\e[33m'; red=$'\e[31m'; off=$'\e[0m'
@@ -164,7 +170,7 @@ fi
 if (( PACKAGES )); then
     step "Packages"
     run sudo pacman -Syu --needed --noconfirm base-devel git \
-        "${HYPRLAND[@]}" "${BAR[@]}" "${RICE[@]}" "${AI[@]}" "${LOGIN[@]}" "${LOOK[@]}"
+        "${HYPRLAND[@]}" "${BAR[@]}" "${RICE[@]}" "${AI[@]}" "${PRINT[@]}" "${LOGIN[@]}" "${LOOK[@]}"
 
     # paru: SUPER+U and the bar's updates module use it for AUR updates
     if ! command -v paru >/dev/null; then
@@ -364,6 +370,9 @@ step "System services"
 for svc in NetworkManager bluetooth power-profiles-daemon; do   # network, Bluetooth, battery drawers
     run sudo systemctl enable "$svc"
 done
+if (( WITH_PRINTING )); then   # CUPS starts on first use; avahi lets it find network printers
+    run sudo systemctl enable cups.socket avahi-daemon.service
+fi
 run sudo systemctl enable paccache.timer        # weekly: keep the last 3 versions of each package
 if (( CHROOT )); then                            # clock synced over NTP (systemd-timesyncd)
     run sudo systemctl enable systemd-timesyncd

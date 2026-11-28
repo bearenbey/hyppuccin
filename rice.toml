@@ -73,6 +73,35 @@ units = "metric"   # metric (°C, km/h) or imperial (°F, mph)
 [wallpaper]
 path = "~/Pictures/wallpapers/hyppuccin-hacker-clean-catppuccin-mocha-4k.png"
 
+[input]
+# Keyboard, mouse and touchpad. Settings → Input devices. (A device with its own
+# hl.device rule in hypr/hyprland.lua keeps that rule's speed/acceleration.)
+layouts        = ["us"]                  # keyboard layouts, "layout" or "layout:variant" (e.g. "tr:f"); the first is the default
+switch         = "grp:alt_shift_toggle"  # how to switch layouts when there are several (xkb option)
+caps           = ""                      # Caps Lock: "" as usual, "caps:escape", "ctrl:nocaps" (another Ctrl), "caps:none"
+repeat_delay   = 600                     # ms before a held key repeats
+repeat_rate    = 25                      # repeats per second
+numlock        = false                   # Num Lock on at login
+sensitivity    = 0.0                     # pointer speed, -1 … 1 (0 = unchanged)
+accel          = "adaptive"              # adaptive (pointer acceleration) or flat (1:1)
+left_handed    = false                   # swap the mouse buttons
+natural_scroll = false                   # mouse wheel scrolls the content, like a phone
+
+[input.touchpad]
+natural_scroll       = false
+tap_to_click         = true
+disable_while_typing = true
+scroll_factor        = 1.0               # scroll speed
+
+[accessibility]
+# Settings → Accessibility. `rice apply` also sets the GNOME settings GTK/Qt apps read.
+text_scale    = 1.0     # text size in apps (1 = normal, 1.25 = 125 % …); the bar's own size is [font] size
+cursor_size   = 18      # px
+reduce_motion = false   # no window/workspace animations, and apps told to cut theirs
+zoom_step     = 0.5     # SUPER+ALT+= / - zoom around the pointer by this much (SUPER+ALT+0 resets)
+screen_reader = false   # Orca, started at login (SUPER+ALT+S toggles it now)
+keyboard      = false   # on-screen keyboard (squeekboard), shows when you type in a text field (SUPER+ALT+K)
+
 [keybinds]
 # Your changes to Hyprland's shortcuts; Settings → Keyboard writes this section.
 # "default keys" = "your keys" ("" turns the shortcut off). The defaults and the

@@ -2,7 +2,7 @@
 """rice-settings: the desktop's settings app (bar button next to the tray, SUPER+C).
 
   rice-settings [PAGE]    open (or raise) it on PAGE:
-                          appearance thememaker bar launcher keyboard weather displays power nightlight sound wifi bluetooth ai about
+                          appearance thememaker bar launcher keyboard input a11y weather displays power printing nightlight sound wifi bluetooth ai about
 
 Appearance, Bar and Weather edit rice.toml (comments and layout kept) and run
 `rice apply` a moment after the last change, exactly like editing the file by
@@ -1537,6 +1537,330 @@ def ai_page(_win):
                 group("Chat", *chat_rows), group("Claude Code", *code_rows))
 
 
+# ── Input devices ──
+
+XKB_LIST = Path("/usr/share/X11/xkb/rules/base.lst")
+LAYOUT_SWITCHES = [("grp:alt_shift_toggle", "Alt+Shift"), ("grp:ctrl_shift_toggle", "Ctrl+Shift"),
+                   ("grp:caps_toggle", "Caps Lock"), ("grp:toggle", "Right Alt"),
+                   ("grp:shifts_toggle", "Both Shift keys"), ("", "No shortcut (only the bar/Settings)")]
+CAPS_MODES = [("", "Caps Lock"), ("caps:escape", "Escape"), ("ctrl:nocaps", "Another Ctrl"), ("caps:none", "Nothing")]
+
+
+def xkb_layouts():
+    """[(code, description)]: "us" → English (US), "tr:f" → Turkish (F), from xkeyboard-config."""
+    out, section = [], None
+    try:
+        lines = XKB_LIST.read_text(errors="replace").splitlines()
+    except OSError:
+        return [("us", "English (US)")]
+    for line in lines:
+        if line.startswith("! "):
+            section = line[2:].strip()
+            continue
+        if not line.strip():
+            continue
+        if section == "layout":
+            code, desc = line.split(None, 1)
+            out.append((code, desc.strip()))
+        elif section == "variant":
+            code, rest = line.split(None, 1)
+            lay, _, desc = rest.partition(":")
+            out.append((f"{lay.strip()}:{code}", desc.strip()))
+    return sorted(out, key=lambda x: x[1].lower())
+
+
+def has_touchpad():
+    try:
+        d = json.loads(sh("hyprctl", "devices", "-j", wait=True) or "{}")
+    except ValueError:
+        return False
+    return any("touchpad" in m.get("name", "") for m in d.get("mice", []))
+
+
+def choice(section, key, options, current):
+    """Dropdown of (value, label) pairs saved to rice.toml."""
+    vals = [v for v, _ in options]
+    return dropdown(vals, current if current in vals else vals[0], lambda v: save(section, key, v),
+                    names=[n for _, n in options])
+
+
+def input_page(win):
+    L = lead()
+    i = L.get("input", {})
+    tp = i.get("touchpad", {})
+    g = lambda k, d: i.get(k, d)  # noqa: E731
+    known = xkb_layouts()
+    names = dict(known)
+    state = {"layouts": list(g("layouts", ["us"]))}
+    lay_box = vbox()
+
+    def set_layouts(new):
+        state["layouts"] = new
+        save("input", "layouts", new)
+        add_dd.set_selected(0)
+        draw_layouts()
+
+    def draw_layouts():
+        while (c := lay_box.get_first_child()):
+            lay_box.remove(c)
+        ls = state["layouts"]
+        for n, code in enumerate(ls):
+            widgets = []
+            if n > 0:
+                widgets.append(button("\U000F0737", lambda c=code: set_layouts([c] + [x for x in ls if x != c]),
+                                      tooltip="Make it the default"))
+            if len(ls) > 1:
+                widgets.append(button("\U000F0156", lambda c=code: set_layouts([x for x in ls if x != c]),
+                                      tooltip="Remove"))
+            lay_box.append(row(names.get(code, code), ("default · " if n == 0 else "") + code, *widgets,
+                               icon="\U000F030C", active=n == 0))
+        lay_box.append(row("Add a layout", "Type to search, e.g. “turkish” or “german”", add_dd))
+        switch_row.set_visible(len(ls) > 1)
+
+    codes = [c for c, _ in known]
+    add_dd = dropdown([""] + codes, "", lambda c: c and c not in state["layouts"]
+                      and set_layouts(state["layouts"] + [c]), names=["Choose…"] + [f"{d}  ({c})" for c, d in known],
+                      search=True, width=300)
+    switch_row = row("Switch layouts with", None,
+                     choice("input", "switch", LAYOUT_SWITCHES, g("switch", "grp:alt_shift_toggle")))
+    draw_layouts()
+
+    test = Gtk.Entry(placeholder_text="Type here to try the keyboard", hexpand=True)
+    keyboard = group("Keyboard",
+                     row("Caps Lock key works as", None, choice("input", "caps", CAPS_MODES, g("caps", ""))),
+                     row("Delay before a held key repeats", "ms", spin("input", "repeat_delay", g("repeat_delay", 600), 150, 1500, 50)),
+                     row("Repeat speed", "keys per second", spin("input", "repeat_rate", g("repeat_rate", 25), 5, 80)),
+                     row("Num Lock on at login", None, toggle("input", "numlock", g("numlock", False))),
+                     row("Try it", None, test))
+
+    speed_val = label(f"{g('sensitivity', 0.0):+.2f}", "rval", "mono", xalign=1)
+
+    def speed(v):
+        speed_val.set_label(f"{v / 100:+.2f}")
+        save("input", "sensitivity", round(v / 100, 2))
+    sp = slider(round(g("sensitivity", 0.0) * 100), speed, -100, 100, 5)
+    sp.set_size_request(220, -1)
+    mouse = group("Mouse",
+                  row("Pointer speed", "-1 slowest · 0 unchanged · 1 fastest", hbox(sp, speed_val, spacing=6)),
+                  row("Pointer acceleration", "Off: the pointer moves exactly as far as the mouse (gaming)",
+                      switch(g("accel", "adaptive") != "flat",
+                             lambda on: save("input", "accel", "adaptive" if on else "flat"))),
+                  row("Left-handed", "Swap the left and right buttons", toggle("input", "left_handed", g("left_handed", False))),
+                  row("Natural scrolling", "The wheel moves the content, like on a phone",
+                      toggle("input", "natural_scroll", g("natural_scroll", False))))
+
+    touch = None
+    if has_touchpad():
+        sf = tp.get("scroll_factor", 1.0)
+        sf_val = label(f"{sf:.1f}×", "rval", "mono", xalign=1)
+
+        def scroll(v):
+            sf_val.set_label(f"{v / 10:.1f}×")
+            save("input.touchpad", "scroll_factor", round(v / 10, 1))
+        ss = slider(round(sf * 10), scroll, 2, 30, 1)
+        ss.set_size_request(220, -1)
+        touch = group("Touchpad",
+                      row("Tap to click", None, toggle("input.touchpad", "tap_to_click", tp.get("tap_to_click", True))),
+                      row("Natural scrolling", "Two fingers move the content, like on a phone",
+                          toggle("input.touchpad", "natural_scroll", tp.get("natural_scroll", False))),
+                      row("Ignore while typing", "No stray clicks from your palms",
+                          toggle("input.touchpad", "disable_while_typing", tp.get("disable_while_typing", True))),
+                      row("Scroll speed", None, hbox(ss, sf_val, spacing=6)))
+
+    return page("Input devices", "Keyboard layouts and keys, mouse and touchpad. Saved in rice.toml [input]; "
+                "Hyprland reloads, so changes work right away.",
+                group("Keyboard layouts", lay_box, switch_row), keyboard, mouse, touch)
+
+
+# ── Accessibility ──
+
+def running(name):
+    return subprocess.run(["pgrep", "-x", name], stdout=subprocess.DEVNULL).returncode == 0
+
+
+def a11y_page(win):
+    a = lead().get("accessibility", {})
+    g = lambda k, d: a.get(k, d)  # noqa: E731
+    scales = [1.0, 1.1, 1.25, 1.5, 1.75, 2.0]
+    sizes = [18, 24, 32, 48, 64]
+    steps = [0.25, 0.5, 1.0]
+
+    def nearest(v, opts):
+        return min(opts, key=lambda o: abs(o - v))
+
+    seeing = group("Seeing",
+                   row("Text size in apps", "GTK and Qt apps. The bar and drawers use Appearance → text size",
+                       dropdown(scales, nearest(g("text_scale", 1.0), scales), lambda v: save("accessibility", "text_scale", v),
+                                names=[f"{round(s * 100)} %" for s in scales])),
+                   row("Cursor size", None,
+                       dropdown(sizes, nearest(g("cursor_size", 18), sizes), lambda v: save("accessibility", "cursor_size", v),
+                                names=[f"{s} px" for s in sizes])),
+                   row("Reduce motion", "No window or workspace animations; apps are asked to cut theirs too",
+                       toggle("accessibility", "reduce_motion", g("reduce_motion", False))),
+                   row("Zoom", "SUPER+ALT+= zooms in around the pointer, SUPER+ALT+- out, SUPER+ALT+0 off. Step:",
+                       dropdown(steps, nearest(g("zoom_step", 0.5), steps), lambda v: save("accessibility", "zoom_step", v),
+                                names=[f"{s:g}×" for s in steps])))
+
+    def tool(key, title, sub, exe, pkg, start, stop):
+        """A switch that turns it on now and at login, or an Install button."""
+        if not subprocess.run(["sh", "-c", f"command -v {exe}"], stdout=subprocess.DEVNULL).returncode == 0:
+            return row(title, f"{sub.split('. ')[0]}. Needs the {pkg} package.",
+                       button("Install", lambda: in_popup("rice-popup", f"Install {pkg}",
+                                                          f"sudo pacman -S --needed {pkg}"), "pill"),
+                       icon="\U000F0026", icon_color=C["yellow"])
+
+        def flip(on):
+            save("accessibility", key, on)
+            (start if on else stop)()
+        return row(title, sub, switch(g(key, False) or running(exe), flip))
+
+    reader = tool("screen_reader", "Screen reader", "Orca reads windows, menus and text aloud. SUPER+ALT+S "
+                  "turns it on or off for now; this switch also starts it at login.", "orca", "orca",
+                  lambda: running("orca") or sh(str(ROOT / "hypr/scripts/a11y.sh"), "reader"),
+                  lambda: running("orca") and sh(str(ROOT / "hypr/scripts/a11y.sh"), "reader"))
+    osk = tool("keyboard", "On-screen keyboard", "squeekboard pops up when you type in a text field; "
+               "SUPER+ALT+K shows or hides it.", "squeekboard", "squeekboard",
+               lambda: running("squeekboard") or sh("squeekboard"),
+               lambda: sh("pkill", "-x", "squeekboard"))
+    return page("Accessibility", "Bigger text and cursor, zoom, less motion, a screen reader and an on-screen "
+                "keyboard. Saved in rice.toml [accessibility].",
+                seeing, group("Screen reader", reader), group("On-screen keyboard", osk))
+
+
+# ── Printing (only when CUPS is installed: ./install.sh --with-printing) ──
+
+PRINT_INSTALLED = Path("/usr/bin/lpadmin").exists()
+
+
+def printers():
+    """{'ok': bool, 'error': str, 'printers': [{name, uri, state}], 'default': str, 'jobs': [str]}"""
+    def run_(*cmd):
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
+        return r.stdout, r.stderr.strip()
+    out = {"ok": True, "error": "", "printers": [], "default": "", "jobs": []}
+    try:
+        uris, err = run_("lpstat", "-v")
+        if err and "No destinations" not in err:
+            return {**out, "ok": False, "error": err}
+        states = {}
+        for line in run_("lpstat", "-p")[0].splitlines():
+            if (m := re.match(r"printer (\S+) (?:is )?(.*?)(?:\.\s|$)", line)):
+                states[m[1]] = m[2]
+        for line in uris.splitlines():
+            if (m := re.match(r"device for (\S+): (\S+)", line)):
+                out["printers"].append({"name": m[1], "uri": m[2], "state": states.get(m[1], "")})
+        d = run_("lpstat", "-d")[0]
+        out["default"] = d.split(":", 1)[1].strip() if "destination:" in d else ""
+        out["jobs"] = [l.split()[0] for l in run_("lpstat", "-o")[0].splitlines() if l.strip()]
+    except Exception as e:
+        return {**out, "ok": False, "error": str(e)}
+    return out
+
+
+def printer_name(uri):
+    """dnssd://HP%20LaserJet%20M110._ipp._tcp.local/?uuid=… → HP-LaserJet-M110"""
+    host = urllib.parse.unquote(uri.split("://", 1)[-1].split("/", 1)[0].split("._", 1)[0])
+    return re.sub(r"[^A-Za-z0-9_-]+", "-", host).strip("-")[:60] or "Printer"
+
+
+def printing_page(win):
+    holder, found = vbox(), vbox()
+    msg = label("", "found", wrap=True, xalign=0)
+
+    def say(text, bad=False):
+        msg.set_label(text)
+        (msg.add_css_class if bad else msg.remove_css_class)("bad")
+
+    def act(cmd, done_text):
+        def work():
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+            GLib.idle_add(lambda: (say(done_text) if r.returncode == 0 else
+                                   say("CUPS said: " + ((r.stderr or r.stdout).strip() or "error"), bad=True),
+                                   refresh()) and False)
+        background(work)
+
+    def refresh():
+        def work():
+            d = printers()
+            GLib.idle_add(lambda: draw(d) or False)
+        background(work)
+
+    def draw(d):
+        while (c := holder.get_first_child()):
+            holder.remove(c)
+        if not d["ok"]:
+            holder.append(group("Printing service", row(
+                "The printing service isn't running", d["error"],
+                button("Start it", lambda: in_popup("rice-popup", "Start printing",
+                                                    "sudo systemctl enable --now cups.socket avahi-daemon.service"), "pill"),
+                icon="\U000F0026", icon_color=C["yellow"])))
+            return
+        rows = []
+        for p in d["printers"]:
+            is_def = p["name"] == d["default"]
+            rm = confirm_button("Remove", f"lpadmin -x '{p['name']}'")
+            rm.connect("clicked", lambda *_: GLib.timeout_add(800, lambda: refresh() or False))
+            rows.append(row(p["name"], f"{p['state'] or '?'} · {p['uri']}",
+                            pill("Default", lambda n=p["name"]: act(["lpoptions", "-d", n], f"✓  {n} is the default"),
+                                 on=is_def),
+                            pill("Test page", lambda n=p["name"]: act(
+                                ["lp", "-d", n, "/usr/share/cups/data/testprint"], f"✓  Test page sent to {n}")),
+                            rm, icon="\U000F042A", active=is_def))
+        holder.append(group(f"Printers ({len(rows)})", *rows) if rows else
+                      group("Printers", row("No printers yet", "Search the network below, or add one by its address")))
+        jobs = d["jobs"]
+        holder.append(group("Print queue", row(
+            f"{len(jobs)} job{'s' if len(jobs) != 1 else ''} waiting" if jobs else "Nothing waiting",
+            ", ".join(jobs[:6]) or None,
+            *([pill("Cancel all", lambda: act(["cancel", "-a"], "✓  Queue cleared"))] if jobs else []))))
+
+    def search():
+        say("Searching the network and USB… (this takes about 15 s)")
+        while (c := found.get_first_child()):
+            found.remove(c)
+
+        def work():
+            try:
+                out = subprocess.run(["lpinfo", "-v", "--include-schemes", "dnssd,ipp,ipps,usb", "--timeout", "12"],
+                                     capture_output=True, text=True, timeout=40, stdin=subprocess.DEVNULL).stdout
+            except Exception as e:
+                out = ""
+                GLib.idle_add(lambda: say(f"Search failed: {e}", bad=True) and False)
+            uris = [l.split(None, 1)[1] for l in out.splitlines() if l.split(None, 1)[1:] and "://" in l]
+            GLib.idle_add(lambda: show_found(uris) or False)
+        background(work)
+
+    def show_found(uris):
+        say(f"Found {len(uris)} printer{'s' if len(uris) != 1 else ''}." if uris else
+            "No printers found. Is it on and on the same network? You can also add it by address.")
+        rows = [row(printer_name(u), u, pill("Add", lambda u=u: add(u), on=True), icon="\U000F042A") for u in uris]
+        if rows:
+            found.append(group("Found", *rows))
+
+    def add(uri, name=None):
+        name = name or printer_name(uri)
+        say(f"Adding {name}…")
+        # IPP Everywhere: driverless, works with nearly every printer made since ~2013
+        act(["lpadmin", "-p", name, "-E", "-v", uri, "-m", "everywhere"],
+            f"✓  Added {name}. Apps' print dialogs show it now.")
+
+    addr = Gtk.Entry(placeholder_text="ipp://printer.local/ipp/print", hexpand=True)
+    form = hbox(addr, pill("Add", lambda: addr.get_text().strip() and add(addr.get_text().strip()), on=True), spacing=8)
+    form.add_css_class("row")
+
+    refresh()
+    return page("Printing", "Printers through CUPS. Modern printers need no driver (IPP Everywhere); apps' print "
+                "dialogs list them as soon as they're added.",
+                holder,
+                group("Add a printer",
+                      row("Search the network and USB", "Printers that announce themselves (most Wi-Fi and USB printers)",
+                          pill("Search", search, on=True), icon="\U000F0349"),
+                      form,
+                      row("Everything else", "Older printers may need a driver (e.g. the gutenprint package); "
+                          "CUPS's own pages handle those", link_button("localhost:631", "http://localhost:631"))),
+                msg, found)
+
+
 # ── Theme maker ──
 
 def theme_colors(name):
@@ -1964,9 +2288,12 @@ PAGES = [   # (id, icon, title, builder)
     ("bar", "\U000F0E7F", "Bar", bar_page),
     ("launcher", "\U000F003B", "Launcher", launcher_page),
     ("keyboard", "\U000F030C", "Keyboard", keyboard_page),
+    ("input", "\U000F037D", "Input devices", input_page),
+    ("a11y", "\U000F0004", "Accessibility", a11y_page),
     ("weather", "\U000F0595", "Weather", weather_page),
     ("displays", "\U000F0379", "Displays", displays_page),
     ("power", "\U000F0425", "Power", power_page),
+    *([("printing", "\U000F042A", "Printing", printing_page)] if PRINT_INSTALLED else []),
     ("nightlight", "\U000F0594", "Night light",
      drawer_page("Night light", "hyprsunset: warmer colours in the evening.", nightpanel)),
     ("sound", "\U000F057E", "Sound",

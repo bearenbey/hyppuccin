@@ -44,7 +44,7 @@
 - 🗂️ **Click-to-open drawers.** Wi-Fi, Bluetooth, audio, media, battery, brightness, night light, weather, clock, updates and system health, all built in GTK4.
 - 🔒 **A hyppuccin lock screen that doubles as the login screen.** The steaming mug over a clock in mauve, pink and teal, with a gradient-bordered password field. greetd autologins into it, so you only ever type your password once.
 - 🌙 **Themed from power-on.** A Plymouth boot splash with a steaming hyppuccin mug and a rainbow wave of dots.
-- ⚙️ **A settings app.** `SUPER` `C` opens one page each for appearance, a theme maker, the bar, launcher apps, keyboard shortcuts, weather, displays, power, night light, sound, Wi-Fi and Bluetooth. Changes are saved to `rice.toml` and applied right away.
+- ⚙️ **A settings app.** `SUPER` `C` opens one page each for appearance, a theme maker, the bar, launcher apps, keyboard shortcuts, input devices, accessibility, weather, displays, power, night light, sound, Wi-Fi and Bluetooth. Changes are saved to `rice.toml` and applied right away.
 - 🩺 **`rice doctor`.** Lints themes, drawers, scripts and config paths in one go.
 - 🖼️ **Five hyppuccin wallpapers, drawn from the theme.** Steam, lo-fi, space, hacker and a clean hacker variant, in 4K, all built by `tools/wallpaper.py` from the active palette.
 - 🎀 **50 themes, dark and light.** All four Catppuccin flavours, Tokyo Night, Kanagawa, Rosé Pine and the Nightfox family, plus Dracula, Nord, Gruvbox, Everforest, Solarized, Flexoki, GitHub, Monokai, Synthwave '84, Cyberdream and more. Light themes switch GTK, Qt and the icon set to light too.
@@ -156,7 +156,7 @@ cd ~/Development/hyppuccin
 
 It installs what the desktop needs: Hyprland, Waybar and its drawers, rofi, swaync, kitty, fonts and icons, and greetd. It links the configs into `~/.config` (symlinks, so the project folder is the single copy of every config), writes the GTK/Qt settings and builds the icon theme. It then runs `rice apply` and enables NetworkManager, Bluetooth and the login screen.
 
-It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without overwriting anything already there. Add `--with-ai` for the optional [Claude apps](#-claude-apps-optional). Your other apps, drivers, shell setup and your own wallpapers are not touched.
+It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without overwriting anything already there. Add `--with-ai` for the optional [Claude apps](#-claude-apps-optional), and `--with-printing` for printing (CUPS, plus avahi to find network printers); Settings shows a Printing page once it's installed. Your other apps, drivers, shell setup and your own wallpapers are not touched.
 
 ## ⌨️ Keybindings
 
@@ -185,6 +185,13 @@ It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without ov
 | `SUPER` `Shift` `N` | Quick note |
 | `SUPER` `D` | VPN + DNS leak check |
 | `SUPER` `U` | Update system |
+
+| ♿ Accessibility | |
+|---|---|
+| `SUPER` `Alt` `=` / `-` | Zoom in / out around the pointer |
+| `SUPER` `Alt` `0` | Zoom off |
+| `SUPER` `Alt` `S` | Screen reader on / off |
+| `SUPER` `Alt` `K` | On-screen keyboard |
 
 </td><td valign="top">
 
@@ -237,6 +244,9 @@ It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without ov
 | ⌨️ **Keyboard** | Every Hyprland shortcut, searchable. Click one and press the new keys; Esc cancels, Backspace turns it off. A combo that's already taken offers to take it over. Saved in `rice.toml` `[keybinds]` |
 | ☁️ **Weather** | City (checked before it's used) and units, °C/km/h or °F/mph |
 | 🖥️ **Displays** | Resolution, refresh rate, scale and adaptive sync. Changes revert after 15 s unless you press **Keep**. Brightness over DDC/CI |
+| 🖱️ **Input devices** | Keyboard layouts (any layout or variant, a shortcut to switch between them), what Caps Lock does, key repeat, Num Lock; pointer speed, acceleration, left-handed, natural scrolling; touchpad tap to click, natural scrolling, ignore while typing, scroll speed |
+| ♿ **Accessibility** | Text size in apps, cursor size, reduce motion, zoom step; the Orca screen reader and the squeekboard on-screen keyboard (with an Install button if they're missing), started at login when on |
+| 🖨️ **Printing** | Only with printing installed (`./install.sh --with-printing`). Printers, default, test page, print queue; search the network and USB and add a printer without a driver (IPP Everywhere), or by address |
 | 🔋 **Power** | Power mode, battery health, keep awake, idle timers (dim, lock, screens off) and lock / log out / reboot / shut down |
 | 🌙 **Night light** · 🔊 **Sound** · 📶 **Wi-Fi & VPN** · 🔵 **Bluetooth** | The same controls as the bar's drawers, as full pages |
 | 🤖 **AI** | Only with the optional [Claude apps](#-claude-apps-optional): open them, sign-in state, zoom and text size, sign out, Claude Code version / update / doctor |
@@ -265,6 +275,8 @@ They're not installed unless you ask: `./install.sh --with-ai` adds `webkitgtk-6
 | 🖼️ the wallpaper | Appearance | `rice wallpaper` or `SUPER` `W` |
 | 📊 bar height, clock, which icons show | Bar | `rice.toml` `[bar]` |
 | 🚀 the apps in the app drawer | Launcher | `rofi/apps.txt` |
+| 🖱️ keyboard layout, mouse, touchpad | Input devices | `rice.toml` `[input]` `[input.touchpad]` |
+| ♿ text size, cursor, motion, screen reader | Accessibility | `rice.toml` `[accessibility]` |
 | ⌨️ a keyboard shortcut | Keyboard | `rice.toml` `[keybinds]`: `"default keys" = "new keys"` (`""` = off) |
 | ☁️ weather city and units | Weather | `rice.toml` `[weather]` |
 | 🖥️ monitor mode, scale, adaptive sync | Displays | `hl.monitor` in `hypr/hyprland.lua` |
@@ -298,7 +310,7 @@ After editing a bar script, a drawer or a config, run **`rice doctor`**. It:
 ## 🧩 How it fits together
 
 ```
-rice.toml          the lead file: theme, fonts, radius, gaps, border, tiling, glass, bar, idle, weather, wallpaper, keybinds
+rice.toml          the lead file: theme, fonts, radius, gaps, border, tiling, glass, bar, idle, weather, wallpaper, keybinds, input, accessibility
 themes/*.toml      colour themes; every theme fills the same colour roles (variant = "light" for light ones)
 rice               the command that applies it all (also on PATH as `rice`)
 settings/          the Settings app (`rice-settings`), a GTK4 front end for the same files

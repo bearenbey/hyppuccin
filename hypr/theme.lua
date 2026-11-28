@@ -21,6 +21,36 @@ M.glass = { opacity = 0.7, blur_size = 12, blur_passes = 3 }
 -- Layouts the workspace buttons cycle through, in order.
 M.tilings = { "dwindle", "master", "scrolling", }
 
+
+-- Keyboard, mouse and touchpad (rice.toml [input], Settings → Input devices)
+M.input = {
+    kb_layout    = "us",
+    kb_variant   = "",
+    kb_options   = "",
+    repeat_rate  = 25,
+    repeat_delay = 600,
+    numlock      = false,
+    sensitivity  = 0.0,
+    accel        = "adaptive",
+    left_handed  = false,
+    natural_scroll = false,
+    touchpad = {
+        natural_scroll       = false,
+        tap_to_click         = true,
+        disable_while_typing = true,
+        scroll_factor        = 1.0,
+    },
+}
+
+-- Accessibility (rice.toml [accessibility], Settings → Accessibility)
+M.a11y = {
+    cursor_size   = 18,
+    reduce_motion = false,
+    zoom_step     = 0.5,
+    screen_reader = false,
+    keyboard      = false,
+}
+
 -- Your shortcuts (rice.toml [keybinds], Settings → Keyboard): default keys → new keys, "" = off
 M.keybinds = {
 }

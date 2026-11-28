@@ -21,6 +21,36 @@ M.glass = { opacity = {{ glass.opacity }}, blur_size = {{ glass.blur_size }}, bl
 -- Layouts the workspace buttons cycle through, in order.
 M.tilings = { <% for name in tiling.colors %>"{{ name }}", <% endfor %>}
 
+<% macro b(x) %><% if x %>true<% else %>false<% endif %><% endmacro %>
+-- Keyboard, mouse and touchpad (rice.toml [input], Settings → Input devices)
+M.input = {
+    kb_layout    = "{{ input.kb_layout }}",
+    kb_variant   = "{{ input.kb_variant }}",
+    kb_options   = "{{ input.kb_options }}",
+    repeat_rate  = {{ input.repeat_rate }},
+    repeat_delay = {{ input.repeat_delay }},
+    numlock      = {{ b(input.numlock) }},
+    sensitivity  = {{ input.sensitivity }},
+    accel        = "{{ input.accel }}",
+    left_handed  = {{ b(input.left_handed) }},
+    natural_scroll = {{ b(input.natural_scroll) }},
+    touchpad = {
+        natural_scroll       = {{ b(input.touchpad.natural_scroll) }},
+        tap_to_click         = {{ b(input.touchpad.tap_to_click) }},
+        disable_while_typing = {{ b(input.touchpad.disable_while_typing) }},
+        scroll_factor        = {{ input.touchpad.scroll_factor }},
+    },
+}
+
+-- Accessibility (rice.toml [accessibility], Settings → Accessibility)
+M.a11y = {
+    cursor_size   = {{ a11y.cursor_size }},
+    reduce_motion = {{ b(a11y.reduce_motion) }},
+    zoom_step     = {{ a11y.zoom_step }},
+    screen_reader = {{ b(a11y.screen_reader) }},
+    keyboard      = {{ b(a11y.keyboard) }},
+}
+
 -- Your shortcuts (rice.toml [keybinds], Settings → Keyboard): default keys → new keys, "" = off
 M.keybinds = {
 <% for old, new in keybinds.items() %>    ["{{ old | replace('\\', '') | replace('"', '') }}"] = "{{ new | replace('\\', '') | replace('"', '') }}",
