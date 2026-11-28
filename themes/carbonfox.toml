@@ -1,0 +1,54 @@
+# Carbonfox — https://github.com/EdenEast/nightfox.nvim
+# Colour roles are the same in every theme; each app's module maps them to its own settings.
+# Values don't have to be unique.
+
+variant = "dark"   # dark | light: GTK/Qt colour scheme and icon set follow it
+
+[colors]
+
+# ── Backgrounds, darkest → lightest ───────────────────
+shadow      = "#060606"   # drop shadows
+crust       = "#0a0a0a"   # deepest background; text on accent
+field       = "#0c0c0c"   # recessed inputs: search bars, text fields
+sidebar     = "#121212"   # GTK sidebars
+base        = "#161616"   # main background: windows, bar islands, menus, terminal
+header      = "#1e1e1e"   # header bars, cards, Qt alternate rows
+hover       = "#252525"   # hovered and raised surfaces
+border      = "#353535"   # 1px borders
+surface     = "#3e3e3e"   # inactive window borders, Qt mid tone
+selection   = "#2a2a2a"   # selected rows, active border gradient end
+border_hi   = "#484848"   # hovered borders, dividers
+black_hi    = "#535353"   # terminal bright black
+overlay     = "#757676"   # faint text: inactive tabs
+
+# ── Text, dimmest → brightest ─────────────────────────
+muted       = "#6e6f70"   # placeholders, inactive
+comment     = "#808080"   # comments, dim secondary text
+subtle      = "#b6b8bb"   # secondary text
+fg          = "#f2f4f8"   # main text
+bright      = "#f7f8fa"   # emphasised text
+white       = "#fcfcfd"   # text on selections
+
+# ── Accent ────────────────────────────────────────────
+accent      = "#78a9ff"   # THE accent (also terminal blue)
+accent_hi   = "#9abeff"   # hovered accent (terminal bright blue)
+accent_bg   = "#384968"   # selected background in GTK/Qt
+accent_dim  = "#2e3b50"   # terminal cursor trail
+critical_bg = "#271b20"   # critical notification background
+urgent_bg   = "#341f28"   # urgent tab / bell background
+
+# ── Hues ──────────────────────────────────────────────
+teal        = "#33b1ff"   # cool highlight: status icons, links
+yellow      = "#08bdba"   # warnings, night light on
+yellow_hi   = "#3ddbd9"   # terminal bright yellow
+green       = "#25be6a"   # ok, charging
+green_hi    = "#5cce8f"   # terminal bright green
+blue        = "#78a9ff"   # btop graphs
+blue_hi     = "#9abeff"   # btop graphs
+magenta     = "#be95ff"   # terminal magenta
+magenta_hi  = "#ff7eb6"   # terminal bright magenta
+cyan        = "#33b1ff"   # terminal cyan
+cyan_hi     = "#66c4ff"   # terminal bright cyan
+red         = "#ee5396"   # errors, critical
+red_hi      = "#f175ab"   # terminal bright red, error text
+red_dark    = "#ca4780"   # destructive buttons

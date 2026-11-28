@@ -1,0 +1,54 @@
+# Panda — https://github.com/tinkertrain/panda-syntax-vscode
+# Colour roles are the same in every theme; each app's module maps them to its own settings.
+# Values don't have to be unique.
+
+variant = "dark"   # dark | light: GTK/Qt colour scheme and icon set follow it
+
+[colors]
+
+# ── Backgrounds, darkest → lightest ───────────────────
+shadow      = "#0e0e0f"   # drop shadows
+crust       = "#171718"   # deepest background; text on accent
+field       = "#1d1d1e"   # recessed inputs: search bars, text fields
+sidebar     = "#242526"   # GTK sidebars
+base        = "#292a2b"   # main background: windows, bar islands, menus, terminal
+header      = "#2e3030"   # header bars, cards, Qt alternate rows
+hover       = "#343536"   # hovered and raised surfaces
+border      = "#3e3f40"   # 1px borders
+surface     = "#444446"   # inactive window borders, Qt mid tone
+selection   = "#255851"   # selected rows, active border gradient end
+border_hi   = "#494a4b"   # hovered borders, dividers
+black_hi    = "#5e5f5f"   # terminal bright black
+overlay     = "#75777e"   # faint text: inactive tabs
+
+# ── Text, dimmest → brightest ─────────────────────────
+muted       = "#757576"   # placeholders, inactive
+comment     = "#757b8a"   # comments, dim secondary text
+subtle      = "#b7b7b7"   # secondary text
+fg          = "#e6e6e6"   # main text
+bright      = "#efefef"   # emphasised text
+white       = "#f9f9f9"   # text on selections
+
+# ── Accent ────────────────────────────────────────────
+accent      = "#19f9d8"   # THE accent (also terminal blue)
+accent_hi   = "#52fae2"   # hovered accent (terminal bright blue)
+accent_bg   = "#237268"   # selected background in GTK/Qt
+accent_dim  = "#255e56"   # terminal cursor trail
+critical_bg = "#3a2a30"   # critical notification background
+urgent_bg   = "#472a34"   # urgent tab / bell background
+
+# ── Hues ──────────────────────────────────────────────
+teal        = "#6fc1ff"   # cool highlight: status icons, links
+yellow      = "#ffcc95"   # warnings, night light on
+yellow_hi   = "#ffb86c"   # terminal bright yellow
+green       = "#19f9d8"   # ok, charging
+green_hi    = "#52fae2"   # terminal bright green
+blue        = "#45a9f9"   # btop graphs
+blue_hi     = "#74befa"   # btop graphs
+magenta     = "#b084eb"   # terminal magenta
+magenta_hi  = "#ff75b5"   # terminal bright magenta
+cyan        = "#6fc1ff"   # terminal cyan
+cyan_hi     = "#93d0ff"   # terminal bright cyan
+red         = "#ff2c6d"   # errors, critical
+red_hi      = "#ff568a"   # terminal bright red, error text
+red_dark    = "#d9255d"   # destructive buttons

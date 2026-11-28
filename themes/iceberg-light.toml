@@ -1,0 +1,54 @@
+# Iceberg Light — https://github.com/cocopon/iceberg.vim
+# Colour roles are the same in every theme; each app's module maps them to its own settings.
+# Values don't have to be unique.
+
+variant = "light"   # dark | light: GTK/Qt colour scheme and icon set follow it
+
+[colors]
+
+# ── Backgrounds, deepest → most raised (light theme: recessed = darker) ───────────────────
+shadow      = "#484b5a"   # drop shadows
+crust       = "#dcdfe7"   # deepest background; text on accent
+field       = "#e0e2e8"   # recessed inputs: search bars, text fields
+sidebar     = "#e3e5ea"   # GTK sidebars
+base        = "#e8e9ec"   # main background: windows, bar islands, menus, terminal
+header      = "#e4e5ea"   # header bars, cards, Qt alternate rows
+hover       = "#dfe1e8"   # hovered and raised surfaces
+border      = "#d2d4de"   # 1px borders
+surface     = "#ccced8"   # inactive window borders, Qt mid tone
+selection   = "#c6cede"   # selected rows, active border gradient end
+border_hi   = "#c6c8d1"   # hovered borders, dividers
+black_hi    = "#a5a9b9"   # terminal bright black
+overlay     = "#7d839e"   # faint text: inactive tabs
+
+# ── Text, faintest → strongest ─────────────────────────
+muted       = "#8389a3"   # placeholders, inactive
+comment     = "#737a96"   # comments, dim secondary text
+subtle      = "#525770"   # secondary text
+fg          = "#33374c"   # main text
+bright      = "#242635"   # emphasised text
+white       = "#14161e"   # text on selections
+
+# ── Accent ────────────────────────────────────────────
+accent      = "#2d539e"   # THE accent (also terminal blue)
+accent_hi   = "#24427e"   # hovered accent (terminal bright blue)
+accent_bg   = "#b0bcd5"   # selected background in GTK/Qt
+accent_dim  = "#c3cbdc"   # terminal cursor trail
+critical_bg = "#e6dde3"   # critical notification background
+urgent_bg   = "#e4d2db"   # urgent tab / bell background
+
+# ── Hues ──────────────────────────────────────────────
+teal        = "#3f83a6"   # cool highlight: status icons, links
+yellow      = "#c57339"   # warnings, night light on
+yellow_hi   = "#c57339"   # terminal bright yellow
+green       = "#668e3d"   # ok, charging
+green_hi    = "#527231"   # terminal bright green
+blue        = "#2d539e"   # btop graphs
+blue_hi     = "#24427e"   # btop graphs
+magenta     = "#7759b4"   # terminal magenta
+magenta_hi  = "#cc517a"   # terminal bright magenta
+cyan        = "#3f83a6"   # terminal cyan
+cyan_hi     = "#326985"   # terminal bright cyan
+red         = "#cc517a"   # errors, critical
+red_hi      = "#ad4568"   # terminal bright red, error text
+red_dark    = "#b4476b"   # destructive buttons

@@ -1,0 +1,54 @@
+# Poimandres — https://github.com/drcmda/poimandres-theme
+# Colour roles are the same in every theme; each app's module maps them to its own settings.
+# Values don't have to be unique.
+
+variant = "dark"   # dark | light: GTK/Qt colour scheme and icon set follow it
+
+[colors]
+
+# ── Backgrounds, darkest → lightest ───────────────────
+shadow      = "#0c0c11"   # drop shadows
+crust       = "#12141b"   # deepest background; text on accent
+field       = "#171922"   # recessed inputs: search bars, text fields
+sidebar     = "#191c26"   # GTK sidebars
+base        = "#1b1e28"   # main background: windows, bar islands, menus, terminal
+header      = "#202430"   # header bars, cards, Qt alternate rows
+hover       = "#252b37"   # hovered and raised surfaces
+border      = "#303340"   # 1px borders
+surface     = "#353948"   # inactive window borders, Qt mid tone
+selection   = "#303340"   # selected rows, active border gradient end
+border_hi   = "#3a3f50"   # hovered borders, dividers
+black_hi    = "#506477"   # terminal bright black
+overlay     = "#5f6e86"   # faint text: inactive tabs
+
+# ── Text, dimmest → brightest ─────────────────────────
+muted       = "#506477"   # placeholders, inactive
+comment     = "#767c9d"   # comments, dim secondary text
+subtle      = "#a6accd"   # secondary text
+fg          = "#e4f0fb"   # main text
+bright      = "#edf5fc"   # emphasised text
+white       = "#f8fbfe"   # text on selections
+
+# ── Accent ────────────────────────────────────────────
+accent      = "#5de4c7"   # THE accent (also terminal blue)
+accent_hi   = "#86ebd5"   # hovered accent (terminal bright blue)
+accent_bg   = "#326360"   # selected background in GTK/Qt
+accent_dim  = "#2c5050"   # terminal cursor trail
+critical_bg = "#292431"   # critical notification background
+urgent_bg   = "#342838"   # urgent tab / bell background
+
+# ── Hues ──────────────────────────────────────────────
+teal        = "#89ddff"   # cool highlight: status icons, links
+yellow      = "#fffac2"   # warnings, night light on
+yellow_hi   = "#fcc5e9"   # terminal bright yellow
+green       = "#5de4c7"   # ok, charging
+green_hi    = "#86ebd5"   # terminal bright green
+blue        = "#add7ff"   # btop graphs
+blue_hi     = "#c2e1ff"   # btop graphs
+magenta     = "#fae4fc"   # terminal magenta
+magenta_hi  = "#f087bd"   # terminal bright magenta
+cyan        = "#89ddff"   # terminal cyan
+cyan_hi     = "#a6e6ff"   # terminal bright cyan
+red         = "#d0679d"   # errors, critical
+red_hi      = "#d985b1"   # terminal bright red, error text
+red_dark    = "#b15885"   # destructive buttons

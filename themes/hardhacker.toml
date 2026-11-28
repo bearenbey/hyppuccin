@@ -1,0 +1,54 @@
+# Hardhacker — https://github.com/hardhackerlabs/theme-vim
+# Colour roles are the same in every theme; each app's module maps them to its own settings.
+# Values don't have to be unique.
+
+variant = "dark"   # dark | light: GTK/Qt colour scheme and icon set follow it
+
+[colors]
+
+# ── Backgrounds, darkest → lightest ───────────────────
+shadow      = "#0e0c12"   # drop shadows
+crust       = "#16141d"   # deepest background; text on accent
+field       = "#1c1924"   # recessed inputs: search bars, text fields
+sidebar     = "#23202d"   # GTK sidebars
+base        = "#282433"   # main background: windows, bar islands, menus, terminal
+header      = "#2e2a39"   # header bars, cards, Qt alternate rows
+hover       = "#34303f"   # hovered and raised surfaces
+border      = "#3e3a49"   # 1px borders
+surface     = "#44404f"   # inactive window borders, Qt mid tone
+selection   = "#513c5c"   # selected rows, active border gradient end
+border_hi   = "#4a4555"   # hovered borders, dividers
+black_hi    = "#5f5b6b"   # terminal bright black
+overlay     = "#827c94"   # faint text: inactive tabs
+
+# ── Text, dimmest → brightest ─────────────────────────
+muted       = "#777383"   # placeholders, inactive
+comment     = "#938aad"   # comments, dim secondary text
+subtle      = "#bcb8ca"   # secondary text
+fg          = "#eee9fc"   # main text
+bright      = "#f4f1fd"   # emphasised text
+white       = "#fbfafe"   # text on selections
+
+# ── Accent ────────────────────────────────────────────
+accent      = "#e192ef"   # THE accent (also terminal blue)
+accent_hi   = "#e8adf3"   # hovered accent (terminal bright blue)
+accent_bg   = "#694a75"   # selected background in GTK/Qt
+accent_dim  = "#564062"   # terminal cursor trail
+critical_bg = "#37293c"   # critical notification background
+urgent_bg   = "#432d43"   # urgent tab / bell background
+
+# ── Hues ──────────────────────────────────────────────
+teal        = "#b3f4f3"   # cool highlight: status icons, links
+yellow      = "#ebde76"   # warnings, night light on
+yellow_hi   = "#ebde76"   # terminal bright yellow
+green       = "#b1f2a7"   # ok, charging
+green_hi    = "#c4f5bd"   # terminal bright green
+blue        = "#b1baf4"   # btop graphs
+blue_hi     = "#c4cbf7"   # btop graphs
+magenta     = "#e192ef"   # terminal magenta
+magenta_hi  = "#e965a5"   # terminal bright magenta
+cyan        = "#b3f4f3"   # terminal cyan
+cyan_hi     = "#c6f7f6"   # terminal bright cyan
+red         = "#e965a5"   # errors, critical
+red_hi      = "#ed84b7"   # terminal bright red, error text
+red_dark    = "#c6568c"   # destructive buttons

@@ -370,7 +370,7 @@ def appearance_page(win):
         "Appearance", "Colours, fonts, shapes and glass for the whole desktop (rice.toml).",
         group("Theme",
               row("Colour theme", "Every app, the bar, menus, lock and login screen",
-                  dropdown(themes, L["theme"], pick_theme, width=220)),
+                  dropdown(themes, L["theme"], pick_theme, search=True, width=220)),
               row("Make your own", "Theme maker: pick ten colours, preview, save",
                   button("Open…", lambda: win.show_page("thememaker"), "pill")),
               row("Wallpaper", None, wp_label,
@@ -2056,7 +2056,7 @@ def theme_maker_page(win):
         "brights …) is mixed from them, like the bundled themes.",
         group("Start",
               row("Start from", "Loads that theme's main colours", hbox(
-                  delete_btn, dropdown(themes, st["from"], start_from, width=220), spacing=8)),
+                  delete_btn, dropdown(themes, st["from"], start_from, search=True, width=220), spacing=8)),
               row("Name", None, name),
               row("Style", "Follows the background colour", kind)),
         group("Preview", vbox(area, warn, spacing=6, margin_top=10, margin_bottom=10,

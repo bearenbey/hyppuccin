@@ -1,0 +1,54 @@
+# Material Ocean — https://github.com/material-theme/vsc-material-theme
+# Colour roles are the same in every theme; each app's module maps them to its own settings.
+# Values don't have to be unique.
+
+variant = "dark"   # dark | light: GTK/Qt colour scheme and icon set follow it
+
+[colors]
+
+# ── Backgrounds, darkest → lightest ───────────────────
+shadow      = "#040608"   # drop shadows
+crust       = "#07090d"   # deepest background; text on accent
+field       = "#090b10"   # recessed inputs: search bars, text fields
+sidebar     = "#0d0f16"   # GTK sidebars
+base        = "#0f111a"   # main background: windows, bar islands, menus, terminal
+header      = "#141620"   # header bars, cards, Qt alternate rows
+hover       = "#1a1c25"   # hovered and raised surfaces
+border      = "#1f2233"   # 1px borders
+surface     = "#242838"   # inactive window borders, Qt mid tone
+selection   = "#1f2233"   # selected rows, active border gradient end
+border_hi   = "#292d3e"   # hovered borders, dividers
+black_hi    = "#464b5d"   # terminal bright black
+overlay     = "#535973"   # faint text: inactive tabs
+
+# ── Text, dimmest → brightest ─────────────────────────
+muted       = "#464b5d"   # placeholders, inactive
+comment     = "#676e95"   # comments, dim secondary text
+subtle      = "#8f93a2"   # secondary text
+fg          = "#babed8"   # main text
+bright      = "#d2d5e6"   # emphasised text
+white       = "#eeeff5"   # text on selections
+
+# ── Accent ────────────────────────────────────────────
+accent      = "#84ffff"   # THE accent (also terminal blue)
+accent_hi   = "#a3ffff"   # hovered accent (terminal bright blue)
+accent_bg   = "#38646a"   # selected background in GTK/Qt
+accent_dim  = "#2c4c53"   # terminal cursor trail
+critical_bg = "#211922"   # critical notification background
+urgent_bg   = "#2e1e27"   # urgent tab / bell background
+
+# ── Hues ──────────────────────────────────────────────
+teal        = "#89ddff"   # cool highlight: status icons, links
+yellow      = "#ffcb6b"   # warnings, night light on
+yellow_hi   = "#f78c6c"   # terminal bright yellow
+green       = "#c3e88d"   # ok, charging
+green_hi    = "#d2eeaa"   # terminal bright green
+blue        = "#82aaff"   # btop graphs
+blue_hi     = "#a1bfff"   # btop graphs
+magenta     = "#c792ea"   # terminal magenta
+magenta_hi  = "#ff5370"   # terminal bright magenta
+cyan        = "#89ddff"   # terminal cyan
+cyan_hi     = "#a6e6ff"   # terminal bright cyan
+red         = "#f07178"   # errors, critical
+red_hi      = "#f38d93"   # terminal bright red, error text
+red_dark    = "#cc6066"   # destructive buttons

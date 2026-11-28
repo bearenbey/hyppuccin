@@ -1,0 +1,54 @@
+# Modus Vivendi — https://protesilaos.com/emacs/modus-themes
+# Colour roles are the same in every theme; each app's module maps them to its own settings.
+# Values don't have to be unique.
+
+variant = "dark"   # dark | light: GTK/Qt colour scheme and icon set follow it
+
+[colors]
+
+# ── Backgrounds, darkest → lightest ───────────────────
+shadow      = "#000000"   # drop shadows
+crust       = "#000000"   # deepest background; text on accent
+field       = "#000000"   # recessed inputs: search bars, text fields
+sidebar     = "#000000"   # GTK sidebars
+base        = "#000000"   # main background: windows, bar islands, menus, terminal
+header      = "#0f0f0f"   # header bars, cards, Qt alternate rows
+hover       = "#1e1e1e"   # hovered and raised surfaces
+border      = "#303030"   # 1px borders
+surface     = "#424242"   # inactive window borders, Qt mid tone
+selection   = "#2f3849"   # selected rows, active border gradient end
+border_hi   = "#535353"   # hovered borders, dividers
+black_hi    = "#646464"   # terminal bright black
+overlay     = "#838383"   # faint text: inactive tabs
+
+# ── Text, dimmest → brightest ─────────────────────────
+muted       = "#757575"   # placeholders, inactive
+comment     = "#989898"   # comments, dim secondary text
+subtle      = "#c6c6c6"   # secondary text
+fg          = "#ffffff"   # main text
+bright      = "#ffffff"   # emphasised text
+white       = "#ffffff"   # text on selections
+
+# ── Accent ────────────────────────────────────────────
+accent      = "#2fafff"   # THE accent (also terminal blue)
+accent_hi   = "#63c3ff"   # hovered accent (terminal bright blue)
+accent_bg   = "#103d59"   # selected background in GTK/Qt
+accent_dim  = "#0c2c40"   # terminal cursor trail
+critical_bg = "#140807"   # critical notification background
+urgent_bg   = "#240d0c"   # urgent tab / bell background
+
+# ── Hues ──────────────────────────────────────────────
+teal        = "#00d3d0"   # cool highlight: status icons, links
+yellow      = "#d0bc00"   # warnings, night light on
+yellow_hi   = "#fec43f"   # terminal bright yellow
+green       = "#44bc44"   # ok, charging
+green_hi    = "#73cd73"   # terminal bright green
+blue        = "#2fafff"   # btop graphs
+blue_hi     = "#63c3ff"   # btop graphs
+magenta     = "#feacd0"   # terminal magenta
+magenta_hi  = "#b6a0ff"   # terminal bright magenta
+cyan        = "#00d3d0"   # terminal cyan
+cyan_hi     = "#40dedc"   # terminal bright cyan
+red         = "#ff5f59"   # errors, critical
+red_hi      = "#ff7f7a"   # terminal bright red, error text
+red_dark    = "#d9514c"   # destructive buttons

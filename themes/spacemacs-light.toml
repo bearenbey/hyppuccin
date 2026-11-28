@@ -1,0 +1,54 @@
+# Spacemacs Light — https://github.com/nashamri/spacemacs-theme
+# Colour roles are the same in every theme; each app's module maps them to its own settings.
+# Values don't have to be unique.
+
+variant = "light"   # dark | light: GTK/Qt colour scheme and icon set follow it
+
+[colors]
+
+# ── Backgrounds, deepest → most raised (light theme: recessed = darker) ───────────────────
+shadow      = "#656064"   # drop shadows
+crust       = "#efeae9"   # deepest background; text on accent
+field       = "#f3eeeb"   # recessed inputs: search bars, text fields
+sidebar     = "#f6f2ed"   # GTK sidebars
+base        = "#fbf8ef"   # main background: windows, bar islands, menus, terminal
+header      = "#f8f4ea"   # header bars, cards, Qt alternate rows
+hover       = "#f4f0e5"   # hovered and raised surfaces
+border      = "#ece8e2"   # 1px borders
+surface     = "#e8e3de"   # inactive window borders, Qt mid tone
+selection   = "#e1d4d6"   # selected rows, active border gradient end
+border_hi   = "#e3dedb"   # hovered borders, dividers
+black_hi    = "#d2cbcd"   # terminal bright black
+overlay     = "#aa9faa"   # faint text: inactive tabs
+
+# ── Text, faintest → strongest ─────────────────────────
+muted       = "#b8aeb6"   # placeholders, inactive
+comment     = "#958899"   # comments, dim secondary text
+subtle      = "#837489"   # secondary text
+fg          = "#655370"   # main text
+bright      = "#473a4e"   # emphasised text
+white       = "#28212d"   # text on selections
+
+# ── Accent ────────────────────────────────────────────
+accent      = "#6c3163"   # THE accent (also terminal blue)
+accent_hi   = "#56274f"   # hovered accent (terminal bright blue)
+accent_bg   = "#d0bcc5"   # selected background in GTK/Qt
+accent_dim  = "#ded0d3"   # terminal cursor trail
+critical_bg = "#fae7de"   # critical notification background
+urgent_bg   = "#fad8d0"   # urgent tab / bell background
+
+# ── Hues ──────────────────────────────────────────────
+teal        = "#2d9574"   # cool highlight: status icons, links
+yellow      = "#b1951d"   # warnings, night light on
+yellow_hi   = "#e18254"   # terminal bright yellow
+green       = "#67b11d"   # ok, charging
+green_hi    = "#528e17"   # terminal bright green
+blue        = "#3a81c3"   # btop graphs
+blue_hi     = "#2e679c"   # btop graphs
+magenta     = "#6c3163"   # terminal magenta
+magenta_hi  = "#a45bad"   # terminal bright magenta
+cyan        = "#2d9574"   # terminal cyan
+cyan_hi     = "#24775d"   # terminal bright cyan
+red         = "#f2241f"   # errors, critical
+red_hi      = "#ce1f1a"   # terminal bright red, error text
+red_dark    = "#d5201b"   # destructive buttons

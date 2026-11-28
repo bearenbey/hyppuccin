@@ -1,0 +1,54 @@
+# Moonfly — https://github.com/bluz71/vim-moonfly-colors
+# Colour roles are the same in every theme; each app's module maps them to its own settings.
+# Values don't have to be unique.
+
+variant = "dark"   # dark | light: GTK/Qt colour scheme and icon set follow it
+
+[colors]
+
+# ── Backgrounds, darkest → lightest ───────────────────
+shadow      = "#000000"   # drop shadows
+crust       = "#000000"   # deepest background; text on accent
+field       = "#000000"   # recessed inputs: search bars, text fields
+sidebar     = "#050505"   # GTK sidebars
+base        = "#080808"   # main background: windows, bar islands, menus, terminal
+header      = "#121212"   # header bars, cards, Qt alternate rows
+hover       = "#1c1c1c"   # hovered and raised surfaces
+border      = "#262626"   # 1px borders
+surface     = "#2c2d2e"   # inactive window borders, Qt mid tone
+selection   = "#22293e"   # selected rows, active border gradient end
+border_hi   = "#323437"   # hovered borders, dividers
+black_hi    = "#4e4e4e"   # terminal bright black
+overlay     = "#6e6e6e"   # faint text: inactive tabs
+
+# ── Text, dimmest → brightest ─────────────────────────
+muted       = "#626262"   # placeholders, inactive
+comment     = "#808080"   # comments, dim secondary text
+subtle      = "#9e9e9e"   # secondary text
+fg          = "#bdbdbd"   # main text
+bright      = "#d4d4d4"   # emphasised text
+white       = "#eeeeee"   # text on selections
+
+# ── Accent ────────────────────────────────────────────
+accent      = "#80a0ff"   # THE accent (also terminal blue)
+accent_hi   = "#a0b8ff"   # hovered accent (terminal bright blue)
+accent_bg   = "#323d5e"   # selected background in GTK/Qt
+accent_dim  = "#262e46"   # terminal cursor trail
+critical_bg = "#1c0f0f"   # critical notification background
+urgent_bg   = "#2b1414"   # urgent tab / bell background
+
+# ── Hues ──────────────────────────────────────────────
+teal        = "#79dac8"   # cool highlight: status icons, links
+yellow      = "#e3c78a"   # warnings, night light on
+yellow_hi   = "#de935f"   # terminal bright yellow
+green       = "#8cc85f"   # ok, charging
+green_hi    = "#36c692"   # terminal bright green
+blue        = "#80a0ff"   # btop graphs
+blue_hi     = "#74b2ff"   # btop graphs
+magenta     = "#cf87e8"   # terminal magenta
+magenta_hi  = "#ff5189"   # terminal bright magenta
+cyan        = "#79dac8"   # terminal cyan
+cyan_hi     = "#9ae3d6"   # terminal bright cyan
+red         = "#ff5d5d"   # errors, critical
+red_hi      = "#ff5189"   # terminal bright red, error text
+red_dark    = "#d94f4f"   # destructive buttons

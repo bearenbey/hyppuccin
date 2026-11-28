@@ -2,7 +2,7 @@
 
 # 🌸 hyppuccin
 
-**A soft, frosted Hyprland rice in Catppuccin Mocha, with 49 more themes and a theme maker. One `rice.toml` themes it all.**
+**A soft, frosted Hyprland rice in Catppuccin Mocha, with 99 more themes and a theme maker. One `rice.toml` themes it all.**
 
 <a href="https://hypr.land"><img src="https://img.shields.io/badge/Hyprland-Lua_config-89b4fa?style=for-the-badge&labelColor=1e1e2e&logo=hyprland&logoColor=89b4fa" alt="Hyprland"></a>
 <a href="https://catppuccin.com"><img src="https://img.shields.io/badge/Catppuccin-Mocha-cba6f7?style=for-the-badge&labelColor=1e1e2e&logo=catppuccin&logoColor=cba6f7" alt="Catppuccin Mocha"></a>
@@ -47,7 +47,7 @@
 - ⚙️ **A settings app.** `SUPER` `C` opens one page each for appearance, a theme maker, the bar, launcher apps, keyboard shortcuts, input devices, accessibility, weather, displays, power, night light, sound, Wi-Fi and Bluetooth. Changes are saved to `rice.toml` and applied right away.
 - 🩺 **`rice doctor`.** Lints themes, drawers, scripts and config paths in one go.
 - 🖼️ **Five hyppuccin wallpapers, drawn from the theme.** Steam, lo-fi, space, hacker and a clean hacker variant, in 4K, all built by `tools/wallpaper.py` from the active palette.
-- 🎀 **50 themes, dark and light.** All four Catppuccin flavours, Tokyo Night, Kanagawa, Rosé Pine and the Nightfox family, plus Dracula, Nord, Gruvbox, Everforest, Solarized, Flexoki, GitHub, Monokai, Synthwave '84, Cyberdream and more. Light themes switch GTK, Qt and the icon set to light too.
+- 🎀 **100 themes, dark and light.** All four Catppuccin flavours, Tokyo Night, Kanagawa, Rosé Pine and the Nightfox family, plus Dracula, Nord, Gruvbox, Everforest, Solarized, Flexoki, GitHub, Monokai, Ayu, Material, Modus, Iceberg, Doom One, Darcula, Synthwave '84, Cyberdream and more. Light themes switch GTK, Qt and the icon set to light too.
 - ⌨️ **Shortcuts you can change.** Settings → Keyboard: click a shortcut, press the new keys. Taken combos are caught before they clash.
 - 🤖 **Optional Claude apps.** claude.ai and Claude Code in their own themed windows, only if you ask for them (`./install.sh --with-ai`). Unofficial.
 - 🧪 **A theme maker.** Pick ten colours in Settings, watch a live preview, save. Every other shade is mixed for you, the same way the bundled themes are made.
@@ -61,24 +61,31 @@
 | Tokyo Night | Night · Storm · Moon | Day |
 | Kanagawa | Wave · Dragon | Lotus |
 | Rosé Pine | Main · Moon | Dawn |
-| Nightfox | Nightfox · Duskfox · Nordfox · Terafox | Dayfox · Dawnfox |
+| Nightfox | Nightfox · Duskfox · Nordfox · Terafox · Carbonfox | Dayfox · Dawnfox |
 | Dracula | Dracula | Alucard |
 | Gruvbox | Dark · Material | Light · Material Light |
 | Everforest | Dark | Light |
-| Solarized / Selenized | Solarized Dark · Selenized Dark | Solarized Light · Selenized Light |
+| Solarized / Selenized | Solarized Dark · Selenized Dark · Selenized Black | Solarized Light · Selenized Light · Selenized White |
 | One | One Dark | One Light |
 | Flexoki | Dark | Light |
-| GitHub | Dark | Light |
+| GitHub | Dark · Dark Dimmed | Light |
 | Edge / Sonokai | Edge Dark · Sonokai | Edge Light |
+| Ayu | Dark · Mirage | Light |
+| Iceberg | Dark | Light |
+| Melange | Dark | Light |
+| Zenbones | Dark | Light |
+| Modus | Vivendi | Operandi |
+| Material | Ocean · Darker · Palenight | Lighter |
+| Night Owl | Night Owl | Light Owl |
+| Tomorrow | Tomorrow Night · Eighties | Tomorrow |
+| Spacemacs | Dark | Light |
+| Vitesse | Dark | Light |
+| Monokai | Monokai · Monokai Pro |  |
 | Nord | Nord |  |
-| Monokai | Monokai |  |
-| Night Owl | Night Owl |  |
-| Palenight | Palenight |  |
-| Oxocarbon | Oxocarbon |  |
-| Ayu | Ayu Dark |  |
-| Horizon | Horizon |  |
-| Synthwave '84 | Synthwave '84 |  |
-| Cyberdream | Cyberdream |  |
+| Editors | Darcula · Doom One · Gruber Darker | Light+ · PaperColor Light |
+| Neovim favourites | Moonfly · Mellow · Bamboo · Everblush · Jellybeans · Gotham · Zenburn |  |
+| Vivid | Synthwave '84 · Cyberdream · Shades of Purple · Cobalt2 · Andromeda · Aura · Panda · Snazzy · Hardhacker |  |
+| Calm | Oxocarbon · Horizon · Poimandres · Embark · Challenger Deep · Oceanic Next · Srcery |  |
 
 Switch in **Settings → Appearance** or with `rice theme NAME` (`rice theme` lists them). A theme file that says `variant = "light"` also sets the GTK/Qt colour scheme to light and makes the icons inherit Papirus instead of Papirus-Dark; switching back to a dark theme undoes it.
 

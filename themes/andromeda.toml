@@ -1,0 +1,54 @@
+# Andromeda — https://github.com/EliverLara/Andromeda
+# Colour roles are the same in every theme; each app's module maps them to its own settings.
+# Values don't have to be unique.
+
+variant = "dark"   # dark | light: GTK/Qt colour scheme and icon set follow it
+
+[colors]
+
+# ── Backgrounds, darkest → lightest ───────────────────
+shadow      = "#0c0e10"   # drop shadows
+crust       = "#13161a"   # deepest background; text on accent
+field       = "#181b20"   # recessed inputs: search bars, text fields
+sidebar     = "#1f2228"   # GTK sidebars
+base        = "#23262e"   # main background: windows, bar islands, menus, terminal
+header      = "#282b33"   # header bars, cards, Qt alternate rows
+hover       = "#2e3038"   # hovered and raised surfaces
+border      = "#373841"   # 1px borders
+surface     = "#3c3e46"   # inactive window borders, Qt mid tone
+selection   = "#1b514f"   # selected rows, active border gradient end
+border_hi   = "#41434b"   # hovered borders, dividers
+black_hi    = "#55555e"   # terminal bright black
+overlay     = "#807f87"   # faint text: inactive tabs
+
+# ── Text, dimmest → brightest ─────────────────────────
+muted       = "#6a6972"   # placeholders, inactive
+comment     = "#a0a1a7"   # comments, dim secondary text
+subtle      = "#a8a4ae"   # secondary text
+fg          = "#d5ced9"   # main text
+bright      = "#e4dfe6"   # emphasised text
+white       = "#f4f3f6"   # text on selections
+
+# ── Accent ────────────────────────────────────────────
+accent      = "#00e8c6"   # THE accent (also terminal blue)
+accent_hi   = "#40eed4"   # hovered accent (terminal bright blue)
+accent_bg   = "#176a63"   # selected background in GTK/Qt
+accent_dim  = "#1a5654"   # terminal cursor trail
+critical_bg = "#332a30"   # critical notification background
+urgent_bg   = "#3f2e31"   # urgent tab / bell background
+
+# ── Hues ──────────────────────────────────────────────
+teal        = "#00e8c6"   # cool highlight: status icons, links
+yellow      = "#ffe66d"   # warnings, night light on
+yellow_hi   = "#f39c12"   # terminal bright yellow
+green       = "#96e072"   # ok, charging
+green_hi    = "#b0e895"   # terminal bright green
+blue        = "#7cb7ff"   # btop graphs
+blue_hi     = "#9dc9ff"   # btop graphs
+magenta     = "#c74ded"   # terminal magenta
+magenta_hi  = "#ff00aa"   # terminal bright magenta
+cyan        = "#00e8c6"   # terminal cyan
+cyan_hi     = "#40eed4"   # terminal bright cyan
+red         = "#ee5d43"   # errors, critical
+red_hi      = "#f17d69"   # terminal bright red, error text
+red_dark    = "#ca4f39"   # destructive buttons

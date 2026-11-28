@@ -538,3 +538,312 @@ palette('alucard','Alucard','https://draculatheme.com/spec','light',dict(
     faint='#8f8a72', comment='#6c664b', subtle='#45403a', fg='#1f1f1f',
     accent='#644ac9', red='#cb3a2a', orange='#a34d14', yellow='#846e15', green='#14710a', cyan='#036a96',
     blue='#036a96', magenta='#644ac9', magenta_hi='#a3144d', sel='#cfcfde'))
+
+# ── Added 2026-11-28 ─────────────────────────────────────────────────────
+
+# Doom One — https://github.com/doomemacs/themes
+palette('doom-one','Doom One','https://github.com/doomemacs/themes','dark',dict(
+    deep='#1b2229', base='#282c34', s1='#2e323b', s2='#3f444a', s3='#4b5059', s4='#5b6268',
+    faint='#5b6268', comment='#73797e', subtle='#9ca0a4', fg='#bbc2cf',
+    accent='#51afef', red='#ff6c6b', orange='#da8548', yellow='#ecbe7b', green='#98be65', cyan='#46d9ff',
+    blue='#51afef', magenta='#c678dd', magenta_hi='#a9a1e1', sel='#3f444a'))
+
+# Zenburn — https://github.com/jnurmine/Zenburn
+palette('zenburn','Zenburn','https://github.com/jnurmine/Zenburn','dark',dict(
+    deep='#2b2b2b', base='#3f3f3f', s1='#494949', s2='#4f4f4f', s3='#5f5f5f', s4='#6f6f6f',
+    faint='#7f9f7f', comment='#8f8f8f', subtle='#c3c3b3', fg='#dcdccc',
+    accent='#8cd0d3', red='#cc9393', orange='#dfaf8f', yellow='#f0dfaf', green='#7f9f7f', cyan='#93e0e3',
+    blue='#8cd0d3', magenta='#dc8cc3', magenta_hi='#ec93d3'),
+    dict(green_hi='#bfebbf', red_hi='#dca3a3', blue_hi='#94bff3', cyan_hi='#a0edf0'))
+
+# Iceberg — https://github.com/cocopon/iceberg.vim
+palette('iceberg-dark','Iceberg Dark','https://github.com/cocopon/iceberg.vim','dark',dict(
+    deep='#0f1117', base='#161821', s1='#1e2132', s2='#272c42', s3='#2e3244', s4='#444b71',
+    faint='#6b7089', comment='#7c8095', subtle='#a3a5b1', fg='#c6c8d1',
+    accent='#84a0c6', red='#e27878', orange='#e2a478', yellow='#e2a478', green='#b4be82', cyan='#89b8c2',
+    blue='#84a0c6', magenta='#a093c7', magenta_hi='#ada0d3'),
+    dict(red_hi='#e98989', green_hi='#c0ca8e', blue_hi='#91acd1', cyan_hi='#95c4ce'))
+palette('iceberg-light','Iceberg Light','https://github.com/cocopon/iceberg.vim','light',dict(
+    deep='#dcdfe7', base='#e8e9ec', s1='#dfe1e8', s2='#d2d4de', s3='#c6c8d1', s4='#a5a9b9',
+    faint='#8389a3', comment='#737a96', subtle='#525770', fg='#33374c',
+    accent='#2d539e', red='#cc517a', orange='#c57339', yellow='#c57339', green='#668e3d', cyan='#3f83a6',
+    blue='#2d539e', magenta='#7759b4', magenta_hi='#cc517a'))
+
+# Melange — https://github.com/savq/melange-nvim
+palette('melange','Melange','https://github.com/savq/melange-nvim','dark',dict(
+    deep='#201d1b', base='#292522', s1='#34302c', s2='#403a36', s3='#4d4641', s4='#867462',
+    faint='#867462', comment='#968673', subtle='#c1a78e', fg='#ece1d7',
+    accent='#e49b5d', red='#d47766', orange='#e49b5d', yellow='#ebc06d', green='#85b695', cyan='#89b3b6',
+    blue='#a3a9ce', magenta='#cf9bc2', magenta_hi='#b380b0'))
+
+# Carbonfox — https://github.com/EdenEast/nightfox.nvim
+palette('carbonfox','Carbonfox','https://github.com/EdenEast/nightfox.nvim','dark',dict(
+    deep='#0c0c0c', base='#161616', s1='#252525', s2='#353535', s3='#484848', s4='#535353',
+    faint='#6e6f70', comment='#808080', subtle='#b6b8bb', fg='#f2f4f8',
+    accent='#78a9ff', red='#ee5396', orange='#3ddbd9', yellow='#08bdba', green='#25be6a', cyan='#33b1ff',
+    blue='#78a9ff', magenta='#be95ff', magenta_hi='#ff7eb6', sel='#2a2a2a'))
+
+# Poimandres — https://github.com/drcmda/poimandres-theme
+palette('poimandres','Poimandres','https://github.com/drcmda/poimandres-theme','dark',dict(
+    deep='#171922', base='#1b1e28', s1='#252b37', s2='#303340', s3='#3a3f50', s4='#506477',
+    faint='#506477', comment='#767c9d', subtle='#a6accd', fg='#e4f0fb',
+    accent='#5de4c7', red='#d0679d', orange='#fcc5e9', yellow='#fffac2', green='#5de4c7', cyan='#89ddff',
+    blue='#add7ff', magenta='#fae4fc', magenta_hi='#f087bd', sel='#303340'))
+
+# Monokai Pro — https://monokai.pro/
+palette('monokai-pro','Monokai Pro','https://monokai.pro/','dark',dict(
+    deep='#221f22', base='#2d2a2e', s1='#363337', s2='#403e41', s3='#5b595c', s4='#727072',
+    faint='#727072', comment='#939293', subtle='#c1c0c0', fg='#fcfcfa',
+    accent='#ffd866', red='#ff6188', orange='#fc9867', yellow='#ffd866', green='#a9dc76', cyan='#78dce8',
+    blue='#78dce8', magenta='#ab9df2', magenta_hi='#ff6188', sel='#403e41'))
+
+# Tomorrow / Tomorrow Night — https://github.com/chriskempson/tomorrow-theme
+palette('tomorrow-night','Tomorrow Night','https://github.com/chriskempson/tomorrow-theme','dark',dict(
+    deep='#161719', base='#1d1f21', s1='#282a2e', s2='#373b41', s3='#4b5057', s4='#5a5f66',
+    faint='#737573', comment='#969896', subtle='#b4b7b4', fg='#c5c8c6',
+    accent='#81a2be', red='#cc6666', orange='#de935f', yellow='#f0c674', green='#b5bd68', cyan='#8abeb7',
+    blue='#81a2be', magenta='#b294bb', magenta_hi='#cc6666', sel='#373b41'))
+palette('tomorrow','Tomorrow','https://github.com/chriskempson/tomorrow-theme','light',dict(
+    deep='#e0e0e0', base='#ffffff', s1='#efefef', s2='#e0e0e0', s3='#d6d6d6', s4='#b9b9b9',
+    faint='#a5a7a3', comment='#8e908c', subtle='#6e6e6d', fg='#4d4d4c',
+    accent='#4271ae', red='#c82829', orange='#f5871f', yellow='#eab700', green='#718c00', cyan='#3e999f',
+    blue='#4271ae', magenta='#8959a8', magenta_hi='#c82829', sel='#d6d6d6'))
+
+# Ayu Mirage / Ayu Light — https://github.com/ayu-theme/ayu-colors
+palette('ayu-mirage','Ayu Mirage','https://github.com/ayu-theme/ayu-colors','dark',dict(
+    deep='#171b24', base='#1f2430', s1='#242936', s2='#2d3446', s3='#3a4254', s4='#4c566a',
+    faint='#6c7a8b', comment='#7f8ba0', subtle='#b8b6ae', fg='#cccac2',
+    accent='#ffcc66', red='#f28779', orange='#ffa659', yellow='#ffd173', green='#d5ff80', cyan='#95e6cb',
+    blue='#73d0ff', magenta='#dfbfff', magenta_hi='#f29e74', sel='#33415e'))
+palette('ayu-light','Ayu Light','https://github.com/ayu-theme/ayu-colors','light',dict(
+    deep='#e7eaed', base='#fcfcfc', s1='#f3f4f5', s2='#e7eaed', s3='#d8dce1', s4='#c0c5cb',
+    faint='#adaeb1', comment='#8a9199', subtle='#6c7379', fg='#5c6166',
+    # Ayu's #ffaa33 accent is ~1.9:1 on white: deepened so the active workspace/selection stays readable
+    accent=mix('#ffaa33',BLACK,0.3), red='#f07171', orange='#fa8d3e', yellow='#f2ae49', green='#86b300', cyan='#4cbf99',
+    blue='#399ee6', magenta='#a37acc', magenta_hi='#ed9366', accent_bg='#ffd9a3'),
+    dict(accent_hi='#fa8d3e'))
+
+# GitHub Dark Dimmed — https://primer.style/primitives
+palette('github-dark-dimmed','GitHub Dark Dimmed','https://primer.style/primitives','dark',dict(
+    deep='#1c2128', base='#22272e', s1='#2d333b', s2='#373e47', s3='#444c56', s4='#545d68',
+    faint='#636e7b', comment='#768390', subtle='#909dab', fg='#adbac7',
+    accent='#539bf5', red='#f47067', orange='#f69d50', yellow='#c69026', green='#57ab5a', cyan='#39c5cf',
+    blue='#539bf5', magenta='#b083f0', magenta_hi='#e275ad'),
+    dict(red_hi='#ff938a', green_hi='#6bc46d', blue_hi='#6cb6ff', cyan_hi='#56d4dd', accent_hi='#6cb6ff'))
+
+# Moonfly — https://github.com/bluz71/vim-moonfly-colors
+palette('moonfly','Moonfly','https://github.com/bluz71/vim-moonfly-colors','dark',dict(
+    deep='#000000', base='#080808', s1='#1c1c1c', s2='#262626', s3='#323437', s4='#4e4e4e',
+    faint='#626262', comment='#808080', subtle='#9e9e9e', fg='#bdbdbd',
+    accent='#80a0ff', red='#ff5d5d', orange='#de935f', yellow='#e3c78a', green='#8cc85f', cyan='#79dac8',
+    blue='#80a0ff', magenta='#cf87e8', magenta_hi='#ff5189'),
+    dict(green_hi='#36c692', blue_hi='#74b2ff', red_hi='#ff5189'))
+
+# Oceanic Next — https://github.com/voronianski/oceanic-next-color-scheme
+palette('oceanic-next','Oceanic Next','https://github.com/voronianski/oceanic-next-color-scheme','dark',dict(
+    deep='#14232b', base='#1b2b34', s1='#26353e', s2='#343d46', s3='#4f5b66', s4='#65737e',
+    faint='#65737e', comment='#7d8b96', subtle='#a7adba', fg='#c0c5ce',
+    accent='#6699cc', red='#ec5f67', orange='#f99157', yellow='#fac863', green='#99c794', cyan='#5fb3b3',
+    blue='#6699cc', magenta='#c594c5', magenta_hi='#ab7967', sel='#343d46'))
+
+# Modus Vivendi / Operandi — https://protesilaos.com/emacs/modus-themes
+palette('modus-vivendi','Modus Vivendi','https://protesilaos.com/emacs/modus-themes','dark',dict(
+    deep='#000000', base='#000000', s1='#1e1e1e', s2='#303030', s3='#535353', s4='#646464',
+    faint='#757575', comment='#989898', subtle='#c6c6c6', fg='#ffffff',
+    accent='#2fafff', red='#ff5f59', orange='#fec43f', yellow='#d0bc00', green='#44bc44', cyan='#00d3d0',
+    blue='#2fafff', magenta='#feacd0', magenta_hi='#b6a0ff', sel='#2f3849'))
+palette('modus-operandi','Modus Operandi','https://protesilaos.com/emacs/modus-themes','light',dict(
+    deep='#e0e0e0', base='#ffffff', s1='#f2f2f2', s2='#e0e0e0', s3='#c4c4c4', s4='#9f9f9f',
+    faint='#7f7f7f', comment='#595959', subtle='#3a3a3a', fg='#000000',
+    accent='#0031a9', red='#a60000', orange='#a0132f', yellow='#6f5500', green='#006800', cyan='#005e8b',
+    blue='#0031a9', magenta='#721045', magenta_hi='#531ab6', sel='#bdbdbd'))
+
+# Material Ocean — https://github.com/material-theme/vsc-material-theme
+palette('material-ocean','Material Ocean','https://github.com/material-theme/vsc-material-theme','dark',dict(
+    deep='#090b10', base='#0f111a', s1='#1a1c25', s2='#1f2233', s3='#292d3e', s4='#464b5d',
+    faint='#464b5d', comment='#676e95', subtle='#8f93a2', fg='#babed8',
+    accent='#84ffff', red='#f07178', orange='#f78c6c', yellow='#ffcb6b', green='#c3e88d', cyan='#89ddff',
+    blue='#82aaff', magenta='#c792ea', magenta_hi='#ff5370', sel='#1f2233'))
+
+# Everblush — https://github.com/Everblush/everblush.nvim
+palette('everblush','Everblush','https://github.com/Everblush/everblush.nvim','dark',dict(
+    deep='#0f1517', base='#141b1e', s1='#1b2225', s2='#232a2d', s3='#2d3437', s4='#3b4245',
+    faint='#5b6265', comment='#6f7679', subtle='#b3b9b8', fg='#dadada',
+    accent='#67b0e8', red='#e57474', orange='#fcb163', yellow='#e5c76b', green='#8ccf7e', cyan='#6cbfbf',
+    blue='#67b0e8', magenta='#c47fd5', magenta_hi='#e57474'),
+    dict(red_hi='#ef7e7e', green_hi='#96d988', blue_hi='#71baf2', cyan_hi='#74c7c7'))
+
+# Light Owl (Night Owl's light theme) — https://github.com/sdras/night-owl-vscode-theme
+palette('light-owl','Light Owl','https://github.com/sdras/night-owl-vscode-theme','light',dict(
+    deep='#f0f0f0', base='#fbfbfb', s1='#f2f2f2', s2='#e0e7ea', s3='#d9d9d9', s4='#c0c4cc',
+    faint='#989fb1', comment=mix('#989fb1','#403f53',0.3), subtle='#5f6577', fg='#403f53',   # comment one step stronger
+    accent='#288ed7', red='#de3d3b', orange='#aa0982', yellow='#daaa01', green='#08916a', cyan='#2aa298',
+    blue='#288ed7', magenta='#d6438a', magenta_hi='#994cc3', sel='#e0e0e0'))
+
+
+def steps(name, title, url, variant, base, fg, hues, hi=None, **own):
+    """palette() for palettes that publish a background, text and hues but no full ramp:
+    deep/s1..s4/faint/comment/subtle are mixed from base → fg (the theme maker's way);
+    any step the palette does publish (comment, s1 …) is passed in `own` and wins."""
+    light = variant == 'light'
+    t = (dict(s1=0.05, s2=0.1, s3=0.16, s4=0.27, faint=0.45, comment=0.58, subtle=0.8) if light else
+         dict(s1=0.06, s2=0.11, s3=0.17, s4=0.28, faint=0.4, comment=0.52, subtle=0.75))
+    p = {k: mix(base, fg, v) for k, v in t.items()}
+    p.update(deep=mix(base, BLACK, 0.08 if light else 0.3), base=base, fg=fg)
+    p.update(hues)
+    p.setdefault('accent', hues['blue'])
+    p.update(own)
+    palette(name, title, url, variant, p, hi)
+
+
+def H(red, orange, yellow, green, cyan, blue, magenta, magenta_hi):
+    return dict(red=red, orange=orange, yellow=yellow, green=green, cyan=cyan, blue=blue,
+                magenta=magenta, magenta_hi=magenta_hi)
+
+
+# ── Added 2026-11-28 (to 100) ────────────────────────────────────────────
+
+# Material Darker / Lighter — https://github.com/material-theme/vsc-material-theme
+steps('material-darker','Material Darker','https://github.com/material-theme/vsc-material-theme','dark','#212121','#eeffff',
+      H('#f07178','#f78c6c','#ffcb6b','#c3e88d','#89ddff','#82aaff','#c792ea','#ff5370'),
+      accent='#ff9800', comment=mix('#616161','#eeffff',0.2), faint='#616161', sel='#404040')   # Material's #545454 comments are ~2:1: a step stronger
+steps('material-lighter','Material Lighter','https://github.com/material-theme/vsc-material-theme','light','#fafafa','#546e7a',
+      H('#e53935','#f76d47','#f6a434','#91b859','#39adb5','#6182b8','#7c4dff','#ff5370'),
+      accent='#00a1b1', comment=mix('#90a4ae','#546e7a',0.45), faint='#90a4ae', sel='#e7e7e8')   # comments a step stronger
+
+# Spacemacs — https://github.com/nashamri/spacemacs-theme
+# (themes whose syntax comments are coloured keep neutral UI comments: the role is faint UI text)
+steps('spacemacs-dark','Spacemacs Dark','https://github.com/nashamri/spacemacs-theme','dark','#292b2e','#b2b2b2',
+      H('#f2241f','#e18254','#b1951d','#67b11d','#2d9574','#4f97d7','#bc6ec5','#a45bad'),
+      accent='#bc6ec5', deep='#212026', s1='#34323e', comment=mix('#292b2e','#b2b2b2',0.62))
+steps('spacemacs-light','Spacemacs Light','https://github.com/nashamri/spacemacs-theme','light','#fbf8ef','#655370',
+      H('#f2241f','#e18254','#b1951d','#67b11d','#2d9574','#3a81c3','#6c3163','#a45bad'),
+      accent='#6c3163', deep='#efeae9', s1='#f4f0e5', comment=mix('#fbf8ef','#655370',0.68))
+
+# Darcula (JetBrains) — https://plugins.jetbrains.com/plugin/12275-dracula-theme (IntelliJ default dark)
+steps('darcula','Darcula','https://www.jetbrains.com/help/idea/user-interface-themes.html','dark','#2b2b2b','#a9b7c6',
+      H('#ff6b68','#cc7832','#ffc66d','#6a8759','#299999','#6897bb','#9876aa','#cc7832'),
+      accent='#4a88c7', comment='#808080', s1='#313335', s2='#3c3f41', sel='#214283')
+
+# Mellow — https://github.com/mellow-theme/mellow.nvim
+steps('mellow','Mellow','https://github.com/mellow-theme/mellow.nvim','dark','#161617','#c9c7cd',
+      H('#f5a191','#e6b99d','#e6b99d','#90b99f','#ea83a5','#aca1cf','#e29eca','#f5a191'),
+      accent='#aca1cf', comment='#757581', s1='#1b1b1d', s2='#2a2a2d', s3='#3e3e43', s4='#57575f')
+
+# Base16 Eighties — https://github.com/chriskempson/base16
+steps('eighties','Eighties','https://github.com/chriskempson/base16','dark','#2d2d2d','#d3d0c8',
+      H('#f2777a','#f99157','#ffcc66','#99cc99','#66cccc','#6699cc','#cc99cc','#d27b53'),
+      s1='#393939', s2='#515151', s4='#747369', comment='#a09f93', sel='#515151')
+
+# Srcery — https://srcery.sh/
+steps('srcery','Srcery','https://srcery.sh/','dark','#1c1b19','#fce8c3',
+      H('#ef2f27','#ff5f00','#fbb829','#519f50','#0aaeb3','#2c78bf','#e02c6d','#ff5c8f'),
+      dict(red_hi='#f75341', green_hi='#98bc37', blue_hi='#68a8e4', cyan_hi='#2be4d0'),
+      accent='#fbb829', deep='#121212', comment='#918175', sel='#303030')
+
+# Gotham — https://github.com/whatyouhide/vim-gotham
+steps('gotham','Gotham','https://github.com/whatyouhide/vim-gotham','dark','#0c1014','#99d1ce',
+      H('#c23127','#d26937','#edb443','#2aa889','#33859e','#3d8fb8','#888ca6','#4e5166'),
+      accent='#2aa889', s1='#11151c', s2='#091f2e', s3='#0a3749', s4='#245361', faint='#245361', comment='#599cab')
+
+# Jellybeans — https://github.com/nanotech/jellybeans.vim
+steps('jellybeans','Jellybeans','https://github.com/nanotech/jellybeans.vim','dark','#151515','#e8e8d3',
+      H('#cf6a4c','#ffb964','#fad07a','#99ad6a','#8fbfdc','#8197bf','#c6b6ee','#f0a0c0'),
+      comment='#888888', sel='#404040')
+
+# Embark — https://github.com/embark-theme/vim
+steps('embark','Embark','https://github.com/embark-theme/vim','dark','#1e1c31','#cbe3e7',
+      H('#f48fb1','#f2b482','#ffe6b3','#a1efd3','#87dfeb','#91ddff','#d4bfff','#f02e6e'),
+      accent='#d4bfff', deep='#100e23', s1='#2d2b40', s2='#3e3859', comment='#8a889d')
+
+# Vitesse — https://github.com/antfu/vscode-theme-vitesse
+steps('vitesse-dark','Vitesse Dark','https://github.com/antfu/vscode-theme-vitesse','dark','#121212','#dbd7ca',
+      H('#cb7676','#c99076','#e6cc77','#4d9375','#5eaab5','#6394bf','#d9739f','#4c9a91'),
+      accent='#4d9375', comment='#758575')
+steps('vitesse-light','Vitesse Light','https://github.com/antfu/vscode-theme-vitesse','light','#ffffff','#393a34',
+      H('#ab5959','#b07d48','#bda437','#1e754f','#2993a3','#296aa3','#a13865','#2f798a'),
+      accent='#1e754f', comment='#7f8a7f')
+
+# Andromeda — https://github.com/EliverLara/Andromeda
+steps('andromeda','Andromeda','https://github.com/EliverLara/Andromeda','dark','#23262e','#d5ced9',
+      H('#ee5d43','#f39c12','#ffe66d','#96e072','#00e8c6','#7cb7ff','#c74ded','#ff00aa'),
+      accent='#00e8c6', comment='#a0a1a7')
+
+# Shades of Purple — https://github.com/ahmadawais/shades-of-purple-vscode
+steps('shades-of-purple','Shades of Purple','https://github.com/ahmadawais/shades-of-purple-vscode','dark','#2d2b55','#ffffff',
+      H('#ff628c','#ff9d00','#fad000','#a5ff90','#9effff','#7c9fff','#b362ff','#ff628c'),
+      accent='#fad000', deep='#1e1e3f')
+
+# Panda — https://github.com/tinkertrain/panda-syntax-vscode
+steps('panda','Panda','https://github.com/tinkertrain/panda-syntax-vscode','dark','#292a2b','#e6e6e6',
+      H('#ff2c6d','#ffb86c','#ffcc95','#19f9d8','#6fc1ff','#45a9f9','#b084eb','#ff75b5'),
+      accent='#19f9d8', comment='#757b8a')
+
+# Snazzy — https://github.com/sindresorhus/hyper-snazzy
+steps('snazzy','Snazzy','https://github.com/sindresorhus/hyper-snazzy','dark','#282a36','#eff0eb',
+      H('#ff5c57','#ff9f43','#f3f99d','#5af78e','#9aedfe','#57c7ff','#ff6ac1','#ff5c57'),
+      accent='#57c7ff', comment='#78787e')
+
+# Selenized Black / White — https://github.com/jan-warchol/selenized
+steps('selenized-black','Selenized Black','https://github.com/jan-warchol/selenized','dark','#181818','#b9b9b9',
+      H('#ed4a46','#e67f43','#dbb32d','#70b433','#3fc5b7','#368aeb','#eb6eb7','#a580e2'),
+      dict(red_hi='#ff5e56', green_hi='#83c746', blue_hi='#4f9cfe', cyan_hi='#56d8c9'),
+      s1='#252525', s2='#2c2c2c', s3='#3b3b3b', faint='#777777', comment='#868686', subtle='#a3a3a3')
+steps('selenized-white','Selenized White','https://github.com/jan-warchol/selenized','light','#ffffff','#474747',
+      H('#d6000c','#d04a00','#c49700','#1d9700','#00ad9c','#0064e4','#dd0f9d','#7f51d6'),
+      dict(red_hi='#bf0000', green_hi='#008400', blue_hi='#0054cf', cyan_hi='#009a8a'),
+      s1='#f4f4f4', s2='#ebebeb', s3='#cdcdcd', faint='#878787', comment='#777777', subtle='#5a5a5a')
+
+# Melange Light — https://github.com/savq/melange-nvim
+steps('melange-light','Melange Light','https://github.com/savq/melange-nvim','light','#f1f1f1','#54433a',
+      H('#bf0021','#bc5c00','#a06d00','#3a684a','#3d6568','#465aa4','#904180','#c77b8b'),
+      accent='#bc5c00', s1='#e9e1db', s2='#d9d3ce', comment='#7d6658')
+
+# Zenbones — https://github.com/zenbones-theme/zenbones.nvim
+steps('zenbones-light','Zenbones Light','https://github.com/zenbones-theme/zenbones.nvim','light','#f0edec','#2c363c',
+      H('#a8334c','#944927','#944927','#4f6c31','#3b8992','#286486','#88507d','#a8334c'),
+      comment='#88807c')
+steps('zenbones-dark','Zenbones Dark','https://github.com/zenbones-theme/zenbones.nvim','dark','#1c1917','#b4bdc3',
+      H('#de6e7c','#b77e64','#b77e64','#819b69','#66a5ad','#6099c0','#b279a7','#de6e7c'),
+      comment='#6e6763')
+
+# Aura — https://github.com/daltonmenezes/aura-theme
+steps('aura','Aura','https://github.com/daltonmenezes/aura-theme','dark','#15141b','#edecee',
+      H('#ff6767','#ffca85','#ffca85','#61ffca','#61ffca','#82e2ff','#a277ff','#f694ff'),
+      accent='#a277ff', comment='#6d6d6d')
+
+# Cobalt2 — https://github.com/wesbos/cobalt2-vscode
+steps('cobalt2','Cobalt2','https://github.com/wesbos/cobalt2-vscode','dark','#193549','#ffffff',
+      H('#ff628c','#ff9d00','#ffc600','#3ad900','#80fcff','#0088ff','#fb94ff','#ff628c'),
+      accent='#ffc600', deep='#122738', s1='#1f4662')
+
+# Hardhacker — https://github.com/hardhackerlabs/theme-vim
+steps('hardhacker','Hardhacker','https://github.com/hardhackerlabs/theme-vim','dark','#282433','#eee9fc',
+      H('#e965a5','#ebde76','#ebde76','#b1f2a7','#b3f4f3','#b1baf4','#e192ef','#e965a5'),
+      accent='#e192ef', comment='#938aad')
+
+# Bamboo — https://github.com/ribru17/bamboo.nvim
+steps('bamboo','Bamboo','https://github.com/ribru17/bamboo.nvim','dark','#252623','#f1e9d2',
+      H('#e75a7c','#ff9966','#dbb651','#8fb573','#70c2be','#57a5e5','#aaaaff','#ff9999'),
+      accent='#8fb573', comment='#838781')
+
+# Challenger Deep — https://challenger-deep-theme.github.io/
+steps('challenger-deep','Challenger Deep','https://challenger-deep-theme.github.io/','dark','#1e1c31','#cbe1e7',
+      H('#ff8080','#ffb378','#ffe9aa','#95ffa4','#aaffe4','#91ddff','#c991e1','#ff5458'),
+      dict(green_hi='#62d196', blue_hi='#65b2ff', cyan_hi='#63f2f1'),
+      accent='#91ddff', deep='#100e23', s1='#2b2a3e', s2='#3e3859')
+
+# Gruber Darker — https://github.com/rexim/gruber-darker-theme
+steps('gruber-darker','Gruber Darker','https://github.com/rexim/gruber-darker-theme','dark','#181818','#e4e4ef',
+      H('#f43841','#cc8c3c','#ffdd33','#73c936','#95a99f','#96a6c8','#9e95c7','#ff4f58'),
+      accent='#ffdd33', deep='#101010', s1='#282828', s2='#453d41', s3='#484848', s4='#52494e')
+
+# PaperColor Light — https://github.com/NLKNguyen/papercolor-theme
+steps('papercolor-light','PaperColor Light','https://github.com/NLKNguyen/papercolor-theme','light','#eeeeee','#444444',
+      H('#af0000','#d75f00','#d75f00','#008700','#005f87','#0087af','#8700af','#d70087'),
+      accent='#0087af', comment='#878787', sel='#d0d0d0')
+
+# Light+ (VS Code's classic light theme) — https://github.com/microsoft/vscode
+steps('light-plus','Light+','https://github.com/microsoft/vscode/tree/main/extensions/theme-defaults','light','#ffffff','#000000',
+      H('#cd3131','#a31515','#795e26','#008000','#267f99','#0000ff','#af00db','#001080'),
+      accent='#0066b8', comment='#6a737d', sel='#add6ff')
