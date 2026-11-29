@@ -19,7 +19,7 @@
 #
 # What it does:
 #   1. packages      what the desktop uses (+ paru, which the update tools call)
-#   2. links         ~/.config/<app> → this project, `rice` on PATH
+#   2. links         ~/.config/<app> → this project, `rice` and `hyppuccin` on PATH
 #   3. settings      GTK / Qt / KDE settings files (first-run fonts), icon theme
 #   4. icons         builds the Papirus-Crossing icon theme
 #   5. wallpaper     copies the hyppuccin wallpapers, makes sure the configured one exists
@@ -97,6 +97,7 @@ LINKS=(
     "gtk-4.0/gtk.css:$CONFIG/gtk-4.0/gtk.css"
     "qt6ct/colors/rice.conf:$CONFIG/qt6ct/colors/rice.conf"
     "rice:$HOME/.local/bin/rice"
+    "hyppuccin:$HOME/.local/bin/hyppuccin"   # `hyppuccin update`: newer hyppuccin, your settings kept
     "settings/rice-settings:$HOME/.local/bin/rice-settings"
     "hypr/scripts/setwall.sh:$HOME/.local/bin/setwall"   # the wallpaper picker (rofi menus and docs call it so)
 )

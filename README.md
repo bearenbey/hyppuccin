@@ -30,7 +30,7 @@
 <img src="https://img.shields.io/badge/%20-89b4fa?style=flat-square" alt="blue">
 <img src="https://img.shields.io/badge/%20-b4befe?style=flat-square" alt="lavender">
 
-[Features](#-features) • [Themes](#-themes) • [Wallpapers](#%EF%B8%8F-wallpapers) • [Install](#-install) • [Keybindings](#%EF%B8%8F-keybindings) • [Settings](#%EF%B8%8F-settings) • [Claude apps](#-claude-apps-optional) • [Customise](#-make-it-yours) • [How it works](#-how-it-fits-together)
+[Features](#-features) • [Themes](#-themes) • [Wallpapers](#%EF%B8%8F-wallpapers) • [Install](#-install) • [Update](#-updating) • [Keybindings](#%EF%B8%8F-keybindings) • [Settings](#%EF%B8%8F-settings) • [Claude apps](#-claude-apps-optional) • [Customise](#-make-it-yours) • [How it works](#-how-it-fits-together)
 
 </div>
 
@@ -45,6 +45,7 @@
 - 🔒 **A hyppuccin lock screen that doubles as the login screen.** The steaming mug over a clock in mauve, pink and teal, with a gradient-bordered password field. greetd autologins into it, so you only ever type your password once.
 - 🌙 **Themed from power-on.** A Plymouth boot splash with a steaming hyppuccin mug and a rainbow wave of dots.
 - ⚙️ **A settings app.** `SUPER` `C` opens one page each for appearance, a theme maker, the bar, launcher apps, keyboard shortcuts, input devices, accessibility, weather, displays, power, night light, sound, Wi-Fi and Bluetooth. Changes are saved to `rice.toml` and applied right away.
+- 🔄 **Updates that keep your settings.** `hyppuccin update` brings in what's new here and merges it with your own changes: every setting you changed stays yours, and your theme is redrawn afterwards.
 - 🩺 **`rice doctor`.** Lints themes, drawers, scripts and config paths in one go.
 - 🖼️ **Five hyppuccin wallpapers, drawn from the theme.** Steam, lo-fi, space, hacker and a clean hacker variant, in 4K, all built by `tools/wallpaper.py` from the active palette.
 - 🎀 **100 themes, dark and light.** All four Catppuccin flavours, Tokyo Night, Kanagawa, Rosé Pine and the Nightfox family, plus Dracula, Nord, Gruvbox, Everforest, Solarized, Flexoki, GitHub, Monokai, Ayu, Material, Modus, Iceberg, Doom One, Darcula, Synthwave '84, Cyberdream and more. Light themes switch GTK, Qt and the icon set to light too.
@@ -164,6 +165,33 @@ cd ~/Development/hyppuccin
 It installs what the desktop needs: Hyprland, Waybar and its drawers, rofi, swaync, kitty, fonts and icons, and greetd. It links the configs into `~/.config` (symlinks, so the project folder is the single copy of every config), writes the GTK/Qt settings and builds the icon theme. It then runs `rice apply` and enables NetworkManager, Bluetooth and the login screen.
 
 It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without overwriting anything already there. Add `--with-ai` for the optional [Claude apps](#-claude-apps-optional), and `--with-printing` for printing (CUPS, plus avahi to find network printers); Settings shows a Printing page once it's installed. Your other apps, drivers, shell setup and your own wallpapers are not touched.
+
+## 🔄 Updating
+
+```sh
+hyppuccin update --check     # 👀 anything new?
+hyppuccin update --dry-run   # what it would change, file by file
+hyppuccin update             # 🚀 get it
+```
+
+`hyppuccin update` brings in what's new in this repo (fixes, features, themes) without touching your settings, then runs `rice apply`:
+
+- ⚙️ **Your settings stay.** Every value you changed in `rice.toml`, by hand or in Settings, keeps your value. Settings you never changed follow the new defaults, and new settings arrive with theirs. A setting that was dropped is listed as gone.
+- ✏️ **Your edits are merged.** A file you changed (say `hypr/hyprland.lua` or `rofi/apps.txt`) is merged with the new version. Where you and hyppuccin changed the same lines, your file stays as it is and the new one is set aside for you.
+- 🎨 **Your theme stays.** The generated files (everything rendered from a `*.tmpl`) and the boot splash images are never merged: they're redrawn from your theme.
+- 📁 **Your own files are left alone** (themes you made, notes), and a file you deleted stays deleted.
+- 💾 **Nothing is lost.** What it rewrites is saved first, in `~/.local/state/rice/update-<date>/`: `yours/` holds your versions, `hyppuccin/` the new versions you didn't get.
+
+When an update changes `install.sh`, the login screen or the boot splash, it ends with the command to run in a terminal (those need `sudo`). It works in any clone of this repo, shallow ones included. If you make commits of your own, it leaves the merge to you: `git pull --rebase --autostash`.
+
+> [!NOTE]
+> **Installed before `hyppuccin update` existed?** Fetch it once, from your hyppuccin folder:
+> ```sh
+> git fetch
+> git restore --source=origin/main -- hyppuccin tools/leadfile.py
+> ./hyppuccin update
+> ```
+> When it's done it asks you to run `install.sh` once more, which puts `hyppuccin` on your PATH.
 
 ## ⌨️ Keybindings
 
@@ -323,6 +351,7 @@ After editing a bar script, a drawer or a config, run **`rice doctor`**. It:
 rice.toml          the lead file: theme, fonts, radius, gaps, border, tiling, glass, bar, idle, weather, wallpaper, keybinds, input, accessibility
 themes/*.toml      colour themes; every theme fills the same colour roles (variant = "light" for light ones)
 rice               the command that applies it all (also on PATH as `rice`)
+hyppuccin          `hyppuccin update`: what's new in this repo, merged with your changes (see Updating)
 settings/          the Settings app (`rice-settings`), a GTK4 front end for the same files
 ai/                the optional Claude apps (./install.sh --with-ai)
 partials/          pieces shared by several modules (GTK colour definitions …)

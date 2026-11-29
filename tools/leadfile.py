@@ -2,6 +2,8 @@
 
   set_key(path, section, key, value)    change one value, keeping comments and alignment
   set_section(path, section, entries)   replace a section's key lines ([keybinds])
+  key_values(text)                      {(section, key): value} of every key line
+  with_key(text, …) / without_key(text, section, key)   the same edits on text (`hyppuccin update`)
   write_atomic(path, text)              write via a temp file + rename (never half-written)
   locked(lock=LOCK)                     exclusive lock: rice.toml edits, or APPLY_LOCK for `rice apply`
 
@@ -136,43 +138,65 @@ def _entries(text):
         pos = eol + 1
 
 
+def key_values(text):
+    """{(section, key): value} for every key line (section None = top level)."""
+    out = {}
+    for sec, k, vstart, vend, cstart in _entries(text):
+        out[(sec, k)] = tomllib.loads("v = " + text[vstart:cstart if cstart is not None else vend].rstrip())["v"]
+    return out
+
+
+def with_key(text, section, key, value):
+    """text with one value changed in place (section None = top level). Adds the key at
+    the end of the section if it isn't there (a top-level one above the first table).
+    Raises KeyError if the section doesn't exist."""
+    new_val = toml_value(value)
+    last_end, found_section = None, section is None
+    for sec, k, vstart, vend, cstart in _entries(text):
+        if sec != section:
+            continue
+        found_section = True
+        last_end = text.find("\n", cstart if cstart is not None else vend)
+        if k == key:
+            if cstart is not None:                       # keep the comment column
+                width = len(text[vstart:cstart].rstrip())
+                return text[:vstart] + new_val.ljust(width) + text[vstart + width:]
+            return text[:vstart] + new_val + text[vend:]
+    line = f"{toml_key(key)} = {new_val}"
+    if section is None and last_end is None:      # no top-level keys yet: above the first table
+        first = re.search(r"(?m)^[ \t]*\[", text)
+        ins = first.start() if first else len(text)
+        sep = "" if ins == 0 or text[ins - 1] == "\n" else "\n"
+        return text[:ins] + sep + line + ("\n\n" if first else "\n") + text[ins:]
+    if not found_section:                 # section exists but has no keys yet
+        hdr = re.search(rf"(?m)^\s*\[\s*{re.escape(section)}\s*\].*$", text)
+        if not hdr:
+            raise KeyError(f"[{section}] not found")
+        last_end = hdr.end()
+    # a new line right after the section's last entry (or its header)
+    ins = len(text) if last_end is None or last_end < 0 else last_end
+    return text[:ins] + "\n" + line + text[ins:]
+
+
+def without_key(text, section, key):
+    """text without one key line (and its comment); unchanged if the key isn't there."""
+    for sec, k, vstart, vend, cstart in _entries(text):
+        if sec == section and k == key:
+            start = text.rfind("\n", 0, vstart) + 1
+            nl = text.find("\n", cstart if cstart is not None else vend)
+            return text[:start] + ("" if nl < 0 else text[nl + 1:])
+    return text
+
+
 def set_key(path, section, key, value):
-    """Change one value in place (section None = top level). Adds the key at the end of
-    the section if it isn't there (a top-level one above the first table). Raises
-    KeyError if the section doesn't exist."""
+    """Change one value in rice.toml in place (see with_key). Raises KeyError if the
+    section doesn't exist."""
     path = Path(path)
     with locked():
-        text = path.read_text()
-        new_val = toml_value(value)
-        last_end, found_section = None, section is None
-        for sec, k, vstart, vend, cstart in _entries(text):
-            if sec != section:
-                continue
-            found_section = True
-            last_end = text.find("\n", cstart if cstart is not None else vend)
-            if k == key:
-                if cstart is not None:                       # keep the comment column
-                    width = len(text[vstart:cstart].rstrip())
-                    text = text[:vstart] + new_val.ljust(width) + text[vstart + width:]
-                else:
-                    text = text[:vstart] + new_val + text[vend:]
-                break
-        else:
-            line = f"{toml_key(key)} = {new_val}"
-            if section is None and last_end is None:      # no top-level keys yet: above the first table
-                first = re.search(r"(?m)^[ \t]*\[", text)
-                ins = first.start() if first else len(text)
-                sep = "" if ins == 0 or text[ins - 1] == "\n" else "\n"
-                text = text[:ins] + sep + line + ("\n\n" if first else "\n") + text[ins:]
-            else:
-                if not found_section:                 # section exists but has no keys yet
-                    hdr = re.search(rf"(?m)^\s*\[\s*{re.escape(section)}\s*\].*$", text)
-                    if not hdr:
-                        raise KeyError(f"[{section}] not in {path.name}")
-                    last_end = hdr.end()
-                # a new line right after the section's last entry (or its header)
-                ins = len(text) if last_end is None or last_end < 0 else last_end
-                text = text[:ins] + "\n" + line + text[ins:]
+        try:
+            text = with_key(path.read_text(), section, key, value)
+        except KeyError:
+            raise KeyError(f"[{section}] not in {path.name}") from None
         tomllib.loads(text)
         write_atomic(path, text)
 

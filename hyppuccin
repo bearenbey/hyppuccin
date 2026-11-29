@@ -1,0 +1,518 @@
+#!/usr/bin/env -S python3 -I
+"""hyppuccin — update this desktop from GitHub, keeping your settings.
+
+    hyppuccin update            get the newest hyppuccin, merge it in, then `rice apply`
+    hyppuccin update --check    only say whether there's an update (exit status 10 if there is)
+    hyppuccin update --dry-run  show what an update would change; change nothing
+
+What an update leaves yours:
+    rice.toml          every setting you changed keeps your value. Settings you never
+                       changed follow hyppuccin's new defaults; new settings arrive.
+    files you edited   merged with hyppuccin's new version. Where you both changed the
+                       same lines, your file stays as it is and hyppuccin's is set aside.
+    files you added    your own themes and the like are left alone.
+Theme modules (what `rice apply` renders from *.tmpl) and the boot-splash images
+aren't merged: they're redrawn from your theme afterwards. Your old version of every
+file an update rewrites, and hyppuccin's version of every file it leaves alone, are
+kept in ~/.local/state/rice/update-<date>/.
+
+This folder has to be a git clone of hyppuccin; the README's install steps,
+arch-install.sh and the ISO all make one. Theming and settings: `rice`.
+"""
+import fcntl
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import tomllib
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "tools"))
+import leadfile  # noqa: E402  (rice.toml: key_values / with_key / without_key, its lock, atomic writes)
+
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "rice"
+RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir())
+LEAD = "rice.toml"
+UNION = {"rofi/apps.txt"}     # lists of names: where you both added lines, keep both
+UPDATE_AVAILABLE = 10         # `update --check`'s exit status when there is one
+GIT_ENV = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"}   # never ask for a password; plain output
+MISSING = object()
+
+if sys.stdout.isatty():
+    B, D, G, Y, R = "\033[1m", "\033[2m", "\033[32m", "\033[33m", "\033[0m"
+else:
+    B = D = G = Y = R = ""
+
+
+def die(msg):
+    sys.exit(f"hyppuccin: {msg}")
+
+
+def home(p):
+    """A path as you'd type it: ~/… under your home folder."""
+    p, h = str(p), str(Path.home())
+    return "~" + p[len(h):] if p == h or p.startswith(h + "/") else p
+
+
+def git(*args, raw=False, stdin=None, timeout=60, check=True):
+    try:
+        r = subprocess.run(["git", "-C", str(ROOT), "-c", "core.quotepath=off", *args],
+                           input=stdin, capture_output=True, env=GIT_ENV, timeout=timeout)
+    except FileNotFoundError:
+        die("needs git (sudo pacman -S git)")
+    except subprocess.TimeoutExpired:
+        die(f"git {args[0]} took too long (is the network up?)")
+    if check and r.returncode:
+        err = r.stderr.decode(errors="replace").strip()
+        die(f"git {args[0]} failed: {err[:400]}")
+    return r.stdout if raw else r.stdout.decode(errors="surrogateescape")
+
+
+def git_ok(*args):
+    return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, env=GIT_ENV).returncode == 0
+
+
+# ── What changed where ──────────────────────────────────────────────────
+
+def tree(rev):
+    """{path: (mode, blob id)} of every file in a commit."""
+    out = {}
+    for entry in git("ls-tree", "-r", "-z", "--full-tree", rev, raw=True).split(b"\0"):
+        if entry:
+            meta, path = entry.split(b"\t", 1)
+            mode, kind, oid = meta.decode().split()
+            if kind == "blob":
+                out[os.fsdecode(path)] = (mode, oid)
+    return out
+
+
+def blobs(oids):
+    """{blob id: content}, read with one `git cat-file --batch`."""
+    oids = sorted(set(oids))
+    if not oids:
+        return {}
+    raw = git("cat-file", "--batch", stdin="".join(o + "\n" for o in oids).encode(), raw=True, timeout=300)
+    out, pos = {}, 0
+    for _ in oids:
+        nl = raw.index(b"\n", pos)
+        oid, _kind, size = raw[pos:nl].decode().split()
+        out[oid] = raw[nl + 1:nl + 1 + int(size)]
+        pos = nl + 1 + int(size) + 1
+    return out
+
+
+def local(path):
+    """(mode, content) of the file in this folder as git would see it, or None."""
+    p = ROOT / path
+    if p.is_symlink():
+        return "120000", os.fsencode(os.readlink(p))
+    if not p.exists():
+        return None
+    if p.is_dir():
+        return "dir", None
+    return ("100755" if p.stat().st_mode & 0o100 else "100644"), p.read_bytes()
+
+
+def drawn(path):
+    """Images plymouth/build.py draws from your theme (tracked, like the rendered modules)."""
+    return path == "hypr/lock-mug.png" or (path.startswith("plymouth/rice/") and path.endswith(".png"))
+
+
+def same(a, b):
+    return a is not MISSING and b is not MISSING and leadfile.toml_value(a) == leadfile.toml_value(b)
+
+
+def setting(sec, key):
+    return f"{sec}.{leadfile.toml_key(key)}" if sec else leadfile.toml_key(key)
+
+
+def shown(v):
+    s = leadfile.toml_value(v)
+    return s if len(s) <= 60 else s[:57] + "…"
+
+
+def merge_settings(base, ours, theirs):
+    """hyppuccin's new rice.toml with your settings in it → (text, kept, dropped, new).
+
+    Per setting: a value you changed (or added) stays yours; one you never changed
+    follows hyppuccin (its new default, or gone if hyppuccin dropped it); one you
+    deleted stays deleted. Starting from hyppuccin's file keeps its new comments."""
+    b, o, t = leadfile.key_values(base), leadfile.key_values(ours), leadfile.key_values(theirs)
+    text, kept, dropped = theirs, [], []
+    for (sec, key), val in o.items():
+        old, new = b.get((sec, key), MISSING), t.get((sec, key), MISSING)
+        if same(val, old) or same(val, new):
+            continue
+        if old is not MISSING and new is MISSING:   # hyppuccin dropped (or renamed) it
+            dropped.append((sec, key, val))
+            continue
+        try:
+            text = leadfile.with_key(text, sec, key, val)
+        except KeyError:                            # a section only you have
+            text = leadfile.with_key(text.rstrip("\n") + f"\n\n[{sec}]\n", sec, key, val)
+        kept.append((sec, key, val, MISSING if old is MISSING or same(new, old) else new))
+    for k in b.keys() - o.keys():
+        if k in t and same(t[k], b[k]):
+            text = leadfile.without_key(text, *k)
+    new = [(sec, key, val) for (sec, key), val in t.items() if (sec, key) not in b and (sec, key) not in o]
+    tomllib.loads(text)   # never write a rice.toml that doesn't parse
+    return text, kept, dropped, new
+
+
+def merge_file(ours, base, theirs, union):
+    """git merge-file: (merged content, number of conflicts)."""
+    with tempfile.TemporaryDirectory() as d:
+        names = []
+        for name, data in (("yours", ours), ("before", base), ("hyppuccin", theirs)):
+            (Path(d) / name).write_bytes(data)
+            names.append(str(Path(d) / name))
+        r = subprocess.run(["git", "merge-file", "-p", "-L", "yours", "-L", "before", "-L", "hyppuccin",
+                            *(["--union"] if union else []), *names], capture_output=True, env=GIT_ENV)
+    conflicts = r.returncode if 0 <= r.returncode < 128 else 1   # >= 128: it failed
+    return r.stdout, conflicts
+
+
+class Step:
+    """One file of the update. kind: update | delete | chmod | merge | settings | keep | redraw."""
+    def __init__(self, kind, path, data=None, mode=None, why="", **extra):
+        self.kind, self.path, self.data, self.mode, self.why = kind, path, data, mode, why
+        self.__dict__.update(extra)
+
+
+def plan(head, target):
+    """What updating from head to target does to each file it changes."""
+    base, theirs = tree(head), tree(target)
+    paths = sorted(p for p in base.keys() | theirs.keys() if base.get(p) != theirs.get(p))
+    content = blobs(e[1] for p in paths for e in (base.get(p), theirs.get(p)) if e)
+    steps = []
+    for p in paths:
+        b, t, o = base.get(p), theirs.get(p), local(p)
+        b_data = content[b[1]] if b else None
+        t_mode, t_data = (t[0], content[t[1]]) if t else (None, None)
+        o_mode, o_data = o or (None, None)
+
+        def take():   # hyppuccin's version (or its deletion)
+            if t:
+                steps.append(Step("update", p, t_data, t_mode))
+            elif o:
+                steps.append(Step("delete", p))
+
+        if o_mode == "dir":
+            steps.append(Step("keep", p, t_data, t_mode, "a folder of yours is in the way"))
+        elif drawn(p) or f"{p}.tmpl" in theirs:     # drawn from your theme: never merged
+            if o and t:
+                steps.append(Step("redraw", p))
+            else:
+                take()                              # new: a stand-in until it's drawn
+        elif f"{p}.tmpl" in base:                   # no longer generated: yours was only a rendering
+            take()
+        elif o_data == t_data:                      # you have it already (or both deleted it)
+            if t and o_mode != t_mode:
+                steps.append(Step("chmod", p, mode=t_mode))
+        elif o_data == b_data:                      # you never changed it
+            take()
+        elif p == LEAD and o and t and b:
+            try:
+                text, kept, dropped, new = merge_settings(b_data.decode(), o_data.decode(), t_data.decode())
+                steps.append(Step("settings", p, text.encode(), t_mode, base=b_data.decode(),
+                                  theirs=t_data.decode(), kept=kept, dropped=dropped, new=new))
+            except (ValueError, KeyError) as e:     # TOMLDecodeError and UnicodeDecodeError are ValueErrors
+                steps.append(Step("keep", p, t_data, t_mode, f"couldn't merge the settings ({e})"))
+        elif o is None:
+            steps.append(Step("keep", p, t_data, t_mode, "you deleted it"))
+        elif t is None:
+            steps.append(Step("keep", p, None, None, "hyppuccin removed it; yours stays"))
+        elif b is None:
+            steps.append(Step("keep", p, t_data, t_mode, "you have a file of your own there"))
+        elif b"\0" in o_data + b_data + t_data:
+            steps.append(Step("keep", p, t_data, t_mode, "you changed it and it's not text"))
+        else:
+            merged, conflicts = merge_file(o_data, b_data, t_data, union=p in UNION)
+            if conflicts:
+                steps.append(Step("keep", p, t_data, t_mode, "you and hyppuccin changed the same lines"))
+            else:
+                steps.append(Step("merge", p, merged, t_mode))
+    return steps
+
+
+# ── Writing it ──────────────────────────────────────────────────────────
+
+def put(path, data, mode, root=ROOT):
+    """Write one file in a single step (a running app never sees half of it)."""
+    dst = root / path
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(f".{dst.name}.hyppuccin-new")
+    if tmp.is_symlink() or tmp.exists():
+        tmp.unlink()
+    if mode == "120000":
+        os.symlink(os.fsdecode(data), tmp)
+    else:
+        tmp.write_bytes(data)
+        os.chmod(tmp, 0o755 if mode == "100755" else 0o644)
+    os.replace(tmp, dst)
+
+
+def remove(path):
+    p = ROOT / path
+    if p.is_symlink() or p.is_file():
+        p.unlink()
+    d = p.parent
+    while d != ROOT and d.is_dir() and not any(d.iterdir()):
+        d.rmdir()
+        d = d.parent
+
+
+def apply(steps, backup):
+    """Write the planned files. Your version of a file is saved before it's rewritten."""
+    for s in steps:
+        if s.kind in ("update", "merge"):
+            if s.kind == "merge":
+                put(s.path, local(s.path)[1], local(s.path)[0], backup / "yours")
+            put(s.path, s.data, s.mode)
+        elif s.kind == "delete":
+            remove(s.path)
+        elif s.kind == "chmod":
+            os.chmod(ROOT / s.path, 0o755 if s.mode == "100755" else 0o644)
+        elif s.kind == "settings":
+            # again under rice.toml's lock: Settings may have saved something since the plan
+            with leadfile.locked():
+                ours = (ROOT / LEAD).read_text()
+                try:
+                    text = merge_settings(s.base, ours, s.theirs)[0]
+                except (ValueError, KeyError) as e:
+                    s.kind, s.why, s.data = "keep", f"couldn't merge the settings ({e})", s.theirs.encode()
+                    put(LEAD, s.data, s.mode, backup / "hyppuccin")
+                    continue
+                put(LEAD, ours.encode(), s.mode, backup / "yours")
+                leadfile.write_atomic(ROOT / LEAD, text)
+        elif s.kind == "keep" and s.data is not None:
+            put(s.path, s.data, s.mode, backup / "hyppuccin")
+
+
+# ── Reporting ───────────────────────────────────────────────────────────
+
+def report(steps, backup, dry):
+    by = {}
+    for s in steps:
+        by.setdefault(s.kind, []).append(s)
+    plain = by.get("update", []) + by.get("delete", []) + by.get("chmod", [])
+    if plain:
+        n = len(plain)
+        print(f"{'Would update' if dry else 'Updated'} {n} file{'s' * (n != 1)} you hadn't changed.")
+        label = {"update": "new    ", "delete": "removed", "chmod": "mode   "}
+        for s in plain if dry else []:
+            print(f"  {D}{label[s.kind]}{R} {s.path}")
+    if by.get("merge"):
+        print(f"{B}{'Would merge' if dry else 'Merged'} hyppuccin's changes into your edited files:{R}")
+        for s in by["merge"]:
+            print(f"  {G}merged{R}  {s.path}")
+    if by.get("keep"):
+        where = "" if dry else f" (hyppuccin's version is in {home(backup / 'hyppuccin')})"
+        print(f"{B}{'Would keep' if dry else 'Kept'} yours{where}:{R}")
+        for s in by["keep"]:
+            print(f"  {Y}kept{R}    {s.path} {D}— {s.why}{R}")
+    for s in by.get("settings", []):
+        print(f"{B}rice.toml:{R} {'would keep' if dry else 'kept'} your {len(s.kept)} "
+              f"setting{'s' * (len(s.kept) != 1)}" + (f", {len(s.new)} new" if s.new else ""))
+        for sec, key, val, new in s.kept:   # all of them in a dry run, else the ones whose default moved
+            if new is not MISSING:
+                print(f"  {Y}yours{R}   {setting(sec, key)} = {shown(val)} {D}(hyppuccin's default is now {shown(new)}){R}")
+            elif dry:
+                print(f"  yours   {setting(sec, key)} = {shown(val)}")
+        for sec, key, val in s.dropped:
+            print(f"  {Y}gone{R}    {setting(sec, key)} {D}is no longer a setting (yours was {shown(val)}){R}")
+        for sec, key, val in s.new:
+            print(f"  {G}new{R}     {setting(sec, key)} = {shown(val)}")
+    if by.get("redraw"):
+        k = len(by["redraw"])
+        print(f"{D}{k} theme file{'s' * (k != 1)} {'would be' if dry else 'will be'} redrawn from your theme.{R}")
+    if not dry and (by.get("merge") or by.get("settings")):
+        print(f"{D}Your files from before the update: {home(backup / 'yours')}{R}")
+
+
+def news(head, target, rewritten):
+    """The commits you're getting, newest first."""
+    if rewritten:   # same author time + subject = the same commit, rewritten
+        have = set(git("log", "--format=%at %s", head).splitlines())
+        lines = [line.split("\t", 1)[1] for line in git("log", "--format=%at %s\t%h %s", target).splitlines()
+                 if line.split("\t", 1)[0] not in have]
+    else:
+        lines = git("log", "--format=%h %s", f"{head}..{target}").splitlines()
+    if not lines:
+        print(f"  {D}(the same changes, under new commit ids){R}")
+    shown_lines = lines[:15]
+    for line in shown_lines:
+        h, _, subject = line.partition(" ")
+        print(f"  {D}{h}{R} {subject}")
+    if len(lines) > len(shown_lines):
+        print(f"  {D}… and {len(lines) - len(shown_lines)} more{R}")
+    return len(lines)
+
+
+def version(rev="HEAD"):
+    return git("log", "-1", "--format=%h, %cs", rev).strip()
+
+
+# ── The update ──────────────────────────────────────────────────────────
+
+def check_checkout():
+    """This folder must be a clean-ish git clone of hyppuccin on a branch that follows GitHub."""
+    top = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--show-toplevel"],
+                         capture_output=True, text=True, env=GIT_ENV)
+    if top.returncode or Path(top.stdout.strip()).resolve() != ROOT:
+        die(f"{home(ROOT)} isn't a git clone of hyppuccin, so there's nothing to update it from.\n"
+            "  (A copy you develop in, or one copied without its .git folder, updates by hand.)")
+    branch = git("symbolic-ref", "-q", "--short", "HEAD", check=False).strip()
+    if not branch:
+        die("this clone isn't on a branch (detached HEAD): `git switch main`, then update again")
+    if not git_ok("rev-parse", "-q", "--verify", "@{upstream}"):
+        die(f"the {branch} branch doesn't follow GitHub's: `git branch -u origin/main`, then update again")
+    if git("ls-files", "-u").strip() or git_ok("rev-parse", "-q", "--verify", "MERGE_HEAD") \
+            or git_ok("rev-parse", "-q", "--verify", "REBASE_HEAD"):
+        die("a git merge or rebase is half done in this folder: finish or abort it first")
+    return branch
+
+
+def cmd_update(args):
+    dry, check = "--dry-run" in args, "--check" in args
+    unknown = [a for a in args if a not in ("--dry-run", "--check")]
+    if unknown:
+        die(f"unknown option {unknown[0]} (see `hyppuccin help`)")
+    branch = check_checkout()
+
+    lock = open(RUNTIME / f"hyppuccin-update-{os.getuid()}.lock", "a")   # noqa: SIM115 (held until exit)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        die("another `hyppuccin update` is running")
+
+    remote = git("config", f"branch.{branch}.remote").strip()
+    url = re.sub(r"//[^/@]*@", "//", git("remote", "get-url", remote, check=False).strip() or remote)
+    print(f"{D}Checking {url} …{R}", flush=True)
+    git("fetch", "--quiet", remote, timeout=180)
+    head, target = git("rev-parse", "HEAD").strip(), git("rev-parse", "@{upstream}").strip()
+
+    rewritten = False
+    if head == target or git_ok("merge-base", "--is-ancestor", target, head):
+        print(f"hyppuccin is up to date ({version()}).")
+        return 0
+    if not git_ok("merge-base", "--is-ancestor", head, target):
+        # Not a plain fast-forward: either you made commits of your own, or
+        # hyppuccin's history was rewritten (same author time + subject, new ids).
+        theirs = set(git("log", "--format=%at %s", target).splitlines())
+        own = [line.split("\t", 1) for line in git("log", "--format=%at %s\t%h %s", f"{target}..{head}").splitlines()]
+        own = [shown_as for key, shown_as in own if key not in theirs]
+        if own:
+            print(f"This clone has {len(own)} commit{'s' * (len(own) != 1)} of your own that GitHub doesn't:")
+            for c in own[:10]:
+                print("  " + c)
+            print("so `hyppuccin update` leaves it to you: git -C "
+                  f"{home(ROOT)} pull --rebase --autostash")
+            return 1
+        rewritten = True
+
+    print(f"{B}hyppuccin has an update{R} {D}({version()} → {version(target)}){R}"
+          + (f"{D}; its history was rewritten on GitHub{R}" if rewritten else "") + ":")
+    news(head, target, rewritten)
+    if check:
+        return UPDATE_AVAILABLE
+
+    steps = plan(head, target)
+    backup = STATE / f"update-{datetime.now():%Y%m%d-%H%M%S}"
+    print()
+    if dry:
+        report(steps, backup, dry=True)
+        print(f"\n{D}Dry run: nothing was changed.{R}")
+        return 0
+    try:
+        apply(steps, backup)
+        # HEAD (the version you're on) moves only once every file is written: an
+        # interrupted update leaves the old HEAD, and running it again finishes it.
+        git("reset", "--quiet", target)
+    except KeyboardInterrupt:
+        die("interrupted: run `hyppuccin update` again to finish")
+    report(steps, backup, dry=False)
+    print(flush=True)
+    # The rest (redraw, reloads, what's left to do) runs from the version just
+    # installed, so it knows about the files this update brought.
+    new_self = ROOT / "hyppuccin"
+    if new_self.is_file():
+        lock.close()
+        os.execv(sys.executable, [sys.executable, "-I", str(new_self), "update", "--finish", head])
+    return finish(head)
+
+
+def run(*cmd):
+    try:
+        return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def finish(old):
+    """After the files are in: redraw from your theme, reload what changed, and say
+    what needs a terminal (sudo) to finish."""
+    # what `rice apply` (re)renders is its business: it reloads those apps itself
+    changed = [p for p in git("diff", "--name-only", "-z", "--no-renames", old, "HEAD").split("\0")
+               if p and not drawn(p) and not (ROOT / f"{p}.tmpl").exists()]
+
+    def touched(*prefixes):
+        return any(p.startswith(prefixes) for p in changed)
+
+    print(f"{B}Redrawing your theme{R} {D}(rice apply){R}", flush=True)
+    applied = subprocess.run([str(ROOT / "rice"), "apply"]).returncode == 0
+    done = []
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        if any(p.startswith("hypr/") and p.endswith(".lua") for p in changed) and run("hyprctl", "reload"):
+            done.append("Hyprland")
+        if touched("waybar/") and run("pkill", "-SIGUSR2", "-x", "waybar"):
+            done.append("Waybar")
+        if touched("swaync/") and run("swaync-client", "--reload-config") and run("swaync-client", "--reload-css"):
+            done.append("swaync")
+        if touched("swayosd/") and run("pgrep", "-x", "swayosd-server"):   # no reload signal: restart it
+            run("pkill", "-x", "swayosd-server")
+            run("hyprctl", "dispatch", 'hl.dsp.exec_cmd("swayosd-server")')
+            done.append("swayosd")
+        if touched("kitty/") and run("pkill", "-SIGUSR1", "-x", "kitty"):
+            done.append("kitty")
+    if done:
+        print("Reloaded: " + ", ".join(done))
+    if touched("plymouth/build.py"):   # new drawing code: redraw the images in your theme
+        with leadfile.locked(leadfile.APPLY_LOCK):     # not while an apply draws them too
+            run(str(ROOT / "plymouth/build.py"))
+
+    todo = []
+    if touched("install.sh", "systemd/", "logind/"):
+        flags = " --with-ai" if (Path.home() / ".local/bin/claude-chat").is_symlink() else ""
+        if run("systemctl", "is-enabled", "-q", "cups.socket"):
+            flags += " --with-printing"
+        todo.append(f"{home(ROOT)}/install.sh{flags}   {D}(new packages, links or services; it skips what's done){R}")
+    if touched("greetd/"):
+        todo.append(f"rice greeter   {D}(the login screen changed; it prints the sudo commands){R}")
+    if touched("plymouth/") and Path("/usr/share/plymouth/themes/rice").is_dir():
+        todo.append(f"rice plymouth  {D}(the boot splash changed; it prints the sudo commands){R}")
+    if not applied:
+        todo.insert(0, f"rice apply     {D}(it failed above: fix what it says, then run it again){R}")
+    if todo:
+        print(f"\n{B}To finish, run in a terminal:{R}")
+        for t in todo:
+            print("  " + t)
+    print(f"\n{G}hyppuccin is up to date{R} ({version()}).")
+    return 0 if applied else 1
+
+
+def main():
+    args = sys.argv[1:]
+    if args[:1] == ["update"]:
+        if args[1:2] == ["--finish"] and len(args) == 3:   # the second half of an update (see cmd_update)
+            sys.exit(finish(args[2]))
+        sys.exit(cmd_update(args[1:]))
+    print(__doc__.strip())
+    sys.exit(0 if args[:1] in ([], ["help"], ["-h"], ["--help"]) else 1)
+
+
+if __name__ == "__main__":
+    main()
