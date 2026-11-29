@@ -260,7 +260,7 @@ It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without ov
 | 👤 **User** | Your picture and full name, shown on the lock screen; account details (login name, admin or not, groups, shell, home, how you sign in); change your password |
 | 🤖 **AI** | Only with the optional [Claude apps](#-claude-apps-optional): open them, sign-in state, zoom and text size, sign out, Claude Code version / update / doctor |
 
-Appearance, Bar and Weather edit `rice.toml` in place (your comments stay) and run `rice apply` for you, so editing by hand and using the app always agree. `rice-settings PAGE` opens a page directly, e.g. `rice-settings power`.
+Appearance, Bar and Weather edit `rice.toml` in place (your comments stay) and run `rice apply` for you, so editing by hand and using the app always agree. `rice-settings PAGE` opens a page directly, e.g. `rice-settings power`. Started without a terminal, it logs to `~/.local/state/rice/settings.log`: a start line, an exit line and anything that went wrong in between, so a crash leaves a trace.
 
 ## 🤖 Claude apps (optional)
 

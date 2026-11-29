@@ -649,13 +649,34 @@ def cmd_theme(args):
     cmd_apply()
 
 
+def typed(text, current):
+    """A `rice set` value in the type the key already has (6, not "6", for a number),
+    or for a new key: a number or true/false if it reads as one, else text."""
+    if isinstance(current, str):
+        return text
+    try:
+        value = tomllib.loads(f"v = {text}")["v"]
+    except tomllib.TOMLDecodeError:
+        value = text
+    if current is None or type(value) is type(current):
+        return value
+    if isinstance(current, float) and type(value) is int:
+        return float(value)
+    kind = {bool: "true or false", int: "whole number", float: "number", list: "list"}.get(type(current), "value")
+    sys.exit(f"rice: {text!r} isn't a {kind} like the value it replaces")
+
+
 def cmd_set(args):
-    """rice set SECTION.KEY VALUE: set a string value in rice.toml (scripts use it, e.g. setwall)."""
+    """rice set SECTION.KEY VALUE: change one value in rice.toml (scripts use it, e.g.
+    setwall), keeping the key's type: `rice set shape.radius 6` writes a number."""
     if len(args) != 2 or "." not in args[0]:
         sys.exit("usage: rice set SECTION.KEY VALUE")
     section, key = args[0].rsplit(".", 1)
+    table = load(LEAD)
+    for part in section.split("."):
+        table = table.get(part, {}) if isinstance(table, dict) else {}
     try:
-        leadfile.set_key(LEAD, section, key, args[1])
+        leadfile.set_key(LEAD, section, key, typed(args[1], table.get(key)))
     except (KeyError, tomllib.TOMLDecodeError) as e:
         sys.exit(f"rice: not saved: {e}")
 

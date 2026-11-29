@@ -9,6 +9,7 @@ moment after the last change, exactly like editing the file by hand. Displays,
 Power, Night light, Sound, Wi-Fi and Bluetooth change the live system; their
 pages reuse the bar drawers' views and state readers (waybar/scripts/), and
 monitor picks are saved by waybar/scripts/monitors.py."""
+import faulthandler
 import functools
 import grp
 import importlib.util
@@ -27,6 +28,7 @@ import sys
 import tempfile
 import time
 import tomllib
+import traceback
 import urllib.parse
 import urllib.request
 from contextlib import closing
@@ -366,7 +368,10 @@ def dropdown(options, current, on_pick, names=None, search=False, width=None):
 
 def spin(section, key, value, lo, hi, step=1):
     s = Gtk.SpinButton.new_with_range(lo, hi, step)
-    s.set_value(value)
+    try:
+        s.set_value(float(value))
+    except (TypeError, ValueError):   # hand-edited rice.toml: "6" works, junk starts at the lowest
+        s.set_value(lo)
     s.connect("value-changed", lambda w: save(section, key, int(w.get_value())))
     return s
 
@@ -2998,7 +3003,14 @@ class Window(Gtk.ApplicationWindow):
         entry = next((p for p in PAGES if p[0] == pid), PAGES[0])
         pid = entry[0]
         if pid not in self.built:
-            content = entry[3](self)
+            try:
+                content = entry[3](self)
+            except Exception:   # a page that can't be built shows why, instead of breaking the window
+                traceback.print_exc()
+                content = page(entry[2], "This page couldn't be built: the details are in "
+                               "~/.local/state/rice/settings.log (often a value in rice.toml that "
+                               "isn't what it should be).", label(traceback.format_exc().strip().splitlines()[-1],
+                                                                  "note", wrap=True))
             col = vbox(content, hexpand=True)   # every page as wide as the window allows
             col.add_css_class("page")
             sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=col)
@@ -3061,8 +3073,34 @@ def detach_console():
         pass
 
 
+LOG = STATE_HOME / "rice/settings.log"
+
+
+def log_to_file():
+    """Started from Hyprland, this app's stderr is /dev/null, so a crash (a Python
+    traceback, a GTK or Wayland error, a segfault) left no trace. Without a terminal,
+    stderr goes to ~/.local/state/rice/settings.log instead (one older copy kept),
+    with a line when the app starts and one when it exits: a start without an exit
+    is a crash, and what's above it says why."""
+    if os.isatty(2):
+        return
+    try:
+        LOG.parent.mkdir(parents=True, exist_ok=True)
+        if LOG.exists() and LOG.stat().st_size > 256_000:
+            LOG.replace(LOG.with_name(LOG.name + ".old"))
+        fd = os.open(LOG, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    except OSError:
+        return
+    os.dup2(fd, 2)   # GTK and GLib write to fd 2 directly
+    os.close(fd)
+    sys.stderr = open(2, "w", buffering=1, closefd=False)  # noqa: SIM115 (stderr for the whole run)
+    faulthandler.enable(sys.stderr)   # a segfault or abort: the Python stack too
+    print(f"── {time.strftime('%F %T')} start (pid {os.getpid()}) {' '.join(sys.argv[1:])}", file=sys.stderr)
+
+
 def main():
     detach_console()
+    log_to_file()
     app = Gtk.Application(application_id="rice.settings", flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
 
     def command_line(app, cmd):
@@ -3081,7 +3119,10 @@ def main():
         return 0
 
     app.connect("command-line", command_line)
-    app.connect("shutdown", lambda _app: cleanup())   # every way out: Esc, close, signals
+    def shutdown(_app):   # every way out: Esc, close, signals
+        cleanup()
+        print(f"── {time.strftime('%F %T')} exit (pid {os.getpid()})", file=sys.stderr)
+    app.connect("shutdown", shutdown)
 
     def quit_():
         app.quit()
