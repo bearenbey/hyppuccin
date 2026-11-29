@@ -48,3 +48,4 @@ C_red_dark=$'\e[38;2;212;96;127m'
 # Meanings used by the scripts
 FONT_UI='Ubuntu Nerd Font'
 OK=$C_green; BAD=$C_red; WARN=$C_yellow; ACC=$C_accent
+SUSPEND=0   # rice.toml [power] suspend: the power menu offers Suspend

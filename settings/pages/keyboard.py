@@ -16,7 +16,7 @@ KEY_NAMES = {"left": "←", "right": "→", "up": "↑", "down": "↓", "Return"
              "XF86AudioRaiseVolume": "Vol +", "XF86AudioLowerVolume": "Vol −", "XF86AudioMute": "Mute key",
              "XF86MonBrightnessUp": "Brightness +", "XF86MonBrightnessDown": "Brightness −",
              "XF86AudioMicMute": "Mic mute key", "XF86AudioNext": "Next key", "XF86AudioPrev": "Prev key",
-             "XF86AudioPlay": "Play key", "XF86AudioPause": "Pause key"}
+             "XF86AudioPlay": "Play key", "XF86AudioPause": "Pause key", "XF86Sleep": "Sleep key"}
 MOD_ORDER = ["SUPER", "CTRL", "ALT", "SHIFT"]
 MOD_ALIAS = {"CONTROL": "CTRL", "MOD4": "SUPER", "WIN": "SUPER", "MOD1": "ALT"}
 MOD_MASKS = (("SUPER", Gdk.ModifierType.SUPER_MASK), ("CTRL", Gdk.ModifierType.CONTROL_MASK),

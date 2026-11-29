@@ -583,10 +583,19 @@ local brightness = waybar_scripts .. "brightness.py "
 bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd(brightness .. "up"),   "Media|Brightness up",   { locked = true, repeating = true })
 bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(brightness .. "down"), "Media|Brightness down", { locked = true, repeating = true })
 
--- Lid: lock instead of suspending. Suspend is off on this machine (NVIDIA + dock:
--- the screen stays black on resume), so logind ignores the lid (logind/rice.conf)
--- and the lock happens here, through lock.sh, which also works after a logout.
-bind("switch:on:Lid Switch", hl.dsp.exec_cmd(scripts .. "lock.sh"), "System|Lid closed: lock", { locked = true })
+-- Lid and sleep key: logind leaves both to Hyprland (logind/rice.conf). Suspend is a
+-- setting, off unless turned on (rice.toml [power], Settings → Power), because on some
+-- computers (often with NVIDIA, or a dock) the screen stays black after waking. Off,
+-- closing the lid locks (lock.sh, which also works after a logout) and the sleep key
+-- does nothing. On, both suspend, hypridle locking first; the lid only locks while
+-- another screen is connected (lid.sh).
+local suspend = (theme.power or {}).suspend == true
+if suspend then
+    bind("switch:on:Lid Switch", hl.dsp.exec_cmd(scripts .. "lid.sh suspend"), "System|Lid closed: suspend", { locked = true })
+    bind("XF86Sleep", hl.dsp.exec_cmd("systemctl suspend"), "System|Suspend", { locked = true })
+else
+    bind("switch:on:Lid Switch", hl.dsp.exec_cmd(scripts .. "lock.sh"), "System|Lid closed: lock", { locked = true })
+end
 
 -- Settings → Keyboard: the list of binds with their default keys
 -- (~/.local/state/rice/keybinds.json, rewritten on every config load; written

@@ -154,6 +154,7 @@ TOUCHPAD_DEFAULTS = {"natural_scroll": False, "tap_to_click": True, "disable_whi
                      "scroll_factor": 1.0}
 DISPLAY_DEFAULTS = {"main": "", "laptop_screen": False}
 GRAPHICS_DEFAULTS = {"video_decoding": True}
+POWER_DEFAULTS = {"suspend": False, "suspend_after": 0}   # suspend is off unless you turn it on
 A11Y_DEFAULTS = {"text_scale": 1.0, "cursor_size": 18, "reduce_motion": False, "zoom_step": 0.5,
                  "screen_reader": False, "keyboard": False}
 
@@ -279,6 +280,7 @@ def context():
         "user": user_ctx(),
         "displays": NS({**DISPLAY_DEFAULTS, **lead.get("displays", {})}),
         "graphics": NS({**GRAPHICS_DEFAULTS, **lead.get("graphics", {})}),
+        "power": NS({**POWER_DEFAULTS, **lead.get("power", {})}),
         # path: as written in rice.toml; screen: what hyprpaper/hyprlock load
         "wallpaper": NS(path=wp, screen=screen_wallpaper(wp)),
     }

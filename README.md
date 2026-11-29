@@ -301,7 +301,7 @@ When an update changes `install.sh`, the login screen or the boot splash, it end
 | 🖥️ **Displays** › Screens | What's connected, and why the laptop screen is on or off; a new screen is marked as new. **Detect displays** looks again and wakes every screen. The main display (where workspaces 1–10 open) and whether the laptop screen stays on next to an external one. Resolution, refresh rate, scale and adaptive sync per monitor: they follow that monitor to any port, and revert after 15 s unless you press **Keep**. Screens set up before that aren't plugged in now, with **Forget**. Brightness of the screen in use: an external one over DDC/CI (found by itself), or the laptop backlight; the brightness keys work too, and idle dimming follows the same screen. Plugging a screen in or out also shows a notification with a **Display settings** button |
 | 🖥️ **Displays** › Graphics | Your graphics card, NVIDIA, AMD or Intel (each one on a hybrid laptop): which one runs the desktop; load, video memory, temperature, power and clock while it's awake; driver, VBIOS, PCIe. Hardware video decoding on NVIDIA's driver, NVIDIA Dynamic Boost, and nvtop to watch it live when it's installed. NVIDIA's environment variables are only set when an NVIDIA card runs the desktop |
 | 🖥️ **Displays** › Night light · 🔊 **Sound** · 📶 **Network** › Wi-Fi & VPN, Bluetooth | The same controls as the bar's drawers, as full pages |
-| 🔋 **Power** | Power mode, battery health, keep awake, idle timers (dim, lock, screens off) and lock / log out / reboot / shut down |
+| 🔋 **Power** | Power mode, battery health, keep awake, idle timers (dim, lock, screens off), suspend (off unless you turn it on) and lock / suspend / log out / reboot / shut down |
 | ⚙️ **System** › Security | The firewall (ufw): on or off, incoming and outgoing defaults, logging, your rules with **Remove**, and **Allow a port** from anywhere or only your local network. The antivirus (ClamAV): signature versions and age, **Update now**, automatic updates, the scanner daemon, and scanning a folder (nothing is deleted). Changes ask for your password in a terminal window; without ufw or ClamAV it says which package is needed |
 | ⚙️ **System** › Repositories | Where pacman gets packages: the repositories that are on, in the order pacman looks in them, with how many packages each has and how many you installed; and the ones that are off (testing, multilib, any you turned off). Switch one on or off: you see exactly what changes in `/etc/pacman.conf` (and which installed packages would stop getting updates), then it asks for your password, and only writes the file if nothing else changed it meanwhile. core and extra stay on; the testing repositories go on and off together. Nothing is downloaded or installed: a repository you turn on loads with your next update. The mirror list and `pacman.conf` itself can be edited by hand from the same page |
 | ⚙️ **System** › Printing | Only with printing installed (`./install.sh --with-printing`). Printers, default, test page, print queue; search the network and USB and add a printer without a driver (IPP Everywhere), or by address |
@@ -337,7 +337,7 @@ They're not installed unless you ask: `./install.sh --with-ai` adds `webkitgtk-6
 | ⌨️ a keyboard shortcut | Keyboard | `rice.toml` `[keybinds]`: `"default keys" = "new keys"` (`""` = off) |
 | ☁️ weather city and units | Weather | `rice.toml` `[weather]` |
 | 🖥️ monitor mode, scale, adaptive sync; main display, laptop screen | Displays | `~/.local/state/rice/monitors` (per monitor); `rice.toml` `[displays]` |
-| 💤 idle timers | Power | `rice.toml` `[idle]` |
+| 💤 idle timers, suspend | Power | `rice.toml` `[idle]`, `[power]` |
 | 🪟 default tiling layout, layout colours, cycle order | — | `rice.toml` `[tiling]` |
 | 🎨 a single colour everywhere | — | `themes/<active>.toml` |
 | 🎨 the hyppuccin wallpaper (after a theme change) | — | `tools/wallpaper.py --hacker-clean [--theme NAME]` |
@@ -482,15 +482,14 @@ After a logout, logind treats the new session as a "greeter" session and won't l
 </details>
 
 <details>
-<summary><b>💤 No suspend</b></summary>
+<summary><b>💤 Suspend: off unless you turn it on</b></summary>
 <br>
 
-Suspend is turned off. With the NVIDIA driver and a dock, the machine sleeps and wakes fine but the screen stays black on resume. Instead:
+Suspend is a setting, off by default (Settings → Power, or `rice.toml` `[power]`). On the machine hyppuccin was made on, with the NVIDIA driver and a dock, it sleeps and wakes fine but the screen stays black on resume.
 
-- Idle dims, locks and turns the screens off (`rice.toml` `[idle]`, or Settings → Power).
-- The panel and power menu have no Suspend button.
-- Closing the lid locks (a `switch:on:Lid Switch` bind in `hypr/hyprland.lua`).
-- `logind/rice.conf` (installed by `install.sh` into `/etc/systemd/logind.conf.d/`) stops logind from suspending on the lid or the sleep key.
+- **Off:** idle dims, locks and turns the screens off (`[idle]`), closing the lid locks (a `switch:on:Lid Switch` bind in `hypr/hyprland.lua`) and the sleep key does nothing.
+- **On:** the power menu and Settings → Power get a Suspend button, the sleep key suspends, closing the lid suspends unless another screen is connected (`hypr/scripts/lid.sh`), and `suspend_after` adds an idle timer. The screen locks before every suspend.
+- `logind/rice.conf` (installed by `install.sh` into `/etc/systemd/logind.conf.d/`) leaves the lid and the sleep key to Hyprland either way, so switching the setting needs no `sudo`.
 
 </details>
 

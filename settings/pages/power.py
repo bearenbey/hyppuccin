@@ -1,4 +1,5 @@
-"""Power: power mode, battery, keep awake, idle timers (rice.toml [idle]) and the session."""
+"""Power: power mode, battery, keep awake, idle timers (rice.toml [idle]), suspend
+(rice.toml [power]) and the session."""
 import time
 
 import battery as BAT
@@ -6,7 +7,7 @@ import idle as IDLE
 import panel
 from panel import C, hbox, sh, switch, vbox
 
-from core import ROOT, lead, live_refresh
+from core import ROOT, later, lead, live_refresh, save
 from ui import confirm_button, embedded, group, page, pill, row, spin, value
 
 
@@ -80,26 +81,42 @@ def power_build(d):
     return box
 
 
-def power_page(_win):
+def power_page(win):
     idle = lead()["idle"]
+    suspend = {"suspend": False, "suspend_after": 0, **lead().get("power", {})}   # [power] may be missing
+    on = bool(suspend["suspend"])   # as the templates read it
 
     def minutes(key):
         return spin("idle", key, idle[key], 0, 240)
-    return page(
-        "Power", "Power mode, battery, staying awake, idle timers and the session.",
-        embedded(power_get, power_build, 3000),
-        group("When idle",
-              row("Dim the screen after", "Minutes without input; 0 = never", minutes("dim")),
+
+    def allow(state):
+        save("power", "suspend", state)
+        later(win.reload, "power", ms=150)   # the rows below follow the switch
+
+    timers = [row("Dim the screen after", "Minutes without input; 0 = never", minutes("dim")),
               row("Lock after", "Minutes; 0 = never", minutes("lock")),
-              row("Turn screens off after", "Minutes; 0 = never", minutes("screen_off"))),
-        group("Lid and keys",
-              row("Closing the lid", None, value("Locks the screen")),
-              row("Sleep key and suspend", "Off on this machine: the screen stays black after resume",
-                  value("Does nothing"))),
+              row("Turn screens off after", "Minutes; 0 = never", minutes("screen_off"))]
+    if on:
+        timers.append(row("Suspend after", "Minutes; 0 = never",
+                          spin("power", "suspend_after", suspend["suspend_after"], 0, 240)))
+    session = [pill("Lock", lambda: sh(str(ROOT / "hypr/scripts/lock.sh")))]
+    if on:
+        session.append(pill("Suspend", lambda: sh("systemctl", "suspend")))   # hypridle locks first
+    return page(
+        "Power", "Power mode, battery, staying awake, idle timers, suspend and the session.",
+        embedded(power_get, power_build, 3000),
+        group("When idle", *timers),
+        group("Suspend",
+              row("Suspend", "Off unless you turn it on: on some computers (often with NVIDIA, or a dock) "
+                  "the screen stays black after waking", switch(on, allow), icon="\U000F0904"),
+              row("Closing the lid", "Only locks while another screen is connected" if on else None,
+                  value("Suspends" if on else "Locks the screen")),
+              row("Sleep key", None, value("Suspends" if on else "Does nothing"))),
         group("Session",
-              row("Lock, log out, reboot or shut down", "The last three ask for a second click", hbox(
-                  pill("Lock", lambda: sh(str(ROOT / "hypr/scripts/lock.sh"))),
-                  confirm_button("Log out", ["sh", "-c", "hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"]),
-                  confirm_button("Reboot", ["systemctl", "reboot"]),
-                  confirm_button("Shut down", ["systemctl", "poweroff"]), spacing=4))),
+              row("Lock, suspend, log out, reboot or shut down" if on else "Lock, log out, reboot or shut down",
+                  "The last three ask for a second click", hbox(
+                      *session,
+                      confirm_button("Log out", ["sh", "-c", "hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"]),
+                      confirm_button("Reboot", ["systemctl", "reboot"]),
+                      confirm_button("Shut down", ["systemctl", "poweroff"]), spacing=4))),
     )

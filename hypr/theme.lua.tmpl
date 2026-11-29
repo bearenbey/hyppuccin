@@ -61,6 +61,11 @@ M.graphics = {
     video_decoding = {{ b(graphics.video_decoding) }},   -- VA-API on NVIDIA's own driver
 }
 
+-- Suspend (rice.toml [power], Settings → Power): off unless turned on
+M.power = {
+    suspend = {{ b(power.suspend) }},
+}
+
 -- Accessibility (rice.toml [accessibility], Settings → Accessibility)
 M.a11y = {
     cursor_size   = {{ a11y.cursor_size }},

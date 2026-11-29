@@ -68,6 +68,12 @@ dim        = 5    # dim the external monitor over DDC/CI
 lock       = 10
 screen_off = 15
 
+[power]
+# Suspend (sleep) is off unless you turn it on: on some computers (often with NVIDIA,
+# or a dock) the screen stays black after waking. Settings → Power.
+suspend       = false   # true: Suspend in the power menu; the sleep key and closing the lid suspend
+suspend_after = 0       # minutes without input before suspending, 0 = never (only with suspend = true)
+
 [weather]
 # The bar's weather and its forecast drawer (wttr.in). Settings → Weather.
 city  = "London"

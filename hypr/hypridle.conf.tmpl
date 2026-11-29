@@ -1,6 +1,6 @@
 # hypridle — see https://wiki.hypr.land/hypr-ecosystem/hypridle/
 # {{ generated }}
-# Timers: rice.toml [idle] (Settings → Power); 0 leaves a stage out.
+# Timers: rice.toml [idle] and [power] (Settings → Power); 0 leaves a stage out.
 
 general {
     lock_cmd = pidof hyprlock || hyprlock       # don't start a second hyprlock
@@ -30,5 +30,11 @@ listener {
     timeout = {{ idle.screen_off * 60 }}
     on-timeout = hyprctl dispatch 'hl.dsp.dpms({ action = "off" })'
     on-resume = hyprctl dispatch 'hl.dsp.dpms({ action = "on" })'
+}
+<% endif %><% if power.suspend and power.suspend_after %>
+# {{ power.suspend_after }} min: suspend (rice.toml [power]; locked first by before_sleep_cmd)
+listener {
+    timeout = {{ power.suspend_after * 60 }}
+    on-timeout = systemctl suspend
 }
 <% endif %>

@@ -25,7 +25,7 @@
 #   5. wallpaper     copies the hyppuccin wallpapers, makes sure the configured one exists
 #   6. rice apply    renders every theme module; sets app fonts, light/dark, accessibility
 #   7. user units    rofi app filter
-#   8. system        NetworkManager, Bluetooth, NTP, no suspend, login screen, quiet boot
+#   8. system        NetworkManager, Bluetooth, NTP, lid/sleep key to Hyprland, login screen, quiet boot
 #
 # Only the desktop. Not handled (on purpose): your other apps, drivers, firewall,
 # shell setup, your own wallpapers, Wi-Fi/VPN profiles and other personal data.
@@ -439,7 +439,7 @@ if (( CHROOT )); then                            # clock synced over NTP (system
 else
     run sudo timedatectl set-ntp true
 fi
-# No suspend (black screen on resume with NVIDIA + dock): the lid locks via Hyprland instead
+# logind leaves the lid and the sleep key to Hyprland, which locks or (rice.toml [power]) suspends
 if ! cmp -s "$ROOT/logind/rice.conf" /etc/systemd/logind.conf.d/rice.conf; then
     run sudo install -Dm644 "$ROOT/logind/rice.conf" /etc/systemd/logind.conf.d/rice.conf
     warn "logind lid/sleep-key settings take effect after a reboot"

@@ -54,6 +54,11 @@ M.graphics = {
     video_decoding = true,   -- VA-API on NVIDIA's own driver
 }
 
+-- Suspend (rice.toml [power], Settings → Power): off unless turned on
+M.power = {
+    suspend = false,
+}
+
 -- Accessibility (rice.toml [accessibility], Settings → Accessibility)
 M.a11y = {
     cursor_size   = 18,
