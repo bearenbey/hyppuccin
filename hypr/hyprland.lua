@@ -173,8 +173,21 @@ end)
 -------------------------------
 
 -- See https://wiki.hypr.land/configuring/core/environment-variables/
--- cursor: the theme from rice.toml [input] cursor_theme (Settings → Input devices),
--- the size from [accessibility] cursor_size (Settings → Accessibility)
+
+-- hyppuccin's commands live in ~/.local/bin (hyppuccin, rice, rice-settings, setwall),
+-- which Arch's login shell doesn't put on the PATH: add it for everything started from
+-- the desktop, terminals included. At the end, so it never hides a system command;
+-- only once, so a reload doesn't add it again.
+do
+    local bin = os.getenv("HOME") .. "/.local/bin"
+    local path = os.getenv("PATH") or "/usr/local/sbin:/usr/local/bin:/usr/bin"
+    if not (":" .. path .. ":"):find(":" .. bin .. ":", 1, true) then
+        hl.env("PATH", path .. ":" .. bin)
+    end
+end
+
+-- cursor: the theme from rice.toml [input] cursor_theme (Settings → Keyboard & mouse →
+-- Input devices), the size from [accessibility] cursor_size (Settings → Accessibility)
 hl.env("XCURSOR_THEME", theme.input.cursor_theme or "Adwaita")
 hl.env("HYPRCURSOR_THEME", theme.input.cursor_theme or "Adwaita")
 hl.env("XCURSOR_SIZE", tostring(theme.a11y.cursor_size))
