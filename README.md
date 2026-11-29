@@ -47,7 +47,7 @@
 - ⚙️ **A settings app.** `SUPER` `C` opens one page each for appearance, a theme maker, the bar, launcher apps, keyboard shortcuts, input devices, accessibility, weather, displays, power, night light, sound, Wi-Fi and Bluetooth. Changes are saved to `rice.toml` and applied right away.
 - 🔄 **Updates that keep your settings.** `hyppuccin update` brings in what's new here and merges it with your own changes: every setting you changed stays yours, and your theme is redrawn afterwards.
 - 🩺 **`rice doctor`.** Lints themes, drawers, scripts and config paths in one go.
-- 🖼️ **Five hyppuccin wallpapers, drawn from the theme.** Steam, lo-fi, space, hacker and a clean hacker variant, in 4K, all built by `tools/wallpaper.py` from the active palette.
+- 🖼️ **The hyppuccin wallpaper in ten themes' colours.** Digital rain over a glowing grid floor, in 4K, drawn by `tools/wallpaper.py`, which can draw it in any theme's colours (`--theme NAME`).
 - 🎀 **100 themes, dark and light.** All four Catppuccin flavours, Tokyo Night, Kanagawa, Rosé Pine and the Nightfox family, plus Dracula, Nord, Gruvbox, Everforest, Solarized, Flexoki, GitHub, Monokai, Ayu, Material, Modus, Iceberg, Doom One, Darcula, Synthwave '84, Cyberdream and more. Light themes switch GTK, Qt and the icon set to light too.
 - ⌨️ **Shortcuts you can change.** Settings → Keyboard & mouse: click a shortcut, press the new keys. Taken combos are caught before they clash.
 - 🤖 **Optional Claude apps.** claude.ai and Claude Code in their own themed windows, only if you ask for them (`./install.sh --with-ai`). Unofficial.
@@ -96,32 +96,40 @@ Switch in **Settings → Appearance** or with `rice theme NAME` (`rice theme` li
 
 ## 🖼️ Wallpapers
 
-Five 4K wallpapers ship in `wallpapers/`. `install.sh` copies them into `~/Pictures/wallpapers`, so `SUPER` `W` offers them right away. The default is **hacker clean**.
+The hyppuccin wallpaper, digital rain over a glowing grid floor, ships in `wallpapers/` in ten themes' colours, in 4K. `install.sh` copies them into `~/Pictures/wallpapers`, so `SUPER` `W` offers them right away. The default is the Catppuccin Mocha one.
 
 <table>
 <tr>
-<td width="50%"><img src="screenshots/wallpapers/hacker-clean.jpg" alt="hacker clean wallpaper"><br><b>hacker clean</b>: digital rain over a glowing grid floor</td>
-<td width="50%"><img src="screenshots/wallpapers/hacker.jpg" alt="hacker wallpaper"><br><b>hacker</b>: the same, with a terminal breaking into the mainframe</td>
+<td width="50%"><img src="screenshots/wallpapers/catppuccin-mocha.jpg" alt="the hyppuccin wallpaper in Catppuccin Mocha"><br><b>Catppuccin Mocha</b> (the default)</td>
+<td width="50%"><img src="screenshots/wallpapers/dracula.jpg" alt="the hyppuccin wallpaper in Dracula"><br><b>Dracula</b></td>
 </tr>
 <tr>
-<td><img src="screenshots/wallpapers/space.jpg" alt="space wallpaper"><br><b>space</b>: a ringed planet, a nebula and the mug drifting by</td>
-<td><img src="screenshots/wallpapers/lofi.jpg" alt="lo-fi wallpaper"><br><b>lo-fi</b>: a cozy desk by a rainy window, cat included</td>
+<td width="50%"><img src="screenshots/wallpapers/edge-dark.jpg" alt="the hyppuccin wallpaper in Edge Dark"><br><b>Edge Dark</b></td>
+<td width="50%"><img src="screenshots/wallpapers/solarized-dark.jpg" alt="the hyppuccin wallpaper in Solarized Dark"><br><b>Solarized Dark</b></td>
 </tr>
 <tr>
-<td colspan="2" align="center"><img src="screenshots/wallpapers/steam.jpg" alt="steam wallpaper" width="50%"><br><b>steam</b>: the mug's steam spreading into ribbons across the night sky</td>
+<td width="50%"><img src="screenshots/wallpapers/everforest-dark.jpg" alt="the hyppuccin wallpaper in Everforest Dark"><br><b>Everforest Dark</b></td>
+<td width="50%"><img src="screenshots/wallpapers/gotham.jpg" alt="the hyppuccin wallpaper in Gotham"><br><b>Gotham</b></td>
+</tr>
+<tr>
+<td width="50%"><img src="screenshots/wallpapers/gruvbox-dark.jpg" alt="the hyppuccin wallpaper in Gruvbox Dark"><br><b>Gruvbox Dark</b></td>
+<td width="50%"><img src="screenshots/wallpapers/kanagawa.jpg" alt="the hyppuccin wallpaper in Kanagawa"><br><b>Kanagawa</b></td>
+</tr>
+<tr>
+<td width="50%"><img src="screenshots/wallpapers/material-darker.jpg" alt="the hyppuccin wallpaper in Material Darker"><br><b>Material Darker</b></td>
+<td width="50%"><img src="screenshots/wallpapers/tokyonight-night.jpg" alt="the hyppuccin wallpaper in Tokyo Night (night)"><br><b>Tokyo Night (night)</b></td>
 </tr>
 </table>
 
-They're drawn as SVG and rendered with `rsvg-convert`, using the colours and fonts of the active theme. After switching themes, or to get another size, draw them again:
+It's drawn as SVG and rendered with `rsvg-convert`, with the colours of the active theme, or of any theme you name. Draw it again after switching themes, or for another size:
 
 ```sh
-tools/wallpaper.py                      # steam
-tools/wallpaper.py --lofi               # lo-fi
-tools/wallpaper.py --space              # space
-tools/wallpaper.py --hacker             # hacker
-tools/wallpaper.py --hacker-clean       # hacker clean
-tools/wallpaper.py --space out.png 2560 1440   # any file name and size
+tools/wallpaper.py --hacker-clean                     # in the active theme's colours
+tools/wallpaper.py --hacker-clean --theme nord        # in another theme's, without switching to it
+tools/wallpaper.py --hacker-clean out.png 2560 1440   # any file name and size
 ```
+
+The tool can draw a few other scenes too (`--hacker` with a terminal breaking into the mainframe, `--space`, `--lofi`, and the plain steam one without a flag); they don't ship as files.
 
 By default each one is written to `~/Pictures/wallpapers/hyppuccin[-style]-<theme>-4k.png`. hyprpaper and hyprlock load a copy scaled to your biggest monitor (cached in `~/.cache/rice/wallpaper/`, made by `rice apply`), so a 4K image costs 8 MB of memory on a 1080p screen instead of 33 MB. Run `rice apply` after connecting a bigger screen.
 
@@ -332,7 +340,7 @@ They're not installed unless you ask: `./install.sh --with-ai` adds `webkitgtk-6
 | 💤 idle timers | Power | `rice.toml` `[idle]` |
 | 🪟 default tiling layout, layout colours, cycle order | — | `rice.toml` `[tiling]` |
 | 🎨 a single colour everywhere | — | `themes/<active>.toml` |
-| 🎨 the hyppuccin wallpapers (after a theme change) | — | `tools/wallpaper.py [--lofi \| --space \| --hacker \| --hacker-clean]` |
+| 🎨 the hyppuccin wallpaper (after a theme change) | — | `tools/wallpaper.py --hacker-clean [--theme NAME]` |
 | ⚙️ one app's look or behaviour | — | that app's own config |
 
 After editing `rice.toml` or a theme by hand, run `rice apply`. Settings does it for you.
@@ -505,7 +513,7 @@ Suspend is turned off. With the NVIDIA driver and a dock, the machine sleeps and
 - `hyprpolkitagent/` configures the password dialog (its look comes from `hypr/hyprtoolkit.conf`).
 - `hypr/lock-mug.png` is the lock screen's mug, drawn by `plymouth/build.py` from the active theme (same drawing as the boot splash).
 - `arch-install.sh` sets up a fresh Arch install from `arch-chroot` and then runs `install.sh --chroot` (see [From a fresh Arch ISO](#-from-a-fresh-arch-iso)).
-- `wallpapers/` holds the five hyppuccin wallpapers drawn by `tools/wallpaper.py`. `install.sh` copies them into `~/Pictures/wallpapers` and falls back to the default one when the configured wallpaper is missing.
+- `wallpapers/` holds the hyppuccin wallpaper in ten themes' colours, drawn by `tools/wallpaper.py --hacker-clean --theme NAME`. `install.sh` copies them into `~/Pictures/wallpapers` and falls back to the default one when the configured wallpaper is missing.
 - `systemd/` holds copies of the rofi-apps user units (`~/.config/systemd/user`).
 
 </details>

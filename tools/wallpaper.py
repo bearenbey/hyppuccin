@@ -1,9 +1,11 @@
 #!/usr/bin/env -S python3 -B
 """Draw the hyppuccin wallpaper from the active rice theme.
 
-    tools/wallpaper.py [--lofi | --space | --hacker | --hacker-clean] [OUT.png] [WIDTH HEIGHT]
+    tools/wallpaper.py [--lofi | --space | --hacker | --hacker-clean] [--theme NAME] [OUT.png] [WIDTH HEIGHT]
 
 Default: ~/Pictures/wallpapers/hyppuccin[-lofi|-space|-hacker[-clean]]-<theme>-4k.png at 3840x2160.
+--theme NAME draws in themes/NAME.toml's colours instead of the active theme's (nothing
+is switched: the desktop keeps its theme).
 
 Default scene: a night sky over layered hills; the hyppuccin mug sits on the front hill and
 its three wisps of steam (the same hues as the boot splash) rise and spread
@@ -442,33 +444,49 @@ def hacker_scene(c, font, radius, terminal=True):
     rnd = random.Random(1337)
     glyphs = "0123456789ABCDEF{}[]#$%*+=;:/|"
 
-    # digital rain: columns of glyphs, a bright head and a fading tail
-    rain = []
-    for i in range(W // 46 + 1):
-        x = i * 46 + 14
-        col = rnd.choice((c.green, c.green, c.teal, c.accent, c.magenta, c.cyan))
-        for _ in range(rnd.choice((1, 1, 2))):
-            head, n = rnd.uniform(0, H + 400), rnd.randint(8, 30)
-            for k in range(n):
-                y = head - k * 42
-                if 0 < y < H:
-                    head_glyph = k == 0
-                    rain.append(f'<text x="{x}" y="{y:.0f}" fill="{c.white if head_glyph else col}" '
-                                f'opacity="{0.95 if head_glyph else 0.6 * (1 - k / n) + 0.05:.2f}">'
-                                f'{esc(rnd.choice(glyphs))}</text>')
-    rain = (f'<g font-family="{font}" font-size="34" font-weight="bold" mask="url(#rainfade)">'
-            + "".join(rain) + '</g>')
+    # digital rain in two depths: small, dim glyphs far back, and bigger, brighter
+    # ones in front whose leading glyph glows. It stops at the horizon.
+    def rain_layer(step, size, weight, alpha, glowing):
+        glyphs_out, heads = [], []
+        for i in range(W // step + 1):
+            x = i * step + 14
+            col = rnd.choice((c.green, c.green, c.teal, c.accent, c.magenta, c.cyan))
+            for _ in range(rnd.choice((1, 1, 1, 2))):
+                head, n = rnd.uniform(0, HORIZON + 300), rnd.randint(8, 24)
+                for k in range(n):
+                    y = head - k * size * 1.24
+                    if not 0 < y < HORIZON - 10:
+                        continue
+                    g = esc(rnd.choice(glyphs))
+                    if k == 0 and glowing:
+                        glyphs_out.append(f'<text x="{x}" y="{y:.0f}" fill="{c.white}">{g}</text>')
+                        heads.append(f'<text x="{x}" y="{y:.0f}" fill="{col}">{g}</text>')
+                    else:
+                        glyphs_out.append(f'<text x="{x}" y="{y:.0f}" fill="{col}" '
+                                          f'opacity="{alpha * (1 - k / n) + 0.05:.2f}">{g}</text>')
+        g_open = f'<g font-family="{font}" font-size="{size}" font-weight="{weight}"'
+        return (g_open + ">" + "".join(glyphs_out) + "</g>",
+                g_open + ' filter="url(#rglow)">' + "".join(heads) + "</g>" if heads else "")
+    back, _ = rain_layer(48, 22, "normal", 0.26, False)
+    front, glow = rain_layer(118, 38, "bold", 0.8, True)
+    rain = f'<g mask="url(#rainfade)">{back}{glow}{front}</g>'
 
-    # glowing perspective grid below the horizon
-    grid = [f'<rect x="0" y="{HORIZON}" width="{W}" height="{H-HORIZON}" fill="url(#floor)"/>']
+    # the floor: a glowing perspective grid that fades into the distance, under a
+    # sharp neon horizon with a soft bloom, and a faint glow rising behind it
+    lines = []
     for k in range(1, 16):
         y = HORIZON + (H - HORIZON) * (k / 15) ** 2.2
-        grid.append(f'<line x1="0" y1="{y:.0f}" x2="{W}" y2="{y:.0f}"/>')
+        lines.append(f'<line x1="0" y1="{y:.0f}" x2="{W}" y2="{y:.0f}"/>')
     for k in range(-24, 25):
-        grid.append(f'<line x1="{CX + k*40}" y1="{HORIZON}" x2="{CX + k*520}" y2="{H}"/>')
-    grid = (f'<g stroke="{c.magenta}" stroke-width="3" opacity="0.55">{"".join(grid[1:])}</g>')
-    floor = (f'<rect x="0" y="{HORIZON}" width="{W}" height="{H-HORIZON}" fill="url(#floor)"/>{grid}'
-             f'<rect x="0" y="{HORIZON-160}" width="{W}" height="320" fill="url(#horizon)"/>'
+        lines.append(f'<line x1="{CX + k*40}" y1="{HORIZON}" x2="{CX + k*520}" y2="{H}"/>')
+    lines = "".join(lines)
+    skyglow = f'<ellipse cx="{CX}" cy="{HORIZON}" rx="{W * 0.45:.0f}" ry="300" fill="url(#skyglow)"/>'
+    floor = (f'<rect x="0" y="{HORIZON}" width="{W}" height="{H-HORIZON}" fill="url(#floor)"/>'
+             f'<g mask="url(#gridfade)">'
+             f'<g stroke="{c.magenta}" stroke-width="8" opacity="0.3" filter="url(#gglow)">{lines}</g>'
+             f'<g stroke="{c.magenta}" stroke-width="2.5" opacity="0.85">{lines}</g></g>'
+             f'<line x1="0" y1="{HORIZON}" x2="{W}" y2="{HORIZON}" stroke="{c.magenta}" stroke-width="16" '
+             f'opacity="0.55" filter="url(#hbloom)"/>'
              f'<line x1="0" y1="{HORIZON}" x2="{W}" y2="{HORIZON}" stroke="{c.magenta_hi}" stroke-width="4"/>')
 
     # the terminal
@@ -543,55 +561,62 @@ def hacker_scene(c, font, radius, terminal=True):
             f'{dots}{title}'
             f'<g font-family="{font}" font-size="{fs}">{"".join(rows)}{banner}</g>{logo}')
 
-    # glitch slivers and corner HUD read-outs
+    # a few thin glitch lines in the sky, and the corner HUD read-outs
     slivers = "".join(
-        f'<rect x="{rnd.uniform(0, W-600):.0f}" y="{rnd.uniform(150, H-200):.0f}" width="{rnd.uniform(120, 600):.0f}" '
-        f'height="{rnd.choice((4, 6, 10))}" fill="{rnd.choice((c.magenta, c.teal, c.red, c.accent))}" opacity="0.35"/>'
-        for _ in range(14))
+        f'<rect x="{rnd.uniform(0, W-520):.0f}" y="{rnd.uniform(170, HORIZON-140):.0f}" width="{rnd.uniform(140, 520):.0f}" '
+        f'height="{rnd.choice((2, 3, 4))}" fill="{rnd.choice((c.magenta, c.teal, c.accent))}" opacity="0.5"/>'
+        for _ in range(7))
     hud = (f'<g font-family="{font}" font-size="28" fill="{c.comment}">'
            f'<text x="80" y="{H-80}">SYS::0x1F3A // NODE 07 // LINK SECURE</text>'
            f'<text x="{W-80}" y="{H-80}" text-anchor="end">LAT 00.00 // LON 13.37 // 1337 ms</text>'
            f'<text x="80" y="140">[ hyppuccin // mainframe ]</text>'
            f'<text x="{W-80}" y="140" text-anchor="end">PID 4096 // UID 0</text></g>')
 
+    hz = HORIZON / H
     defs = (
         f'<linearGradient id="hbg" x1="0" y1="0" x2="0" y2="1">'
-        f'<stop offset="0" stop-color="{c.crust}"/><stop offset="0.72" stop-color="{mix(c.base, c.selection, 0.35)}"/>'
-        f'<stop offset="0.73" stop-color="{c.crust}"/></linearGradient>'
+        f'<stop offset="0" stop-color="{c.crust}"/><stop offset="0.55" stop-color="{mix(c.crust, c.base, 0.7)}"/>'
+        f'<stop offset="{hz:.3f}" stop-color="{mix(c.base, c.accent, 0.10)}"/><stop offset="{hz + 0.001:.3f}" stop-color="{c.crust}"/></linearGradient>'
         f'<linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">'
-        f'<stop offset="0" stop-color="{mix(c.crust, c.magenta, 0.12)}"/><stop offset="1" stop-color="{c.crust}"/></linearGradient>'
-        f'<linearGradient id="horizon" x1="0" y1="0" x2="0" y2="1">'
-        f'<stop offset="0" stop-color="{c.magenta}" stop-opacity="0"/>'
-        f'<stop offset="0.5" stop-color="{c.magenta}" stop-opacity="0.35"/>'
-        f'<stop offset="1" stop-color="{c.magenta}" stop-opacity="0"/></linearGradient>'
+        f'<stop offset="0" stop-color="{mix(c.crust, c.magenta, 0.10)}"/><stop offset="1" stop-color="{c.crust}"/></linearGradient>'
+        f'<radialGradient id="skyglow"><stop offset="0" stop-color="{c.magenta}" stop-opacity="0.26"/>'
+        f'<stop offset="1" stop-color="{c.magenta}" stop-opacity="0"/></radialGradient>'
         f'<linearGradient id="rfade" x1="0" y1="0" x2="0" y2="1">'
-        f'<stop offset="0" stop-color="#fff" stop-opacity="0.35"/><stop offset="0.5" stop-color="#fff"/>'
-        f'<stop offset="0.72" stop-color="#fff" stop-opacity="0.2"/><stop offset="0.73" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+        f'<stop offset="0" stop-color="#fff" stop-opacity="0.55"/><stop offset="0.4" stop-color="#fff"/>'
+        f'<stop offset="{hz - 0.1:.3f}" stop-color="#fff"/><stop offset="{hz:.3f}" stop-color="#fff" stop-opacity="0.1"/></linearGradient>'
         f'<mask id="rainfade" maskUnits="userSpaceOnUse" x="0" y="0" width="{W}" height="{H}">'
         f'<rect width="{W}" height="{H}" fill="url(#rfade)"/></mask>'
+        f'<linearGradient id="gfade" x1="0" y1="0" x2="0" y2="1">'
+        f'<stop offset="0" stop-color="#fff" stop-opacity="0.15"/><stop offset="1" stop-color="#fff"/></linearGradient>'
+        f'<mask id="gridfade" maskUnits="userSpaceOnUse" x="0" y="{HORIZON}" width="{W}" height="{H - HORIZON}">'
+        f'<rect y="{HORIZON}" width="{W}" height="{H - HORIZON}" fill="url(#gfade)"/></mask>'
+        '<filter id="rglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>'
+        '<filter id="gglow" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="6"/></filter>'
+        f'<filter id="hbloom" filterUnits="userSpaceOnUse" x="0" y="{HORIZON - 120}" width="{W}" height="240">'
+        '<feGaussianBlur stdDeviation="18"/></filter>'
         '<filter id="tglow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="50"/></filter>'
         '<filter id="hglow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>'
-        f'<pattern id="scan" width="8" height="8" patternUnits="userSpaceOnUse">'
-        f'<rect width="8" height="3" fill="{c.shadow}" opacity="0.35"/></pattern>'
         f'<radialGradient id="hvig" cx="0.5" cy="0.5" r="0.75">'
         f'<stop offset="0.6" stop-color="{c.shadow}" stop-opacity="0"/>'
-        f'<stop offset="1" stop-color="{c.shadow}" stop-opacity="0.6"/></radialGradient>'
-        f'<filter id="hgrain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" '
-        f'baseFrequency="0.85" numOctaves="2" seed="13"/><feColorMatrix type="saturate" values="0"/>'
-        f'<feComponentTransfer><feFuncA type="table" tableValues="0 0.06"/></feComponentTransfer></filter>'
+        f'<stop offset="1" stop-color="{c.shadow}" stop-opacity="0.45"/></radialGradient>'
     )
     body = (f'<defs>{defs}</defs>'
             f'<rect width="{W}" height="{H}" fill="url(#hbg)"/>'
-            f'{rain}{floor}{slivers}{term if terminal else ""}{hud}'
-            f'<rect width="{W}" height="{H}" fill="url(#scan)"/>'
-            f'<rect width="{W}" height="{H}" fill="url(#hvig)"/>'
-            f'<rect width="{W}" height="{H}" filter="url(#hgrain)"/>')
+            f'{skyglow}{rain}{floor}{slivers}{term if terminal else ""}{hud}'
+            f'<rect width="{W}" height="{H}" fill="url(#hvig)"/>')
     return f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">{body}</svg>'
 
 
 def main():
     ctx = rice.context()
     args = sys.argv[1:]
+    if "--theme" in args:   # another theme's colours; fonts and shapes stay rice.toml's
+        i = args.index("--theme")
+        if i + 1 >= len(args):
+            sys.exit("--theme needs a theme name (see `rice theme`)")
+        ctx["theme"] = args[i + 1]
+        ctx["c"] = rice.load_theme(ctx["theme"])   # exits with a clear message if it's missing
+        del args[i:i + 2]
     style = next((a[2:] for a in args if a in ("--lofi", "--space", "--hacker", "--hacker-clean")), "")
     args = [a for a in args if not a.startswith("--")]
     name = f"hyppuccin{'-' + style if style else ''}-{ctx['theme']}-4k.png"
