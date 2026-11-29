@@ -125,9 +125,9 @@ def build(d):
     if g:
         left.append(section("Graphics"))
         if g.get("asleep"):
-            left.append(kv("NVIDIA GPU", "asleep (powered down)", C["muted"]))
+            left.append(kv(g["name"], "asleep (powered down)", C["muted"]))
         elif g.get("error"):
-            left.append(kv(g["name"], "nvidia-smi gave no reading", C["muted"]))
+            left.append(kv(g["name"], "no reading from its driver", C["muted"]))
         else:
             left.append(kv(g["name"], f"{g['util']:.0f}% busy" if g["util"] is not None else "—",
                            C[pct_role(g["util"] or 0)]))

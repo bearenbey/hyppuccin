@@ -83,6 +83,11 @@ path = "~/Pictures/wallpapers/hyppuccin-hacker-clean-catppuccin-mocha-4k.png"
 main          = ""      # workspaces 1–10 open on this screen when it's connected ("desc:<make model serial>"; "" = wherever)
 laptop_screen = false   # keep the laptop screen on next to an external one (false: off while one is connected)
 
+[graphics]
+# Settings → Graphics. Only where the card runs on NVIDIA's own driver: Mesa (AMD,
+# Intel) decodes video on the GPU by itself.
+video_decoding = true   # hardware video decoding in apps (VA-API through libva-nvidia-driver); from the next login
+
 [input]
 # Keyboard, mouse and touchpad. Settings → Input devices. The mouse values are for
 # every mouse without its own entry in [input.mice] below.

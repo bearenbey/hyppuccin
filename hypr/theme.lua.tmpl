@@ -55,6 +55,11 @@ M.displays = {
     laptop_screen = {{ b(displays.laptop_screen) }},   -- the laptop panel stays on next to an external one
 }
 
+-- Graphics (rice.toml [graphics], Settings → Graphics)
+M.graphics = {
+    video_decoding = {{ b(graphics.video_decoding) }},   -- VA-API on NVIDIA's own driver
+}
+
 -- Accessibility (rice.toml [accessibility], Settings → Accessibility)
 M.a11y = {
     cursor_size   = {{ a11y.cursor_size }},

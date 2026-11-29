@@ -260,13 +260,14 @@ def sync_variant(variant):
     return changed
 
 
-# Defaults for the optional sections (Settings → Input devices, Displays and Accessibility write them)
+# Defaults for the optional sections (Settings → Input devices, Displays, Graphics and Accessibility write them)
 INPUT_DEFAULTS = {"layouts": ["us"], "switch": "grp:alt_shift_toggle", "caps": "", "repeat_rate": 25,
                   "repeat_delay": 600, "numlock": False, "sensitivity": 0.0, "accel": "adaptive",
                   "left_handed": False, "natural_scroll": False}
 TOUCHPAD_DEFAULTS = {"natural_scroll": False, "tap_to_click": True, "disable_while_typing": True,
                      "scroll_factor": 1.0}
 DISPLAY_DEFAULTS = {"main": "", "laptop_screen": False}
+GRAPHICS_DEFAULTS = {"video_decoding": True}
 A11Y_DEFAULTS = {"text_scale": 1.0, "cursor_size": 18, "reduce_motion": False, "zoom_step": 0.5,
                  "screen_reader": False, "keyboard": False}
 
@@ -332,6 +333,7 @@ def context():
         "a11y": NS({**A11Y_DEFAULTS, **lead.get("accessibility", {})}),
         "user": user_ctx(),
         "displays": NS({**DISPLAY_DEFAULTS, **lead.get("displays", {})}),
+        "graphics": NS({**GRAPHICS_DEFAULTS, **lead.get("graphics", {})}),
         # path: as written in rice.toml; screen: what hyprpaper/hyprlock load
         "wallpaper": NS(path=wp, screen=screen_wallpaper(wp)),
     }

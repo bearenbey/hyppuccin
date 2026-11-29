@@ -58,6 +58,7 @@ import btpanel  # noqa: E402
 import monitors as M  # noqa: E402
 import netpanel  # noqa: E402
 import wifi as NET  # noqa: E402
+import gpu as G  # noqa: E402
 import nightpanel  # noqa: E402
 import weather as W  # noqa: E402
 import leadfile  # noqa: E402  (tools/leadfile.py: locked, atomic, comment-keeping rice.toml edits)
@@ -818,6 +819,97 @@ def displays_build(d):
     return box
 
 
+# ── Graphics ──
+
+GPU_ICON = "\U000F08AE"
+NVIDIA_VAAPI = Path("/usr/lib/dri/nvidia_drv_video.so")   # libva-nvidia-driver
+POWERD = Path("/usr/lib/systemd/system/nvidia-powerd.service")
+
+
+@functools.cache   # the VA-API driver doesn't change while the app runs
+def vaapi_driver():
+    """The video decoding driver apps get (vainfo), or None."""
+    m = re.search(r"Driver version:\s*(.+)", run("vainfo", timeout=10).stdout)
+    return m.group(1).strip() if m else None
+
+
+def graphics_get():
+    cards = G.cards()
+    for c in cards:
+        c["info"], c["now"] = G.details(c), G.stats(c)
+    nvidia = any(c["driver"] == "nvidia" for c in cards)
+    return {"cards": cards, "nvidia": nvidia,
+            "video_decoding": lead().get("graphics", {}).get("video_decoding", True),
+            "powerd": run("systemctl", "is-active", "nvidia-powerd").stdout.strip() == "active"
+            if nvidia and POWERD.exists() else None}
+
+
+def card_group(c):
+    """One card: what it is and, while it's awake, how it's doing."""
+    state = ("runs the desktop" if c["desktop"] else
+             "asleep: powered down while nothing uses it" if c["asleep"] else "not driving a screen")
+    hero = row(c["name"], f"{c['vendor']} · {state}", icon=GPU_ICON,
+               icon_color=C["teal"] if c["desktop"] else None, active=c["desktop"])
+    hero.add_css_class("hero-row")
+    n = c["now"]
+    rows = [hero]
+    if n.get("util") is not None:
+        rows.append(row("Load", None, value(f"{n['util']:.0f} %")))
+    if n.get("mem_total"):
+        used, total = (n["mem_used"] or 0) / 1024, n["mem_total"] / 1024
+        rows.append(row("Video memory", None, value(f"{used:.1f} of {total:.0f} GiB in use")))
+    if n.get("temp") is not None:
+        rows.append(row("Temperature", None, value(f"{n['temp']:.0f} °C", C["yellow"] if n["temp"] >= 85 else None)))
+    if n.get("power") is not None:
+        rows.append(row("Power", None, value(f"{n['power']:.0f} W")))
+    if n.get("clock") is not None:
+        rows.append(row("Clock", None, value(f"{n['clock']:.0f} MHz")))
+    # the total is in the live line above while the card is awake
+    rows += [row(k, None, value(v)) for k, v in c["info"] if not (k == "Video memory" and n.get("mem_total"))]
+    return group(c["vendor"], *rows)
+
+
+def graphics_options(d):
+    """What can be set for these cards: video decoding, Dynamic Boost, watching it live."""
+    rows = []
+    driver = vaapi_driver()
+    if d["nvidia"] and NVIDIA_VAAPI.exists():
+        rows.append(row("Hardware video decoding",
+                        "Apps decode video on the GPU (VA-API through libva-nvidia-driver). Turn it off if videos "
+                        "stutter or show glitches; it applies to apps started after the next login",
+                        switch(d["video_decoding"], lambda on: save("graphics", "video_decoding", on))))
+    else:
+        rows.append(row("Hardware video decoding", "VA-API: Mesa does it for AMD and Intel by itself",
+                        value(driver or "no VA-API driver found")))
+    if d["powerd"] is not None:
+        def boost(on):
+            verb = "enable" if on else "disable"
+            in_popup("rice-popup", "Dynamic Boost", f"sudo systemctl {verb} --now nvidia-powerd",
+                     on_done=lambda: live_refresh(force=True))
+        rows.append(row("Dynamic Boost", "Lets the GPU use power the CPU isn't using, on laptops that support it "
+                        "(nvidia-powerd). Asks for your password", switch(d["powerd"], boost)))
+    if shutil.which("nvtop"):
+        rows.append(row("Watch it live", "Load, memory, temperature and the apps using it (nvtop)",
+                        pill("Open", lambda: in_terminal("nvtop"))))
+    else:
+        rows.append(row("Watch it live", "nvtop shows load, memory, temperature and the apps using it",
+                        pill("Install nvtop", lambda: in_popup("rice-popup", "Install nvtop",
+                                                               "sudo pacman -S --needed nvtop",
+                                                               on_done=lambda: live_refresh(force=True)))))
+    env = (["__GLX_VENDOR_LIBRARY_NAME=nvidia"] + (["LIBVA_DRIVER_NAME=nvidia", "NVD_BACKEND=direct"]
+                                                    if d["video_decoding"] else [])
+           if any(c["desktop"] and c["driver"] == "nvidia" for c in d["cards"]) else [])
+    rows.append(row("Set for apps", (" · ".join(env) if env else "Nothing: Mesa finds its own way")
+                    + "  (hyprland.lua, for the card that runs the desktop)"))
+    return group("Options", *rows)
+
+
+def graphics_build(d):
+    if not d["cards"]:
+        return vbox(label("No graphics card found on the PCI bus.", "empty"))
+    return vbox(*[card_group(c) for c in d["cards"]], graphics_options(d))
+
+
 def displays_page(_win):
     return page("Displays", "What's connected, and each screen's mode, scale and adaptive sync: changes apply at "
                 f"once and revert after {REVERT_S} s unless you keep them. Kept ones follow that monitor to any port.",
@@ -1318,29 +1410,6 @@ def link_button(text, url):
     return b
 
 
-def pci_name(vendor, device):
-    """'Radeon RX 7800 XT' for 1002:747e, from hwdata's pci.ids (reading
-    /sys and this file never wakes a sleeping dGPU, unlike nvidia-smi or lspci -v)."""
-    vname = dname = None
-    try:
-        with open("/usr/share/hwdata/pci.ids", encoding="utf-8", errors="replace") as f:
-            for line in f:
-                if line.startswith(vendor + "  "):
-                    vname = line[len(vendor) + 2:].strip()
-                elif vname and line.startswith("\t" + device + "  "):
-                    dname = line.strip()[len(device) + 2:]
-                    break
-                elif vname and line[:1] not in ("\t", "#", ""):
-                    break       # past this vendor's devices
-    except OSError:
-        pass
-    vshort = (vname or vendor).split(" Corporation")[0].replace("Advanced Micro Devices, Inc.", "AMD")
-    if dname:
-        m = re.search(r"\[(.+)\]", dname)     # 'Navi 32 [Radeon RX 7800 XT]' → the marketing name
-        dname = m.group(1) if m else dname
-    return f"{vshort} {dname}" if dname else f"{vshort} {device}"
-
-
 def gpus():
     """[(name, detail)] for every display controller."""
     out = []
@@ -1356,7 +1425,7 @@ def gpus():
         if driver == "nvidia" and (ver := re.search(r"\s(\d+\.\d+(?:\.\d+)?)\s",
                                                      read_text("/proc/driver/nvidia/version"))):
             driver += f" {ver.group(1)}"
-        out.append((pci_name(vendor, device), f"Driver: {driver}"))
+        out.append((" ".join(G.pci_name(vendor, device)), f"Driver: {driver}"))
     return out
 
 
@@ -2733,6 +2802,9 @@ PAGES = [   # (id, icon, title, builder)
     ("a11y", "\U000F0004", "Accessibility", a11y_page),
     ("weather", "\U000F0595", "Weather", weather_page),
     ("displays", "\U000F0379", "Displays", displays_page),
+    ("graphics", GPU_ICON, "Graphics",
+     live_page("Graphics", "Your graphics card: what it is, how it's doing, and its settings.",
+               graphics_get, graphics_build, 2000)),
     ("power", "\U000F0425", "Power", power_page),
     *([("printing", "\U000F042A", "Printing", printing_page)] if PRINT_INSTALLED else []),
     ("nightlight", "\U000F0594", "Night light",

@@ -256,6 +256,7 @@ It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without ov
 | 🖨️ **Printing** | Only with printing installed (`./install.sh --with-printing`). Printers, default, test page, print queue; search the network and USB and add a printer without a driver (IPP Everywhere), or by address |
 | 🔋 **Power** | Power mode, battery health, keep awake, idle timers (dim, lock, screens off) and lock / log out / reboot / shut down |
 | 🌙 **Night light** · 🔊 **Sound** · 📶 **Wi-Fi & VPN** · 🔵 **Bluetooth** | The same controls as the bar's drawers, as full pages |
+| 🎮 **Graphics** | Your graphics card, NVIDIA, AMD or Intel (each one on a hybrid laptop): which one runs the desktop; load, video memory, temperature, power and clock while it's awake; driver, VBIOS, PCIe. Hardware video decoding on NVIDIA's driver, NVIDIA Dynamic Boost, and nvtop to watch it live. NVIDIA's environment variables are only set when an NVIDIA card runs the desktop |
 | 👤 **User** | Your picture and full name, shown on the lock screen; account details (login name, admin or not, groups, shell, home, how you sign in); change your password |
 | 🤖 **AI** | Only with the optional [Claude apps](#-claude-apps-optional): open them, sign-in state, zoom and text size, sign out, Claude Code version / update / doctor |
 

@@ -12,6 +12,7 @@ import sys
 import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa
+import gpu as G  # noqa: E402
 
 SIGNAL = 16
 ICON = "\U000F05F6"            # heart pulse
@@ -199,23 +200,20 @@ def temps():
 # ── GPU (drawer only) ──
 
 def gpu():
-    """NVIDIA dGPU readings, {"asleep": True} while it's powered down, or None."""
-    for dev in glob.glob("/sys/bus/pci/devices/*"):
-        if read(f"{dev}/vendor") != "0x10de" or not (read(f"{dev}/class") or "").startswith("0x03"):
-            continue
-        if read(f"{dev}/power/runtime_status") == "suspended":
-            return {"asleep": True}
-        line = cmd_out("nvidia-smi", "--query-gpu=name,utilization.gpu,memory.used,memory.total,"
-                       "temperature.gpu,power.draw", "--format=csv,noheader,nounits").strip()
-        try:
-            name, util, mu, mt, temp, power = [p.strip() for p in line.splitlines()[0].split(",")]
-            num = lambda s: float(s) if s.replace(".", "", 1).isdigit() else None   # noqa: E731
-            return {"asleep": False, "name": name.replace("NVIDIA GeForce ", ""),
-                    "util": num(util), "mem_used": num(mu), "mem_total": num(mt),
-                    "temp": num(temp), "power": num(power)}
-        except (ValueError, IndexError):
-            return {"asleep": False, "name": "NVIDIA GPU", "error": True}
-    return None
+    """The graphics card's readings (a dedicated NVIDIA/AMD one first; gpu.py), {"asleep":
+    True, "name"} while it's powered down, or None without one."""
+    cards = G.cards()
+    card = next((c for c in cards if c["vendor"] in ("NVIDIA", "AMD")), cards[0] if cards else None)
+    if not card:
+        return None
+    G.details(card)   # the retail name, where the driver tells it
+    name = card["name"].removeprefix("GeForce ")
+    if card["asleep"]:
+        return {"asleep": True, "name": name}
+    st = G.stats(card)
+    if not any(v is not None for v in st.values()):
+        return {"asleep": False, "name": name, "error": True}
+    return {"asleep": False, "name": name, **st}
 
 
 # ── Disks ──

@@ -182,10 +182,24 @@ hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
 
--- NVIDIA, see https://wiki.hypr.land/nvidia/
-hl.env("LIBVA_DRIVER_NAME", "nvidia")
-hl.env("NVD_BACKEND", "direct")          -- libva-nvidia-driver: hardware video decoding
-hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
+-- The graphics card that runs the desktop (the one the boot screen came up on).
+-- NVIDIA's own driver needs a few variables, see https://wiki.hypr.land/nvidia/;
+-- Mesa (AMD, Intel) finds its own way, so nothing is forced there. Settings → Graphics.
+local function desktop_gpu_driver()   -- "nvidia", "amdgpu", "i915", "xe" … or ""
+    local p = io.popen("for d in /sys/class/drm/card[0-9]*/device; do "
+        .. "[ \"$(cat \"$d/boot_vga\" 2>/dev/null)\" = 1 ] && basename \"$(readlink -f \"$d/driver\")\"; done 2>/dev/null")
+    if not p then return "" end
+    local driver = (p:read("l") or "")
+    p:close()
+    return driver
+end
+if desktop_gpu_driver() == "nvidia" then
+    hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
+    if (theme.graphics or {}).video_decoding ~= false then   -- rice.toml [graphics]
+        hl.env("LIBVA_DRIVER_NAME", "nvidia")
+        hl.env("NVD_BACKEND", "direct")      -- libva-nvidia-driver: hardware video decoding
+    end
+end
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 
 

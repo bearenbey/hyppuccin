@@ -48,6 +48,11 @@ M.displays = {
     laptop_screen = false,   -- the laptop panel stays on next to an external one
 }
 
+-- Graphics (rice.toml [graphics], Settings → Graphics)
+M.graphics = {
+    video_decoding = true,   -- VA-API on NVIDIA's own driver
+}
+
 -- Accessibility (rice.toml [accessibility], Settings → Accessibility)
 M.a11y = {
     cursor_size   = 18,
