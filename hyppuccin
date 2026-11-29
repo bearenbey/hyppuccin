@@ -368,12 +368,17 @@ def check_checkout():
     branch = git("symbolic-ref", "-q", "--short", "HEAD", check=False).strip()
     if not branch:
         die("this clone isn't on a branch (detached HEAD): `git switch main`, then update again")
-    if not git_ok("rev-parse", "-q", "--verify", "@{upstream}"):
-        die(f"the {branch} branch doesn't follow GitHub's: `git branch -u origin/main`, then update again")
+    # from the config, not @{upstream}: a fresh clone that never fetched (the ISO's
+    # seed) has no origin/main yet, and the fetch below makes it
+    remote = git("config", f"branch.{branch}.remote", check=False).strip()
+    merge = git("config", f"branch.{branch}.merge", check=False).strip()
+    if not remote or not merge:
+        die(f"the {branch} branch doesn't follow GitHub's: `git fetch origin && git branch -u origin/main`, "
+            "then update again")
     if git("ls-files", "-u").strip() or git_ok("rev-parse", "-q", "--verify", "MERGE_HEAD") \
             or git_ok("rev-parse", "-q", "--verify", "REBASE_HEAD"):
         die("a git merge or rebase is half done in this folder: finish or abort it first")
-    return branch
+    return branch, remote, merge
 
 
 def cmd_update(args):
@@ -381,7 +386,7 @@ def cmd_update(args):
     unknown = [a for a in args if a not in ("--dry-run", "--check")]
     if unknown:
         die(f"unknown option {unknown[0]} (see `hyppuccin help`)")
-    branch = check_checkout()
+    branch, remote, merge = check_checkout()
 
     lock = open(RUNTIME / f"hyppuccin-update-{os.getuid()}.lock", "a")   # noqa: SIM115 (held until exit)
     try:
@@ -389,11 +394,14 @@ def cmd_update(args):
     except BlockingIOError:
         die("another `hyppuccin update` is running")
 
-    remote = git("config", f"branch.{branch}.remote").strip()
     url = re.sub(r"//[^/@]*@", "//", git("remote", "get-url", remote, check=False).strip() or remote)
     print(f"{D}Checking {url} …{R}", flush=True)
     git("fetch", "--quiet", remote, timeout=180)
-    head, target = git("rev-parse", "HEAD").strip(), git("rev-parse", "@{upstream}").strip()
+    target = git("rev-parse", "-q", "--verify", "@{upstream}", check=False).strip()
+    if not target:   # a remote without the usual fetch refspec: the branch straight from the fetch
+        git("fetch", "--quiet", remote, merge, timeout=180)
+        target = git("rev-parse", "FETCH_HEAD").strip()
+    head = git("rev-parse", "HEAD").strip()
 
     rewritten = False
     if head == target or git_ok("merge-base", "--is-ancestor", target, head):
