@@ -9,10 +9,9 @@
 The chosen temperature is remembered between toggles and reboots.
 """
 import os
-import sys
 import time
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import *  # noqa
+
+from common import STATE_DIR, arg, bar_signal, cmd_out, emit, kill, pids_of, read, spawn, write_atomic
 
 STATE = os.path.join(STATE_DIR, "nightlight-temp")
 DEFAULT, MIN, MAX, STEP = 4000, 2500, 6000, 250
@@ -67,7 +66,7 @@ def view():
 
 
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "icon"
+    cmd = arg()
     if cmd == "toggle":
         toggle()
         time.sleep(0.2)

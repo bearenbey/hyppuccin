@@ -1,0 +1,96 @@
+"""Graphics: every graphics card (waybar/scripts/gpu.py) and what can be set for them."""
+import functools
+import re
+import shutil
+from pathlib import Path
+
+import gpu as G
+from panel import C, in_terminal, label, switch, vbox
+
+from core import in_popup, lead, live_refresh, run, save, unit_active
+from ui import group, live_page, pill, row, value
+
+GPU_ICON = "\U000F08AE"
+NVIDIA_VAAPI = Path("/usr/lib/dri/nvidia_drv_video.so")   # libva-nvidia-driver
+POWERD = Path("/usr/lib/systemd/system/nvidia-powerd.service")
+
+
+@functools.cache   # the VA-API driver doesn't change while the app runs
+def vaapi_driver():
+    """The video decoding driver apps get (vainfo), or None."""
+    m = re.search(r"Driver version:\s*(.+)", run("vainfo", timeout=10).stdout)
+    return m.group(1).strip() if m else None
+
+
+def graphics_get():
+    cards = G.cards()
+    for c in cards:
+        c["info"], c["now"] = G.details(c), G.stats(c)
+    nvidia = any(c["driver"] == "nvidia" for c in cards)
+    return {"cards": cards, "nvidia": nvidia,
+            "video_decoding": lead().get("graphics", {}).get("video_decoding", True),
+            "powerd": unit_active("nvidia-powerd") if nvidia and POWERD.exists() else None}
+
+
+def card_group(c):
+    """One card: what it is and, while it's awake, how it's doing."""
+    state = ("runs the desktop" if c["desktop"] else
+             "asleep: powered down while nothing uses it" if c["asleep"] else "not driving a screen")
+    n = c["now"]
+    rows = [row(c["name"], f"{c['vendor']} · {state}", icon=GPU_ICON,
+                icon_color=C["teal"] if c["desktop"] else None, active=c["desktop"], hero=True)]
+    if n.get("util") is not None:
+        rows.append(row("Load", None, value(f"{n['util']:.0f} %")))
+    if n.get("mem_total"):
+        used, total = (n["mem_used"] or 0) / 1024, n["mem_total"] / 1024
+        rows.append(row("Video memory", None, value(f"{used:.1f} of {total:.0f} GiB in use")))
+    if n.get("temp") is not None:
+        rows.append(row("Temperature", None, value(f"{n['temp']:.0f} °C", C["yellow"] if n["temp"] >= 85 else None)))
+    if n.get("power") is not None:
+        rows.append(row("Power", None, value(f"{n['power']:.0f} W")))
+    if n.get("clock") is not None:
+        rows.append(row("Clock", None, value(f"{n['clock']:.0f} MHz")))
+    # the total is in the live line above while the card is awake
+    rows += [row(k, None, value(v)) for k, v in c["info"] if not (k == "Video memory" and n.get("mem_total"))]
+    return group(c["vendor"], *rows)
+
+
+def graphics_options(d):
+    """What can be set for these cards: video decoding, Dynamic Boost, watching it live
+    (with nvtop, when it's installed)."""
+    rows = []
+    driver = vaapi_driver()
+    if d["nvidia"] and NVIDIA_VAAPI.exists():
+        rows.append(row("Hardware video decoding",
+                        "Apps decode video on the GPU (VA-API through libva-nvidia-driver). Turn it off if videos "
+                        "stutter or show glitches; it applies to apps started after the next login",
+                        switch(d["video_decoding"], lambda on: save("graphics", "video_decoding", on))))
+    else:
+        rows.append(row("Hardware video decoding", "VA-API: Mesa does it for AMD and Intel by itself",
+                        value(driver or "no VA-API driver found")))
+    if d["powerd"] is not None:
+        def boost(on):
+            verb = "enable" if on else "disable"
+            in_popup("rice-popup", "Dynamic Boost", f"sudo systemctl {verb} --now nvidia-powerd",
+                     on_done=lambda: live_refresh(force=True))
+        rows.append(row("Dynamic Boost", "Lets the GPU use power the CPU isn't using, on laptops that support it "
+                        "(nvidia-powerd). Asks for your password", switch(d["powerd"], boost)))
+    if shutil.which("nvtop"):
+        rows.append(row("Watch it live", "Load, memory, temperature and the apps using it (nvtop)",
+                        pill("Open", lambda: in_terminal("nvtop"))))
+    env = (["__GLX_VENDOR_LIBRARY_NAME=nvidia"] + (["LIBVA_DRIVER_NAME=nvidia", "NVD_BACKEND=direct"]
+                                                    if d["video_decoding"] else [])
+           if any(c["desktop"] and c["driver"] == "nvidia" for c in d["cards"]) else [])
+    rows.append(row("Set for apps", (" · ".join(env) if env else "Nothing: Mesa finds its own way")
+                    + "  (hyprland.lua, for the card that runs the desktop)"))
+    return group("Options", *rows)
+
+
+def graphics_build(d):
+    if not d["cards"]:
+        return vbox(label("No graphics card found on the PCI bus.", "empty"))
+    return vbox(*[card_group(c) for c in d["cards"]], graphics_options(d))
+
+
+graphics_page = live_page("Graphics", "Your graphics card: what it is, how it's doing, and its settings.",
+                          graphics_get, graphics_build, 2000)

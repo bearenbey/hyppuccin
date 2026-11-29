@@ -22,12 +22,6 @@ element {
     border-color:  transparent;
     border-radius: @radius;
 }
-element selected.normal,
-element selected.active,
-element selected.urgent {
-    background-color: @selection;
-    border-color:     @accent;
-}
 /* the wallpaper that's set now */
 element normal.active,
 element alternate.active { border-color: @border; }

@@ -1,9 +1,9 @@
 #!/usr/bin/env -S python3 -B
 """Night light drawer (hyprsunset): on/off, warmth slider, presets.
 Opened by clicking the bar's night light; run again (or Esc) to close."""
-import panel  # noqa: F401  (must be first: preload + toggle)
-from panel import (live, run_live, header, section, slider_row, switch, hero, kv, vbox, hbox,
-                   button, sh, bar_signal, C)
+import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
+from panel import (live, run_live, header, section, slider_row, switch, hero, kv, vbox, pill, pill_row,
+                   sh, bar_signal, C)
 
 import nightlight as N
 
@@ -38,9 +38,8 @@ def build(d):
                      classes=["warm" if on else "dim"], fmt=lambda v: f"{v}K", icon_color=C["subtle"])
     row.scale.set_inverted(True)  # warmer to the right
     box.append(row)
-    box.append(hbox(*[button(f"{p}K", lambda p=p: (set_temp(p, on), live.refresh(delay=200)),
-                             "pill", *(["on"] if p == t else []))
-                      for p in PRESETS], spacing=6, homogeneous=True, margin_top=4))
+    box.append(pill_row(*[pill(f"{p}K", lambda p=p: (set_temp(p, on), live.refresh(delay=200)), p == t)
+                          for p in PRESETS], margin_top=4))
 
     box.append(section("About"))
     box.append(kv("Range", f"{N.MAX}K cool → {N.MIN}K warm"))

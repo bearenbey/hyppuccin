@@ -25,20 +25,19 @@ import time
 import tomllib
 import traceback
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import audio  # noqa: E402
-import battery  # noqa: E402
-import bluetooth  # noqa: E402
-import brightness  # noqa: E402
-import health  # noqa: E402
-import idle  # noqa: E402
-import media  # noqa: E402
-import nightlight  # noqa: E402
-import notif  # noqa: E402
-import updates  # noqa: E402
-import wifi  # noqa: E402
-import workspaces  # noqa: E402
-from common import BARD_PID, publish, write_atomic  # noqa: E402
+import audio
+import battery
+import bluetooth
+import brightness
+import health
+import idle
+import media
+import nightlight
+import notif
+import updates
+import wifi
+import workspaces
+from common import BARD_PID, publish, write_atomic
 
 RICE_TOML = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../rice.toml")
 

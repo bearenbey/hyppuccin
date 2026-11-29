@@ -27,6 +27,7 @@ Templates use {{ … }} (Jinja2). In a template:
     {{ generated }}         a "don't edit, generated from …" note
     <% for … %> … <% endfor %>   statements, if ever needed
 """
+import ast
 import contextlib
 import getpass
 import html
@@ -49,11 +50,15 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent
 LEAD = ROOT / "rice.toml"
 THEMES = ROOT / "themes"
+sys.dont_write_bytecode = True   # -I doesn't imply -B: no __pycache__ in the project
 sys.path.insert(0, str(ROOT / "tools"))
 import leadfile  # noqa: E402  (locked, atomic rice.toml edits; shared with Settings and setwall)
 STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "rice"
 CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "rice"
 SKIP_DIRS = {".git", "__pycache__", "node_modules"}
+
+
+# ── Themes and colours ───────────────────────────────────────────────────
 
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -128,6 +133,68 @@ def load_theme(name):
     return NS({k: Color(v) for k, v in colors.items()})
 
 
+def theme_variant(name):
+    """"dark" or "light": the theme file's top-level `variant` (default dark)."""
+    v = load(THEMES / f"{name}.toml").get("variant", "dark")
+    if v not in ("dark", "light"):
+        sys.exit(f"rice: {name}.toml: variant = {v!r}, expected \"dark\" or \"light\"")
+    return v
+
+
+# ── The template context ─────────────────────────────────────────────────
+
+# rice.toml sections templates get as they are
+PLAIN_SECTIONS = ("font", "shape", "layout", "tiling", "glass", "bar", "weather", "idle")
+
+# Defaults for the optional sections (Settings → Input devices, Displays, Graphics and Accessibility write them)
+INPUT_DEFAULTS = {"layouts": ["us"], "switch": "grp:alt_shift_toggle", "caps": "", "repeat_rate": 25,
+                  "repeat_delay": 600, "numlock": False, "sensitivity": 0.0, "accel": "adaptive",
+                  "left_handed": False, "natural_scroll": False, "cursor_theme": "Adwaita"}
+TOUCHPAD_DEFAULTS = {"natural_scroll": False, "tap_to_click": True, "disable_while_typing": True,
+                     "scroll_factor": 1.0}
+DISPLAY_DEFAULTS = {"main": "", "laptop_screen": False}
+GRAPHICS_DEFAULTS = {"video_decoding": True}
+A11Y_DEFAULTS = {"text_scale": 1.0, "cursor_size": 18, "reduce_motion": False, "zoom_step": 0.5,
+                 "screen_reader": False, "keyboard": False}
+
+
+def hypr_device_names(name):
+    """The names Hyprland gives an input device called `name`: lower case with dashes,
+    and -1, -2 … when several of its interfaces share the name (which one gets the
+    suffix can change between boots, so a rule covers them all)."""
+    base = "-".join(name.lower().split())
+    return [base, f"{base}-1", f"{base}-2"]
+
+
+def input_ctx(lead):
+    """[input] (+ [input.touchpad], [input.mice]) with defaults, plus Hyprland's kb_*
+    strings: layouts = ["us", "tr:f"] → kb_layout "us,tr", kb_variant ",f"."""
+    raw = dict(lead.get("input", {}))
+    tp = {**TOUCHPAD_DEFAULTS, **raw.pop("touchpad", {})}
+    # mice with their own speed/acceleration: one Hyprland device rule per name
+    mice = [NS(model=model, sensitivity=float(m.get("sensitivity", 0.0)), accel=m.get("accel", "adaptive"),
+               devices=[d for n in m.get("names", []) for d in hypr_device_names(n)])
+            for model, m in raw.pop("mice", {}).items()]
+    i = {**INPUT_DEFAULTS, **raw}
+    pairs = [(*layout.split(":", 1), "")[:2] for layout in (i["layouts"] or ["us"])]
+    i["kb_layout"] = ",".join(layout for layout, _ in pairs)
+    i["kb_variant"] = ",".join(variant for _, variant in pairs)
+    opts = [i["caps"]] + ([i["switch"]] if len(pairs) > 1 and i["switch"] else [])
+    i["kb_options"] = ",".join(o for o in opts if o)
+    i["touchpad"] = NS(tp)
+    i["mice"] = mice
+    return NS(i)
+
+
+def user_ctx():
+    """Who's logged in, for the lock screen: the full name (Settings → User sets it in
+    /etc/passwd), else hyprlock's own $USER; "~/.face" if there's a picture, else ""."""
+    pw = pwd.getpwuid(os.getuid())
+    full = pw.pw_gecos.split(",")[0].strip()
+    face = Path(pw.pw_dir) / ".face"
+    return NS(name=full or "$USER", face="~/.face" if face.is_file() else "")
+
+
 def monitors():
     """Hyprland's monitors (hyprctl monitors -j), or [] outside a Hyprland session."""
     try:
@@ -194,121 +261,6 @@ def screen_wallpaper(path):
     return str(out)
 
 
-def theme_variant(name):
-    """"dark" or "light": the theme file's top-level `variant` (default dark)."""
-    v = load(THEMES / f"{name}.toml").get("variant", "dark")
-    if v not in ("dark", "light"):
-        sys.exit(f"rice: {name}.toml: variant = {v!r}, expected \"dark\" or \"light\"")
-    return v
-
-
-ICON_THEME = Path.home() / ".local/share/icons/Papirus-Crossing/index.theme"   # tools/icon-folders.sh
-
-
-def gsettings(schema):
-    """{key: value} of a whole schema in one call (values as gsettings prints them)."""
-    try:
-        out = subprocess.run(["gsettings", "list-recursively", schema], capture_output=True, text=True,
-                             timeout=10).stdout
-    except (OSError, subprocess.TimeoutExpired):   # no gsettings / no session bus: nothing to sync
-        return {}
-    vals = {}
-    for line in out.splitlines():
-        parts = line.split(None, 2)
-        if len(parts) == 3:
-            vals[parts[1]] = parts[2]
-    return vals
-
-
-def sync_variant(variant):
-    """Make GTK, Qt/portal-aware apps and the icon set follow a dark or light theme:
-    gsettings color-scheme + gtk-theme, prefer-dark in the GTK settings.ini files, and
-    which Papirus the Papirus-Crossing icon theme inherits (light glyphs on dark panels
-    or dark ones on light). Returns True when something changed."""
-    dark = variant == "dark"
-    changed = False
-    want = {"color-scheme": "prefer-dark" if dark else "prefer-light",
-            "gtk-theme": "Adwaita-dark" if dark else "Adwaita"}
-    have = gsettings("org.gnome.desktop.interface")
-    for key, val in want.items():
-        cur = have.get(key, "").strip("'")
-        if cur and cur != val:
-            run("gsettings", "set", "org.gnome.desktop.interface", key, val)
-            changed = True
-    for ini in (Path.home() / ".config/gtk-3.0/settings.ini", Path.home() / ".config/gtk-4.0/settings.ini"):
-        try:
-            text = ini.read_text()
-        except OSError:
-            continue
-        new = re.sub(r"(?m)^gtk-application-prefer-dark-theme=.*$",
-                     f"gtk-application-prefer-dark-theme={1 if dark else 0}", text)
-        new = re.sub(r"(?m)^gtk-theme-name=Adwaita(-dark)?$",
-                     f"gtk-theme-name={want['gtk-theme']}", new)
-        if new != text:
-            leadfile.write_atomic(ini, new)
-            changed = True
-    try:
-        text = ICON_THEME.read_text()
-    except OSError:   # not built (yet): tools/icon-folders.sh
-        return changed
-    papirus = "Papirus-Dark,breeze-dark" if dark else "Papirus,breeze"
-    new = re.sub(r"(?m)^Inherits=.*$", f"Inherits={papirus},hicolor", text)
-    if new != text:
-        leadfile.write_atomic(ICON_THEME, new)
-        run("gtk-update-icon-cache", "-f", "-q", str(ICON_THEME.parent))
-        changed = True
-    return changed
-
-
-# Defaults for the optional sections (Settings → Input devices, Displays, Graphics and Accessibility write them)
-INPUT_DEFAULTS = {"layouts": ["us"], "switch": "grp:alt_shift_toggle", "caps": "", "repeat_rate": 25,
-                  "repeat_delay": 600, "numlock": False, "sensitivity": 0.0, "accel": "adaptive",
-                  "left_handed": False, "natural_scroll": False, "cursor_theme": "Adwaita"}
-TOUCHPAD_DEFAULTS = {"natural_scroll": False, "tap_to_click": True, "disable_while_typing": True,
-                     "scroll_factor": 1.0}
-DISPLAY_DEFAULTS = {"main": "", "laptop_screen": False}
-GRAPHICS_DEFAULTS = {"video_decoding": True}
-A11Y_DEFAULTS = {"text_scale": 1.0, "cursor_size": 18, "reduce_motion": False, "zoom_step": 0.5,
-                 "screen_reader": False, "keyboard": False}
-
-
-def hypr_device_names(name):
-    """The names Hyprland gives an input device called `name`: lower case with dashes,
-    and -1, -2 … when several of its interfaces share the name (which one gets the
-    suffix can change between boots, so a rule covers them all)."""
-    base = "-".join(name.lower().split())
-    return [base, f"{base}-1", f"{base}-2"]
-
-
-def input_ctx(lead):
-    """[input] (+ [input.touchpad], [input.mice]) with defaults, plus Hyprland's kb_*
-    strings: layouts = ["us", "tr:f"] → kb_layout "us,tr", kb_variant ",f"."""
-    raw = dict(lead.get("input", {}))
-    tp = {**TOUCHPAD_DEFAULTS, **raw.pop("touchpad", {})}
-    # mice with their own speed/acceleration: one Hyprland device rule per name
-    mice = [NS(model=model, sensitivity=float(m.get("sensitivity", 0.0)), accel=m.get("accel", "adaptive"),
-               devices=[d for n in m.get("names", []) for d in hypr_device_names(n)])
-            for model, m in raw.pop("mice", {}).items()]
-    i = {**INPUT_DEFAULTS, **raw}
-    pairs = [(*layout.split(":", 1), "")[:2] for layout in (i["layouts"] or ["us"])]
-    i["kb_layout"] = ",".join(layout for layout, _ in pairs)
-    i["kb_variant"] = ",".join(variant for _, variant in pairs)
-    opts = [i["caps"]] + ([i["switch"]] if len(pairs) > 1 and i["switch"] else [])
-    i["kb_options"] = ",".join(o for o in opts if o)
-    i["touchpad"] = NS(tp)
-    i["mice"] = mice
-    return NS(i)
-
-
-def user_ctx():
-    """Who's logged in, for the lock screen: the full name (Settings → User sets it in
-    /etc/passwd), else hyprlock's own $USER; "~/.face" if there's a picture, else ""."""
-    pw = pwd.getpwuid(os.getuid())
-    full = pw.pw_gecos.split(",")[0].strip()
-    face = Path(pw.pw_dir) / ".face"
-    return NS(name=full or "$USER", face="~/.face" if face.is_file() else "")
-
-
 def context():
     lead = load(LEAD)
     name = lead["theme"]
@@ -320,14 +272,7 @@ def context():
         "c": colors,
         "variant": variant,          # dark | light
         "light": variant == "light",
-        "font": NS(lead["font"]),
-        "shape": NS(lead["shape"]),
-        "layout": NS(lead["layout"]),
-        "tiling": NS(lead["tiling"]),
-        "glass": NS(lead["glass"]),
-        "bar": NS(lead["bar"]),
-        "weather": NS(lead["weather"]),
-        "idle": NS(lead["idle"]),
+        **{section: NS(lead[section]) for section in PLAIN_SECTIONS},
         "keybinds": lead.get("keybinds", {}),    # default keys → your keys ("" = off)
         "input": input_ctx(lead),
         "a11y": NS({**A11Y_DEFAULTS, **lead.get("accessibility", {})}),
@@ -339,12 +284,18 @@ def context():
     }
 
 
-def templates():
+# ── Rendering ────────────────────────────────────────────────────────────
+
+def project_files(skip=()):
+    """Every file in the project, minus SKIP_DIRS and the folders named in `skip` (at any depth)."""
     for dirpath, dirnames, filenames in os.walk(ROOT):
-        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and d not in skip]
         for f in filenames:
-            if f.endswith(".tmpl"):
-                yield Path(dirpath) / f
+            yield Path(dirpath) / f
+
+
+def templates():
+    return (p for p in project_files() if p.name.endswith(".tmpl"))
 
 
 def rel(p):
@@ -383,6 +334,8 @@ def render_all(ctx):
     return changed
 
 
+# ── Reloading what changed ───────────────────────────────────────────────
+
 def run(*cmd, quiet=False):
     """Run a reload command; True if it worked. A failure is reported (to stderr), not
     silently dropped, unless quiet: for commands that may fail harmlessly."""
@@ -396,6 +349,16 @@ def run(*cmd, quiet=False):
     if r.returncode and not quiet and not nothing_running:
         print(f"rice: {' '.join(cmd)} failed: {r.stderr.strip()[:200]}", file=sys.stderr)
     return r.returncode == 0
+
+
+# What reads its module only when it starts: (changed path prefix, what to tell)
+ON_NEXT_START = [
+    ("rofi/", "rofi"),
+    ("hypr/hyprlock", "hyprlock"),
+    ("hypr/hyprtoolkit", "the password dialog (hyprpolkitagent)"),
+    ("gtk-", "GTK apps"),
+    ("qt6ct/", "Qt apps"),
+]
 
 
 def reload(changed, ctx):
@@ -435,51 +398,177 @@ def reload(changed, ctx):
         print("Boot splash redrawn; `rice plymouth` prints the commands that install it")
     if done:
         print("Reloaded: " + ", ".join(done))
-    later = [n for p, n in [("rofi/", "rofi"), ("hypr/hyprlock", "hyprlock"),
-                            ("hypr/hyprtoolkit", "the password dialog (hyprpolkitagent)"),
-                            ("gtk-", "GTK apps"),
-                            ("qt6ct/", "Qt apps")]
-             if touched(p)]
+    later = [name for prefix, name in ON_NEXT_START if touched(prefix)]
     if later:
         print("Picked up on next start: " + ", ".join(later))
 
 
-def greeter_hint():
-    """/etc/greetd needs root, so only print the command. The autologin user is
-    filled in, so the file in the project needn't match this machine's user."""
-    user = getpass.getuser()
-    print("Login screen (needs sudo):")
-    print(f"  sed 's/^user = .*/user = \"{user}\"/' {ROOT / 'greetd/config.toml'} | sudo tee /etc/greetd/config.toml >/dev/null")
-    print("greetd reads it only when it starts (a logout reuses the old config): reboot, or")
-    print("  sudo systemctl restart greetd   (ends the running session)")
+# ── Settings outside the project: GTK, Qt, GNOME, the cursor ─────────────
+# The apps own these files and settings; rice only keeps its lines in them in step.
+
+INTERFACE = "org.gnome.desktop.interface"
+GTK_INIS = (Path.home() / ".config/gtk-3.0/settings.ini", Path.home() / ".config/gtk-4.0/settings.ini")
+ICON_THEME = Path.home() / ".local/share/icons/Papirus-Crossing/index.theme"   # tools/icon-folders.sh
+FONT_DEFAULTS = {"gtk_size": 16, "qt_size": 16}   # px; 16 px = 12 pt at 96 dpi
 
 
-def plymouth_hint():
-    """The theme lives in /usr/share and the initramfs, so only print the commands."""
-    with leadfile.locked(leadfile.APPLY_LOCK):   # not while an apply redraws the same images
-        failed = subprocess.run([str(ROOT / "plymouth/build.py")]).returncode
-    if failed:
-        sys.exit("rice: plymouth/build.py failed; nothing to install")
-    src = ROOT / "plymouth/rice"
-    print("Boot splash (needs sudo; rebuilds the initramfs):")
-    print("  sudo install -d /usr/share/plymouth/themes/rice")
-    print(f"  sudo install -m644 {src}/rice.plymouth {src}/rice.script {src}/*.png /usr/share/plymouth/themes/rice/")
-    print("  sudo plymouth-set-default-theme -R rice")
-    entries = " ".join(str(p) for p in Path("/boot/loader/entries").glob("*.conf")) or "/boot/loader/entries/*.conf"
-    print("Kernel command line, once (adds `splash` after `quiet`):")
-    print(f"  sudo sed -i '/^options/{{/ splash/!s/ quiet/ quiet splash/}}' {entries}")
+def gsettings(schema):
+    """{key: value} of a whole schema in one call (values as gsettings prints them)."""
+    try:
+        out = subprocess.run(["gsettings", "list-recursively", schema], capture_output=True, text=True,
+                             timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired):   # no gsettings / no session bus: nothing to sync
+        return {}
+    vals = {}
+    for line in out.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3:
+            vals[parts[1]] = parts[2]
+    return vals
+
+
+def gset(have, key, val):
+    """Set an org.gnome.desktop.interface string that gsettings has (`have`:
+    gsettings(INTERFACE)) with another value; True if it was set."""
+    if key not in have or have[key].strip("'") == val:
+        return False
+    run("gsettings", "set", INTERFACE, key, val)
+    return True
+
+
+def rewrite(path, change):
+    """Rewrite a file as change(text); True if that changed it. A file that isn't
+    there (or can't be read) is left alone."""
+    try:
+        text = path.read_text()
+    except OSError:
+        return False
+    new = change(text)
+    if new == text:
+        return False
+    leadfile.write_atomic(path, new)
+    return True
+
+
+def subst(*subs):
+    """A change() for rewrite(): re.sub of each (pattern, replacement) in turn. A
+    replacement is a function of the match, or text taken as it is (so a font or
+    theme name is never read as \\1 or \\n)."""
+    def change(text):
+        for pat, rep in subs:
+            text = re.sub(pat, rep if callable(rep) else lambda _m, rep=rep: rep, text)
+        return text
+    return change
+
+
+def pt(px):
+    """px → pt (toolkits take points; fractional points are fine), e.g. 14 → '10.5'."""
+    return f"{round(px * 0.75, 1):g}"
+
+
+def sync_fonts(font, a11y):
+    """[font] ui/mono + gtk_size/qt_size → the files and settings GTK and Qt apps read
+    their font from. GTK: gsettings font-name/monospace-font-name and gtk-font-name in
+    both settings.ini (GTK applies the accessibility text scale itself). Qt: qt6ct.conf
+    (what QT_QPA_PLATFORMTHEME=qt6ct apps use) and kdeglobals (KDE apps); Qt ignores
+    GNOME's text scale, so it is multiplied in here. Only the family and size are
+    touched; the apps own the rest of those files. Returns True when something changed."""
+    f = {**FONT_DEFAULTS, **font}
+    ui, mono = f["ui"], f["mono"].removesuffix(" Mono")   # toolkits want the family, not the " Mono" variant
+    gtk_px, qt_px, scale = float(f["gtk_size"]), float(f["qt_size"]), float(a11y.text_scale)
+    gtk, qt = pt(gtk_px), pt(qt_px * scale)
+    changed = False
+
+    have = gsettings(INTERFACE)
+    for key, val in (("font-name", f"{ui} {gtk}"), ("monospace-font-name", f"{mono} {gtk}")):
+        changed |= gset(have, key, val)
+
+    for ini in GTK_INIS:
+        changed |= rewrite(ini, subst((r"(?m)^gtk-font-name=.*$", f"gtk-font-name={ui} {gtk}")))
+
+    # QFont strings: "Family,pointSize,pixelSize,…": swap the first two fields, keep the rest
+    def qfont(key, fam, size, quote):
+        q = '"' if quote else ""
+        return (rf'(?m)^({key}={q})[^,\n]*,[^,\n]*,', lambda m: f"{m[1]}{fam},{size},")
+    cfg = Path.home() / ".config"
+    for conf in (cfg / "qt6ct/qt6ct.conf", cfg / "qt5ct/qt5ct.conf"):
+        changed |= rewrite(conf, subst(qfont("general", ui, qt, True), qfont("fixed", mono, qt, True)))
+    small = pt(max(qt_px - 3, 8) * scale)
+    changed |= rewrite(cfg / "kdeglobals", subst(
+        qfont("font", ui, qt, False), qfont("menuFont", ui, qt, False), qfont("toolBarFont", ui, qt, False),
+        qfont("fixed", mono, qt, False), qfont("smallestReadableFont", ui, small, False)))
+    return changed
+
+
+def sync_cursor(name, size):
+    """[input] cursor_theme → everywhere apps look for it: gsettings cursor-theme (GTK4
+    and portal-aware apps follow at once), gtk-cursor-theme-name in both settings.ini
+    (GTK3), ~/.icons/default/index.theme (X11 apps under XWayland, and anything that
+    asks for the "default" theme) and the running Hyprland (hyprctl setcursor);
+    hyprland.lua exports XCURSOR_THEME / HYPRCURSOR_THEME for apps started after it.
+    Returns True when something changed."""
+    changed = gset(gsettings(INTERFACE), "cursor-theme", name)
+    line = f"gtk-cursor-theme-name={name}"
+
+    def cursor_line(text):   # replace it, or add it
+        if "gtk-cursor-theme-name=" in text:
+            return re.sub(r"(?m)^gtk-cursor-theme-name=.*$", lambda _m: line, text)
+        return text.rstrip("\n") + f"\n{line}\n"
+    for ini in GTK_INIS:
+        changed |= rewrite(ini, cursor_line)
+    default = Path.home() / ".icons/default/index.theme"
+    want = f"[Icon Theme]\n# Written by `rice apply` from rice.toml [input] cursor_theme\nInherits={name}\n"
+    try:
+        old = default.read_text()
+    except OSError:
+        old = None
+    if old != want and (old is None or "`rice apply`" in old):   # never someone else's file
+        default.parent.mkdir(parents=True, exist_ok=True)
+        leadfile.write_atomic(default, want, 0o644)
+        changed = True
+    if changed:
+        run("hyprctl", "setcursor", name, str(int(size)), quiet=True)   # quiet: not in a Hyprland session
+    return changed
+
+
+def sync_variant(variant):
+    """Make GTK, Qt/portal-aware apps and the icon set follow a dark or light theme:
+    gsettings color-scheme + gtk-theme, prefer-dark in the GTK settings.ini files, and
+    which Papirus the Papirus-Crossing icon theme inherits (light glyphs on dark panels
+    or dark ones on light). Returns True when something changed."""
+    dark = variant == "dark"
+    changed = False
+    want = {"color-scheme": "prefer-dark" if dark else "prefer-light",
+            "gtk-theme": "Adwaita-dark" if dark else "Adwaita"}
+    have = gsettings(INTERFACE)
+    for key, val in want.items():
+        cur = have.get(key, "").strip("'")
+        if cur and cur != val:
+            run("gsettings", "set", INTERFACE, key, val)
+            changed = True
+    for ini in GTK_INIS:
+        changed |= rewrite(ini, subst(
+            (r"(?m)^gtk-application-prefer-dark-theme=.*$", f"gtk-application-prefer-dark-theme={1 if dark else 0}"),
+            (r"(?m)^gtk-theme-name=Adwaita(-dark)?$", f"gtk-theme-name={want['gtk-theme']}")))
+    # (left alone while tools/icon-folders.sh hasn't built it)
+    papirus = "Papirus-Dark,breeze-dark" if dark else "Papirus,breeze"
+    if rewrite(ICON_THEME, subst((r"(?m)^Inherits=.*$", f"Inherits={papirus},hicolor"))):
+        run("gtk-update-icon-cache", "-f", "-q", str(ICON_THEME.parent))
+        changed = True
+    return changed
 
 
 def sync_a11y(a):
     """[accessibility] → the desktop-wide GNOME settings GTK/Qt apps read: text size,
     cursor size, animations, and whether the screen reader / on-screen keyboard are on.
     The cursor size is also set in the running Hyprland. Returns True when something changed."""
-    want = [("org.gnome.desktop.interface", "text-scaling-factor", f"{float(a.text_scale):g}"),
-            ("org.gnome.desktop.interface", "cursor-size", str(int(a.cursor_size))),
-            ("org.gnome.desktop.interface", "enable-animations", "false" if a.reduce_motion else "true"),
-            ("org.gnome.desktop.interface", "toolkit-accessibility", "true" if a.screen_reader else "false"),
-            ("org.gnome.desktop.a11y.applications", "screen-reader-enabled", "true" if a.screen_reader else "false"),
-            ("org.gnome.desktop.a11y.applications", "screen-keyboard-enabled", "true" if a.keyboard else "false")]
+    apps = "org.gnome.desktop.a11y.applications"
+    want = [(INTERFACE, "text-scaling-factor", f"{float(a.text_scale):g}"),
+            (INTERFACE, "cursor-size", str(int(a.cursor_size))),
+            (INTERFACE, "enable-animations", "false" if a.reduce_motion else "true"),
+            (INTERFACE, "toolkit-accessibility", "true" if a.screen_reader else "false"),
+            (apps, "screen-reader-enabled", "true" if a.screen_reader else "false"),
+            (apps, "screen-keyboard-enabled", "true" if a.keyboard else "false")]
     # Only push values that changed in rice.toml since the last apply, so a toggle made
     # in the session (SUPER+ALT+S turning Orca on) isn't undone by an unrelated apply.
     applied_file = STATE / "a11y-applied.json"
@@ -504,7 +593,7 @@ def sync_a11y(a):
             run("gsettings", "set", schema, key, val)
             changed = True
             if key == "cursor-size":
-                theme = have["org.gnome.desktop.interface"].get("cursor-theme", "'default'").strip("'") or "default"
+                theme = have[INTERFACE].get("cursor-theme", "'default'").strip("'") or "default"
                 run("hyprctl", "setcursor", theme, val)
     try:
         STATE.mkdir(parents=True, exist_ok=True)
@@ -514,100 +603,7 @@ def sync_a11y(a):
     return changed
 
 
-FONT_DEFAULTS = {"gtk_size": 16, "qt_size": 16}   # px; 16 px = 12 pt at 96 dpi
-
-
-def pt(px):
-    """px → pt (toolkits take points; fractional points are fine), e.g. 14 → '10.5'."""
-    return f"{round(px * 0.75, 1):g}"
-
-
-def sync_fonts(font, a11y):
-    """[font] ui/mono + gtk_size/qt_size → the files and settings GTK and Qt apps read
-    their font from. GTK: gsettings font-name/monospace-font-name and gtk-font-name in
-    both settings.ini (GTK applies the accessibility text scale itself). Qt: qt6ct.conf
-    (what QT_QPA_PLATFORMTHEME=qt6ct apps use) and kdeglobals (KDE apps); Qt ignores
-    GNOME's text scale, so it is multiplied in here. Only the family and size are
-    touched; the apps own the rest of those files. Returns True when something changed."""
-    f = {**FONT_DEFAULTS, **font}
-    ui, mono = f["ui"], f["mono"].removesuffix(" Mono")   # toolkits want the family, not the " Mono" variant
-    gtk_px, qt_px, scale = float(f["gtk_size"]), float(f["qt_size"]), float(a11y.text_scale)
-    gtk, qt = pt(gtk_px), pt(qt_px * scale)
-    changed = False
-
-    have = gsettings("org.gnome.desktop.interface")
-    for key, val in (("font-name", f"{ui} {gtk}"), ("monospace-font-name", f"{mono} {gtk}")):
-        if key in have and have[key].strip("'") != val:
-            run("gsettings", "set", "org.gnome.desktop.interface", key, val)
-            changed = True
-
-    def rewrite(path, subs):
-        nonlocal changed
-        try:
-            text = path.read_text()
-        except OSError:
-            return
-        new = text
-        for pat, rep in subs:   # rep is a function, so a font name is never read as \1 or \n
-            new = re.sub(pat, rep, new)
-        if new != text:
-            leadfile.write_atomic(path, new)
-            changed = True
-
-    cfg = Path.home() / ".config"
-    for v in ("gtk-3.0", "gtk-4.0"):
-        rewrite(cfg / v / "settings.ini", [(r"(?m)^gtk-font-name=.*$", lambda m: f"gtk-font-name={ui} {gtk}")])
-
-    # QFont strings: "Family,pointSize,pixelSize,…": swap the first two fields, keep the rest
-    def qfont(key, fam, size, quote):
-        q = '"' if quote else ""
-        return (rf'(?m)^({key}={q})[^,\n]*,[^,\n]*,', lambda m: f"{m[1]}{fam},{size},")
-    for conf in (cfg / "qt6ct/qt6ct.conf", cfg / "qt5ct/qt5ct.conf"):
-        rewrite(conf, [qfont("general", ui, qt, True), qfont("fixed", mono, qt, True)])
-    small = pt(max(qt_px - 3, 8) * scale)
-    rewrite(cfg / "kdeglobals", [qfont("font", ui, qt, False), qfont("menuFont", ui, qt, False),
-                                 qfont("toolBarFont", ui, qt, False), qfont("fixed", mono, qt, False),
-                                 qfont("smallestReadableFont", ui, small, False)])
-    return changed
-
-
-def sync_cursor(name, size):
-    """[input] cursor_theme → everywhere apps look for it: gsettings cursor-theme (GTK4
-    and portal-aware apps follow at once), gtk-cursor-theme-name in both settings.ini
-    (GTK3), ~/.icons/default/index.theme (X11 apps under XWayland, and anything that
-    asks for the "default" theme) and the running Hyprland (hyprctl setcursor);
-    hyprland.lua exports XCURSOR_THEME / HYPRCURSOR_THEME for apps started after it.
-    Returns True when something changed."""
-    changed = False
-    have = gsettings("org.gnome.desktop.interface")
-    if "cursor-theme" in have and have["cursor-theme"].strip("'") != name:
-        run("gsettings", "set", "org.gnome.desktop.interface", "cursor-theme", name)
-        changed = True
-    for ini in (Path.home() / ".config/gtk-3.0/settings.ini", Path.home() / ".config/gtk-4.0/settings.ini"):
-        try:
-            text = ini.read_text()
-        except OSError:
-            continue
-        line = f"gtk-cursor-theme-name={name}"
-        new = (re.sub(r"(?m)^gtk-cursor-theme-name=.*$", line, text) if "gtk-cursor-theme-name=" in text
-               else text.rstrip("\n") + f"\n{line}\n")
-        if new != text:
-            leadfile.write_atomic(ini, new)
-            changed = True
-    default = Path.home() / ".icons/default/index.theme"
-    want = f"[Icon Theme]\n# Written by `rice apply` from rice.toml [input] cursor_theme\nInherits={name}\n"
-    try:
-        old = default.read_text()
-    except OSError:
-        old = None
-    if old != want and (old is None or "`rice apply`" in old):   # never someone else's file
-        default.parent.mkdir(parents=True, exist_ok=True)
-        leadfile.write_atomic(default, want, 0o644)
-        changed = True
-    if changed:
-        run("hyprctl", "setcursor", name, str(int(size)), quiet=True)   # quiet: not in a Hyprland session
-    return changed
-
+# ── Commands ─────────────────────────────────────────────────────────────
 
 def cmd_apply():
     # One at a time (Settings, setwall and a terminal may overlap): a second apply waits,
@@ -685,6 +681,34 @@ def cmd_wallpaper(args):
     os.execv(str(ROOT / "hypr/scripts/setwall.sh"), ["setwall", *args])
 
 
+def greeter_hint():
+    """/etc/greetd needs root, so only print the command. The autologin user is
+    filled in, so the file in the project needn't match this machine's user."""
+    user = getpass.getuser()
+    print("Login screen (needs sudo):")
+    print(f"  sed 's/^user = .*/user = \"{user}\"/' {ROOT / 'greetd/config.toml'} | sudo tee /etc/greetd/config.toml >/dev/null")
+    print("greetd reads it only when it starts (a logout reuses the old config): reboot, or")
+    print("  sudo systemctl restart greetd   (ends the running session)")
+
+
+def plymouth_hint():
+    """The theme lives in /usr/share and the initramfs, so only print the commands."""
+    with leadfile.locked(leadfile.APPLY_LOCK):   # not while an apply redraws the same images
+        failed = subprocess.run([str(ROOT / "plymouth/build.py")]).returncode
+    if failed:
+        sys.exit("rice: plymouth/build.py failed; nothing to install")
+    src = ROOT / "plymouth/rice"
+    print("Boot splash (needs sudo; rebuilds the initramfs):")
+    print("  sudo install -d /usr/share/plymouth/themes/rice")
+    print(f"  sudo install -m644 {src}/rice.plymouth {src}/rice.script {src}/*.png /usr/share/plymouth/themes/rice/")
+    print("  sudo plymouth-set-default-theme -R rice")
+    entries = " ".join(str(p) for p in Path("/boot/loader/entries").glob("*.conf")) or "/boot/loader/entries/*.conf"
+    print("Kernel command line, once (adds `splash` after `quiet`):")
+    print(f"  sudo sed -i '/^options/{{/ splash/!s/ quiet/ quiet splash/}}' {entries}")
+
+
+# ── rice check ───────────────────────────────────────────────────────────
+
 # Colour literals that would bypass the theme: #rrggbb, Hyprland/Qt hex with
 # alpha, rgb()/rgba() with decimals, and ANSI truecolour escapes.
 COLOR_RE = re.compile(
@@ -700,30 +724,30 @@ TEXT_EXT = {".css", ".rasi", ".conf", ".lua", ".py", ".sh", ".jsonc", ".json", "
 
 
 def cmd_check():
+    # themes/ holds the colours
+    unchecked = ("themes",)
+    # make-themes.py holds the published palettes the theme files come from
+    exempt = {LEAD, Path(__file__).resolve(), ROOT / "tools/make-themes.py"}
     generated = {t.with_suffix("") for t in templates()}
     problems = 0
-    for dirpath, dirnames, filenames in os.walk(ROOT):
-        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and d != "themes"]
-        for f in filenames:
-            p = Path(dirpath) / f
-            # make-themes.py holds the published palettes the theme files come from
-            if p in generated or p in (LEAD, Path(__file__).resolve(), ROOT / "tools/make-themes.py"):
-                continue
-            tmpl = p.suffix == ".tmpl"
-            if (p.with_suffix("") if tmpl else p).suffix not in TEXT_EXT:
-                continue
-            try:
-                lines = p.read_text().splitlines()
-            except (UnicodeDecodeError, OSError):
-                continue
-            for n, line in enumerate(lines, 1):
-                # a template may only take colours from the theme: {{ c.x }}
-                literal = re.sub(r"\{\{.*?\}\}", "", line) if tmpl else line
-                for m in COLOR_RE.finditer(literal):
-                    if NEUTRAL.match(m[0]):
-                        continue
-                    print(f"  {rel(p)}:{n}: {m[0]}")
-                    problems += 1
+    for p in project_files(skip=unchecked):
+        if p in generated or p in exempt:
+            continue
+        tmpl = p.suffix == ".tmpl"
+        if (p.with_suffix("") if tmpl else p).suffix not in TEXT_EXT:
+            continue
+        try:
+            lines = p.read_text().splitlines()
+        except (UnicodeDecodeError, OSError):
+            continue
+        for n, line in enumerate(lines, 1):
+            # a template may only take colours from the theme: {{ c.x }}
+            literal = re.sub(r"\{\{.*?\}\}", "", line) if tmpl else line
+            for m in COLOR_RE.finditer(literal):
+                if NEUTRAL.match(m[0]):
+                    continue
+                print(f"  {rel(p)}:{n}: {m[0]}")
+                problems += 1
     # every theme must define the same colours
     sets = {n: set(load_theme(n)) for n in theme_names()}
     allkeys = set().union(*sets.values())
@@ -784,6 +808,15 @@ def first_line(cmd, timeout=10):
         return line
 
 
+def doctor_hypr():
+    out = subprocess.run(["hyprctl", "configerrors"], capture_output=True, text=True,
+                         timeout=10).stdout.strip()
+    if out and out != "no errors":
+        print("  " + out.replace("\n", "\n  "))
+        return 1
+    return 0
+
+
 def doctor_bar():
     """Run every custom module's exec once and check it prints a Waybar JSON update."""
     problems = 0
@@ -798,7 +831,10 @@ def doctor_bar():
         if not (isinstance(m, dict) and "exec" in m and name.startswith("custom/")):
             continue
         checked += 1
-        res = first_line(os.path.expanduser(m["exec"]))
+        cmd = os.path.expanduser(m["exec"])
+        if name == "custom/bard":   # the bar daemon: naming a watcher makes it a test run,
+            cmd += " workspaces"    # which leaves the running bard's pid file alone
+        res = first_line(cmd)
         if isinstance(res, Exception):
             print(f"  {name}: failed: {res}")
             problems += 1
@@ -820,7 +856,6 @@ def doctor_bar():
 def doctor_drawers():
     """Without opening anything: every name a drawer takes from panel.py or a module
     script (`from panel import x`, `import wifi as N` … N.x) must exist there."""
-    import ast
     scripts = ROOT / "waybar/scripts"
     defined = {}
 
@@ -878,9 +913,7 @@ def doctor_drawers():
 def doctor_scripts():
     """bash -n every shell script; every ~/.config path the configs mention must exist."""
     problems = 0
-    for path in sorted(ROOT.rglob("*.sh")):
-        if any(part in SKIP_DIRS for part in path.parts):
-            continue
+    for path in sorted(p for p in project_files() if p.name.endswith(".sh")):
         r = subprocess.run(["bash", "-n", str(path)], capture_output=True, text=True)
         if r.returncode:
             print(f"  {rel(path)}: {r.stderr.strip().splitlines()[-1]}")
@@ -909,14 +942,7 @@ def cmd_doctor():
     total = 0
     steps = [("Theme and hardcoded colours", cmd_check)]
     if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        def hypr():
-            out = subprocess.run(["hyprctl", "configerrors"], capture_output=True, text=True,
-                                 timeout=10).stdout.strip()
-            if out and out != "no errors":
-                print("  " + out.replace("\n", "\n  "))
-                return 1
-            return 0
-        steps.append(("Hyprland config", hypr))
+        steps.append(("Hyprland config", doctor_hypr))
     steps += [("Bar modules (each script run once)", doctor_bar),
               ("Drawers (names they use from panel.py and module scripts)", doctor_drawers),
               ("Shell scripts and ~/.config paths", doctor_scripts)]

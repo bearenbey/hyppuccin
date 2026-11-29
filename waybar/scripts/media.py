@@ -7,13 +7,11 @@
 
 The chosen player is the first one that's playing, else the first one paused.
 """
-import json
-import os
 import subprocess
 import sys
 import time
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import *  # noqa
+
+from common import MUTED, TEAL, arg, bar_signal, cmd_out, emit, esc, span, trunc, watch
 
 SIGNAL = 14          # the control buttons
 MAIN_SIGNAL = 22     # custom/media (bard.py publishes it)
@@ -48,20 +46,16 @@ def state(p=None, fields=FIELDS):
 
 
 def main_view(s):
+    """(text, class) of custom/media for a state()."""
     if not s:
-        return {"text": "", "class": "stopped"}
+        return "", "stopped"
     icon = ICONS.get(s["playerName"].lower(), ICONS["default"])
     playing = s["status"] == "Playing"
     title, artist = s["title"] or "Unknown title", s["artist"]
     line = trunc(f"{title} - {artist}" if artist and artist not in title else title, MAXLEN)
     ic = span(icon, TEAL if playing else MUTED)
     text = f"{ic}  {esc(line)}" if playing else f"{ic}  <i>{esc(line)}</i>"
-    return {"text": text, "class": "playing" if playing else "paused"}
-
-
-def emit_json(obj):
-    sys.stdout.write(json.dumps(obj) + "\n")
-    sys.stdout.flush()
+    return text, "playing" if playing else "paused"
 
 
 def run(show):
@@ -72,25 +66,26 @@ def run(show):
     last = [None]
 
     def render():
-        out = main_view(state())
-        show(out["text"], out["text"], out["class"])
-        if out["class"] != last[0]:     # stopped / playing / paused: what the buttons show
+        text, cls = main_view(state())
+        show(text, text, cls)
+        if cls != last[0]:              # stopped / playing / paused: what the buttons show
             bar_signal(SIGNAL)          # also on the first render: state may have changed while restarting
-            last[0] = out["class"]
+            last[0] = cls
 
     watch(["playerctl", "-a", "--follow", "metadata", "--format", "{{playerName}} {{status}} {{title}} {{artist}}"],
           render, every=60)
 
 
 def button(kind):
+    """Print one control button (empty while nothing plays)."""
     s = state()
     if not s:
-        emit_json({"text": "", "class": "stopped"})
+        emit("text", "", "", "stopped")
         return
     playing = s["status"] == "Playing"
     glyph, tip = {"prev": (PREV, "Previous"), "next": (NEXT, "Next"),
                   "play": (PAUSE if playing else PLAY, "Pause" if playing else "Play")}[kind]
-    emit_json({"text": glyph, "tooltip": tip, "class": "playing" if playing else "paused"})
+    emit("text", "", glyph, "playing" if playing else "paused", [tip])
 
 
 def ctl(action):
@@ -102,9 +97,9 @@ def ctl(action):
 
 
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "main"
+    cmd = arg("main")
     if cmd == "main":
-        emit_json(main_view(state()))
+        emit("text", "", *main_view(state()))
     elif cmd in ("prev", "play", "next"):
         button(cmd)
     elif cmd == "ctl" and len(sys.argv) > 2:

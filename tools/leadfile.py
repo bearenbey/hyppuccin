@@ -77,7 +77,8 @@ def locked(lock=LOCK):
 
 def _value_end(text, start):
     """Index just past a TOML value starting at text[start] (strings, arrays and
-    inline tables may span lines), and where its trailing comment starts (or None)."""
+    inline tables may span lines; a trailing comment is not part of it), and
+    whether a comment follows it on its line."""
     i, n, depth = start, len(text), 0
     while i < n:
         c = text[i]
@@ -102,18 +103,18 @@ def _value_end(text, start):
             depth -= 1
         elif c == "#":
             if depth == 0:
-                return i, i
+                return i, True
             j = text.find("\n", i)          # a comment inside a multi-line array
             i = n if j < 0 else j
             continue
         elif c == "\n" and depth <= 0:
-            return i, None
+            return i, False
         i += 1
-    return n, None
+    return n, False
 
 
 def _entries(text):
-    """Yield (section, key, value_start, value_end, comment_start) for each key line,
+    """Yield (section, key, value_start, value_end, commented) for each key line,
     skipping lines that belong to a multi-line value."""
     section, pos = None, 0
     while pos < len(text):
@@ -130,9 +131,9 @@ def _entries(text):
             vstart = pos + m.end()
             while vstart < len(text) and text[vstart] in " \t":
                 vstart += 1
-            vend, cstart = _value_end(text, vstart)
-            yield section, key, vstart, vend, cstart
-            nxt = text.find("\n", cstart if cstart is not None else vend)
+            vend, commented = _value_end(text, vstart)
+            yield section, key, vstart, vend, commented
+            nxt = text.find("\n", vend)
             pos = len(text) if nxt < 0 else nxt + 1
             continue
         pos = eol + 1
@@ -141,8 +142,8 @@ def _entries(text):
 def key_values(text):
     """{(section, key): value} for every key line (section None = top level)."""
     out = {}
-    for sec, k, vstart, vend, cstart in _entries(text):
-        out[(sec, k)] = tomllib.loads("v = " + text[vstart:cstart if cstart is not None else vend].rstrip())["v"]
+    for sec, k, vstart, vend, _ in _entries(text):
+        out[(sec, k)] = tomllib.loads("v = " + text[vstart:vend].rstrip())["v"]
     return out
 
 
@@ -152,14 +153,14 @@ def with_key(text, section, key, value):
     Raises KeyError if the section doesn't exist."""
     new_val = toml_value(value)
     last_end, found_section = None, section is None
-    for sec, k, vstart, vend, cstart in _entries(text):
+    for sec, k, vstart, vend, commented in _entries(text):
         if sec != section:
             continue
         found_section = True
-        last_end = text.find("\n", cstart if cstart is not None else vend)
+        last_end = text.find("\n", vend)
         if k == key:
-            if cstart is not None:                       # keep the comment column
-                width = len(text[vstart:cstart].rstrip())
+            if commented:                                # keep the comment column
+                width = len(text[vstart:vend].rstrip())
                 return text[:vstart] + new_val.ljust(width) + text[vstart + width:]
             return text[:vstart] + new_val + text[vend:]
     line = f"{toml_key(key)} = {new_val}"
@@ -180,10 +181,10 @@ def with_key(text, section, key, value):
 
 def without_key(text, section, key):
     """text without one key line (and its comment); unchanged if the key isn't there."""
-    for sec, k, vstart, vend, cstart in _entries(text):
+    for sec, k, vstart, vend, _ in _entries(text):
         if sec == section and k == key:
             start = text.rfind("\n", 0, vstart) + 1
-            nl = text.find("\n", cstart if cstart is not None else vend)
+            nl = text.find("\n", vend)
             return text[:start] + ("" if nl < 0 else text[nl + 1:])
     return text
 

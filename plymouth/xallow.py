@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S python3 -B
 """Allow or revoke a local user on the X display, like `xhost +si:localuser:NAME`
 (without needing xorg-xhost). Speaks the X11 protocol directly over the socket.
 

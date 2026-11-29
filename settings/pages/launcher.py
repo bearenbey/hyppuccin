@@ -1,0 +1,244 @@
+"""Launcher: which apps the rofi app grid shows (rofi/apps.txt), its order, and your
+own entries for any command."""
+import functools
+import importlib.util
+import re
+import time
+
+import leadfile
+from panel import C, Gtk, button, hbox, label, vbox
+
+from core import CACHE_HOME, DATA_HOME, ROOT, applier, later, lead, read_text, save
+from ui import WARN, clear, dropdown, group, message, page, pill, row
+
+APPS_TXT = ROOT / "rofi/apps.txt"
+USER_APPS = DATA_HOME / "applications"
+CUSTOM = "X-Rice-Custom=true"     # entries made on this page (can be deleted)
+HIDDEN = "X-Rice-Hidden=true"     # your own entries hidden on this page
+LAUNCHER_SORTS = {"used": "Most used first", "name": "A to Z", "custom": "Your order"}
+DRUN_HISTORY = CACHE_HOME / "rofi3.druncache"   # rofi's own: "<count> <id>.desktop" lines
+
+
+@functools.cache
+def apps_filter():
+    """rofi/scripts/apps-filter.py as a module (its name has a dash)."""
+    spec = importlib.util.spec_from_file_location("apps_filter", ROOT / "rofi/scripts/apps-filter.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def listed():
+    return [ln.strip().removesuffix(".desktop") for ln in APPS_TXT.read_text().splitlines()
+            if ln.strip() and not ln.lstrip().startswith("#")]
+
+
+def set_listed(app, on):
+    """Add/remove one ID in apps.txt (comments kept); rofi-apps.path re-filters."""
+    lines = [ln for ln in APPS_TXT.read_text().splitlines() if ln.strip().removesuffix(".desktop") != app]
+    if on:
+        while lines and not lines[-1].strip():
+            lines.pop()
+        lines.append(app)
+    leadfile.write_atomic(APPS_TXT, "\n".join(lines) + "\n")
+
+
+def scan_apps():
+    """{id: {name, icon, comment, kind}}; kind: system (apps.txt decides), own (a file of
+    yours in ~/.local/share/applications: NoDisplay decides) or custom (made here)."""
+    F = apps_filter()
+    apps = {}
+    for dpath in F.SYSTEM_DIRS:
+        if dpath.is_dir():
+            for f in sorted(dpath.glob("*.desktop")):
+                if f.stem in apps:
+                    continue
+                e = F.entry(f.read_text(errors="replace"))
+                if F.visible(e):
+                    apps[f.stem] = {"name": e.get("Name", f.stem), "icon": e.get("Icon", ""),
+                                    "comment": e.get("Comment", ""), "kind": "system", "path": f}
+    if USER_APPS.is_dir():
+        for f in sorted(USER_APPS.glob("*.desktop")):
+            text = f.read_text(errors="replace")
+            if F.MARK in text:
+                continue   # the filter's hidden copy of a system app
+            e = F.entry(text)
+            if e.get("Type", "Application") != "Application" or "Exec" not in e:
+                continue
+            mine = HIDDEN in text
+            if not F.visible(e) and not mine:
+                continue   # hidden by its maker (URL handlers …)
+            apps[f.stem] = {"name": e.get("Name", f.stem), "icon": e.get("Icon", ""),
+                            "comment": e.get("Comment", ""), "path": f,
+                            "kind": "custom" if CUSTOM in text else "own", "shown": not mine}
+    keep = set(listed())
+    for k, a in apps.items():
+        if a["kind"] == "system":
+            a["shown"] = k in keep
+    return apps
+
+
+def set_own_shown(path, on):
+    """Show/hide one of your own entries with NoDisplay (marked, so it's reversible)."""
+    text = path.read_text(errors="replace")
+    text = re.sub(rf"^(NoDisplay=true|{re.escape(HIDDEN)})\n", "", text, flags=re.M)
+    if not on:
+        text = text.replace("[Desktop Entry]\n", f"[Desktop Entry]\nNoDisplay=true\n{HIDDEN}\n", 1)
+    path.write_text(text)
+
+
+def app_icon(name):
+    img = Gtk.Image(pixel_size=28)
+    if name.startswith("/"):
+        img.set_from_file(name)
+    else:
+        img.set_from_icon_name(name or "application-x-executable")
+    return img
+
+
+def launcher_order(apps, shown, cfg):
+    """The shown apps as the drawer lists them for the order picked in [launcher] (cfg)."""
+    by_name = sorted(shown, key=lambda k: apps[k]["name"].lower())
+    if cfg.get("sort") == "custom":
+        first = [k for k in dict.fromkeys(cfg.get("order", [])) if k in shown]
+        return first + [k for k in by_name if k not in first]
+    if cfg.get("sort", "used") == "used":
+        uses = {}
+        for line in read_text(DRUN_HISTORY).splitlines():
+            count, _, app = line.partition(" ")
+            if count.isdigit():
+                uses[app.removesuffix(".desktop")] = int(count)
+        return sorted(by_name, key=lambda k: -uses.get(k, 0))   # stable: ties stay A to Z
+    return by_name
+
+
+def one_line(text):
+    return text.replace("\n", " ").strip()
+
+
+def launcher_page(_win):
+    holder = vbox()
+    search = Gtk.SearchEntry(placeholder_text="Search installed apps…", hexpand=True)
+    search.add_css_class("search")
+    state = {"apps": {}, "others": []}
+
+    def change(fn, *args):
+        """fn(*args) changes apps.txt or an entry; then redraw (after this click is done)."""
+        try:
+            fn(*args)
+        except OSError as e:
+            applier.show(f"Not saved: {e}", "bad")
+            return
+        applier.show("Launcher updated " + time.strftime("%H:%M:%S"))
+        later(rebuild, ms=150)
+
+    def toggle_app(app_id, on):
+        a = state["apps"][app_id]
+        if a["kind"] == "system":
+            change(set_listed, app_id, on)
+        else:
+            change(set_own_shown, a["path"], on)
+
+    def delete(path):
+        path.unlink(missing_ok=True)
+
+    def set_sort(sort):
+        save("launcher", "sort", sort)
+        apps_filter().write_order()   # the next SUPER+Space already has it
+        later(rebuild, ms=150)
+
+    def move(ids, n, step):
+        """Swap app n with its neighbour (step -1 up, +1 down) in your order."""
+        ids = list(ids)
+        ids[n], ids[n + step] = ids[n + step], ids[n]
+        save("launcher", "order", ids)
+        apps_filter().write_order()
+        later(rebuild, ms=150)
+
+    def app_row(app_id, a, arrows=()):
+        sub = {"system": app_id, "own": f"{app_id} · your entry", "custom": "added here"}[a["kind"]]
+        r = row(a["name"], a["comment"] or sub, *arrows,
+                button("\U000F0A7A", lambda: change(delete, a["path"]), tooltip="Delete this entry")
+                if a["kind"] == "custom" else None,
+                pill("Remove", lambda: toggle_app(app_id, False)) if a["shown"]
+                else pill("Add", lambda: toggle_app(app_id, True)),
+                icon=app_icon(a["icon"]), active=a["shown"])
+        r.set_tooltip_text(sub)
+        r.search_text = f"{a['name']} {app_id} {a['comment']}".lower()
+        return r
+
+    def filter_rows(*_):
+        q = search.get_text().strip().lower()
+        for r in state["others"]:
+            r.set_visible(not q or q in r.search_text)
+
+    def rebuild():
+        state["apps"] = apps = scan_apps()
+        clear(holder)
+        cfg = lead().get("launcher", {})
+        sort = cfg.get("sort", "used")
+        shown = launcher_order(apps, [k for k, a in apps.items() if a["shown"]], cfg)
+        rest = sorted((k for k, a in apps.items() if not a["shown"]), key=lambda k: apps[k]["name"].lower())
+        missing = [k for k in listed() if k not in apps]
+
+        def arrows(n):
+            if sort != "custom":
+                return ()
+            return (button("\U000F005D", lambda: move(shown, n, -1), tooltip="Up") if n > 0 else None,
+                    button("\U000F0045", lambda: move(shown, n, 1), tooltip="Down") if n < len(shown) - 1 else None)
+        how = {"used": "Most used first: rofi moves an app up each time you start it",
+               "name": "A to Z by name", "custom": "In your order: move them with the arrows"}[sort]
+        holder.append(group("Order", row("Order in the drawer", how,
+                                         dropdown(list(LAUNCHER_SORTS), sort, set_sort,
+                                                  names=list(LAUNCHER_SORTS.values()), width=200))))
+        rows = [app_row(k, apps[k], arrows(n)) for n, k in enumerate(shown)]
+        rows += [row(k, "In apps.txt but not installed", pill("Remove", lambda k=k: change(set_listed, k, False)),
+                     icon=WARN, icon_color=C["yellow"]) for k in missing]
+        holder.append(group(f"In the launcher ({len(shown)})", *rows))
+        holder.append(label("OTHER INSTALLED APPS", "caption", "gcap"))
+        holder.append(search)
+        state["others"] = [app_row(k, apps[k]) for k in rest]
+        g = vbox(*state["others"])
+        g.add_css_class("group")
+        holder.append(g)
+        filter_rows()
+
+    # ── a new entry for any command ──
+    name_e = Gtk.Entry(placeholder_text="Name", hexpand=True)
+    cmd_e = Gtk.Entry(placeholder_text="Command, e.g. kitty -e htop", hexpand=True)
+    icon_e = Gtk.Entry(placeholder_text="Icon name (optional)", width_chars=16)
+    term = Gtk.CheckButton(label="Run in a terminal")
+    msg, say = message()
+
+    def add_custom():
+        name, cmd = name_e.get_text().strip(), cmd_e.get_text().strip()
+        if not name or not cmd:
+            say("A name and a command are needed.", bad=True)
+            return
+        slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "app"
+        path = USER_APPS / f"rice-custom-{slug}.desktop"
+        if path.exists():
+            say(f"There's already an entry called “{name}”: delete it first or pick another name.", bad=True)
+            return
+        try:
+            USER_APPS.mkdir(parents=True, exist_ok=True)
+            path.write_text("[Desktop Entry]\nType=Application\n"
+                            f"Name={one_line(name)}\nExec={one_line(cmd).replace('%', '%%')}\n"
+                            f"Icon={one_line(icon_e.get_text()) or 'application-x-executable'}\n"
+                            f"Terminal={'true' if term.get_active() else 'false'}\n{CUSTOM}\n")
+        except OSError as e:
+            say(f"Not saved: {e}", bad=True)
+            return
+        say(f"✓  Added {name}; it's in the launcher now.")
+        for e in (name_e, cmd_e, icon_e):
+            e.set_text("")
+        rebuild()
+
+    form = vbox(hbox(name_e, icon_e, spacing=8), hbox(cmd_e, term, pill("Add", add_custom, on=True), spacing=8),
+                msg, spacing=8)
+    form.add_css_class("row")
+    search.connect("search-changed", filter_rows)
+    rebuild()
+    return page("Launcher", "Which apps the app grid (SUPER+Space) shows. Installed apps are kept in "
+                "rofi/apps.txt; apps you install later stay hidden until you add them here.",
+                group("Add your own", form), holder)

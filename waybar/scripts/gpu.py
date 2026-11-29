@@ -13,9 +13,8 @@ import glob
 import json
 import os
 import re
-import sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import *  # noqa
+
+from common import cmd_out, read
 
 VENDORS = {"0x10de": "NVIDIA", "0x1002": "AMD", "0x8086": "Intel"}
 

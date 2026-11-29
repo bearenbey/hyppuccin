@@ -17,8 +17,8 @@ import shutil
 import subprocess
 import sys
 import time
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import *  # noqa
+
+from common import CACHE_DIR, RUNTIME_DIR, arg, bar_signal, emit, read, spawn, write_atomic
 
 SIGNAL = 15
 MAX_AGE = 30 * 60
@@ -94,8 +94,7 @@ def view():
 
 
 if __name__ == "__main__":
-    mode = sys.argv[1] if len(sys.argv) > 1 else "icon"
-    if mode == "check":
+    if arg() == "check":
         check()
     else:
-        emit(mode, *view())
+        emit(arg(), *view())

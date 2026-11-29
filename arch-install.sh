@@ -54,7 +54,7 @@ run()  {   # run a command, or with --dry-run show it (quoted where needed, so i
     printf '    %s$ %s%s\n' "$dim" "${shown[*]}" "$off"
 }
 
-write() {   # write <path> <content>: only when different
+write_file() {   # write_file <path> <content>: only when different
     local dst=$1 content=$2
     if [[ -f $dst && "$(cat "$dst")" == "$content" ]]; then ok "$dst"; return; fi
     if (( DRY )); then info "${dim}write $dst${off}"; return; fi
@@ -88,6 +88,8 @@ set_password() {   # asks until passwd succeeds
 }
 
 installed() { pacman -Q "$1" &>/dev/null; }
+has_password() { [[ $EUID -eq 0 && $(passwd -S "$1" 2>/dev/null | awk '{print $2}') == P ]]; }   # only root can tell
+has_hook() { grep -Eq "^HOOKS=.*\b$1\b" /etc/mkinitcpio.conf; }   # an initramfs hook
 
 valid_tz()     { [[ -f /usr/share/zoneinfo/$1 && $1 != */ ]]; }
 valid_locale() { grep -Eq "^#?[[:space:]]*${1//./\\.}[[:space:]]" /etc/locale.gen; }
@@ -150,14 +152,15 @@ if [[ $(readlink /etc/localtime 2>/dev/null) == "/usr/share/zoneinfo/$RICE_TZ" ]
 else run ln -sf "/usr/share/zoneinfo/$RICE_TZ" /etc/localtime; info "${green}set${off} time zone $RICE_TZ"; fi
 run hwclock --systohc
 
-if grep -Eq "^${RICE_LOCALE//./\\.}[[:space:]]" /etc/locale.gen; then ok "locale $RICE_LOCALE enabled"
+locale_re=${RICE_LOCALE//./\\.}
+if grep -Eq "^${locale_re}[[:space:]]" /etc/locale.gen; then ok "locale $RICE_LOCALE enabled"
 else
-    run sed -i -E "s/^#[[:space:]]*(${RICE_LOCALE//./\\.}[[:space:]])/\1/" /etc/locale.gen
+    run sed -i -E "s/^#[[:space:]]*(${locale_re}[[:space:]])/\1/" /etc/locale.gen
     run locale-gen
 fi
-write /etc/locale.conf "LANG=$RICE_LOCALE"
-write /etc/vconsole.conf "KEYMAP=$RICE_KEYMAP"
-write /etc/hostname "$RICE_HOST"
+write_file /etc/locale.conf "LANG=$RICE_LOCALE"
+write_file /etc/vconsole.conf "KEYMAP=$RICE_KEYMAP"
+write_file /etc/hostname "$RICE_HOST"
 
 # ── 2. Packages ─────────────────────────────────────────────────────────
 step "Packages"
@@ -185,15 +188,15 @@ else
     run useradd -m -G wheel -s /bin/bash "$RICE_USER"
     info "${green}added${off} $RICE_USER"
 fi
-if [[ $EUID -eq 0 && $(passwd -S "$RICE_USER" 2>/dev/null | awk '{print $2}') == P ]]; then
+if has_password "$RICE_USER"; then
     ok "$RICE_USER has a password"
 else
     info "Password for $RICE_USER (also the lock screen password):"
     set_password "$RICE_USER"
 fi
-write /etc/sudoers.d/10-wheel "%wheel ALL=(ALL:ALL) ALL"
+write_file /etc/sudoers.d/10-wheel "%wheel ALL=(ALL:ALL) ALL"
 (( DRY )) || { chmod 440 /etc/sudoers.d/10-wheel; visudo -cqf /etc/sudoers.d/10-wheel || die "sudoers check failed"; }
-if [[ $EUID -eq 0 && $(passwd -S root 2>/dev/null | awk '{print $2}') == P ]]; then
+if has_password root; then
     ok "root has a password"
 elif (( ! DRY )) && yes_no "Set a root password too? (No keeps root locked; you use sudo)" n; then
     set_password root
@@ -212,7 +215,7 @@ if [[ $chain == *crypt* ]]; then
     luks_uuid=$(lsblk -rsno UUID,FSTYPE "$ROOT_DEV" | awk '$2 == "crypto_LUKS" {print $1; exit}')
     luks_name=$(lsblk -rsno NAME,TYPE "$ROOT_DEV" | awk '$2 == "crypt" {print $1; exit}')
     [[ -n $luks_uuid && -n $luks_name ]] || die "root is encrypted but its LUKS partition wasn't found"
-    if grep -Eq '^HOOKS=.*\bsystemd\b' /etc/mkinitcpio.conf; then
+    if has_hook systemd; then
         OPTS+=" rd.luks.name=$luks_uuid=$luks_name"; HOOKS_ADD+=( sd-encrypt )
     else
         OPTS+=" cryptdevice=UUID=$luks_uuid:$luks_name"; HOOKS_ADD+=( encrypt )
@@ -233,7 +236,7 @@ fi
 # initramfs hooks for an encrypted / LVM root, placed before `filesystems`
 REBUILD=0
 for h in "${HOOKS_ADD[@]}"; do
-    if grep -Eq "^HOOKS=.*\b$h\b" /etc/mkinitcpio.conf; then ok "initramfs hook $h"; continue; fi
+    if has_hook "$h"; then ok "initramfs hook $h"; continue; fi
     run sed -i -E "/^HOOKS=/ s/\bfilesystems\b/$h filesystems/" /etc/mkinitcpio.conf
     REBUILD=1; info "${green}added${off} initramfs hook $h"
 done
@@ -244,7 +247,7 @@ if (( NVIDIA )) && ! grep -q '^MODULES=.*nvidia_drm' /etc/mkinitcpio.conf; then
 fi
 # microcode: the `microcode` hook embeds it; without that hook, load it as an initrd
 UCODE=()
-if ! grep -Eq '^HOOKS=.*\bmicrocode\b' /etc/mkinitcpio.conf; then
+if ! has_hook microcode; then
     for u in intel-ucode amd-ucode; do installed "$u" && UCODE+=( "/$u.img" ); done
 fi
 info "kernel options: $OPTS"
@@ -266,10 +269,10 @@ if (( UEFI )); then
 linux   /vmlinuz-$k"
         for u in "${UCODE[@]}"; do body+=$'\n'"initrd  $u"; done
         body+=$'\n'"initrd  /initramfs-$k.img"$'\n'"options $OPTS"
-        write "$entry" "$body"
+        write_file "$entry" "$body"
     done
     if grep -qs '^default' "$ESP/loader/loader.conf"; then ok "$ESP/loader/loader.conf"
-    else write "$ESP/loader/loader.conf" "default $first
+    else write_file "$ESP/loader/loader.conf" "default $first
 timeout 3
 console-mode max
 editor  no"

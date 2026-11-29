@@ -113,6 +113,7 @@ AI_LINKS=(  # only with --with-ai
 bold=$'\e[1m'; dim=$'\e[2m'; green=$'\e[32m'; yellow=$'\e[33m'; red=$'\e[31m'; off=$'\e[0m'
 step() { printf '\n%s==> %s%s\n' "$bold" "$*" "$off"; }
 info() { printf '    %s\n' "$*"; }
+ok()   { printf '    %sok%s  %s\n' "$dim" "$off" "$*"; }
 warn() { printf '    %s! %s%s\n' "$yellow" "$*" "$off"; }
 die()  { printf '%serror: %s%s\n' "$red" "$*" "$off" >&2; exit 1; }
 run()  {   # run a command, or with --dry-run show it (quoted where needed, so it can be pasted)
@@ -140,17 +141,26 @@ backup() {   # move an existing file/folder out of the way, keeping its path
     warn "moved old $target to $BACKUP/$rel"
 }
 
+make_room() {   # make_room <path>: its folder exists, and whatever was there is backed up
+    run mkdir -p "$(dirname "$1")"
+    if [[ -e $1 || -L $1 ]]; then backup "$1"; fi
+}
+
 link() {   # link <project path> <target>
     local src="$ROOT/$1" dst=$2
     [[ -e $src ]] || { warn "missing in project, skipped: $1"; return; }
     if [[ -L $dst && $(readlink -f "$dst") == "$(readlink -f "$src")" ]]; then
-        info "${dim}ok${off}  $dst"
+        ok "$dst"
         return
     fi
-    run mkdir -p "$(dirname "$dst")"
-    if [[ -e $dst || -L $dst ]]; then backup "$dst"; fi
+    make_room "$dst"
     run ln -s "$src" "$dst"
     info "${green}link${off} $dst → $src"
+}
+
+link_each() {   # link_each <project path>:<target>...
+    local pair
+    for pair; do link "${pair%%:*}" "${pair#*:}"; done
 }
 
 same() {   # same <text> <text> [ERE]: equal, apart from lines matching ERE
@@ -162,13 +172,16 @@ write_file() {   # write_file <path> <content> [ERE]; backs up a different exist
                  # Lines matching ERE are kept up to date by `rice apply`: they don't count.
     local dst=$1 content=$2 synced=${3:-}
     if [[ -f $dst && ! -L $dst ]] && same "$(<"$dst")" "$content" "$synced"; then
-        info "${dim}ok${off}  $dst"
+        ok "$dst"
         return
     fi
-    run mkdir -p "$(dirname "$dst")"
-    if [[ -e $dst || -L $dst ]]; then backup "$dst"; fi
+    make_room "$dst"
     if (( DRY )); then info "${dim}write $dst${off}"; else printf '%s\n' "$content" > "$dst"; fi
     info "${green}wrote${off} $dst"
+}
+
+write_once() {   # write_once <path> <content>: only if missing; after that the app owns it
+    if [[ -f $1 ]]; then ok "$1 (exists, left as is)"; else write_file "$1" "$2"; fi
 }
 
 toml_get() {   # toml_get <section> <key> from rice.toml (simple "key = value" lines)
@@ -243,7 +256,7 @@ fi
 
 # ── 2. Links ────────────────────────────────────────────────────────────
 step "Config links"
-for pair in "${LINKS[@]}"; do link "${pair%%:*}" "${pair#*:}"; done
+link_each "${LINKS[@]}"
 run mkdir -p "$HOME/.local/state/rice"     # state the desktop writes (keybind list, layouts, monitors)
 
 # Launcher entries. Exec is an absolute path: ~/.local/bin isn't on the session's
@@ -261,7 +274,7 @@ StartupWMClass=$7"
 desktop_entry rice-settings Settings "Appearance, bar, weather, displays, night light, sound, Wi-Fi and Bluetooth" \
     rice-settings preferences-system "Settings;" rice.settings
 if (( WITH_AI )); then   # the two Claude apps (ai/)
-    for pair in "${AI_LINKS[@]}"; do link "${pair%%:*}" "${pair#*:}"; done
+    link_each "${AI_LINKS[@]}"
     desktop_entry rice-claude Claude "Chat with Claude (claude.ai)" \
         claude-chat internet-chat "Network;Utility;" rice.claude
     desktop_entry rice-claude-code "Claude Code" "Pick a project, then Claude Code runs there" \
@@ -306,10 +319,7 @@ gtk-application-prefer-dark-theme=1
 gtk-icon-theme-name=$ICONS" "$GTK_SYNCED"
 
 qfont() { echo "$1,$2,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"; }
-if [[ -f $CONFIG/qt6ct/qt6ct.conf ]]; then
-    info "${dim}ok${off}  $CONFIG/qt6ct/qt6ct.conf (exists, left as is)"
-else
-    write_file "$CONFIG/qt6ct/qt6ct.conf" "[Appearance]
+write_once "$CONFIG/qt6ct/qt6ct.conf" "[Appearance]
 color_scheme_path=$CONFIG/qt6ct/colors/rice.conf
 custom_palette=true
 icon_theme=$ICONS
@@ -330,12 +340,8 @@ wheel_scroll_lines=3
 
 [Troubleshooting]
 force_raster_widgets=1"
-fi
 
-if [[ -f $CONFIG/kdeglobals ]]; then
-    info "${dim}ok${off}  $CONFIG/kdeglobals (exists, left as is)"
-else
-    write_file "$CONFIG/kdeglobals" "[General]
+write_once "$CONFIG/kdeglobals" "[General]
 font=$(qfont "$UI_FONT" $PT)
 menuFont=$(qfont "$UI_FONT" $PT)
 smallestReadableFont=$(qfont "$UI_FONT" 10)
@@ -344,7 +350,6 @@ fixed=$(qfont "$MONO_FAMILY" $PT)
 
 [Icons]
 Theme=$ICONS"
-fi
 
 # gsettings: only the icon theme here. `rice apply` sets the rest from rice.toml
 # (fonts, light/dark, cursor size); setting them here too would flip running apps
@@ -358,7 +363,7 @@ fi
 # ── 4. Icon theme ───────────────────────────────────────────────────────
 step "Icon theme ($ICONS)"
 if [[ -f $HOME/.local/share/icons/$ICONS/index.theme ]]; then
-    info "${dim}ok${off}  already built"
+    ok "already built"
 elif [[ -d /usr/share/icons/Papirus-Dark ]]; then
     run "$ROOT/tools/icon-folders.sh"
 else
@@ -377,11 +382,11 @@ shopt -s nullglob; shipped=("$ROOT"/wallpapers/*.png); shopt -u nullglob
 if (( ${#shipped[@]} )); then
     run mkdir -p "$WALLS"
     run cp -n "${shipped[@]}" "$WALLS/"
-    info "${dim}ok${off}  ${#shipped[@]} hyppuccin wallpapers in ${WALLS/#$HOME/\~}"
+    ok "${#shipped[@]} hyppuccin wallpapers in ${WALLS/#$HOME/\~}"
 fi
 WP=$(toml_get wallpaper path); WP_ABS=${WP/#\~/$HOME}
 if [[ -n $WP && -f $WP_ABS ]]; then
-    info "${dim}ok${off}  $WP"
+    ok "$WP"
 elif [[ -f $ROOT/wallpapers/$DEFAULT_WALL ]]; then
     new=\~/Pictures/wallpapers/$DEFAULT_WALL   # rice.toml keeps it as ~/…, like SUPER+W does
     run sed -i -E "/^\[wallpaper\]/,/^\[/ s|^(\s*path\s*=\s*)\"[^\"]*\"|\1\"$new\"|" "$ROOT/rice.toml"

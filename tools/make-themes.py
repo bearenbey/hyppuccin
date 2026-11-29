@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S python3 -B
 """Write the themes/*.toml that come from published palettes (all but catppuccin-mocha
 and tokyonight-night, which were tuned by hand).
 
@@ -13,6 +13,7 @@ a write(), palette() or steps() call at the end, run this, then `rice check` and
 """
 import sys
 from pathlib import Path
+sys.dont_write_bytecode = True   # importing themekit leaves no __pycache__ behind
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from themekit import BLACK, WHITE, THEMES as OUT, mix, render  # noqa: E402
 

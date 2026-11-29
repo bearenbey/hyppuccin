@@ -1,16 +1,15 @@
 #!/usr/bin/env -S python3 -B
 """Updates drawer: pending repo + AUR packages, check again, run the update.
 Opened by clicking the bar's updates module; run again (or Esc) to close."""
-import panel  # noqa: F401  (must be first: preload + toggle)
+import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
 from panel import (live, run_live, background, header, section, hero, kv, vbox, item, item_list, scrolled,
-                   button, footer, label, close, sh, C)
+                   button, pill, footer, label, popup, sh, C)
 
 import os
 import sys
 import updates as U
 
-SCRIPTS = os.path.expanduser("~/.config/hypr/scripts/")
-SYSUPDATE = [SCRIPTS + "popup.sh", "sysupdate", "System update", SCRIPTS + "sysupdate.sh"]
+SYSUPDATE = os.path.expanduser("~/.config/hypr/scripts/sysupdate.sh")
 checking = [False]
 
 
@@ -32,8 +31,7 @@ def check():
 
 
 def update_now():
-    sh(*SYSUPDATE)
-    close()
+    popup("sysupdate", "System update", SYSUPDATE)
 
 
 def build(d):
@@ -62,7 +60,7 @@ def build(d):
                     for p in repo + aur]
             box.append(scrolled(item_list(rows), 280))
     box.append(footer(button("\U000F0450  Check now", check, sensitive=not d["checking"]),
-                      right=[button("\U000F06B0  Update now", update_now, "pill")]))
+                      right=[pill("\U000F06B0  Update now", update_now)]))
     return box
 
 

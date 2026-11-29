@@ -14,32 +14,26 @@ tile() { # glyph, label
     printf "<span font='%s 22'>%s</span>\n<span font='%s Medium 11'>%s</span>" "$FONT_UI" "$1" "$FONT_UI" "$2"
 }
 
+pick() { # message, more rofi options: the tiles on stdin; prints the chosen one's index
+    local mesg=$1; shift
+    rofi -dmenu -eh 3 -sep '|' -markup-rows -format i -no-custom \
+        -theme "$THEME" -mesg "$mesg" \
+        -kb-move-char-back "" -kb-move-char-forward "" \
+        -kb-row-left "Left" -kb-row-right "Right" "$@"
+}
+
 menu() {
     {
         tile "󰌾" "Lock";      printf '|'
         tile "󰍃" "Log out";   printf '|'
         tile "󰜉" "Reboot";    printf '|'
         tile "󰐥" "Shut down"
-    } | rofi -dmenu -eh 3 -sep '|' -markup-rows -format i -no-custom \
-        -theme "$THEME" \
-        -mesg "$(uptime -p)" \
-        -kb-move-char-back "" -kb-move-char-forward "" \
-        -kb-row-left "Left" -kb-row-right "Right" \
-        -kb-select-1 "l" -kb-select-2 "e" -kb-select-3 "r" \
-        -kb-select-4 "p"
+    } | pick "$(uptime -p)" -kb-select-1 "l" -kb-select-2 "e" -kb-select-3 "r" -kb-select-4 "p"
 }
 
 confirm() { # label
-    {
-        tile "󰄬" "$1"; printf '|'
-        tile "󰅖" "Cancel"
-    } | rofi -dmenu -eh 3 -sep '|' -markup-rows -format i -no-custom \
-        -theme "$THEME" \
-        -theme-str 'window { width: 280px; } listview { columns: 2; }' \
-        -mesg "$1?" \
-        -kb-move-char-back "" -kb-move-char-forward "" \
-        -kb-row-left "Left" -kb-row-right "Right" \
-        -kb-select-1 "y" -kb-select-2 "n"
+    { tile "󰄬" "$1"; printf '|'; tile "󰅖" "Cancel"; } |
+        pick "$1?" -theme-str 'window { width: 280px; } listview { columns: 2; }' -kb-select-1 "y" -kb-select-2 "n"
 }
 
 case "$(menu)" in

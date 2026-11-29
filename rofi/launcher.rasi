@@ -43,11 +43,10 @@ element {
     border-color:  transparent;
     border-radius: @radius;
 }
-/* selected app: a tile in the selection colour */
+/* selected app: a tile in the selection colour (base.rasi), with a softer edge */
 element selected.normal,
 element selected.active,
 element selected.urgent {
-    background-color: @selection;
     border-color:     @accent-bg;
 }
 

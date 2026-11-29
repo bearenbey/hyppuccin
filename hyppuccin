@@ -31,6 +31,7 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True   # -I doesn't imply -B: no __pycache__ in the project
 sys.path.insert(0, str(ROOT / "tools"))
 import leadfile  # noqa: E402  (rice.toml: key_values / with_key / without_key, its lock, atomic writes)
 
@@ -76,6 +77,21 @@ def git_ok(*args):
     return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, env=GIT_ENV).returncode == 0
 
 
+def run(*cmd):
+    try:
+        return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def unique_commits(revs, other):
+    """"%h %s" of each commit in revs whose author time + subject isn't in other's
+    history (a commit rewritten on GitHub keeps those under its new id)."""
+    known = set(git("log", "--format=%at %s", other).splitlines())
+    pairs = (line.split("\t", 1) for line in git("log", "--format=%at %s\t%h %s", revs).splitlines())
+    return [shown_as for key, shown_as in pairs if key not in known]
+
+
 # ── What changed where ──────────────────────────────────────────────────
 
 def tree(rev):
@@ -115,6 +131,11 @@ def local(path):
     if p.is_dir():
         return "dir", None
     return ("100755" if p.stat().st_mode & 0o100 else "100644"), p.read_bytes()
+
+
+def perm(mode):
+    """A git file mode as file permissions."""
+    return 0o755 if mode == "100755" else 0o644
 
 
 def drawn(path):
@@ -252,7 +273,7 @@ def put(path, data, mode, root=ROOT):
         os.symlink(os.fsdecode(data), tmp)
     else:
         tmp.write_bytes(data)
-        os.chmod(tmp, 0o755 if mode == "100755" else 0o644)
+        os.chmod(tmp, perm(mode))
     os.replace(tmp, dst)
 
 
@@ -271,12 +292,13 @@ def apply(steps, backup):
     for s in steps:
         if s.kind in ("update", "merge"):
             if s.kind == "merge":
-                put(s.path, local(s.path)[1], local(s.path)[0], backup / "yours")
+                mode, data = local(s.path)
+                put(s.path, data, mode, backup / "yours")
             put(s.path, s.data, s.mode)
         elif s.kind == "delete":
             remove(s.path)
         elif s.kind == "chmod":
-            os.chmod(ROOT / s.path, 0o755 if s.mode == "100755" else 0o644)
+            os.chmod(ROOT / s.path, perm(s.mode))
         elif s.kind == "settings":
             # again under rice.toml's lock: Settings may have saved something since the plan
             with leadfile.locked():
@@ -336,10 +358,8 @@ def report(steps, backup, dry):
 
 def news(head, target, rewritten):
     """The commits you're getting, newest first."""
-    if rewritten:   # same author time + subject = the same commit, rewritten
-        have = set(git("log", "--format=%at %s", head).splitlines())
-        lines = [line.split("\t", 1)[1] for line in git("log", "--format=%at %s\t%h %s", target).splitlines()
-                 if line.split("\t", 1)[0] not in have]
+    if rewritten:
+        lines = unique_commits(target, head)
     else:
         lines = git("log", "--format=%h %s", f"{head}..{target}").splitlines()
     if not lines:
@@ -411,9 +431,7 @@ def cmd_update(args):
     if not git_ok("merge-base", "--is-ancestor", head, target):
         # Not a plain fast-forward: either you made commits of your own, or
         # hyppuccin's history was rewritten (same author time + subject, new ids).
-        theirs = set(git("log", "--format=%at %s", target).splitlines())
-        own = [line.split("\t", 1) for line in git("log", "--format=%at %s\t%h %s", f"{target}..{head}").splitlines()]
-        own = [shown_as for key, shown_as in own if key not in theirs]
+        own = unique_commits(f"{target}..{head}", target)
         if own:
             print(f"This clone has {len(own)} commit{'s' * (len(own) != 1)} of your own that GitHub doesn't:")
             for c in own[:10]:
@@ -452,13 +470,6 @@ def cmd_update(args):
         lock.close()
         os.execv(sys.executable, [sys.executable, "-I", str(new_self), "update", "--finish", head])
     return finish(head)
-
-
-def run(*cmd):
-    try:
-        return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30).returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
-        return False
 
 
 def finish(old):

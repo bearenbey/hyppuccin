@@ -1,7 +1,7 @@
 #!/usr/bin/env -S python3 -B
 """Bluetooth drawer: adapter on/off, paired devices (click to connect/disconnect)
 with battery levels. Opened by clicking the bar's Bluetooth module."""
-import panel  # noqa: F401  (must be first: preload + toggle)
+import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
 from panel import (run_live, Jobs, header, section, hero, vbox, item, item_list, button, footer,
                    switch, label, in_terminal, C)
 
@@ -19,7 +19,7 @@ def get():
     devices = sorted(B.devices(), key=lambda d: (not d["connected"], d["name"].lower()))
     if not all(x["trusted"] for x in devices):
         B.trust_paired(devices)  # e.g. paired outside the drawer
-    return {"adapter": True, **a, "devices": devices, "pending": dict(jobs.pending), "error": jobs.error}
+    return {"adapter": True, **a, "devices": devices, **jobs.state()}
 
 
 def bt_failed(r):

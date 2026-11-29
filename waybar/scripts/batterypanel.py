@@ -1,8 +1,8 @@
 #!/usr/bin/env -S python3 -B
 """Battery drawer: charge, time left, power draw, health.
 Opened by clicking the bar's battery; run again (or Esc) to close."""
-import panel  # noqa: F401  (must be first: preload + toggle)
-from panel import run_live, header, section, hero, kv, vbox, hbox, meter, button, sh, live, C
+import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
+from panel import run_live, header, section, hero, kv, vbox, meter, pill, pill_row, sh, live, C
 
 import battery as B
 
@@ -49,16 +49,15 @@ def build(st):
 
     if st["profile"]:
         box.append(section("Power mode"))
-        box.append(hbox(*[button(text, lambda n=name: set_profile(n), "pill",
-                                 *(["on"] if name == st["profile"] else []))
-                          for name, text in B.PROFILES], spacing=6, homogeneous=True))
+        box.append(pill_row(*[pill(text, lambda n=name: set_profile(n), name == st["profile"])
+                              for name, text in B.PROFILES]))
 
     box.append(section("Health"))
     h = st["health"]
     if h:
-        box.append(kv("Capacity", f"{h}% of {design:.0f} Wh design",
-                      C["green"] if h >= 80 else C["yellow"] if h >= 60 else C["red"]))
-        box.append(meter(h / 100, "green" if h >= 80 else "yellow" if h >= 60 else "red"))
+        health_role = "green" if h >= 80 else "yellow" if h >= 60 else "red"
+        box.append(kv("Capacity", f"{h}% of {design:.0f} Wh design", C[health_role]))
+        box.append(meter(h / 100, health_role))
     if st["cycles"]:
         box.append(kv("Cycles", str(st["cycles"])))
     return box

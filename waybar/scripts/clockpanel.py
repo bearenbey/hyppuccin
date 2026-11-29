@@ -5,8 +5,8 @@ Local time + a second time zone side by side, and a month calendar with ISO
 week numbers below. Calendar: scroll, ‹ › or ←/→ to change month; click the
 month title (or press t / Home) for today.
 """
-import panel  # noqa: F401  (must be first: preload + toggle)
-from panel import fs, C, RADIUS, GLib, Gtk, Gdk, label, card, run
+import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
+from panel import fs, C, RADIUS, GLib, Gtk, Gdk, label, card, hbox, vbox, run
 
 import calendar
 from datetime import date, datetime
@@ -49,20 +49,17 @@ def fmt_offset(tz):
 
 
 class Zone(Gtk.Box):
+    """A city's card: its time (seconds smaller), the date there, the offset."""
+
     def __init__(self, city, tzname):
         super().__init__(hexpand=True)
         self.tz = ZoneInfo(tzname) if tzname else None
-        top = Gtk.Box(spacing=8)
-        top.append(label(city.upper(), "caption", hexpand=True))
         self.off = label("", "off", "muted", xalign=1)
-        top.append(self.off)
-        row = Gtk.Box(spacing=4)
         self.time = label("", "time", "mono")
         self.secs = label("", "secs", "mono", valign=Gtk.Align.END, margin_bottom=5)
-        row.append(self.time)
-        row.append(self.secs)
         self.sub = label("", "sub", "subtle")
-        c = card(top, row, self.sub, hexpand=True)
+        c = card(hbox(label(city.upper(), "caption", hexpand=True), self.off),
+                 hbox(self.time, self.secs, spacing=4), self.sub, hexpand=True)
         c.add_css_class("zone")
         self.append(c)
 
@@ -152,14 +149,9 @@ cal = None
 
 def build(_win):
     global cal
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-    zones_box = Gtk.Box(spacing=10, homogeneous=True)
     zones = [Zone(city, tz) for city, tz in ZONES]
-    for z in zones:
-        zones_box.append(z)
     cal = Calendar()
-    box.append(zones_box)
-    box.append(cal)
+    box = vbox(hbox(*zones, spacing=10, homogeneous=True), cal)
 
     state = {"day": date.today()}
 

@@ -33,6 +33,7 @@ from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True   # loading rice and themekit leaves no __pycache__ behind
 sys.path.insert(0, str(HERE))
 from themekit import mix  # noqa: E402
 
@@ -44,6 +45,46 @@ W, H = 3840, 2160         # design canvas; output is scaled from this
 CX = W / 2
 MUG_S = 5                 # mug scale (its splash geometry is ~100 px wide)
 SAUCER_Y = 1580           # where the saucer rests
+
+
+def svg(body):
+    """A whole wallpaper: body on the design canvas."""
+    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">{body}</svg>'
+
+
+def blur(fid, std, pad, ypad=None):
+    """A Gaussian blur filter whose region reaches pad % (vertically ypad %) past the shape."""
+    ypad = pad if ypad is None else ypad
+    return (f'<filter id="{fid}" x="-{pad}%" y="-{ypad}%" width="{100 + 2 * pad}%" height="{100 + 2 * ypad}%">'
+            f'<feGaussianBlur stdDeviation="{std}"/></filter>')
+
+
+def grain(fid, freq, seed, alpha):
+    """Fine film grain over the whole canvas (also against banding in the gradients)."""
+    return (f'<filter id="{fid}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" '
+            f'baseFrequency="{freq}" numOctaves="2" seed="{seed}"/><feColorMatrix type="saturate" values="0"/>'
+            f'<feComponentTransfer><feFuncA type="table" tableValues="0 {alpha}"/></feComponentTransfer></filter>')
+
+
+def vignette(vid, c, start, alpha):
+    """Darker corners: the theme's shadow from `start` (0 = middle) out to the edges."""
+    return (f'<radialGradient id="{vid}" cx="0.5" cy="0.5" r="0.75">'
+            f'<stop offset="{start}" stop-color="{c.shadow}" stop-opacity="0"/>'
+            f'<stop offset="1" stop-color="{c.shadow}" stop-opacity="{alpha}"/></radialGradient>')
+
+
+def steam_y(y, s):
+    """Where the steam leaves a mug(c, x, y, s): 62 of its 134 units up from the saucer's foot."""
+    return y - 134 * s + 62 * s
+
+
+def wisps(x, y, cols, gap, curve, turns, width):
+    """Small steam: one wisp per colour, gap apart around x, rising from y in `turns`
+    S-curves of curve = (sideways, up) units."""
+    a, b = curve
+    rise = " ".join([f"c-{a},-{a} {a},-{b} 0,-{a + b}"] * turns)
+    return "".join(f'<path d="M{x + dx},{y} {rise}" fill="none" stroke="{col}" stroke-width="{width}" '
+                   f'stroke-linecap="round"/>' for dx, col in zip((-gap, 0, gap), cols, strict=True))
 
 
 def hill(y0, amp, waves, bow, seed):
@@ -94,7 +135,7 @@ def mug(c, x=CX, y=SAUCER_Y, s=MUG_S):
 def steam(c):
     """Three wisps leave the cup as the splash's little S-curves, then widen
     into ribbons that sweep left, up and right across the sky."""
-    top = SAUCER_Y - 134 * MUG_S + 62 * MUG_S - 20     # just above the rim
+    top = steam_y(SAUCER_Y, MUG_S) - 20     # just above the rim
     d = 18 * MUG_S
     paths = (
         (c.magenta, f"M{CX-d},{top} c-45,-45 45,-85 0,-130 c-45,-45 45,-85 0,-130 "
@@ -138,19 +179,15 @@ def wallpaper(c, font):
         f'<stop offset="0.35" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0.05"/></radialGradient>'
         f'<mask id="fade" maskUnits="userSpaceOnUse" x="0" y="0" width="{W}" height="{H}">'
         f'<rect width="{W}" height="{H}" fill="url(#fadeg)"/></mask>'
-        '<filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="40"/></filter>'
-        '<filter id="soft" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="8"/></filter>'
-        # fine grain against banding in the gradients
-        f'<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" '
-        f'baseFrequency="0.9" numOctaves="2" seed="4"/><feColorMatrix type="saturate" values="0"/>'
-        f'<feComponentTransfer><feFuncA type="table" tableValues="0 0.05"/></feComponentTransfer></filter>'
+        + blur("glow", 40, 20) + blur("soft", 8, 200)
+        + grain("grain", 0.9, 4, 0.05)
     )
     body = (f'<defs>{defs}</defs>'
             f'<rect width="{W}" height="{H}" fill="url(#sky)"/>'
             f'<rect width="{W}" height="{H}" fill="url(#halo)"/>'
             f'{stars(c, 420, 11)}{hills}{steam(c)}{front}{mug(c)}{fronter}{word}'
             f'<rect width="{W}" height="{H}" filter="url(#grain)"/>')
-    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">{body}</svg>'
+    return svg(body)
 
 
 # ── lo-fi room ─────────────────────────────────────────────────────────────
@@ -259,12 +296,10 @@ def lofi_room(c, font):
                 f'<circle cx="132" cy="120" r="8" fill="{c.crust}"/><circle cx="268" cy="120" r="8" fill="{c.crust}"/>'
                 f'<path d="M80,250 L100,200 H300 L320,250" fill="{mix(c.header, c.crust, 0.3)}"/></g>')
     mug_x = 1350
-    wisps = "".join(
-        f'<path d="M{mug_x + dx},{DESK_Y - 134*3.2 + 62*3.2 - 14} c-28,-28 28,-54 0,-82 c-28,-28 28,-54 0,-82 '
-        f'c-28,-28 28,-54 0,-82" fill="none" stroke="{col}" stroke-width="13" stroke-linecap="round"/>'
-        for dx, col in ((-58, m(c.magenta, .3)), (0, m(c.red, .3)), (58, m(c.teal, .3))))
+    mug_steam = wisps(mug_x, steam_y(DESK_Y, 3.2) - 14, (m(c.magenta, .3), m(c.red, .3), m(c.teal, .3)),
+                  58, (28, 54), 3, 13)
     deskbits = (f'<ellipse cx="{mug_x}" cy="{DESK_Y+4}" rx="190" ry="20" fill="{c.crust}" opacity="0.35"/>'
-                + wisps + mug(c, mug_x, DESK_Y, 3.2) + books + cassette)
+                + mug_steam + mug(c, mug_x, DESK_Y, 3.2) + books + cassette)
     desk_svg = (f'<rect x="0" y="{DESK_Y}" width="{W}" height="{H-DESK_Y}" fill="{desk}"/>'
                 f'<rect x="0" y="{DESK_Y}" width="{W}" height="14" fill="{mix(desk, c.fg, 0.1)}"/>'
                 f'<rect x="0" y="{DESK_Y+120}" width="{W}" height="{H-DESK_Y}" fill="{c.field}"/>'
@@ -284,13 +319,7 @@ def lofi_room(c, font):
         f'<radialGradient id="lamp" cx="1000" cy="1150" r="1700" gradientUnits="userSpaceOnUse">'
         f'<stop offset="0" stop-color="{warm}" stop-opacity="0.10"/>'
         f'<stop offset="1" stop-color="{warm}" stop-opacity="0"/></radialGradient>'
-        f'<radialGradient id="vig" cx="0.5" cy="0.5" r="0.75">'
-        f'<stop offset="0.55" stop-color="{c.shadow}" stop-opacity="0"/>'
-        f'<stop offset="1" stop-color="{c.shadow}" stop-opacity="0.5"/></radialGradient>'
-        '<filter id="lblur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="50"/></filter>'
-        f'<filter id="lgrain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" '
-        f'baseFrequency="0.75" numOctaves="2" seed="9"/><feColorMatrix type="saturate" values="0"/>'
-        f'<feComponentTransfer><feFuncA type="table" tableValues="0 0.08"/></feComponentTransfer></filter>'
+        + vignette("vig", c, 0.55, 0.5) + blur("lblur", 50, 50) + grain("lgrain", 0.75, 9, 0.08)
     )
     body = (f'<defs>{defs}</defs>'
             f'<rect width="{W}" height="{H}" fill="url(#lwall)"/>'
@@ -299,7 +328,7 @@ def lofi_room(c, font):
             f'{window}{plant}{cat}{desk_svg}{lamp}{deskbits}'
             f'<rect width="{W}" height="{H}" fill="url(#vig)"/>'
             f'<rect width="{W}" height="{H}" filter="url(#lgrain)"/>')
-    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">{body}</svg>'
+    return svg(body)
 
 
 # ── space ──────────────────────────────────────────────────────────────────
@@ -366,13 +395,10 @@ def space_scene(c, font):
 
     # the mug, floating and tilted, steam trailing off
     mx, my = 1320, 1330
-    wisps = "".join(
-        f'<path d="M{dx},0 c-28,-28 28,-54 0,-82 c-28,-28 28,-54 0,-82 c-28,-28 28,-54 0,-82" '
-        f'fill="none" stroke="{col}" stroke-width="12" stroke-linecap="round"/>'
-        for dx, col in ((-56, c.magenta), (0, c.red), (56, c.teal)))
+    mug_steam = wisps(0, 0, (c.magenta, c.red, c.teal), 56, (28, 54), 3, 12)
     floating = (f'<g transform="translate({mx},{my}) rotate(-16)">'
                 f'<circle cx="0" cy="-60" r="330" fill="{c.accent}" opacity="0.12" filter="url(#sglow)"/>'
-                f'{wisps}{mug(c, 0, 220, 3.1)}</g>')
+                f'{mug_steam}{mug(c, 0, 220, 3.1)}</g>')
 
     defs = (
         f'<radialGradient id="space" cx="0.35" cy="0.45" r="0.85">'
@@ -393,10 +419,8 @@ def space_scene(c, font):
         + '<mask id="band" maskUnits="userSpaceOnUse" x="0" y="0" width="3840" height="2160">'
           '<path d="M-300,1900 C900,1300 2000,1000 4200,200" fill="none" stroke="#fff" '
           'stroke-width="1100" filter="url(#bandblur)"/></mask>'
-        '<filter id="bandblur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="260"/></filter>'
-        '<filter id="sglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="60"/></filter>'
-        '<filter id="ssoft" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="10"/></filter>'
-        f'<radialGradient id="planet" cx="0.5" cy="0.5" r="0.5" fx="0.3" fy="0.28">'
+        + blur("bandblur", 260, 50) + blur("sglow", 60, 50) + blur("ssoft", 10, 200)
+        + f'<radialGradient id="planet" cx="0.5" cy="0.5" r="0.5" fx="0.3" fy="0.28">'
         f'<stop offset="0" stop-color="{c.accent_hi}"/><stop offset="0.35" stop-color="{c.accent}"/>'
         f'<stop offset="0.75" stop-color="{c.accent_dim}"/><stop offset="1" stop-color="{c.crust}"/></radialGradient>'
         f'<radialGradient id="pshade" cx="0.5" cy="0.5" r="0.5" fx="0.3" fy="0.28">'
@@ -410,19 +434,14 @@ def space_scene(c, font):
         f'<stop offset="1" stop-color="{c.white}" stop-opacity="0.9"/></linearGradient>'
         f'<clipPath id="pclip"><circle cx="0" cy="0" r="{pr}"/></clipPath>'
         f'<clipPath id="front"><rect x="{-3*pr}" y="0" width="{6*pr}" height="{3*pr}"/></clipPath>'
-        f'<radialGradient id="svig" cx="0.5" cy="0.5" r="0.75">'
-        f'<stop offset="0.6" stop-color="{c.shadow}" stop-opacity="0"/>'
-        f'<stop offset="1" stop-color="{c.shadow}" stop-opacity="0.5"/></radialGradient>'
-        f'<filter id="sgrain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" '
-        f'baseFrequency="0.85" numOctaves="2" seed="5"/><feColorMatrix type="saturate" values="0"/>'
-        f'<feComponentTransfer><feFuncA type="table" tableValues="0 0.06"/></feComponentTransfer></filter>'
+        + vignette("svig", c, 0.6, 0.5) + grain("sgrain", 0.85, 5, 0.06)
     )
     body = (f'<defs>{defs}</defs>'
             f'<rect width="{W}" height="{H}" fill="url(#space)"/>'
             f'{nebula}{"".join(stars)}{comet}{moon}{saturn}{floating}'
             f'<rect width="{W}" height="{H}" fill="url(#svig)"/>'
             f'<rect width="{W}" height="{H}" filter="url(#sgrain)"/>')
-    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">{body}</svg>'
+    return svg(body)
 
 
 # ── hacker ─────────────────────────────────────────────────────────────────
@@ -438,6 +457,78 @@ def tspans(parts):
     """(text, colour, bold) pieces → coloured <tspan>s for one terminal line."""
     bold = ' font-weight="bold"'
     return "".join(f'<tspan fill="{col}"{bold if b else ""}>{esc(t)}</tspan>' for t, col, b in parts)
+
+
+def terminal_window(c, font, radius):
+    """The hacker scene's terminal: a fake break-in, ACCESS GRANTED and a neofetch
+    card with the mug as its logo."""
+    x0, y0, x1, y1 = TERM
+    tw, th = x1 - x0, y1 - y0
+    fs, lh = 38, 54
+    tx, ty = x0 + 60, y0 + 140
+
+    def line(n, *parts):
+        return f'<text x="{tx}" y="{ty + n*lh}" xml:space="preserve">{tspans(parts)}</text>'
+
+    T = lambda t, col=c.fg, b=False: (t, col, b)
+    prompt = [T("~ ", c.accent, True), T("❯ ", c.magenta, True)]
+    bar = "█" * 16 + "░" * 4
+    rows = [
+        line(0, *prompt, T("ssh root@mainframe.hyppuccin")),
+        line(1, T("[+] ", c.green, True), T("resolving host ............. "), T("10.13.37.42", c.teal)),
+        line(2, T("[+] ", c.green, True), T("bypassing firewall ......... "), T("done", c.green, True)),
+        line(3, T("[+] ", c.green, True), T("injecting payload .......... "), T("done", c.green, True)),
+        line(4, T("[*] ", c.yellow, True), T("decrypting  "), T(bar[:6], c.magenta), T(bar[6:11], c.red),
+             T(bar[11:16], c.accent), T(bar[16:], c.border_hi), T("  78%", c.yellow, True)),
+        line(5, T("[!] ", c.red, True), T("trace detected — rerouting via 7 proxies", c.subtle)),
+    ]
+    # ACCESS GRANTED banner
+    by = ty + 6 * lh + 10
+    banner = (f'<rect x="{tx}" y="{by}" width="{tw-120}" height="110" rx="{radius}" fill="{c.green}" opacity="0.12" '
+              f'stroke="{c.green}" stroke-width="3"/>'
+              f'<text x="{x0 + tw/2}" y="{by+76}" text-anchor="middle" font-size="64" font-weight="bold" '
+              f'letter-spacing="18" fill="{c.green}" filter="url(#hglow)">ACCESS GRANTED</text>'
+              f'<text x="{x0 + tw/2}" y="{by+76}" text-anchor="middle" font-size="64" font-weight="bold" '
+              f'letter-spacing="18" fill="{c.green_hi}">ACCESS GRANTED</text>')
+    n0 = 8.9
+    rprompt = [T("root", c.red, True), T("@", c.subtle), T("mainframe", c.magenta, True), T(" ~ # ", c.fg)]
+    rows.append(line(n0, *rprompt, T("neofetch")))
+    info = [
+        (T("root", c.red, True), T("@", c.subtle), T("mainframe", c.magenta, True)),
+        (T("─────────────────", c.border_hi),),
+        (T("OS     ", c.accent, True), T("hyppuccin linux x86_64")),
+        (T("WM     ", c.accent, True), T("Hyprland")),
+        (T("Theme  ", c.accent, True), T("Catppuccin Mocha")),
+        (T("Term   ", c.accent, True), T("kitty")),
+        (T("Uptime ", c.accent, True), T("1337 days, 4 h")),
+    ]
+    ix = tx + 470
+    for k, parts in enumerate(info):
+        rows.append(f'<text x="{ix}" y="{ty + (n0 + 1.2 + k)*lh}" xml:space="preserve">{tspans(parts)}</text>')
+    sw = [c.red, c.yellow_hi, c.yellow, c.green, c.teal, c.accent, c.magenta, c.magenta_hi]
+    sy = ty + (n0 + 1.2 + len(info))*lh - 30
+    rows.append("".join(f'<rect x="{ix + i*58}" y="{sy}" width="50" height="34" rx="{radius}" fill="{col}"/>'
+                        for i, col in enumerate(sw)))
+    logo = mug(c, tx + 190, ty + (n0 + 7.2) * lh, 2.6)
+    logo += wisps(tx + 190, steam_y(ty + (n0 + 7.2)*lh, 2.6) - 10, (c.magenta, c.red, c.teal), 47, (22, 42), 2, 10)
+    cursor_y = ty + (n0 + 9.6) * lh
+    rows.append(f'<text x="{tx}" y="{cursor_y}" xml:space="preserve">'
+                + "".join(f'<tspan fill="{col}" font-weight="{"bold" if b else "normal"}">{esc(t)}</tspan>' for t, col, b in rprompt)
+                + f'</text><rect x="{tx + 19*fs*0.5 + 4}" y="{cursor_y - fs + 6}" width="{fs*0.5}" height="{fs}" fill="{c.fg}"/>')
+
+    dots = "".join(f'<circle cx="{x0 + 50 + i*44}" cy="{y0 + 40}" r="13" fill="{col}"/>'
+                   for i, col in enumerate((c.red, c.yellow, c.green)))
+    title = (f'<text x="{x0 + tw/2}" y="{y0 + 52}" text-anchor="middle" font-family="{font}" font-size="30" fill="{c.subtle}">'
+             f'root@mainframe — kitty</text>')
+    frame = f'x="{x0}" y="{y0}" width="{tw}" height="{th}" rx="{radius}"'
+    return (f'<rect {frame} fill="{c.accent}" opacity="0.25" filter="url(#tglow)"/>'
+            # colour-split glitch: offset copies of the border
+            f'<rect x="{x0-10}" y="{y0+4}" width="{tw}" height="{th}" rx="{radius}" fill="none" stroke="{c.red}" stroke-width="3" opacity="0.55"/>'
+            f'<rect x="{x0+10}" y="{y0-4}" width="{tw}" height="{th}" rx="{radius}" fill="none" stroke="{c.teal}" stroke-width="3" opacity="0.55"/>'
+            f'<rect {frame} fill="{c.crust}" opacity="0.93" stroke="{c.accent}" stroke-width="3"/>'
+            f'<rect x="{x0}" y="{y0 + 80}" width="{tw}" height="2" fill="{c.border}"/>'
+            f'{dots}{title}'
+            f'<g font-family="{font}" font-size="{fs}">{"".join(rows)}{banner}</g>{logo}')
 
 
 def hacker_scene(c, font, radius, terminal=True):
@@ -489,78 +580,6 @@ def hacker_scene(c, font, radius, terminal=True):
              f'opacity="0.55" filter="url(#hbloom)"/>'
              f'<line x1="0" y1="{HORIZON}" x2="{W}" y2="{HORIZON}" stroke="{c.magenta_hi}" stroke-width="4"/>')
 
-    # the terminal
-    x0, y0, x1, y1 = TERM
-    tw, th = x1 - x0, y1 - y0
-    fs, lh = 38, 54
-    tx, ty = x0 + 60, y0 + 140
-
-    def line(n, *parts):
-        return f'<text x="{tx}" y="{ty + n*lh}" xml:space="preserve">{tspans(parts)}</text>'
-
-    T = lambda t, col=c.fg, b=False: (t, col, b)
-    prompt = [T("~ ", c.accent, True), T("❯ ", c.magenta, True)]
-    bar = "█" * 16 + "░" * 4
-    rows = [
-        line(0, *prompt, T("ssh root@mainframe.hyppuccin")),
-        line(1, T("[+] ", c.green, True), T("resolving host ............. "), T("10.13.37.42", c.teal)),
-        line(2, T("[+] ", c.green, True), T("bypassing firewall ......... "), T("done", c.green, True)),
-        line(3, T("[+] ", c.green, True), T("injecting payload .......... "), T("done", c.green, True)),
-        line(4, T("[*] ", c.yellow, True), T("decrypting  "), T(bar[:6], c.magenta), T(bar[6:11], c.red),
-             T(bar[11:16], c.accent), T(bar[16:], c.border_hi), T("  78%", c.yellow, True)),
-        line(5, T("[!] ", c.red, True), T("trace detected — rerouting via 7 proxies", c.subtle)),
-    ]
-    # ACCESS GRANTED banner
-    by = ty + 6 * lh + 10
-    banner = (f'<rect x="{tx}" y="{by}" width="{tw-120}" height="110" rx="{radius}" fill="{c.green}" opacity="0.12" '
-              f'stroke="{c.green}" stroke-width="3"/>'
-              f'<text x="{x0 + tw/2}" y="{by+76}" text-anchor="middle" font-size="64" font-weight="bold" '
-              f'letter-spacing="18" fill="{c.green}" filter="url(#hglow)">ACCESS GRANTED</text>'
-              f'<text x="{x0 + tw/2}" y="{by+76}" text-anchor="middle" font-size="64" font-weight="bold" '
-              f'letter-spacing="18" fill="{c.green_hi}">ACCESS GRANTED</text>')
-    n0 = 8.9
-    rprompt = [T("root", c.red, True), T("@", c.subtle), T("mainframe", c.magenta, True), T(" ~ # ", c.fg)]
-    rows.append(line(n0, *rprompt, T("neofetch")))
-    info = [
-        (T("root", c.red, True), T("@", c.subtle), T("mainframe", c.magenta, True)),
-        (T("─────────────────", c.border_hi),),
-        (T("OS     ", c.accent, True), T("hyppuccin linux x86_64")),
-        (T("WM     ", c.accent, True), T("Hyprland")),
-        (T("Theme  ", c.accent, True), T("Catppuccin Mocha")),
-        (T("Term   ", c.accent, True), T("kitty")),
-        (T("Uptime ", c.accent, True), T("1337 days, 4 h")),
-    ]
-    ix = tx + 470
-    for k, parts in enumerate(info):
-        rows.append(f'<text x="{ix}" y="{ty + (n0 + 1.2 + k)*lh}" xml:space="preserve">{tspans(parts)}</text>')
-    sw = [c.red, c.yellow_hi, c.yellow, c.green, c.teal, c.accent, c.magenta, c.magenta_hi]
-    sy = ty + (n0 + 1.2 + len(info))*lh - 30
-    rows.append("".join(f'<rect x="{ix + i*58}" y="{sy}" width="50" height="34" rx="{radius}" fill="{col}"/>'
-                        for i, col in enumerate(sw)))
-    logo = mug(c, tx + 190, ty + (n0 + 7.2) * lh, 2.6)
-    logo += "".join(
-        f'<path d="M{tx + 190 + dx},{ty + (n0 + 7.2)*lh - 134*2.6 + 62*2.6 - 10} c-22,-22 22,-42 0,-64 c-22,-22 22,-42 0,-64" '
-        f'fill="none" stroke="{col}" stroke-width="10" stroke-linecap="round"/>'
-        for dx, col in ((-47, c.magenta), (0, c.red), (47, c.teal)))
-    cursor_y = ty + (n0 + 9.6) * lh
-    rows.append(f'<text x="{tx}" y="{cursor_y}" xml:space="preserve">'
-                + "".join(f'<tspan fill="{col}" font-weight="{"bold" if b else "normal"}">{esc(t)}</tspan>' for t, col, b in rprompt)
-                + f'</text><rect x="{tx + 19*fs*0.5 + 4}" y="{cursor_y - fs + 6}" width="{fs*0.5}" height="{fs}" fill="{c.fg}"/>')
-
-    dots = "".join(f'<circle cx="{x0 + 50 + i*44}" cy="{y0 + 40}" r="13" fill="{col}"/>'
-                   for i, col in enumerate((c.red, c.yellow, c.green)))
-    title = (f'<text x="{x0 + tw/2}" y="{y0 + 52}" text-anchor="middle" font-family="{font}" font-size="30" fill="{c.subtle}">'
-             f'root@mainframe — kitty</text>')
-    frame = f'x="{x0}" y="{y0}" width="{tw}" height="{th}" rx="{radius}"'
-    term = (f'<rect {frame} fill="{c.accent}" opacity="0.25" filter="url(#tglow)"/>'
-            # colour-split glitch: offset copies of the border
-            f'<rect x="{x0-10}" y="{y0+4}" width="{tw}" height="{th}" rx="{radius}" fill="none" stroke="{c.red}" stroke-width="3" opacity="0.55"/>'
-            f'<rect x="{x0+10}" y="{y0-4}" width="{tw}" height="{th}" rx="{radius}" fill="none" stroke="{c.teal}" stroke-width="3" opacity="0.55"/>'
-            f'<rect {frame} fill="{c.crust}" opacity="0.93" stroke="{c.accent}" stroke-width="3"/>'
-            f'<rect x="{x0}" y="{y0 + 80}" width="{tw}" height="2" fill="{c.border}"/>'
-            f'{dots}{title}'
-            f'<g font-family="{font}" font-size="{fs}">{"".join(rows)}{banner}</g>{logo}')
-
     # a few thin glitch lines in the sky, and the corner HUD read-outs
     slivers = "".join(
         f'<rect x="{rnd.uniform(0, W-520):.0f}" y="{rnd.uniform(170, HORIZON-140):.0f}" width="{rnd.uniform(140, 520):.0f}" '
@@ -590,21 +609,17 @@ def hacker_scene(c, font, radius, terminal=True):
         f'<stop offset="0" stop-color="#fff" stop-opacity="0.15"/><stop offset="1" stop-color="#fff"/></linearGradient>'
         f'<mask id="gridfade" maskUnits="userSpaceOnUse" x="0" y="{HORIZON}" width="{W}" height="{H - HORIZON}">'
         f'<rect y="{HORIZON}" width="{W}" height="{H - HORIZON}" fill="url(#gfade)"/></mask>'
-        '<filter id="rglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>'
-        '<filter id="gglow" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="6"/></filter>'
-        f'<filter id="hbloom" filterUnits="userSpaceOnUse" x="0" y="{HORIZON - 120}" width="{W}" height="240">'
+        + blur("rglow", 9, 50) + blur("gglow", 6, 5)
+        + f'<filter id="hbloom" filterUnits="userSpaceOnUse" x="0" y="{HORIZON - 120}" width="{W}" height="240">'
         '<feGaussianBlur stdDeviation="18"/></filter>'
-        '<filter id="tglow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="50"/></filter>'
-        '<filter id="hglow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>'
-        f'<radialGradient id="hvig" cx="0.5" cy="0.5" r="0.75">'
-        f'<stop offset="0.6" stop-color="{c.shadow}" stop-opacity="0"/>'
-        f'<stop offset="1" stop-color="{c.shadow}" stop-opacity="0.45"/></radialGradient>'
+        + blur("tglow", 50, 20) + blur("hglow", 14, 20, 50)
+        + vignette("hvig", c, 0.6, 0.45)
     )
     body = (f'<defs>{defs}</defs>'
             f'<rect width="{W}" height="{H}" fill="url(#hbg)"/>'
-            f'{skyglow}{rain}{floor}{slivers}{term if terminal else ""}{hud}'
+            f'{skyglow}{rain}{floor}{slivers}{terminal_window(c, font, radius) if terminal else ""}{hud}'
             f'<rect width="{W}" height="{H}" fill="url(#hvig)"/>')
-    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">{body}</svg>'
+    return svg(body)
 
 
 def main():

@@ -1,7 +1,7 @@
 #!/usr/bin/env -S python3 -B
 """Now-playing drawer (playerctl): cover art, seek bar, controls, volume, player picker.
 Opened by clicking the bar's media module; run again (or Esc) to close."""
-import panel  # noqa: F401  (must be first: preload + toggle)
+import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
 from panel import (fs, Gtk, Gdk, GLib, live, run_live, background, header, section, slider, slider_row,
                    item, item_list, label, vbox, hbox, button, sh, bar_signal, C, RADIUS)
 
@@ -9,9 +9,11 @@ import hashlib
 import os
 import urllib.parse
 import urllib.request
+
+from common import CACHE_DIR, cmd_out, remove
 import media as M
 
-ART_DIR = os.path.join(M.CACHE_DIR, "waybar-media-art")
+ART_DIR = os.path.join(CACHE_DIR, "waybar-media-art")
 ART_KEEP = 40   # downloaded covers kept; older ones are deleted
 FIELDS = M.FIELDS + ["mpris:artUrl"]
 CSS = f"""
@@ -39,7 +41,7 @@ def _download(url, path):
         os.replace(tmp, path)
         _prune()
     except Exception:   # offline, gone, not an image …: the placeholder stays
-        M.remove(tmp)
+        remove(tmp)
     finally:
         _fetching.discard(url)
 
@@ -49,7 +51,7 @@ def _prune():
     with os.scandir(ART_DIR) as it:
         files = sorted(it, key=lambda e: e.stat().st_mtime, reverse=True)
     for e in files[ART_KEEP:]:
-        M.remove(e.path)
+        remove(e.path)
 
 
 def art_file(url):
@@ -70,13 +72,13 @@ def art_file(url):
 
 
 def get():
-    players = M.cmd_out("playerctl", "-l").split()
+    players = cmd_out("playerctl", "-l").split()
     p = chosen[0] if chosen[0] in players else M.player()
     s = M.state(p, FIELDS) if p else None
     if not s:
         return {"players": players, "s": None}
     s["art"] = art_file(s["mpris:artUrl"]) if s["mpris:artUrl"] else None
-    s["statuses"] = {q: M.cmd_out("playerctl", "-p", q, "status").strip() for q in players}
+    s["statuses"] = {q: cmd_out("playerctl", "-p", q, "status").strip() for q in players}
     return {"players": players, "s": s}
 
 
@@ -115,6 +117,48 @@ def fmt(t):
     return f"{t // 3600}:{t % 3600 // 60:02d}:{t % 60:02d}" if t >= 3600 else f"{t // 60}:{t % 60:02d}"
 
 
+def art(s):
+    """The cover (88 px square), or a placeholder icon while there is none."""
+    tex = cover(s["art"]) if s["art"] else None
+    if tex:
+        w = Gtk.Picture.new_for_paintable(tex)
+        w.set_content_fit(Gtk.ContentFit.COVER)
+        w.set_size_request(88, 88)
+        w.set_overflow(Gtk.Overflow.HIDDEN)
+    else:
+        w = label("\U000F075A", "icon", "noart", xalign=0.5)
+        w.set_size_request(88, 88)
+    w.add_css_class("art")
+    w.set_valign(Gtk.Align.START)
+    return w
+
+
+def seek_bar(s, playing):
+    """Slider over the track with the position and length below; None for a stream."""
+    pos, length = secs(s["position"]), secs(s["mpris:length"])
+    if not length:
+        return None
+    at = label(fmt(pos), "mtime", "mono")
+
+    def seek(v):
+        at.set_label(fmt(v))
+        sh("playerctl", "-p", s["player"], "position", str(v))
+
+    sc = slider(min(pos, length), seek, 0, length, 1, *([] if playing else ["dim"]))
+    return vbox(sc, hbox(at, Gtk.Box(hexpand=True), label(fmt(length), "mtime", "mono")), margin_top=8)
+
+
+def players(d, s):
+    rows = []
+    for p in d["players"]:
+        st = s["statuses"].get(p, "")
+        short = p.split(".")[0]
+        rows.append(item(M.ICONS.get(short, M.ICONS["default"]), short.capitalize(), st.lower(),
+                         active=p == s["player"],
+                         on_click=lambda p=p: (chosen.__setitem__(0, p), live.refresh(delay=10))))
+    return item_list(rows)
+
+
 def build(d):
     s = d["s"]
     if not s:
@@ -125,46 +169,20 @@ def build(d):
     box = vbox(header(M.ICONS.get(name, M.ICONS["default"]), s["playerName"].capitalize() or "Media",
                       "playing" if playing else s["status"].lower()))
 
-    # ── Cover + titles ──
-    tex = cover(s["art"]) if s["art"] else None
-    if tex:
-        art = Gtk.Picture.new_for_paintable(tex)
-        art.set_content_fit(Gtk.ContentFit.COVER)
-        art.set_size_request(88, 88)
-        art.set_overflow(Gtk.Overflow.HIDDEN)
-    else:
-        art = label("\U000F075A", "icon", "noart", xalign=0.5)
-        art.set_size_request(88, 88)
-    art.add_css_class("art")
-    art.set_valign(Gtk.Align.START)
     titles = vbox(label(s["title"] or "Unknown title", "mtitle", wrap=True, lines=2, ellipsize=3,
                         max_width_chars=28),
                   label(s["artist"], "martist", ellipsize=3) if s["artist"] else None,
                   label(s["album"], "malbum", ellipsize=3) if s["album"] else None,
                   spacing=2, hexpand=True, valign=Gtk.Align.CENTER)
-    box.append(hbox(art, titles, spacing=14))
+    box.append(hbox(art(s), titles, spacing=14))
+    if (bar := seek_bar(s, playing)):
+        box.append(bar)
 
-    # ── Seek ──
-    pos, length = secs(s["position"]), secs(s["mpris:length"])
-    if length:
-        holder = {}
-
-        def seek(v):
-            holder["l"].set_label(fmt(v))
-            sh("playerctl", "-p", s["player"], "position", str(v))
-
-        sc = slider(min(pos, length), seek, 0, length, 1, *([] if playing else ["dim"]))
-        holder["l"] = label(fmt(pos), "mtime", "mono")
-        box.append(vbox(sc, hbox(holder["l"], Gtk.Box(hexpand=True), label(fmt(length), "mtime", "mono")),
-                        margin_top=8))
-
-    # ── Controls ──
     prev = button(M.PREV, lambda: ctl("previous"), "flat", "big", "icon")
     play = button(M.PAUSE if playing else M.PLAY, lambda: ctl("play-pause"), "flat", "big", "play", "icon")
     nxt = button(M.NEXT, lambda: ctl("next"), "flat", "big", "icon")
     box.append(hbox(prev, play, nxt, spacing=18, halign=Gtk.Align.CENTER, margin_top=4))
 
-    # ── Volume ──
     try:
         vol = round(float(s["volume"]) * 100)
     except ValueError:
@@ -174,17 +192,9 @@ def build(d):
                               lambda v: sh("playerctl", "-p", s["player"], "volume", f"{v / 100:.2f}"),
                               icon_color=C["teal"]))
 
-    # ── Players ──
     if len(d["players"]) > 1:
         box.append(section("Players"))
-        rows = []
-        for p in d["players"]:
-            st = s["statuses"].get(p, "")
-            short = p.split(".")[0]
-            rows.append(item(M.ICONS.get(short, M.ICONS["default"]), short.capitalize(), st.lower(),
-                             active=p == s["player"],
-                             on_click=lambda p=p: (chosen.__setitem__(0, p), live.refresh(delay=10))))
-        box.append(item_list(rows))
+        box.append(players(d, s))
     return box
 
 

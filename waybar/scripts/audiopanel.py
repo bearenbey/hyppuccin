@@ -1,7 +1,7 @@
 #!/usr/bin/env -S python3 -B
 """Audio drawer: output and microphone volume, device picker, per-app volume.
 Opened by clicking the bar's audio module; run again (or Esc) to close."""
-import panel  # noqa: F401  (must be first: preload + toggle)
+import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
 from panel import (live, run_live, header, section, slider_row, item, item_list, label, vbox, sh, C)
 
 import audio as A  # state() and the pactl helpers are shared with the bar module
@@ -30,31 +30,26 @@ def devices(devs, default, set_default, icon):
     return item_list(rows)
 
 
+def device_section(box, title, kind, dev, devs, icon_fn, muted_icon, icon, none):
+    """Output (kind "sink") or microphone ("source"): the default device's volume,
+    and a picker when there's more than one."""
+    box.append(section(title))
+    if not dev:
+        box.append(label(none, "muted"))
+        return
+    default = f"@DEFAULT_{kind.upper()}@"
+    box.append(label(A.short(dev["description"]), "subtle", ellipsize=3))
+    box.append(volume_row(icon_fn, dev, ("pactl", f"set-{kind}-volume", default),
+                          ("pactl", f"set-{kind}-mute", default, "toggle"), muted_icon))
+    if len(devs) > 1:
+        box.append(devices(devs, dev["name"], f"set-default-{kind}", icon))
+
+
 def build(d):
     box = vbox(header("󰓃", "Audio"))
-    sinks, sources, sink, src = d["sinks"], d["sources"], d["sink"], d["src"]
-
-    box.append(section("Output"))
-    if sink:
-        box.append(label(A.short(sink["description"]), "subtle", ellipsize=3))
-        box.append(volume_row(A.out_icon, sink,
-                              ("pactl", "set-sink-volume", "@DEFAULT_SINK@"),
-                              ("pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"), "󰝟"))
-        if len(sinks) > 1:
-            box.append(devices(sinks, sink["name"], "set-default-sink", "󰓃"))
-    else:
-        box.append(label("No output device", "muted"))
-
-    box.append(section("Microphone"))
-    if src:
-        box.append(label(A.short(src["description"]), "subtle", ellipsize=3))
-        box.append(volume_row(lambda v: "󰍬", src,
-                              ("pactl", "set-source-volume", "@DEFAULT_SOURCE@"),
-                              ("pactl", "set-source-mute", "@DEFAULT_SOURCE@", "toggle"), "󰍭"))
-        if len(sources) > 1:
-            box.append(devices(sources, src["name"], "set-default-source", "󰍬"))
-    else:
-        box.append(label("No microphone", "muted"))
+    device_section(box, "Output", "sink", d["sink"], d["sinks"], A.out_icon, "󰝟", "󰓃", "No output device")
+    device_section(box, "Microphone", "source", d["src"], d["sources"], lambda v: "󰍬", "󰍭", "󰍬",
+                   "No microphone")
 
     if d["inputs"]:
         box.append(section("Apps"))

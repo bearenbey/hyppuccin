@@ -1,4 +1,5 @@
-// Waybar: the workspace buttons and the icon + text halves of the status items.
+// Waybar: the workspace buttons and the status items (each a drawer group of an icon
+// and a text half).
 // {{ generated }}
 // config.jsonc includes this; each half `cat`s the file bard.py publishes for it.
 <%- set out = {} %>
@@ -29,5 +30,7 @@
   ("bt", {"return-type": "json", "interval": "once", "signal": 19, "on-click-right": "if bluetoothctl show | grep -q 'Powered: yes'; then bluetoothctl power off; else bluetoothctl power on; fi", "tooltip": false, "on-click": "~/.config/waybar/scripts/btpanel.py", "on-click-middle": "kitty -e bluetoothctl"}),
   ("notif", {"return-type": "json", "interval": "once", "signal": 21, "on-click": "swaync-client -t -sw", "on-click-right": "swaync-client -d -sw"}),
 ] %>
-<%- for name, conf in PAIRS %><% for half in ["icon", "text"] %><% set _ = out.update({"custom/" ~ name ~ "#" ~ half: merge(conf, {"exec": "cat $XDG_RUNTIME_DIR/rice-bar/" ~ name ~ "-" ~ half ~ ".json 2>/dev/null"})}) %><% endfor %><% endfor %>
+<#- Each item's group: the icon always shows, the text slides out on hover #>
+<%- set DRAWER = {"transition-duration": 300, "children-class": "drawer-child"} %>
+<%- for name, conf in PAIRS %><% for half in ["icon", "text"] %><% set _ = out.update({"custom/" ~ name ~ "#" ~ half: merge(conf, {"exec": "cat $XDG_RUNTIME_DIR/rice-bar/" ~ name ~ "-" ~ half ~ ".json 2>/dev/null"})}) %><% endfor %><% set _ = out.update({"group/" ~ name: {"orientation": "horizontal", "drawer": DRAWER, "modules": ["custom/" ~ name ~ "#icon", "custom/" ~ name ~ "#text"]}}) %><% endfor %>
 {{ out | json }}

@@ -32,61 +32,12 @@
     "modules": ["custom/media", "custom/media#prev", "custom/media#play", "custom/media#next"]
   },
 
-  // ── Drawers: first module is always visible, the rest slide out on hover
+  // ── Drawers: first module is always visible, the rest slide out on hover.
+  // The status items' groups (icon + text) are generated in modules.jsonc.tmpl.
   "group/clock": {
     "orientation": "horizontal",
     "drawer": { "transition-duration": 300, "children-class": "drawer-child" },
     "modules": ["clock#time", "clock#date"]
-  },
-  "group/health": {
-    "orientation": "horizontal",
-    "drawer": { "transition-duration": 300, "children-class": "drawer-child" },
-    "modules": ["custom/health#icon", "custom/health#text"]
-  },
-  "group/upd": {
-    "orientation": "horizontal",
-    "drawer": { "transition-duration": 300, "children-class": "drawer-child" },
-    "modules": ["custom/upd#icon", "custom/upd#text"]
-  },
-  "group/idle": {
-    "orientation": "horizontal",
-    "drawer": { "transition-duration": 300, "children-class": "drawer-child" },
-    "modules": ["custom/idle#icon", "custom/idle#text"]
-  },
-  "group/night": {
-    "orientation": "horizontal",
-    "drawer": { "transition-duration": 300, "children-class": "drawer-child" },
-    "modules": ["custom/night#icon", "custom/night#text"]
-  },
-  "group/bright": {
-    "orientation": "horizontal",
-    "drawer": { "transition-duration": 300, "children-class": "drawer-child" },
-    "modules": ["custom/bright#icon", "custom/bright#text"]
-  },
-  "group/audio": {
-    "orientation": "horizontal",
-    "drawer": { "transition-duration": 300, "children-class": "drawer-child" },
-    "modules": ["custom/audio#icon", "custom/audio#text"]
-  },
-  "group/net": {
-    "orientation": "horizontal",
-    "drawer": { "transition-duration": 300, "children-class": "drawer-child" },
-    "modules": ["custom/net#icon", "custom/net#text"]
-  },
-  "group/bt": {
-    "orientation": "horizontal",
-    "drawer": { "transition-duration": 300, "children-class": "drawer-child" },
-    "modules": ["custom/bt#icon", "custom/bt#text"]
-  },
-  "group/bat": {
-    "orientation": "horizontal",
-    "drawer": { "transition-duration": 300, "children-class": "drawer-child" },
-    "modules": ["custom/bat#icon", "custom/bat#text"]
-  },
-  "group/notif": {
-    "orientation": "horizontal",
-    "drawer": { "transition-duration": 300, "children-class": "drawer-child" },
-    "modules": ["custom/notif#icon", "custom/notif#text"]
   },
 
   // ── Left ────────────────────────────────────────────────

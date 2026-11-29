@@ -13,9 +13,8 @@ the laptop's own panel is kept by its port (eDP-1). Older files have
 import json
 import os
 import subprocess
-import sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import *  # noqa
+
+from common import STATE_DIR, cmd_out, read, write_atomic
 
 STATE = os.path.join(STATE_DIR, "rice", "monitors")
 SCALES = (1, 1.25, 1.5, 2)

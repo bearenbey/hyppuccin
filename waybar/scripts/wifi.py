@@ -1,12 +1,10 @@
 #!/usr/bin/env -S python3 -B
 """Waybar network module, run by bard.py; `wifi.py icon|text` prints it once.
 (the nmcli readers are also netpanel.py's)"""
-import os
 import re
-import sys
 import time
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import *  # noqa
+
+from common import arg, cmd_out, emit, esc, read, watch
 
 SIGNAL = 18
 ICONS = ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"]
@@ -125,4 +123,4 @@ def run(show):
 
 
 if __name__ == "__main__":
-    emit(sys.argv[1] if len(sys.argv) > 1 else "icon", *view())
+    emit(arg(), *view())

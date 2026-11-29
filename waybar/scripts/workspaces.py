@@ -22,9 +22,9 @@ import select
 import socket
 import subprocess
 import sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import RUNTIME_DIR, STATE_DIR, bar_signal, read, write_atomic  # noqa: E402
-from theme import TILING_DEFAULT, TILINGS  # noqa: E402
+
+from common import RUNTIME_DIR, STATE_DIR, arg, bar_signal, cmd_out, read, write_atomic, write_changed
+from theme import TILING_DEFAULT, TILINGS
 
 SIGNAL = 13
 OUT = f"{RUNTIME_DIR}/rice-ws"
@@ -40,18 +40,17 @@ EVENTS = {"workspace", "workspacev2", "focusedmon", "focusedmonv2", "createworks
 
 
 def hypr(*args):
+    """`hyprctl ARGS -j` decoded, or None."""
     try:
-        return json.loads(subprocess.run(["hyprctl", *args, "-j"], capture_output=True,
-                                         text=True, timeout=3).stdout or "null")
-    except Exception:
+        return json.loads(cmd_out("hyprctl", *args, "-j", timeout=3) or "null")
+    except ValueError:
         return None
 
 
 def hypr_batch(*queries):
     """Several `hyprctl -j` queries in one process: [workspaces, activeworkspace, …]."""
     try:
-        out = subprocess.run(["hyprctl", "--batch", ";".join(f"j/{q}" for q in queries)],
-                             capture_output=True, text=True, timeout=3).stdout
+        out = cmd_out("hyprctl", "--batch", ";".join(f"j/{q}" for q in queries), timeout=3)
         dec, pos, res = json.JSONDecoder(), 0, []
         while len(res) < len(queries):
             while pos < len(out) and out[pos].isspace():
@@ -90,9 +89,6 @@ def layout_of(ws, workspaces=None):
     return saved().get(str(ws), TILING_DEFAULT)
 
 
-_last = {}   # button → the line last written to its file
-
-
 def render():
     """Rewrite the button files; signal Waybar if any changed."""
     workspaces, act, monitors = hypr_batch("workspaces", "activeworkspace", "monitors")
@@ -112,14 +108,8 @@ def render():
         files[str(n)] = {"text": str(n), "class": cls}
     files["special"] = ({"text": SPECIAL_ICON, "class": ["special"]} if special_shown else {"text": ""})
 
-    changed = False
-    for name, data in files.items():
-        line = json.dumps(data) + "\n"
-        if _last.get(name) != line:
-            write_atomic(f"{OUT}/{name}.json", line)
-            _last[name] = line
-            changed = True
-    if changed:
+    changed = [write_changed(f"{OUT}/{name}.json", json.dumps(data) + "\n") for name, data in files.items()]
+    if any(changed):
         bar_signal(SIGNAL)
 
 
@@ -165,7 +155,7 @@ def cycle(ws):
 
 
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "watch"
+    cmd = arg("watch")
     if cmd == "watch":
         run()
     elif cmd == "click" and len(sys.argv) > 2:

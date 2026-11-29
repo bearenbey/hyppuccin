@@ -9,11 +9,13 @@ Images are SVG drawn here and rasterised with rsvg-convert, at 1:1 pixel size.
 import importlib.util
 import math
 import subprocess
+import sys
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "rice"
+sys.dont_write_bytecode = True   # loading rice leaves no __pycache__ behind
 _loader = SourceFileLoader("rice", str(HERE.parent / "rice"))   # the rice CLI, as a module
 rice = importlib.util.module_from_spec(importlib.util.spec_from_loader("rice", _loader))
 _loader.exec_module(rice)
@@ -28,13 +30,11 @@ LOCK_MUG = HERE.parent / "hypr/lock-mug.png"   # the lock screen's mug
 LOCK_MUG_H = 96       # px, its height on the lock screen
 
 
-def png(path, svg, w, h):
+def draw(path, w, h, body):
+    """A w×h PNG of the SVG body, pixel for pixel."""
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{body}</svg>'
     subprocess.run(["rsvg-convert", "-w", str(w), "-h", str(h), "-o", str(path)],
                    input=svg.encode(), check=True)
-
-
-def svg(w, h, body):
-    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{body}</svg>'
 
 
 def mug(c, mx):
@@ -62,7 +62,7 @@ def logo(c, font):
             f'<stop offset="1" stop-color="{c.teal}"/></linearGradient></defs>'
             f'<text x="{mx}" y="182" text-anchor="middle" font-family="{font}" font-size="34" '
             f'font-weight="bold" letter-spacing="1" fill="url(#g)">hyppuccin</text>')
-    png(OUT / "logo.png", svg(LOGO_W, LOGO_H, word + mug(c, mx)), LOGO_W, LOGO_H)
+    draw(OUT / "logo.png", LOGO_W, LOGO_H, word + mug(c, mx))
 
 
 def lock_mug(c):
@@ -71,7 +71,7 @@ def lock_mug(c):
     out_h = 2 * LOCK_MUG_H              # drawn at 2× and scaled down by hyprlock: crisp
     out_w = round(out_h * w / h)
     body = f'<svg viewBox="60 7 {w} {h}" width="{out_w}" height="{out_h}">{mug(c, 120)}</svg>'
-    png(LOCK_MUG, svg(out_w, out_h, body), out_w, out_h)
+    draw(LOCK_MUG, out_w, out_h, body)
 
 
 def spinner(c):
@@ -89,14 +89,14 @@ def spinner(c):
             y = h - 1 - DOT / 2 - WAVE * lift
             dots.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{DOT / 2}" fill="{col}" '
                         f'fill-opacity="{0.35 + 0.65 * lift:.3f}"/>')
-        png(OUT / f"spin-{f:02d}.png", svg(w, h, "".join(dots)), w, h)
+        draw(OUT / f"spin-{f:02d}.png", w, h, "".join(dots))
 
 
 def entry(c, radius):
-    png(OUT / "entry.png", svg(ENTRY_W, ENTRY_H,
-        f'<rect x="0.5" y="0.5" width="{ENTRY_W - 1}" height="{ENTRY_H - 1}" rx="{radius}" '
-        f'fill="{c.field}" stroke="{c.border_hi}" stroke-width="1"/>'), ENTRY_W, ENTRY_H)
-    png(OUT / "bullet.png", svg(10, 10, f'<circle cx="5" cy="5" r="4" fill="{c.accent}"/>'), 10, 10)
+    draw(OUT / "entry.png", ENTRY_W, ENTRY_H,
+         f'<rect x="0.5" y="0.5" width="{ENTRY_W - 1}" height="{ENTRY_H - 1}" rx="{radius}" '
+         f'fill="{c.field}" stroke="{c.border_hi}" stroke-width="1"/>')
+    draw(OUT / "bullet.png", 10, 10, f'<circle cx="5" cy="5" r="4" fill="{c.accent}"/>')
 
 
 def main():

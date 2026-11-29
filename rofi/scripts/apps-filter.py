@@ -72,6 +72,16 @@ def hide(text):
     return f"{head}{sep}{group}\nNoDisplay=true\n{MARK}\n\n{tail}".rstrip("\n") + "\n"
 
 
+def system_files():
+    """{id: path} of every system app; the first dir in XDG order wins."""
+    files = {}
+    for d in SYSTEM_DIRS:
+        if d.is_dir():
+            for f in sorted(d.glob("*.desktop")):
+                files.setdefault(f.stem, f)
+    return files
+
+
 def managed(path):
     try:
         return MARK in path.read_text(errors="replace")
@@ -92,15 +102,12 @@ def launcher_apps():
         e = entry(text)
         if visible(e) and "Exec" in e:
             apps[f.stem] = e.get("Name", f.stem)
-    seen = set()
-    for d in SYSTEM_DIRS:
-        for f in sorted(d.glob("*.desktop")) if d.is_dir() else ():
-            if f.stem in own or f.stem in seen:
-                continue
-            seen.add(f.stem)   # the first dir in XDG order wins
-            e = entry(f.read_text(errors="replace"))
-            if visible(e) and (keep is None or f.stem in keep):
-                apps[f.stem] = e.get("Name", f.stem)
+    for app, f in system_files().items():
+        if app in own:
+            continue
+        e = entry(f.read_text(errors="replace"))
+        if visible(e) and (keep is None or app in keep):
+            apps[app] = e.get("Name", app)
     return apps
 
 
@@ -132,13 +139,7 @@ def main():
     keep = wanted()
     USER_APPS.mkdir(parents=True, exist_ok=True)
 
-    # Latest system version of every app (first dir in XDG order wins)
-    system = {}
-    for d in SYSTEM_DIRS:
-        if d.is_dir():
-            for f in sorted(d.glob("*.desktop")):
-                system.setdefault(f.stem, f)
-
+    system = system_files()
     hidden = shown = 0
     for app, src in system.items():
         dst = USER_APPS / src.name

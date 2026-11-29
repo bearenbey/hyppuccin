@@ -35,12 +35,6 @@ element {
 }
 element normal.normal,
 element alternate.normal { background-color: @hover; }
-element selected.normal,
-element selected.active,
-element selected.urgent {
-    background-color: @selection;
-    border-color:     @accent;
-}
 element-icon { enabled: false; }
 element-text {
     horizontal-align: 0.5;

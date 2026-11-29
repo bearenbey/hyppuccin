@@ -8,11 +8,10 @@ unit count, which is asked from systemd once a minute. The GPU is read only by t
 drawer, and only while it is awake: nvidia-smi would wake a sleeping dGPU."""
 import glob
 import os
-import sys
 import time
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import *  # noqa
-import gpu as G  # noqa: E402
+
+import gpu as G
+from common import arg, cmd_out, emit, read
 
 SIGNAL = 16
 ICON = "\U000F05F6"            # heart pulse
@@ -139,61 +138,77 @@ def hwmons():
     return out
 
 
+def _celsius(path):
+    """A sensor reading in m°C (temp1_input …) as °C, or None."""
+    v = read(path, int)
+    return None if v is None else v / 1000
+
+
+def _mounts():
+    """(device, mount point, fs type) of each line of /proc/mounts."""
+    try:
+        with open("/proc/mounts") as f:
+            return [tuple(line.split()[:3]) for line in f]
+    except OSError:
+        return []
+
+
 def _mounts_of(disk):
     """Mount points of a block device and its partitions (nvme0n1 → ['/', '/boot'])."""
     res = []
-    try:
-        with open("/proc/mounts") as f:
-            for line in f:
-                dev, mnt = line.split()[:2]
-                if dev.startswith(f"/dev/{disk}") and mnt not in res:
-                    res.append(mnt)
-    except OSError:
-        pass
+    for dev, mnt, _ in _mounts():
+        if dev.startswith(f"/dev/{disk}") and mnt not in res:
+            res.append(mnt)
     return res
 
 
-def temps():
-    """[(label, °C, (warn, crit), kind)] for the sensors this machine has."""
-    hw = hwmons()
+def _cpu_temps(hw):
+    """Intel: the package and the hottest core; AMD: the one CPU sensor."""
     out = []
     for d in hw.get("coretemp", []):
         cores = []
         pkg = None
         for lab in glob.glob(f"{d}/temp*_label"):
-            v = read(lab.replace("_label", "_input"), int)
+            v = _celsius(lab.replace("_label", "_input"))
             if v is None:
                 continue
             if (read(lab) or "").startswith("Package"):
-                pkg = v / 1000
+                pkg = v
             else:
-                cores.append(v / 1000)
+                cores.append(v)
         if pkg is not None:
             out.append(("CPU package", round(pkg), CPU_TEMP, "cpu"))
         if cores:
             out.append(("Hottest core", round(max(cores)), CPU_TEMP, "cpu"))
     if not hw.get("coretemp"):
         for d in hw.get("k10temp", []) + hw.get("zenpower", []):
-            v = read(f"{d}/temp1_input", int)
+            v = _celsius(f"{d}/temp1_input")
             if v is not None:
-                out.append(("CPU", round(v / 1000), CPU_TEMP, "cpu"))
+                out.append(("CPU", round(v), CPU_TEMP, "cpu"))
+    return out
+
+
+def temps():
+    """[(label, °C, (warn, crit), kind)] for the sensors this machine has."""
+    hw = hwmons()
+    out = _cpu_temps(hw)
     for d in hw.get("nvme", []):
-        v = read(f"{d}/temp1_input", int)
+        v = _celsius(f"{d}/temp1_input")
         if v is None:
             continue
         ctrl = os.path.basename(os.path.realpath(f"{d}/device"))          # nvme0
         mounts = _mounts_of(f"{ctrl}n1")
         where = ", ".join(m for m in mounts if m != "/boot") or ctrl
-        out.append((f"SSD {where}", round(v / 1000), SSD_TEMP, "ssd"))
-    ram = [read(f"{d}/temp1_input", int) for d in hw.get("spd5118", []) + hw.get("jc42", [])]
+        out.append((f"SSD {where}", round(v), SSD_TEMP, "ssd"))
+    ram = [_celsius(f"{d}/temp1_input") for d in hw.get("spd5118", []) + hw.get("jc42", [])]
     ram = [v for v in ram if v is not None]
     if ram:
-        out.append(("RAM", round(max(ram) / 1000), (85, 95), "ram"))
+        out.append(("RAM", round(max(ram)), (85, 95), "ram"))
     for z in glob.glob("/sys/class/thermal/thermal_zone*"):
         if (read(f"{z}/type") or "").startswith("iwlwifi"):
-            v = read(f"{z}/temp", int)
+            v = _celsius(f"{z}/temp")
             if v and v > 0:
-                out.append(("Wi-Fi", round(v / 1000), (80, 95), "wifi"))
+                out.append(("Wi-Fi", round(v), (80, 95), "wifi"))
     return out
 
 
@@ -221,13 +236,7 @@ def gpu():
 def disks():
     """[(mount, used GiB, total GiB, %)] for real block devices, one per filesystem."""
     seen, out = set(), []
-    try:
-        with open("/proc/mounts") as f:
-            lines = f.read().splitlines()
-    except OSError:
-        return out
-    for line in lines:
-        dev, mnt, fstype = line.split()[:3]
+    for dev, mnt, fstype in _mounts():
         if not dev.startswith("/dev/") or dev in seen or fstype in ("squashfs", "iso9660"):
             continue
         mnt = mnt.replace("\\040", " ")
@@ -363,5 +372,4 @@ def run(show, once=False):
 
 
 if __name__ == "__main__":
-    mode = sys.argv[1] if len(sys.argv) > 1 else "icon"
-    run(lambda *v: emit(mode, *v), once=True)
+    run(lambda *v: emit(arg(), *v), once=True)

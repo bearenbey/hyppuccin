@@ -12,16 +12,16 @@ laptop panel's backlight (brightnessctl, through logind: no root needed).
 Changes show in the bar at once; the writes happen behind a lock so fast scrolling
 only sends the latest value instead of queueing dozens of slow DDC writes.
 """
+import contextlib
 import fcntl
 import glob
 import hashlib
 import json
 import os
 import re
-import sys
 import time
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import *  # noqa
+
+from common import RUNTIME_DIR, arg, bar_signal, cmd_out, emit, read, remove, write_atomic
 
 STEP = 5
 PRESETS = (25, 50, 75, 100)
@@ -61,12 +61,10 @@ def ddc_displays():
     """{port: [i2c bus, "Make Model"]} of the external screens that answer over DDC/CI.
     `ddcutil detect` takes ~0.5 s, so its answer is kept until what's plugged in changes."""
     plugged = _plugged()
-    try:
-        cached = json.loads(read(DETECTED) or "")
-        if cached["plugged"] == plugged:
-            return cached["displays"]
-    except (ValueError, KeyError, TypeError):
-        pass
+    known = read(DETECTED, json.loads)
+    with contextlib.suppress(KeyError, TypeError):
+        if known["plugged"] == plugged:
+            return known["displays"]
     displays = {}
     for block in cmd_out("ddcutil", "detect", "--brief", timeout=20).split("\n\n"):
         bus = re.search(r"I2C bus:\s*/dev/i2c-(\d+)", block)
@@ -138,9 +136,8 @@ def write_now(s, v):
 
 def cached(s=None):
     """The bar's value for screen s (default: the one in use), or None."""
-    try:
-        c = json.loads(read(CACHE) or "")
-    except ValueError:
+    c = read(CACHE, json.loads)
+    if not isinstance(c, dict):
         return None
     v = c.get("value") if c.get("screen") == key(s or screen()) else None
     return v if isinstance(v, int) and 0 <= v <= 100 else None
@@ -193,8 +190,7 @@ def change(s, fn):
     """Update screen s's value with fn(current) and show it at once, then write it.
     Only one process talks to the screen; the others just leave the newest value in
     TARGET for it to pick up."""
-    with open(STATE_LOCK, "w") as st:
-        fcntl.flock(st, fcntl.LOCK_EX)
+    with lock(STATE_LOCK, block=True):
         cur = cached(s)
         if cur is None:
             return
@@ -211,8 +207,7 @@ def change(s, fn):
             if t is None:
                 return
             write_now(s, t)
-            with open(STATE_LOCK, "w") as st:
-                fcntl.flock(st, fcntl.LOCK_EX)
+            with lock(STATE_LOCK, block=True):
                 if read(TARGET, int) == t:
                     os.remove(TARGET)
                     fd.close()   # release while still holding the state lock
@@ -236,10 +231,7 @@ def dim():
 
 def restore():
     """Back from idle: the brightness from before, on the screen it was dimmed on."""
-    try:
-        d = json.loads(read(DIMMED) or "")
-    except ValueError:
-        d = None
+    d = read(DIMMED, json.loads)
     remove(DIMMED)
     s = screen()
     if d and s and key(s) == d.get("screen"):
@@ -269,7 +261,7 @@ def view():
 
 
 def main():
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "icon"
+    cmd = arg()
     if cmd == "sync":
         resync()
     elif cmd == "dim":

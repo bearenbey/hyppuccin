@@ -2,11 +2,9 @@
 """Waybar audio module, run by bard.py; `audio.py icon|text` prints it once.
 (state() is also audiopanel.py's)"""
 import json
-import os
 import re
-import sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import *  # noqa
+
+from common import arg, cmd_out, emit, watch
 
 SIGNAL = 17
 
@@ -70,4 +68,4 @@ def run(show):
 
 
 if __name__ == "__main__":
-    emit(sys.argv[1] if len(sys.argv) > 1 else "icon", *view())
+    emit(arg(), *view())

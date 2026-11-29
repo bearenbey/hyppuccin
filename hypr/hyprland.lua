@@ -22,12 +22,13 @@ end
 
 -- Colours, fonts, corner radius, gaps and border come from theme.lua, which
 -- `rice apply` generates from rice.toml + themes/ (don't hardcode them here).
-local theme = dofile(os.getenv("HOME") .. "/.config/hypr/theme.lua")
+local home  = os.getenv("HOME")
+local theme = dofile(home .. "/.config/hypr/theme.lua")
 
 -- What the desktop saves for itself (Settings, Waybar) lives in
 -- ~/.local/state/rice: monitor modes and workspace layouts are read below,
 -- keybinds.json is written for Settings → Keyboard.
-local state_dir = (os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/rice"
+local state_dir = (os.getenv("XDG_STATE_HOME") or (home .. "/.local/state")) .. "/rice"
 local function state_lines(name)   -- a state file's lines; none until it's first saved
     local lines, f = {}, io.open(state_dir .. "/" .. name, "r")
     if f then
@@ -37,27 +38,40 @@ local function state_lines(name)   -- a state file's lines; none until it's firs
     return lines
 end
 
+local function shell_output(cmd)   -- what a shell command prints; "" if it can't run
+    local p = io.popen(cmd)
+    if not p then return "" end
+    local out = p:read("a") or ""
+    p:close()
+    return out
+end
 
-------------------
----- MONITORS ----
-------------------
+
+---------------------------------
+---- MONITORS AND WORKSPACES ----
+---------------------------------
 
 -- See https://wiki.hypr.land/configuring/core/monitors/
 -- Each screen's mode, scale and adaptive sync, as kept in Settings → Displays
 -- (waybar/scripts/monitors.py): "desc:<make model serial>" lines follow that
 -- monitor to any port, so another monitor in the same port starts fresh; the
 -- laptop panel is kept by its port. Older "<port> <mode> <scale> <vrr>" lines
--- still load.
-local saved_monitors = {}
+-- still load. Rules go in the file's order, so an old port line and the newer
+-- desc: line for the same monitor always apply the same way round.
+local saved_monitors, saved_order = {}, {}
 for _, line in ipairs(state_lines("monitors")) do
     local screen, mode, scale, vrr = line:match("^([^\t]+)\t(%S+)\t(%S+)\t(%d)$")
     if not screen then screen, mode, scale, vrr = line:match("^(%S+)%s+(%S+)%s+(%S+)%s+(%d)$") end
-    if screen then saved_monitors[screen] = { mode = mode, scale = scale, vrr = tonumber(vrr) } end
+    if screen then
+        if not saved_monitors[screen] then saved_order[#saved_order + 1] = screen end
+        saved_monitors[screen] = { mode = mode, scale = scale, vrr = tonumber(vrr) }
+    end
 end
 
 -- A screen nobody has set up yet: its preferred mode, scaled for its size.
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
-for screen, s in pairs(saved_monitors) do
+for _, screen in ipairs(saved_order) do
+    local s = saved_monitors[screen]
     if not screen:match("^eDP") then   -- the laptop panel: below
         hl.monitor({ output = screen, mode = s.mode, position = "auto", scale = s.scale, vrr = s.vrr })
     end
@@ -72,11 +86,8 @@ end
 -- event while DP-2 is still unprobed would light eDP-1).
 local displays = theme.displays or {}
 local function external_connected()
-    local p = io.popen("cat /sys/class/drm/card*-DP-*/status /sys/class/drm/card*-HDMI-*/status 2>/dev/null")
-    if not p then return false end
-    local status = "\n" .. (p:read("a") or "")
-    p:close()
-    return status:find("\nconnected") ~= nil
+    local status = shell_output("cat /sys/class/drm/card*-DP-*/status /sys/class/drm/card*-HDMI-*/status 2>/dev/null")
+    return ("\n" .. status):find("\nconnected") ~= nil
 end
 
 local function laptop_panel()   -- returns whether the panel is on
@@ -94,19 +105,14 @@ local function laptop_panel()   -- returns whether the panel is on
 end
 laptop_panel()
 
-local function output_name(m)
-    return type(m) == "string" and m or (m and m.name) or ""
-end
-local function is_external(name)
-    return name:match("^DP%-") or name:match("^HDMI%-")
-end
 -- Plugged in or out: the laptop panel follows, the bar's brightness looks for the
 -- screen in use again, and a notification says what happened
 -- (hypr/scripts/display-notify.sh; not at login).
 local function hotplug(event)
     return function(m)
-        local name = output_name(m)
-        if not is_external(name) or not name:match("^[%w-]+$") then return end
+        local name = type(m) == "string" and m or (m and m.name) or ""
+        -- external outputs only, and only names that are safe in a shell command
+        if not (name:match("^DP%-[%w-]*$") or name:match("^HDMI%-[%w-]*$")) then return end
         local laptop = laptop_panel() and "on" or "off"
         hl.exec_cmd("~/.config/waybar/scripts/brightness.py sync")
         hl.exec_cmd("~/.config/hypr/scripts/display-notify.sh " .. event .. " " .. name .. " " .. laptop)
@@ -129,9 +135,10 @@ for _, line in ipairs(state_lines("workspace-layouts")) do
     if ws then saved_layouts[ws] = layout end
 end
 
+local main_display = displays.main ~= "" and displays.main or nil
 for i = 1, 10 do
     local ws = tostring(i)
-    hl.workspace_rule({ workspace = ws, monitor = displays.main ~= "" and displays.main or nil, default = (i == 1),
+    hl.workspace_rule({ workspace = ws, monitor = main_display, default = (i == 1),
                         layout = saved_layouts[ws] or theme.tiling })
 end
 
@@ -179,7 +186,7 @@ end)
 -- the desktop, terminals included. At the end, so it never hides a system command;
 -- only once, so a reload doesn't add it again.
 do
-    local bin = os.getenv("HOME") .. "/.local/bin"
+    local bin = home .. "/.local/bin"
     local path = os.getenv("PATH") or "/usr/local/sbin:/usr/local/bin:/usr/bin"
     if not (":" .. path .. ":"):find(":" .. bin .. ":", 1, true) then
         hl.env("PATH", path .. ":" .. bin)
@@ -188,10 +195,12 @@ end
 
 -- cursor: the theme from rice.toml [input] cursor_theme (Settings → Keyboard & mouse →
 -- Input devices), the size from [accessibility] cursor_size (Settings → Accessibility)
-hl.env("XCURSOR_THEME", theme.input.cursor_theme or "Adwaita")
-hl.env("HYPRCURSOR_THEME", theme.input.cursor_theme or "Adwaita")
-hl.env("XCURSOR_SIZE", tostring(theme.a11y.cursor_size))
-hl.env("HYPRCURSOR_SIZE", tostring(theme.a11y.cursor_size))
+local cursor_theme = theme.input.cursor_theme or "Adwaita"
+local cursor_size  = tostring(theme.a11y.cursor_size)
+hl.env("XCURSOR_THEME", cursor_theme)
+hl.env("HYPRCURSOR_THEME", cursor_theme)
+hl.env("XCURSOR_SIZE", cursor_size)
+hl.env("HYPRCURSOR_SIZE", cursor_size)
 
 -- Qt apps: theme/fonts/colours from ~/.config/qt6ct (needs the qt6ct package)
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
@@ -202,12 +211,9 @@ hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
 -- NVIDIA's own driver needs a few variables, see https://wiki.hypr.land/nvidia/;
 -- Mesa (AMD, Intel) finds its own way, so nothing is forced there. Settings → Graphics.
 local function desktop_gpu_driver()   -- "nvidia", "amdgpu", "i915", "xe" … or ""
-    local p = io.popen("for d in /sys/class/drm/card[0-9]*/device; do "
+    local drivers = shell_output("for d in /sys/class/drm/card[0-9]*/device; do "
         .. "[ \"$(cat \"$d/boot_vga\" 2>/dev/null)\" = 1 ] && basename \"$(readlink -f \"$d/driver\")\"; done 2>/dev/null")
-    if not p then return "" end
-    local driver = (p:read("l") or "")
-    p:close()
-    return driver
+    return drivers:match("^[^\n]*")   -- the first one
 end
 if desktop_gpu_driver() == "nvidia" then
     hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
@@ -438,15 +444,15 @@ bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal),    "Apps|Terminal")
 bind(mainMod .. " + space",  hl.dsp.exec_cmd(menu),        "Apps|App drawer")
 bind(mainMod .. " + E",      hl.dsp.exec_cmd(fileManager), "Apps|File manager")
 -- The Claude apps (ai/) are optional (./install.sh --with-ai): bound only when linked
-local function installed(path)
-    local f = io.open(os.getenv("HOME") .. "/" .. path, "r")
+local function linked(name)   -- is ~/.local/bin/NAME there
+    local f = io.open(home .. "/.local/bin/" .. name, "r")
     if f then f:close() end
     return f ~= nil
 end
-if installed(".local/bin/claude-chat") then
+if linked("claude-chat") then
     bind(mainMod .. " + A", hl.dsp.exec_cmd("~/.local/bin/claude-chat"), "Apps|Claude (chat, claude.ai)")
 end
-if installed(".local/bin/claude-code") then
+if linked("claude-code") then
     bind(mainMod .. " + SHIFT + A", hl.dsp.exec_cmd("~/.local/bin/claude-code"), "Apps|Claude Code (pick a project)")
 end
 
@@ -573,7 +579,7 @@ bind("XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   "Media|Previous 
 
 -- Brightness of the screen in use (waybar/scripts/brightness.py: an external one over
 -- DDC/CI, or the laptop backlight)
-local brightness = "~/.config/waybar/scripts/brightness.py "
+local brightness = waybar_scripts .. "brightness.py "
 bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd(brightness .. "up"),   "Media|Brightness up",   { locked = true, repeating = true })
 bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(brightness .. "down"), "Media|Brightness down", { locked = true, repeating = true })
 
@@ -609,7 +615,7 @@ end)
 
 
 --------------------------------
----- WINDOWS AND WORKSPACES ----
+---- WINDOW AND LAYER RULES ----
 --------------------------------
 
 -- See https://wiki.hypr.land/configuring/core/rules/
@@ -668,80 +674,24 @@ hl.window_rule({
     float  = true,
     center = true,
 })
-hl.window_rule({
-    name  = "float-portal-pickers",
-    match = { class = "^(xdg-desktop-portal-gtk|hyprpolkitagent)$" },
-    float  = true,
-    center = true,
-})
 
--- VPN check popup (SUPER+D)
-hl.window_rule({
-    name  = "vpncheck",
-    match = { class = "^vpncheck$" },
-    float  = true,
-    center = true,
-    size   = "760 560",
-})
-
--- Screenshot annotation (SUPER+Print)
-hl.window_rule({
-    name  = "satty",
-    match = { class = "^com.gabm.satty$" },
-    float    = true,
-    center   = true,
-    -- satty's toolbars float over the image: give small regions room around them
-    min_size = "1000 600",
-})
-
--- Quick note (SUPER+SHIFT+N) and system update (SUPER+U / Waybar) popups
-hl.window_rule({
-    name  = "quicknote",
-    match = { class = "^quicknote$" },
-    float  = true,
-    center = true,
-    size   = "720 420",
-})
-hl.window_rule({
-    name  = "sysupdate",
-    match = { class = "^sysupdate$" },
-    float  = true,
-    center = true,
-    size   = "980 640",
-})
-
--- Installs and service starts from Settings (Printing, Accessibility), in a floating kitty
-hl.window_rule({
-    name  = "rice-popup",
-    match = { class = "^rice-popup$" },
-    float  = true,
-    center = true,
-    size   = "900 560",
-})
--- Claude Code login / update / doctor from Settings → AI (popup.sh)
-hl.window_rule({
-    name  = "claude-popup",
-    match = { class = "^claude-popup$" },
-    float  = true,
-    center = true,
-    size   = "900 560",
-})
-
--- Settings app (settings/rice-settings)
-hl.window_rule({
-    name  = "rice-settings",
-    match = { class = "^rice\\.settings$" },
-    float  = true,
-    center = true,
-    size   = "1000 700",
-})
-
--- Health drawer (Waybar): btop and the error / failed-service views
-hl.window_rule({
-    name  = "health-popups",
-    match = { class = "^(sysmon|healthlog)$" },
-    float  = true,
-    center = true,
-    size   = "1200 760",
-})
-
+-- Windows that float, centred: the portal's file pickers and the password dialog,
+-- and our own windows at a size that suits each (popup.sh and quicknote.sh give
+-- their kittys these classes).
+for _, w in ipairs({
+    -- rule name              class                    size
+    { "float-portal-pickers", "^(xdg-desktop-portal-gtk|hyprpolkitagent)$" },
+    { "vpncheck",             "^vpncheck$",            "760 560" },    -- VPN check (SUPER+D)
+    -- screenshot annotation (SUPER+Print): its toolbars float over the image,
+    -- so small regions get room around them
+    { "satty",                "^com.gabm.satty$",      min_size = "1000 600" },
+    { "quicknote",            "^quicknote$",           "720 420" },    -- quick note (SUPER+SHIFT+N)
+    { "sysupdate",            "^sysupdate$",           "980 640" },    -- system update (SUPER+U, Waybar)
+    { "rice-popup",           "^rice-popup$",          "900 560" },    -- Settings' sudo commands, passwd, virus scan
+    { "claude-popup",         "^claude-popup$",        "900 560" },    -- Claude Code login / update / doctor (Settings → AI)
+    { "rice-settings",        "^rice\\.settings$",     "1000 700" },   -- the Settings app
+    { "health-popups",        "^(sysmon|healthlog)$",  "1200 760" },   -- health drawer: btop, errors, failed services
+}) do
+    hl.window_rule({ name = w[1], match = { class = w[2] }, float = true, center = true,
+                     size = w[3], min_size = w.min_size })
+end

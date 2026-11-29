@@ -7,10 +7,9 @@
 """
 import os
 import re
-import sys
 import time
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import *  # noqa
+
+from common import RUNTIME_DIR, arg, bar_signal, cmd_out, emit, kill, pids_of, read, remove, spawn, write_atomic
 
 SIGNAL = 12
 WHO = "Waybar keep-awake"
@@ -22,13 +21,7 @@ LISTENER = re.compile(r"listener\s*\{[^}]*?timeout\s*=\s*(\d+)[^}]*?on-timeout\s
 
 def pids():
     """Pids of our systemd-inhibit, found in /proc by its --who= (no pgrep process)."""
-    out = []
-    for p in os.listdir("/proc"):
-        if p.isdigit():
-            argv = (read(f"/proc/{p}/cmdline") or "").split("\0")
-            if argv[0].endswith("systemd-inhibit") and f"--who={WHO}" in argv:
-                out.append(int(p))
-    return out
+    return pids_of("systemd-inhibit", f"--who={WHO}")
 
 
 def stop():
@@ -104,7 +97,7 @@ def view():
 
 
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "icon"
+    cmd = arg()
     if cmd == "toggle":
         stop() if pids() else start()
         time.sleep(0.2)

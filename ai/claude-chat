@@ -18,16 +18,15 @@ microphone, camera, screen sharing and location are always refused.
 Keys: Ctrl+R / F5 reload · Ctrl+= / Ctrl+- / Ctrl+0 zoom · Alt+← / Alt+→ back and
 forward · Ctrl+Q or Ctrl+W close.
 """
-import contextlib
 import html
-import json
 import os
-import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
 import gi
+# shared with claude-code (ai/claudeapps.py, next to this file; it picks Gdk 4)
+from claudeapps import STATE_DIR, ZOOM_KEYS, load_state, open_link, rgba, save_state, spawn, zoomed
 gi.require_version("Gtk", "4.0")
 gi.require_version("WebKit", "6.0")
 from gi.repository import Gdk, GLib, Gtk, WebKit  # noqa: E402
@@ -43,7 +42,7 @@ APP_ID = "rice.claude"
 HOME_URL = "https://claude.ai/"
 DATA = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "rice-claude"
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "rice-claude"
-STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "rice/claude-chat.json"
+STATE = STATE_DIR / "claude-chat.json"
 DOWNLOADS = Path(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD) or Path.home() / "Downloads")
 
 # Sites that stay in the window (subdomains included)
@@ -59,42 +58,6 @@ def inside(uri):
         return True
     host = u.hostname or ""
     return any(host == d or host.endswith("." + d) for d in INSIDE)
-
-
-def spawn(*argv):
-    """Start a helper and forget it: no terminal (started from Hyprland, stdin is the
-    login console, and a child touching it can get this app stopped), its own session."""
-    with contextlib.suppress(OSError):   # not installed: nothing to do
-        subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, start_new_session=True)
-
-
-def open_outside(uri):
-    """Hand a link to the normal browser / mail app. Only web and mail links: a page
-    must never get to launch some other local handler (file://, custom schemes)."""
-    if urlparse(uri).scheme in ("http", "https", "mailto"):
-        spawn("xdg-open", uri)
-
-
-def load_state():
-    try:
-        return json.loads(STATE.read_text())
-    except (OSError, ValueError):
-        return {}
-
-
-def save_state(st):
-    try:
-        STATE.parent.mkdir(parents=True, exist_ok=True)
-        STATE.write_text(json.dumps(st))
-    except OSError:
-        pass
-
-
-def rgba(hexstr):
-    c = Gdk.RGBA()
-    c.parse(hexstr)
-    return c
 
 
 def error_page(uri, message):
@@ -118,7 +81,7 @@ class ChatWindow(Gtk.ApplicationWindow):
         super().__init__(application=app, title="Claude", default_width=1100, default_height=820)
         self.set_decorated(False)   # Hyprland draws the border, like the other rice apps
         self.session = session
-        self.state = load_state()
+        self.state = load_state(STATE)
         self.view = self.make_view()
         self.view.set_zoom_level(self.state.get("zoom", 1.0))
         self.set_child(self.view)
@@ -145,15 +108,15 @@ class ChatWindow(Gtk.ApplicationWindow):
             return False
         action = decision.get_navigation_action()
         uri = action.get_request().get_uri()
-        if kind == WebKit.PolicyDecisionType.NEW_WINDOW_ACTION and not inside(uri):
-            if action.is_user_gesture():          # a script alone can't open things outside
-                open_outside(uri)
-            decision.ignore()
-            return True
-        # a click that leaves Claude (a link in an answer, docs, …); redirects and
-        # background loads without a click stay put
-        if not inside(uri) and action.is_user_gesture():
-            open_outside(uri)
+        if inside(uri):
+            return False
+        # Leaving Claude: a click (a link in an answer, docs, …) goes to the normal
+        # browser; a script alone can't open things outside. Redirects and background
+        # loads without a click stay put, but never in a new window.
+        clicked = action.is_user_gesture()
+        if clicked:
+            open_link(uri)
+        if clicked or kind == WebKit.PolicyDecisionType.NEW_WINDOW_ACTION:
             decision.ignore()
             return True
         return False
@@ -163,7 +126,7 @@ class ChatWindow(Gtk.ApplicationWindow):
         uri = action.get_request().get_uri()
         if uri and not inside(uri):
             if action.is_user_gesture():
-                open_outside(uri)
+                open_link(uri)
             return None
         popup = self.make_view(related=view)
         win = Gtk.Window(transient_for=self, default_width=520, default_height=680, title="Sign in")
@@ -188,11 +151,11 @@ class ChatWindow(Gtk.ApplicationWindow):
         view.load_alternate_html(error_page(uri or HOME_URL, error.message), uri or HOME_URL, None)
         return True
 
-    def zoom(self, delta=None):
-        z = 1.0 if delta is None else max(0.5, min(2.5, round(self.view.get_zoom_level() + delta, 2)))
+    def zoom(self, step):
+        z = zoomed(self.view.get_zoom_level(), step, 0.5)
         self.view.set_zoom_level(z)
         self.state["zoom"] = z
-        save_state(self.state)
+        save_state(STATE, self.state)
 
     def add_keys(self):
         keys = Gtk.EventControllerKey()
@@ -203,12 +166,8 @@ class ChatWindow(Gtk.ApplicationWindow):
             alt = mods & Gdk.ModifierType.ALT_MASK
             if kv == Gdk.KEY_F5 or (ctrl and kv in (Gdk.KEY_r, Gdk.KEY_R)):
                 self.view.reload()
-            elif ctrl and kv in (Gdk.KEY_equal, Gdk.KEY_plus, Gdk.KEY_KP_Add):
-                self.zoom(0.1)
-            elif ctrl and kv in (Gdk.KEY_minus, Gdk.KEY_KP_Subtract):
-                self.zoom(-0.1)
-            elif ctrl and kv in (Gdk.KEY_0, Gdk.KEY_KP_0):
-                self.zoom()
+            elif ctrl and kv in ZOOM_KEYS:
+                self.zoom(ZOOM_KEYS[kv])
             elif alt and kv == Gdk.KEY_Left and self.view.can_go_back():
                 self.view.go_back()
             elif alt and kv == Gdk.KEY_Right and self.view.can_go_forward():

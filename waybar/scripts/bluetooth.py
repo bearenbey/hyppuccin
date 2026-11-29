@@ -2,11 +2,9 @@
 """Waybar bluetooth module, run by bard.py; `bluetooth.py icon|text` prints it once.
 (adapter() and devices() are also btpanel.py's). `bluetooth.py trust` trusts every
 paired device."""
-import os
 import re
-import sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import *  # noqa
+
+from common import arg, cmd_out, emit, esc, trunc, watch
 
 SIGNAL = 19
 DEV_ICONS = {
@@ -82,8 +80,7 @@ def run(show):
 
 
 if __name__ == "__main__":
-    mode = sys.argv[1] if len(sys.argv) > 1 else "icon"
-    if mode == "trust":
+    if arg() == "trust":
         trust_paired()
     else:
-        emit(mode, *view())
+        emit(arg(), *view())

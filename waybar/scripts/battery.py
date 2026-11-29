@@ -2,10 +2,8 @@
 """Waybar battery module (follows udev), run by bard.py; `battery.py icon|text` prints
 it once. (state() and look() are also batterypanel.py's)"""
 import glob
-import os
-import sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import *  # noqa
+
+from common import arg, cmd_out, emit, read, watch
 
 SIGNAL = 20
 ICONS = ["\U000F008E", "\U000F007A", "\U000F007B", "\U000F007C", "\U000F007D", "\U000F007E",
@@ -88,4 +86,4 @@ def run(show):
 
 
 if __name__ == "__main__":
-    emit(sys.argv[1] if len(sys.argv) > 1 else "icon", *view())
+    emit(arg(), *view())
