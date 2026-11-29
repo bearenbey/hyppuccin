@@ -49,7 +49,7 @@
 - 🩺 **`rice doctor`.** Lints themes, drawers, scripts and config paths in one go.
 - 🖼️ **Five hyppuccin wallpapers, drawn from the theme.** Steam, lo-fi, space, hacker and a clean hacker variant, in 4K, all built by `tools/wallpaper.py` from the active palette.
 - 🎀 **100 themes, dark and light.** All four Catppuccin flavours, Tokyo Night, Kanagawa, Rosé Pine and the Nightfox family, plus Dracula, Nord, Gruvbox, Everforest, Solarized, Flexoki, GitHub, Monokai, Ayu, Material, Modus, Iceberg, Doom One, Darcula, Synthwave '84, Cyberdream and more. Light themes switch GTK, Qt and the icon set to light too.
-- ⌨️ **Shortcuts you can change.** Settings → Keyboard: click a shortcut, press the new keys. Taken combos are caught before they clash.
+- ⌨️ **Shortcuts you can change.** Settings → Keyboard & mouse: click a shortcut, press the new keys. Taken combos are caught before they clash.
 - 🤖 **Optional Claude apps.** claude.ai and Claude Code in their own themed windows, only if you ask for them (`./install.sh --with-ai`). Unofficial.
 - 🧪 **A theme maker.** Pick ten colours in Settings, watch a live preview, save. Every other shade is mixed for you, the same way the bundled themes are made.
 - 🪶 **Light on memory.** One small bar daemon follows audio, network, Bluetooth, battery, notifications, media, health and workspaces (~13 MB instead of 15 Python processes), and the wallpaper is kept in memory at your screen's size, not 4K.
@@ -92,7 +92,7 @@
 
 Switch in **Settings → Appearance** or with `rice theme NAME` (`rice theme` lists them). A theme file that says `variant = "light"` also sets the GTK/Qt colour scheme to light and makes the icons inherit Papirus instead of Papirus-Dark; switching back to a dark theme undoes it.
 
-**Make your own** in **Settings → Theme maker**: start from any theme, pick a background, text, accent and seven hues, and the preview shows the bar, a window, every text level, selections, buttons and the terminal colours as you go. It warns when text gets hard to read, decides dark or light from the background, and saves `themes/<name>.toml`. It only ever replaces or deletes themes it made itself.
+**Make your own** in **Settings → Appearance → Theme maker**: start from any theme, pick a background, text, accent and seven hues, and the preview shows the bar, a window, every text level, selections, buttons and the terminal colours as you go. It warns when text gets hard to read, decides dark or light from the background, and saves `themes/<name>.toml`. It only ever replaces or deletes themes it made itself.
 
 ## 🖼️ Wallpapers
 
@@ -197,7 +197,7 @@ When an update changes `install.sh`, the login screen or the boot splash, it end
 
 ## ⌨️ Keybindings
 
-`SUPER` + `/` opens a searchable cheatsheet of every binding. These are the defaults: change any of them in **Settings → Keyboard**.
+`SUPER` + `/` opens a searchable cheatsheet of every binding. These are the defaults: change any of them in **Settings → Keyboard & mouse**.
 
 <table>
 <tr><td valign="top">
@@ -259,7 +259,7 @@ When an update changes `install.sh`, the login screen or the boot splash, it end
 
 ## ⚙️ Settings
 
-`SUPER` `C`, the tune icon in the bar or **Settings** in the app drawer opens it.
+`SUPER` `C`, the tune icon in the bar or **Settings** in the app drawer opens it. The sidebar has a tab per area; a tab with more than one page switches between them with the pills at the top, and remembers the one you used last.
 
 <table>
 <tr>
@@ -279,26 +279,27 @@ When an update changes `install.sh`, the login screen or the boot splash, it end
 </tr>
 </table>
 
-| Page | What you can change |
+| Tab › page | What you can change |
 |---|---|
-| 🎨 **Appearance** | Colour theme (a searchable list), wallpaper, interface and monospace fonts, text size for GTK and Qt apps (px), corner radius, gaps, window border, glass opacity (the bar's on its own) and blur |
-| 🧪 **Theme maker** | A new theme from ten colours, with a live preview and contrast warnings; save it, use it, or delete your own |
-| 📊 **Bar** | Height, text size, 24-hour clock and seconds. Each status icon can **Show**, wait **Behind ‹** (a button that slides them out when clicked) or **Hide** |
-| 🚀 **Launcher** | Which installed apps the app drawer shows, plus your own entries for any command. The drawer's order: most used first, A to Z, or your own (arranged with arrows) |
-| ⌨️ **Keyboard** | Every Hyprland shortcut, searchable. Click one and press the new keys; Esc cancels, Backspace turns it off. A combo that's already taken offers to take it over. Saved in `rice.toml` `[keybinds]` |
-| ☁️ **Weather** | City (checked before it's used) and units, °C/km/h or °F/mph |
-| 🖥️ **Displays** | What's connected, and why the laptop screen is on or off; a new screen is marked as new. **Detect displays** looks again and wakes every screen. The main display (where workspaces 1–10 open) and whether the laptop screen stays on next to an external one. Resolution, refresh rate, scale and adaptive sync per monitor: they follow that monitor to any port, and revert after 15 s unless you press **Keep**. Screens set up before that aren't plugged in now, with **Forget**. Brightness of the screen in use: an external one over DDC/CI (found by itself), or the laptop backlight; the brightness keys work too, and idle dimming follows the same screen. Plugging a screen in or out also shows a notification with a **Display settings** button |
-| 🖱️ **Input devices** | Keyboard layouts (any layout or variant, a shortcut to switch between them), what Caps Lock does, key repeat, Num Lock; pointer speed, acceleration, left-handed, natural scrolling for all mice, and **Your mice**: each mouse you've moved can have its own speed and acceleration (RGB pads, docks and stands that only say they're mice stay out of the way); touchpad tap to click, natural scrolling, ignore while typing, scroll speed; the **cursor theme**, previewed |
+| 🎨 **Appearance** › Look | Colour theme (a searchable list), wallpaper, interface and monospace fonts, text size for GTK and Qt apps (px), corner radius, gaps, window border, glass opacity (the bar's on its own) and blur |
+| 🎨 **Appearance** › Theme maker | A new theme from ten colours, with a live preview and contrast warnings; save it, use it, or delete your own |
+| 🧩 **Desktop** › Bar | Height, text size, 24-hour clock and seconds. Each status icon can **Show**, wait **Behind ‹** (a button that slides them out when clicked) or **Hide** |
+| 🧩 **Desktop** › Launcher | Which installed apps the app drawer shows, plus your own entries for any command. The drawer's order: most used first, A to Z, or your own (arranged with arrows) |
+| 🧩 **Desktop** › Weather | City (checked before it's used) and units, °C/km/h or °F/mph |
+| ⌨️ **Keyboard & mouse** › Keyboard | Every Hyprland shortcut, searchable. Click one and press the new keys; Esc cancels, Backspace turns it off. A combo that's already taken offers to take it over. Saved in `rice.toml` `[keybinds]` |
+| ⌨️ **Keyboard & mouse** › Input devices | Keyboard layouts (any layout or variant, a shortcut to switch between them), what Caps Lock does, key repeat, Num Lock; pointer speed, acceleration, left-handed, natural scrolling for all mice, and **Your mice**: each mouse you've moved can have its own speed and acceleration (RGB pads, docks and stands that only say they're mice stay out of the way); touchpad tap to click, natural scrolling, ignore while typing, scroll speed; the **cursor theme**, previewed |
 | ♿ **Accessibility** | Text size in apps (80–200 %, on top of the GTK/Qt sizes), cursor size, reduce motion, zoom step; the Orca screen reader and the squeekboard on-screen keyboard (a missing one says which package it needs), started at login when on |
-| 🖨️ **Printing** | Only with printing installed (`./install.sh --with-printing`). Printers, default, test page, print queue; search the network and USB and add a printer without a driver (IPP Everywhere), or by address |
+| 🖥️ **Displays** › Screens | What's connected, and why the laptop screen is on or off; a new screen is marked as new. **Detect displays** looks again and wakes every screen. The main display (where workspaces 1–10 open) and whether the laptop screen stays on next to an external one. Resolution, refresh rate, scale and adaptive sync per monitor: they follow that monitor to any port, and revert after 15 s unless you press **Keep**. Screens set up before that aren't plugged in now, with **Forget**. Brightness of the screen in use: an external one over DDC/CI (found by itself), or the laptop backlight; the brightness keys work too, and idle dimming follows the same screen. Plugging a screen in or out also shows a notification with a **Display settings** button |
+| 🖥️ **Displays** › Graphics | Your graphics card, NVIDIA, AMD or Intel (each one on a hybrid laptop): which one runs the desktop; load, video memory, temperature, power and clock while it's awake; driver, VBIOS, PCIe. Hardware video decoding on NVIDIA's driver, NVIDIA Dynamic Boost, and nvtop to watch it live when it's installed. NVIDIA's environment variables are only set when an NVIDIA card runs the desktop |
+| 🖥️ **Displays** › Night light · 🔊 **Sound** · 📶 **Network** › Wi-Fi & VPN, Bluetooth | The same controls as the bar's drawers, as full pages |
 | 🔋 **Power** | Power mode, battery health, keep awake, idle timers (dim, lock, screens off) and lock / log out / reboot / shut down |
-| 🛡️ **Security** | The firewall (ufw): on or off, incoming and outgoing defaults, logging, your rules with **Remove**, and **Allow a port** from anywhere or only your local network. The antivirus (ClamAV): signature versions and age, **Update now**, automatic updates, the scanner daemon, and scanning a folder (nothing is deleted). Changes ask for your password in a terminal window; without ufw or ClamAV it says which package is needed |
-| 🌙 **Night light** · 🔊 **Sound** · 📶 **Wi-Fi & VPN** · 🔵 **Bluetooth** | The same controls as the bar's drawers, as full pages |
-| 🎮 **Graphics** | Your graphics card, NVIDIA, AMD or Intel (each one on a hybrid laptop): which one runs the desktop; load, video memory, temperature, power and clock while it's awake; driver, VBIOS, PCIe. Hardware video decoding on NVIDIA's driver, NVIDIA Dynamic Boost, and nvtop to watch it live when it's installed. NVIDIA's environment variables are only set when an NVIDIA card runs the desktop |
-| 👤 **User** | Your picture and full name, shown on the lock screen; account details (login name, admin or not, groups, shell, home, how you sign in); change your password |
+| ⚙️ **System** › Security | The firewall (ufw): on or off, incoming and outgoing defaults, logging, your rules with **Remove**, and **Allow a port** from anywhere or only your local network. The antivirus (ClamAV): signature versions and age, **Update now**, automatic updates, the scanner daemon, and scanning a folder (nothing is deleted). Changes ask for your password in a terminal window; without ufw or ClamAV it says which package is needed |
+| ⚙️ **System** › Repositories | Where pacman gets packages: the repositories that are on, in the order pacman looks in them, with how many packages each has and how many you installed; and the ones that are off (testing, multilib, any you turned off). Switch one on or off: you see exactly what changes in `/etc/pacman.conf` (and which installed packages would stop getting updates), then it asks for your password, and only writes the file if nothing else changed it meanwhile. core and extra stay on; the testing repositories go on and off together. Nothing is downloaded or installed: a repository you turn on loads with your next update. The mirror list and `pacman.conf` itself can be edited by hand from the same page |
+| ⚙️ **System** › Printing | Only with printing installed (`./install.sh --with-printing`). Printers, default, test page, print queue; search the network and USB and add a printer without a driver (IPP Everywhere), or by address |
 | 🤖 **AI** | Only with the optional [Claude apps](#-claude-apps-optional): open them, sign-in state, zoom and text size, sign out, Claude Code version / update / doctor |
+| 👤 **User** | Your picture and full name, shown on the lock screen; account details (login name, admin or not, groups, shell, home, how you sign in); change your password |
 
-Appearance, Bar and Weather edit `rice.toml` in place (your comments stay) and run `rice apply` for you, so editing by hand and using the app always agree. `rice-settings PAGE` opens a page directly, e.g. `rice-settings power`. Started without a terminal, it logs to `~/.local/state/rice/settings.log`: a start line, an exit line and anything that went wrong in between, so a crash leaves a trace.
+Appearance, Bar and Weather edit `rice.toml` in place (your comments stay) and run `rice apply` for you, so editing by hand and using the app always agree. `rice-settings PAGE` opens a page directly, e.g. `rice-settings power`, or `rice-settings graphics` for Displays with its Graphics pill. Started without a terminal, it logs to `~/.local/state/rice/settings.log`: a start line, an exit line and anything that went wrong in between, so a crash leaves a trace.
 
 ## 🤖 Claude apps (optional)
 
@@ -337,13 +338,13 @@ After editing `rice.toml` or a theme by hand, run `rice apply`. Settings does it
 
 **Personal bits to set after installing:**
 
-- ☁️ **Weather city:** Settings → Weather (default `London`).
+- ☁️ **Weather city:** Settings → Desktop → Weather (default `London`).
 - 🕰️ **Clock drawer time zones:** `ZONES` in `waybar/scripts/clockpanel.py`.
 - 🖥️ **Monitors:** outputs and workspace rules in `hypr/hyprland.lua`.
 - 👤 **Login user:** `greetd/config.toml` says `YOUR_USER`. `install.sh` and `rice greeter` fill in `$USER` for you.
 
 > [!TIP]
-> **New theme?** The quickest way is **Settings → Theme maker**. By hand: copy `themes/catppuccin-mocha.toml`, change the values (add `variant = "light"` at the top for a light one), then run `rice theme <new-name>`. To add a published palette, add it to `tools/make-themes.py`, which writes the bundled themes from their official palettes. `rice check` reports a theme that's missing a colour, and any hardcoded colour that slipped into an app config.
+> **New theme?** The quickest way is **Settings → Appearance → Theme maker**. By hand: copy `themes/catppuccin-mocha.toml`, change the values (add `variant = "light"` at the top for a light one), then run `rice theme <new-name>`. To add a published palette, add it to `tools/make-themes.py`, which writes the bundled themes from their official palettes. `rice check` reports a theme that's missing a colour, and any hardcoded colour that slipped into an app config.
 
 After editing a bar script, a drawer or a config, run **`rice doctor`**. It:
 
