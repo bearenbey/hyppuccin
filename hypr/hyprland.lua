@@ -173,7 +173,10 @@ end)
 -------------------------------
 
 -- See https://wiki.hypr.land/configuring/core/environment-variables/
--- cursor size: rice.toml [accessibility] cursor_size (Settings → Accessibility)
+-- cursor: the theme from rice.toml [input] cursor_theme (Settings → Input devices),
+-- the size from [accessibility] cursor_size (Settings → Accessibility)
+hl.env("XCURSOR_THEME", theme.input.cursor_theme or "Adwaita")
+hl.env("HYPRCURSOR_THEME", theme.input.cursor_theme or "Adwaita")
 hl.env("XCURSOR_SIZE", tostring(theme.a11y.cursor_size))
 hl.env("HYPRCURSOR_SIZE", tostring(theme.a11y.cursor_size))
 

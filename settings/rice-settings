@@ -870,7 +870,8 @@ def card_group(c):
 
 
 def graphics_options(d):
-    """What can be set for these cards: video decoding, Dynamic Boost, watching it live."""
+    """What can be set for these cards: video decoding, Dynamic Boost, watching it live
+    (with nvtop, when it's installed)."""
     rows = []
     driver = vaapi_driver()
     if d["nvidia"] and NVIDIA_VAAPI.exists():
@@ -891,11 +892,6 @@ def graphics_options(d):
     if shutil.which("nvtop"):
         rows.append(row("Watch it live", "Load, memory, temperature and the apps using it (nvtop)",
                         pill("Open", lambda: in_terminal("nvtop"))))
-    else:
-        rows.append(row("Watch it live", "nvtop shows load, memory, temperature and the apps using it",
-                        pill("Install nvtop", lambda: in_popup("rice-popup", "Install nvtop",
-                                                               "sudo pacman -S --needed nvtop",
-                                                               on_done=lambda: live_refresh(force=True)))))
     env = (["__GLX_VENDOR_LIBRARY_NAME=nvidia"] + (["LIBVA_DRIVER_NAME=nvidia", "NVD_BACKEND=direct"]
                                                     if d["video_decoding"] else [])
            if any(c["desktop"] and c["driver"] == "nvidia" for c in d["cards"]) else [])
@@ -1926,6 +1922,87 @@ def choice(section, key, options, current):
                     names=[n for _, n in options])
 
 
+# ── Cursor theme ──
+
+ICON_DIRS = (DATA_HOME / "icons", HOME / ".icons", Path("/usr/share/icons"))   # first one wins
+# the preview: arrow, link, text, busy, move (each by its usual names)
+PREVIEW_CURSORS = (("left_ptr", "default"), ("pointer", "hand2", "hand1"), ("xterm", "text"),
+                   ("watch", "wait"), ("fleur", "move", "grabbing"))
+
+
+def cursor_themes():
+    """{folder: (name, path)} of the installed cursor themes: Xcursor ones (a cursors/
+    folder) and hyprcursor ones (a manifest)."""
+    out = {}
+    for base in ICON_DIRS:
+        for d in sorted(base.glob("*/")) if base.is_dir() else ():
+            if d.name == "default" or d.name in out:
+                continue
+            if (d / "cursors").is_dir() or (d / "manifest.hl").exists() or (d / "manifest.toml").exists():
+                m = re.search(r"^Name=(.+)$", read_text(d / "index.theme"), re.M)
+                out[d.name] = (m.group(1).strip() if m else d.name, d)
+    return out
+
+
+def xcursor_image(path, size=32):
+    """The frame nearest `size` px of an Xcursor file as a texture, or None. The format:
+    "Xcur", header size, version, a table of (type, nominal size, offset); an image chunk
+    is a 36-byte header (width, height at 16 and 20) and then premultiplied ARGB pixels."""
+    try:
+        data = Path(path).read_bytes()
+        if data[:4] != b"Xcur":
+            return None
+        hsize, _ver, ntoc = struct.unpack_from("<III", data, 4)
+        images = [struct.unpack_from("<III", data, hsize + 12 * n) for n in range(ntoc)]
+        images = [(sub, pos) for kind, sub, pos in images if kind == 0xFFFD0002]
+        _sub, pos = min(images, key=lambda im: abs(im[0] - size))
+        w, h = struct.unpack_from("<II", data, pos + 16)
+        pixels = data[pos + 36:pos + 36 + w * h * 4]
+        if len(pixels) != w * h * 4:
+            return None
+    except (OSError, struct.error, ValueError):
+        return None
+    return Gdk.MemoryTexture.new(w, h, Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED, GLib.Bytes.new(pixels), w * 4)
+
+
+def cursor_preview(theme_dir):
+    """The theme's arrow, link, text, busy and move cursors side by side."""
+    pics = []
+    for names in PREVIEW_CURSORS:
+        tex = next((t for n in names if (t := xcursor_image(theme_dir / "cursors" / n))), None)
+        if tex:
+            pic = Gtk.Picture.new_for_paintable(tex)
+            pic.set_can_shrink(False)
+            pics.append(pic)
+    return hbox(*pics, spacing=10) if pics else label("no preview: a hyprcursor-only theme", "muted")
+
+
+def cursor_group(i):
+    """The cursor theme, previewed."""
+    themes = cursor_themes()
+    state = {"theme": i.get("cursor_theme", "Adwaita")}
+    names = sorted(themes, key=lambda k: themes[k][0].lower())
+    if state["theme"] not in themes:
+        names.insert(0, state["theme"])   # set in rice.toml but not installed (any more)
+    preview = vbox()
+
+    def show(name):
+        while (c := preview.get_first_child()):
+            preview.remove(c)
+        preview.append(cursor_preview(themes[name][1]) if name in themes else label("not installed", "muted"))
+
+    def pick(name):
+        if name != state["theme"]:
+            state["theme"] = name
+            show(name)
+            save("input", "cursor_theme", name)
+    show(state["theme"])
+    shown = [themes[n][0] if n in themes else n for n in names]
+    shown = [f"{s} ({n})" if shown.count(s) > 1 else s for s, n in zip(shown, names, strict=True)]   # two "Adwaita"s
+    return group("Cursor", row("Theme", "GTK4 apps follow at once, others when restarted. The size is in Accessibility",
+                               preview, dropdown(names, state["theme"], pick, names=shown, search=True, width=200)))
+
+
 MICE_SEEN = STATE_HOME / "rice/mice-seen.json"   # models that have moved the pointer
 MOUSE_ICON = "\U000F037D"
 EV_REL, REL_X, REL_Y = 2, 0, 1
@@ -2092,6 +2169,7 @@ def input_page(_win):
                       toggle("input", "natural_scroll", i.get("natural_scroll", False))))
 
     mice = mice_group(i)
+    cursor = cursor_group(i)
 
     touch = None
     if has_touchpad():
@@ -2107,7 +2185,7 @@ def input_page(_win):
 
     return page("Input devices", "Keyboard layouts and keys, mice and touchpad. Saved in rice.toml [input]; "
                 "Hyprland reloads, so changes work right away.",
-                group("Keyboard layouts", lay_box, switch_row), keyboard, mouse, mice, touch)
+                group("Keyboard layouts", lay_box, switch_row), keyboard, mouse, mice, cursor, touch)
 
 
 def disclosure(title, sub, rows):
@@ -2231,10 +2309,10 @@ def a11y_page(_win):
                        pick("zoom_step", [0.25, 0.5, 1.0], 0.5, lambda s: f"{s:g}×")))
 
     def tool(key, title, sub, exe, pkg, start, stop):
-        """A switch that turns it on now and at login (start/stop: argv), or an Install button."""
+        """A switch that turns it on now and at login (start/stop: argv); without the
+        program, a note saying which package it needs (Settings installs nothing)."""
         if not shutil.which(exe):
-            return row(title, f"{sub.split('. ')[0]}. Needs the {pkg} package.",
-                       pill("Install", lambda: in_popup("rice-popup", f"Install {pkg}", f"sudo pacman -S --needed {pkg}")),
+            return row(title, f"{sub.split('. ')[0]}. Needs the {pkg} package (sudo pacman -S {pkg}).",
                        icon="\U000F0026", icon_color=C["yellow"])
 
         def flip(on):

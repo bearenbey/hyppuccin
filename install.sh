@@ -280,7 +280,7 @@ ICONS=Papirus-Crossing
 PT=12
 # The lines of settings.ini that `rice apply` keeps in sync (font, light/dark):
 # changes there are no reason to replace the file.
-GTK_SYNCED='^gtk-(font-name|application-prefer-dark-theme|theme-name)='
+GTK_SYNCED='^gtk-(font-name|application-prefer-dark-theme|theme-name|cursor-theme-name)='
 
 write_file "$CONFIG/gtk-3.0/settings.ini" "[Settings]
 gtk-font-name=$UI_FONT $PT

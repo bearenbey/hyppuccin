@@ -101,6 +101,7 @@ sensitivity    = 0.0                     # pointer speed, -1 … 1 (0 = unchange
 accel          = "adaptive"              # adaptive (pointer acceleration) or flat (1:1)
 left_handed    = false                   # swap the mouse buttons
 natural_scroll = false                   # mouse wheel scrolls the content, like a phone
+cursor_theme   = "Adwaita"               # mouse cursor theme: its folder in /usr/share/icons or ~/.icons (size: [accessibility])
 
 [input.touchpad]
 natural_scroll       = false

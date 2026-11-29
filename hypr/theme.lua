@@ -31,6 +31,7 @@ M.input = {
     accel        = "adaptive",
     left_handed  = false,
     natural_scroll = false,
+    cursor_theme = "Adwaita",
     touchpad = {
         natural_scroll       = false,
         tap_to_click         = true,

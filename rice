@@ -263,7 +263,7 @@ def sync_variant(variant):
 # Defaults for the optional sections (Settings → Input devices, Displays, Graphics and Accessibility write them)
 INPUT_DEFAULTS = {"layouts": ["us"], "switch": "grp:alt_shift_toggle", "caps": "", "repeat_rate": 25,
                   "repeat_delay": 600, "numlock": False, "sensitivity": 0.0, "accel": "adaptive",
-                  "left_handed": False, "natural_scroll": False}
+                  "left_handed": False, "natural_scroll": False, "cursor_theme": "Adwaita"}
 TOUCHPAD_DEFAULTS = {"natural_scroll": False, "tap_to_click": True, "disable_while_typing": True,
                      "scroll_factor": 1.0}
 DISPLAY_DEFAULTS = {"main": "", "laptop_screen": False}
@@ -571,6 +571,44 @@ def sync_fonts(font, a11y):
     return changed
 
 
+def sync_cursor(name, size):
+    """[input] cursor_theme → everywhere apps look for it: gsettings cursor-theme (GTK4
+    and portal-aware apps follow at once), gtk-cursor-theme-name in both settings.ini
+    (GTK3), ~/.icons/default/index.theme (X11 apps under XWayland, and anything that
+    asks for the "default" theme) and the running Hyprland (hyprctl setcursor);
+    hyprland.lua exports XCURSOR_THEME / HYPRCURSOR_THEME for apps started after it.
+    Returns True when something changed."""
+    changed = False
+    have = gsettings("org.gnome.desktop.interface")
+    if "cursor-theme" in have and have["cursor-theme"].strip("'") != name:
+        run("gsettings", "set", "org.gnome.desktop.interface", "cursor-theme", name)
+        changed = True
+    for ini in (Path.home() / ".config/gtk-3.0/settings.ini", Path.home() / ".config/gtk-4.0/settings.ini"):
+        try:
+            text = ini.read_text()
+        except OSError:
+            continue
+        line = f"gtk-cursor-theme-name={name}"
+        new = (re.sub(r"(?m)^gtk-cursor-theme-name=.*$", line, text) if "gtk-cursor-theme-name=" in text
+               else text.rstrip("\n") + f"\n{line}\n")
+        if new != text:
+            leadfile.write_atomic(ini, new)
+            changed = True
+    default = Path.home() / ".icons/default/index.theme"
+    want = f"[Icon Theme]\n# Written by `rice apply` from rice.toml [input] cursor_theme\nInherits={name}\n"
+    try:
+        old = default.read_text()
+    except OSError:
+        old = None
+    if old != want and (old is None or "`rice apply`" in old):   # never someone else's file
+        default.parent.mkdir(parents=True, exist_ok=True)
+        leadfile.write_atomic(default, want, 0o644)
+        changed = True
+    if changed:
+        run("hyprctl", "setcursor", name, str(int(size)), quiet=True)   # quiet: not in a Hyprland session
+    return changed
+
+
 def cmd_apply():
     # One at a time (Settings, setwall and a terminal may overlap): a second apply waits,
     # then renders the newer rice.toml, so no output is left from the older one.
@@ -579,6 +617,8 @@ def cmd_apply():
         changed = render_all(ctx)
         if sync_fonts(ctx["font"], ctx["a11y"]):
             print("App fonts set (GTK apps follow now or on restart, Qt apps on restart)")
+        if sync_cursor(ctx["input"].cursor_theme, ctx["a11y"].cursor_size):
+            print(f"Cursor theme: {ctx['input'].cursor_theme} (GTK4 apps follow now, others when restarted)")
         if sync_variant(ctx["variant"]):
             print(f"GTK, Qt and icons set to {ctx['variant']} (open apps pick it up on restart)")
         if sync_a11y(ctx["a11y"]):
