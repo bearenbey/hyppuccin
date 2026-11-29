@@ -156,11 +156,12 @@
     "on-click": "~/.config/waybar/scripts/media.py ctl next"
   },
 
-  // Settings app (rice-settings; also SUPER+C)
+  // Settings app (rice-settings; also SUPER+C). setsid: when Waybar reloads (a theme
+  // change does that) it SIGTERMs what its clicks started and is still running
   "custom/control": {
     "format": "󰘮",
     "tooltip": false,
-    "on-click": "~/.local/bin/rice-settings"
+    "on-click": "setsid -f ~/.local/bin/rice-settings"
   },
 
   "tray": {

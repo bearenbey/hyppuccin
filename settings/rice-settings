@@ -3704,12 +3704,13 @@ def main():
         print(f"── {time.strftime('%F %T')} exit (pid {os.getpid()})", file=sys.stderr)
     app.connect("shutdown", shutdown)
 
-    def quit_():
+    def quit_(sig):
+        print(f"── {time.strftime('%F %T')} {sig.name}", file=sys.stderr)   # who closed it shows in the log
         app.quit()
         return False
     add = GLibUnix.signal_add if GLibUnix else GLib.unix_signal_add
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-        add(GLib.PRIORITY_DEFAULT, sig, quit_)
+        add(GLib.PRIORITY_DEFAULT, sig, quit_, sig)
     app.run(sys.argv)
 
 
