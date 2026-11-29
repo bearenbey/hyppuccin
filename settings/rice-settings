@@ -76,7 +76,9 @@ REPO = "https://github.com/bearenbey/hyppuccin"
 DEVELOPER, EMAIL = "Eren Ogrul", "eren@posteo.nl"
 LOGO = ROOT / "plymouth/rice/logo.png"   # drawn from the theme by plymouth/build.py
 
-CSS = f"""
+def css():
+    """This app's stylesheet (on top of panel.base_css()), from the colours in C now."""
+    return f"""
 .root {{
   background: {glass('base')};
   backdrop-filter: blur({GLASS_BLUR}px);
@@ -269,7 +271,7 @@ def live_refresh(**kw):
 
 
 def cleanup():
-    """Before the window goes away (close, signal, restart): never leave Hyprland in
+    """Before the window goes away (close, Esc, a signal): never leave Hyprland in
     the key-capture submap (it has no normal binds), undo an unconfirmed display
     change, and apply a change that's still waiting."""
     if sh("hyprctl", "submap", wait=True).strip() == "rice-capture":
@@ -280,7 +282,7 @@ def cleanup():
 
 
 def switch_theme(win, name, page_id):
-    """`rice theme NAME` in the background; restart on success, show the error otherwise."""
+    """`rice theme NAME` in the background; then the new colours here, or the error."""
     applier.show(f"Switching to {name}…", "busy")
 
     def work():
@@ -288,7 +290,8 @@ def switch_theme(win, name, page_id):
         if r.returncode:
             later(applier.show, "Theme not switched: " + last_line(r), "bad")
         else:
-            later(win.restart, page_id)
+            later(win.restyle, page_id)
+            later(applier.show, f"Theme: {name}")
     background(work)
 
 
@@ -2749,8 +2752,9 @@ PAGES = [   # (id, icon, title, builder)
 # ── Window ──────────────────────────────────────────────
 
 class Window(Gtk.ApplicationWindow):
-    def __init__(self, app):
+    def __init__(self, app, style):
         super().__init__(application=app, title="Settings", default_width=1000, default_height=700)
+        self.style = style   # the app's CssProvider: restyle() swaps its stylesheet
         self.set_decorated(False)   # Hyprland draws the border; no CSD title bar
         global applier
         status = label("", "status", wrap=True)
@@ -2834,10 +2838,16 @@ class Window(Gtk.ApplicationWindow):
         self.forget(pid)
         self.show_page(pid)
 
-    def restart(self, pid):
-        """After a theme switch: start again so this window takes the new colours."""
-        cleanup()   # execv skips the app's shutdown, where it runs otherwise
-        os.execv(sys.executable, [sys.executable, "-B", os.path.realpath(__file__), pid])
+    def restyle(self, pid):
+        """After a theme switch: the new colours in this same window (closing and
+        starting it again lost it now and then). The generated theme module is read
+        again, the stylesheet swapped, and every page rebuilt, since pages colour some
+        things in code."""
+        panel.reload_theme()
+        self.style.load_from_string(panel.base_css() + css())
+        for p in list(self.built):
+            self.forget(p)
+        self.show_page(pid)
 
 
 def detach_console():
@@ -2862,11 +2872,11 @@ def main():
         args = cmd.get_arguments()[1:]
         win = app.get_active_window()
         if not win:
-            prov = Gtk.CssProvider()
-            prov.load_from_string(panel.BASE_CSS + CSS)
-            Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), prov,
+            style = Gtk.CssProvider()
+            style.load_from_string(panel.base_css() + css())
+            Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), style,
                                                       Gtk.STYLE_PROVIDER_PRIORITY_USER)
-            win = Window(app)
+            win = Window(app, style)
             win.show_page(args[0] if args else "appearance")
         elif args:
             win.show_page(args[0])
@@ -2874,7 +2884,7 @@ def main():
         return 0
 
     app.connect("command-line", command_line)
-    app.connect("shutdown", lambda _app: cleanup())   # every way out but restart(): Esc, close, signals
+    app.connect("shutdown", lambda _app: cleanup())   # every way out: Esc, close, signals
 
     def quit_():
         app.quit()
