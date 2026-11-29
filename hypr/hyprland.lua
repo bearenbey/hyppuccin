@@ -142,7 +142,7 @@ end
 
 local terminal    = "kitty"
 local fileManager = "dolphin"
-local menu        = "rofi -show drun -modi drun -theme ~/.config/rofi/launcher.rasi"   -- app drawer
+local menu        = "~/.config/rofi/scripts/launcher.sh"   -- app drawer, in the order from Settings → Launcher
 
 
 -------------------

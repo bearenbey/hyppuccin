@@ -105,7 +105,7 @@
   "custom/launcher": {
     "format": "",
     "tooltip": false,
-    "on-click": "rofi -show drun -modi drun -theme ~/.config/rofi/launcher.rasi"
+    "on-click": "~/.config/rofi/scripts/launcher.sh"
   },
 
   // Workspaces: one button per workspace, coloured by its tiling layout

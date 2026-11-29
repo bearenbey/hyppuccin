@@ -1,5 +1,9 @@
 #!/usr/bin/env -S python3 -I
-"""Show only the apps listed in ~/.config/rofi/apps.txt in the launcher.
+"""Show only the apps listed in ~/.config/rofi/apps.txt in the launcher, in the
+order picked in Settings → Launcher.
+
+  apps-filter.py          hide the rest, then write the order
+  apps-filter.py --order  only write the order (after rice.toml [launcher] changed)
 
 Every other app gets a copy of its .desktop file in ~/.local/share/applications
 with NoDisplay=true. That copy shadows the system one, so it is hidden from
@@ -7,12 +11,19 @@ launchers but keeps its Exec and MimeType lines: "Open with…" and file
 associations keep working. Copies made by this script carry X-Rofi-Hidden=true;
 files without that marker are never touched.
 
+The order: rice.toml [launcher] sort = "name" (A to Z) or "custom" ([launcher] order
+first, then A to Z) is written as a rofi history, highest count first, to
+~/.cache/rice/launcher.druncache; rofi/scripts/launcher.sh hands rofi a fresh copy
+each time. sort = "used" (rofi's own history) needs none, so the file goes.
+
 Run by the rofi-apps.path user unit whenever apps are installed/updated or
-apps.txt changes.
+apps.txt changes, by Settings → Launcher and by `rice apply`.
 """
 import os
 import re
 import subprocess
+import sys
+import tomllib
 from pathlib import Path
 
 HOME = Path.home()
@@ -25,6 +36,8 @@ SYSTEM_DIRS += [Path("/var/lib/flatpak/exports/share/applications"),
 # Never read our own copies back as the originals (when XDG_DATA_DIRS lists ~/.local/share)
 SYSTEM_DIRS = [d for d in SYSTEM_DIRS if d != USER_APPS]
 MARK = "X-Rofi-Hidden=true"
+LEAD = Path(__file__).resolve().parents[2] / "rice.toml"   # rofi/scripts/ → the project
+ORDER = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "rice/launcher.druncache"
 
 
 def wanted():
@@ -66,7 +79,56 @@ def managed(path):
         return False
 
 
+def launcher_apps():
+    """{id: name} of every app the launcher shows: your own visible entries (they win
+    over a system file of the same name) and the system apps apps.txt keeps (all of
+    them without a list)."""
+    keep, apps, own = wanted(), {}, set()
+    for f in sorted(USER_APPS.glob("*.desktop")) if USER_APPS.is_dir() else ():
+        text = f.read_text(errors="replace")
+        if MARK in text:
+            continue   # our hidden copy of a system app
+        own.add(f.stem)
+        e = entry(text)
+        if visible(e) and "Exec" in e:
+            apps[f.stem] = e.get("Name", f.stem)
+    seen = set()
+    for d in SYSTEM_DIRS:
+        for f in sorted(d.glob("*.desktop")) if d.is_dir() else ():
+            if f.stem in own or f.stem in seen:
+                continue
+            seen.add(f.stem)   # the first dir in XDG order wins
+            e = entry(f.read_text(errors="replace"))
+            if visible(e) and (keep is None or f.stem in keep):
+                apps[f.stem] = e.get("Name", f.stem)
+    return apps
+
+
+def write_order():
+    """The launcher's order as a rofi history (see the top), or no file for "used"."""
+    try:
+        cfg = tomllib.loads(LEAD.read_text()).get("launcher", {})
+    except (OSError, tomllib.TOMLDecodeError):
+        cfg = {}
+    sort = cfg.get("sort", "used")
+    if sort not in ("name", "custom"):
+        ORDER.unlink(missing_ok=True)
+        return
+    apps = launcher_apps()
+    first = [a for a in dict.fromkeys(cfg.get("order", [])) if a in apps] if sort == "custom" else []
+    ids = first + sorted((a for a in apps if a not in first), key=lambda a: apps[a].lower())
+    text = "".join(f"{len(ids) - n} {a}.desktop\n" for n, a in enumerate(ids))
+    if not ORDER.exists() or ORDER.read_text() != text:
+        ORDER.parent.mkdir(parents=True, exist_ok=True)
+        tmp = ORDER.with_name(ORDER.name + ".tmp")
+        tmp.write_text(text)
+        tmp.replace(ORDER)
+
+
 def main():
+    if sys.argv[1:] == ["--order"]:
+        write_order()
+        return
     keep = wanted()
     USER_APPS.mkdir(parents=True, exist_ok=True)
 
@@ -103,6 +165,7 @@ def main():
     print(f"launcher: {shown} shown, {hidden} hidden")
     if missing:
         print("not installed (check the ID in apps.txt): " + ", ".join(missing))
+    write_order()
 
 
 if __name__ == "__main__":

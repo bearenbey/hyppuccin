@@ -1145,6 +1145,27 @@ def app_icon(name):
     return img
 
 
+LAUNCHER_SORTS = {"used": "Most used first", "name": "A to Z", "custom": "Your order"}
+DRUN_HISTORY = CACHE_HOME / "rofi3.druncache"   # rofi's own: "<count> <id>.desktop" lines
+
+
+def launcher_order(apps, shown):
+    """The shown apps as the drawer lists them for the order picked in [launcher]."""
+    cfg = lead().get("launcher", {})
+    by_name = sorted(shown, key=lambda k: apps[k]["name"].lower())
+    if cfg.get("sort") == "custom":
+        first = [k for k in dict.fromkeys(cfg.get("order", [])) if k in shown]
+        return first + [k for k in by_name if k not in first]
+    if cfg.get("sort", "used") == "used":
+        uses = {}
+        for line in read_text(DRUN_HISTORY).splitlines():
+            count, _, app = line.partition(" ")
+            if count.isdigit():
+                uses[app.removesuffix(".desktop")] = int(count)
+        return sorted(by_name, key=lambda k: -uses.get(k, 0))   # stable: ties stay A to Z
+    return by_name
+
+
 def launcher_page(_win):
     holder = vbox()
     search = Gtk.SearchEntry(placeholder_text="Search installed apps…", hexpand=True)
@@ -1171,9 +1192,22 @@ def launcher_page(_win):
     def delete(path):
         path.unlink(missing_ok=True)
 
-    def app_row(app_id, a):
+    def set_sort(sort):
+        save("launcher", "sort", sort)
+        apps_filter().write_order()   # the next SUPER+Space already has it
+        later(rebuild, ms=150)
+
+    def move(ids, n, step):
+        """Swap app n with its neighbour (step -1 up, +1 down) in your order."""
+        ids = list(ids)
+        ids[n], ids[n + step] = ids[n + step], ids[n]
+        save("launcher", "order", ids)
+        apps_filter().write_order()
+        later(rebuild, ms=150)
+
+    def app_row(app_id, a, arrows=()):
         sub = {"system": app_id, "own": f"{app_id} · your entry", "custom": "added here"}[a["kind"]]
-        r = row(a["name"], a["comment"] or sub,
+        r = row(a["name"], a["comment"] or sub, *arrows,
                 button("\U000F0A7A", lambda: change(delete, a["path"]), tooltip="Delete this entry")
                 if a["kind"] == "custom" else None,
                 pill("Remove", lambda: toggle_app(app_id, False)) if a["shown"]
@@ -1192,10 +1226,22 @@ def launcher_page(_win):
         state["apps"] = apps = scan_apps()
         while (c := holder.get_first_child()):
             holder.remove(c)
-        shown = sorted((k for k, a in apps.items() if a["shown"]), key=lambda k: apps[k]["name"].lower())
+        sort = lead().get("launcher", {}).get("sort", "used")
+        shown = launcher_order(apps, [k for k, a in apps.items() if a["shown"]])
         rest = sorted((k for k, a in apps.items() if not a["shown"]), key=lambda k: apps[k]["name"].lower())
         missing = [k for k in listed() if k not in apps]
-        rows = [app_row(k, apps[k]) for k in shown]
+
+        def arrows(n):
+            if sort != "custom":
+                return ()
+            return (button("\U000F005D", lambda: move(shown, n, -1), tooltip="Up") if n > 0 else None,
+                    button("\U000F0045", lambda: move(shown, n, 1), tooltip="Down") if n < len(shown) - 1 else None)
+        how = {"used": "Most used first: rofi moves an app up each time you start it",
+               "name": "A to Z by name", "custom": "In your order: move them with the arrows"}[sort]
+        holder.append(group("Order", row("Order in the drawer", how,
+                                         dropdown(list(LAUNCHER_SORTS), sort, set_sort,
+                                                  names=list(LAUNCHER_SORTS.values()), width=200))))
+        rows = [app_row(k, apps[k], arrows(n)) for n, k in enumerate(shown)]
         rows += [row(k, "In apps.txt but not installed", pill("Remove", lambda k=k: change(set_listed, k, False)),
                      icon="\U000F0026", icon_color=C["yellow"]) for k in missing]
         holder.append(group(f"In the launcher ({len(shown)})", *rows))

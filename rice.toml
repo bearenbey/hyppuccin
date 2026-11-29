@@ -77,6 +77,12 @@ units = "metric"   # metric (°C, km/h) or imperial (°F, mph)
 # `rice wallpaper` sets it; hyprpaper and hyprlock load a copy scaled to the screen
 path = "~/Pictures/wallpapers/hyppuccin-hacker-clean-catppuccin-mocha-4k.png"
 
+[launcher]
+# Settings → Launcher: the order of the app drawer (SUPER+Space). Which apps it
+# shows is rofi/apps.txt.
+sort  = "used"   # used: most used first (rofi remembers) · name: A to Z · custom: the order below
+order = []       # app IDs (the .desktop file names) for sort = "custom"; the rest follow A to Z
+
 [displays]
 # Settings → Displays. Each screen's mode, scale and adaptive sync are kept in
 # ~/.local/state/rice/monitors, per monitor, so they follow it to any port.

@@ -1,0 +1,14 @@
+#!/bin/sh
+# The app drawer (SUPER+Space, the bar's launcher button), in the order picked in
+# Settings → Launcher (rice.toml [launcher] sort). "Most used first" is rofi's own
+# history in ~/.cache. For A to Z and your own order, apps-filter.py keeps a history
+# in that order; rofi gets a fresh copy in a folder of its own every time, so
+# launching apps never reshuffles it and the real usage history stays as it was.
+order=${XDG_CACHE_HOME:-$HOME/.cache}/rice/launcher.druncache
+set -- -show drun -modi drun -theme "$HOME/.config/rofi/launcher.rasi"
+if [ -s "$order" ]; then
+    dir=${XDG_RUNTIME_DIR:-/tmp}/rofi-launcher
+    mkdir -p "$dir" && cp "$order" "$dir/rofi3.druncache" &&
+        set -- "$@" -cache-dir "$dir" -max-history-size 1000   # every app keeps its place
+fi
+exec rofi "$@"

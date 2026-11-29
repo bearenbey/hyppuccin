@@ -617,6 +617,7 @@ def cmd_apply():
         changed = render_all(ctx)
         if sync_fonts(ctx["font"], ctx["a11y"]):
             print("App fonts set (GTK apps follow now or on restart, Qt apps on restart)")
+        run(str(ROOT / "rofi/scripts/apps-filter.py"), "--order")   # rice.toml [launcher] → the drawer's order
         if sync_cursor(ctx["input"].cursor_theme, ctx["a11y"].cursor_size):
             print(f"Cursor theme: {ctx['input'].cursor_theme} (GTK4 apps follow now, others when restarted)")
         if sync_variant(ctx["variant"]):
