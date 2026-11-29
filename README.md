@@ -264,18 +264,19 @@ When an update changes `install.sh`, the login screen or the boot splash, it end
 <table>
 <tr>
 <td><img src="screenshots/settings/appearance.png" alt="Settings: Appearance"></td>
-<td><img src="screenshots/settings/thememaker.png" alt="Settings: Theme maker"></td>
+<td><img src="screenshots/settings/thememaker.png" alt="Settings: Appearance › Theme maker"></td>
 </tr>
 <tr>
-<td><img src="screenshots/settings/bar.png" alt="Settings: Bar"></td>
-<td><img src="screenshots/settings/keyboard.png" alt="Settings: Keyboard"></td>
+<td><img src="screenshots/settings/bar.png" alt="Settings: Desktop › Bar"></td>
+<td><img src="screenshots/settings/keyboard.png" alt="Settings: Keyboard & mouse › Keyboard"></td>
 </tr>
 <tr>
-<td><img src="screenshots/settings/input.png" alt="Settings: Input devices"></td>
+<td><img src="screenshots/settings/input.png" alt="Settings: Keyboard & mouse › Input devices"></td>
 <td><img src="screenshots/settings/power.png" alt="Settings: Power"></td>
 </tr>
 <tr>
-<td colspan="2" align="center"><img src="screenshots/settings/about.png" alt="Settings: About" width="50%"></td>
+<td><img src="screenshots/settings/repos.png" alt="Settings: System › Repositories"></td>
+<td><img src="screenshots/settings/about.png" alt="Settings: About"></td>
 </tr>
 </table>
 
