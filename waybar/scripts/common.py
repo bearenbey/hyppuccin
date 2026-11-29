@@ -55,10 +55,10 @@ def remove(path):
         os.remove(path)
 
 
-def cmd_out(*cmd):
-    """stdout of a command (5 s timeout), or "" on any failure."""
+def cmd_out(*cmd, timeout=5):
+    """stdout of a command (given `timeout` s), or "" on any failure."""
     try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=5).stdout
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout
     except (OSError, subprocess.SubprocessError):
         return ""
 

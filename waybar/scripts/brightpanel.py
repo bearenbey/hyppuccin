@@ -1,5 +1,6 @@
 #!/usr/bin/env -S python3 -B
-"""Brightness drawer for the external monitor (DDC/CI): slider, presets, re-read.
+"""Brightness drawer for the screen in use (an external monitor over DDC/CI, or the
+laptop panel's backlight): slider, presets, look again.
 Opened by clicking the bar's brightness module; run again (or Esc) to close."""
 import panel  # noqa: F401  (must be first: preload + toggle)
 from panel import (live, run_live, background, header, section, slider_row, hero, kv, vbox, hbox,
@@ -12,12 +13,13 @@ import idle as I   # the idle-dim delay comes from hypridle.conf
 
 def get():
     dim = next((mins for name, mins in I.stages() if name == "Dim"), None)
-    return {"v": B.read_file(B.CACHE), "dimmed": os.path.exists(B.DIMMED), "dim_after": dim}
+    s = B.screen()
+    return {"screen": s, "v": B.cached(s) if s else None, "dimmed": os.path.exists(B.DIMMED), "dim_after": dim}
 
 
-def set_to(v):
+def set_to(s, v):
     # change() shows the value at once and coalesces slow DDC writes behind a lock
-    background(lambda: B.change(lambda _c: v))
+    background(lambda: B.change(s, lambda _c: v))
 
 
 def resync():
@@ -26,27 +28,32 @@ def resync():
 
 
 def build(d):
-    v = d["v"]
+    s, v = d["screen"], d["v"]
     icon = B.icon(v)
-    box = vbox(header(icon, "Brightness", B.MONITOR))
+    box = vbox(header(icon, "Brightness", s["name"] if s else ""))
     if v is None:
-        box.append(hero("--", "monitor not answering over DDC/CI", C["muted"]))
-        box.append(footer(button("\U000F0450  Try again", resync)))
+        why = ("no screen with adjustable brightness: an external one has to answer over DDC/CI"
+               if not s else "monitor not answering over DDC/CI")
+        box.append(hero("--", why, C["muted"]))
+        box.append(footer(button("\U000F0450  Look again", resync)))
         return box
 
-    box.append(hero(f"{v}%", "idle-dimmed right now" if d["dimmed"] else f"{B.OUTPUT} · DDC/CI", C["yellow"]))
+    how = "DDC/CI" if s["kind"] == "ddc" else "backlight"
+    box.append(hero(f"{v}%", "idle-dimmed right now" if d["dimmed"] else f"{s['port']} · {how}", C["yellow"]))
     box.append(section("Level"))
-    box.append(slider_row(icon, v, set_to, 0, 100, 5, classes=["warm"], icon_color=C["yellow"]))
-    box.append(hbox(*[button(f"{p}%", lambda p=p: (set_to(p), live.refresh(delay=300)),
+    box.append(slider_row(icon, v, lambda x: set_to(s, x), 0, 100, 5, classes=["warm"], icon_color=C["yellow"]))
+    box.append(hbox(*[button(f"{p}%", lambda p=p: (set_to(s, p), live.refresh(delay=300)),
                              "pill", *(["on"] if p == v else []))
                       for p in B.PRESETS], spacing=6, homogeneous=True, margin_top=4))
 
-    box.append(section("Monitor"))
-    box.append(kv("Display", f"{B.OUTPUT} · DDC/CI bus {B.BUS}"))
+    box.append(section("Screen"))
+    box.append(kv("Display", f"{s['port']} · DDC/CI bus {s['bus']}" if s["kind"] == "ddc"
+                  else f"{s['port']} · backlight {s['device']}"))
     if d["dim_after"]:
         box.append(kv("Idle dim", f"{B.DIM_LEVEL}% after {d['dim_after']} min"))
-    box.append(label("Changes take a moment: DDC/CI is slow.", "hint"))
-    box.append(footer(button("\U000F0450  Re-read from monitor", resync)))
+    if s["kind"] == "ddc":
+        box.append(label("Changes take a moment: DDC/CI is slow.", "hint"))
+    box.append(footer(button("\U000F0450  Look again", resync)))
     return box
 
 

@@ -100,13 +100,15 @@ end
 local function is_external(name)
     return name:match("^DP%-") or name:match("^HDMI%-")
 end
--- Plugged in or out: the laptop panel follows, and a notification says what
--- happened (hypr/scripts/display-notify.sh; not at login).
+-- Plugged in or out: the laptop panel follows, the bar's brightness looks for the
+-- screen in use again, and a notification says what happened
+-- (hypr/scripts/display-notify.sh; not at login).
 local function hotplug(event)
     return function(m)
         local name = output_name(m)
         if not is_external(name) or not name:match("^[%w-]+$") then return end
         local laptop = laptop_panel() and "on" or "off"
+        hl.exec_cmd("~/.config/waybar/scripts/brightness.py sync")
         hl.exec_cmd("~/.config/hypr/scripts/display-notify.sh " .. event .. " " .. name .. " " .. laptop)
     end
 end
@@ -538,6 +540,12 @@ bind("XF86AudioNext",  hl.dsp.exec_cmd("playerctl next"),       "Media|Next trac
 bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), "Media|Play / pause", { locked = true })
 bind("XF86AudioPlay",  hl.dsp.exec_cmd("playerctl play-pause"), "Media|Play / pause", { locked = true })
 bind("XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   "Media|Previous track", { locked = true })
+
+-- Brightness of the screen in use (waybar/scripts/brightness.py: an external one over
+-- DDC/CI, or the laptop backlight)
+local brightness = "~/.config/waybar/scripts/brightness.py "
+bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd(brightness .. "up"),   "Media|Brightness up",   { locked = true, repeating = true })
+bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(brightness .. "down"), "Media|Brightness down", { locked = true, repeating = true })
 
 -- Lid: lock instead of suspending. Suspend is off on this machine (NVIDIA + dock:
 -- the screen stays black on resume), so logind ignores the lid (logind/rice.conf)

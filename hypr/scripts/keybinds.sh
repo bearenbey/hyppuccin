@@ -13,6 +13,7 @@ KEYS = {"left": "←", "right": "→", "up": "↑", "down": "↓", "Return": "En
         "mouse:272": "Left drag", "mouse:273": "Right drag",
         "mouse_down": "Scroll ↓", "mouse_up": "Scroll ↑", "switch:on:Lid Switch": "Lid closed",
         "XF86AudioRaiseVolume": "Vol +", "XF86AudioLowerVolume": "Vol −",
+        "XF86MonBrightnessUp": "Brightness +", "XF86MonBrightnessDown": "Brightness −",
         "XF86AudioMute": "Mute key", "XF86AudioMicMute": "Mic mute key",
         "XF86AudioNext": "Next key", "XF86AudioPrev": "Prev key",
         "XF86AudioPlay": "Play key", "XF86AudioPause": "Pause key"}

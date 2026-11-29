@@ -66,7 +66,7 @@ HYPRLAND=(  # the session, and what its config starts or binds to keys
     satty       # screenshot annotation (SUPER+Print)
 )
 BAR=(       # Waybar, its modules and the click drawers
-    waybar python python-gobject gtk4 gtk4-layer-shell jq curl playerctl ddcutil
+    waybar python python-gobject gtk4 gtk4-layer-shell jq curl playerctl ddcutil brightnessctl
     pacman-contrib pipewire pipewire-pulse wireplumber libpulse
     rtkit       # realtime priority for PipeWire (no crackle under load)
     power-profiles-daemon   # battery drawer: Saver / Balanced / Performance

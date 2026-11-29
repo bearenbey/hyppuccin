@@ -11,7 +11,7 @@
   health  Health: CPU, RAM, temperature; icon turns yellow/red and becomes an alert on a problem (hot, low memory, full system disk, failed service) (scripts/health.py)
   upd     Pending updates, repos + AUR (scripts/updates.py); hidden when up to date
   bat     Battery from /sys/class/power_supply, updated on udev events (scripts/battery.py)
-  bright  External monitor brightness over DDC/CI (scripts/brightness.py)
+  bright  Brightness of the screen in use: an external one over DDC/CI, or the laptop backlight (scripts/brightness.py)
   audio   Volume and microphone (pactl subscribe, scripts/audio.py)
   net     Wi-Fi / Ethernet / VPN (nmcli monitor, scripts/wifi.py)
   bt      Bluetooth (BlueZ D-Bus, scripts/bluetooth.py)
