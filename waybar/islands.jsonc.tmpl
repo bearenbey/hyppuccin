@@ -1,0 +1,13 @@
+// Waybar config module ({{ theme }}). config.jsonc's second bar (the end islands)
+// includes it. {{ generated }}
+// The islands bar floats where the main bar does (margins = Hyprland gaps_out)
+// and is as high; its two buttons are square islands at the ends (theme.css).
+{
+  "height": {{ bar.height }},
+  // It reserves no space, so Hyprland places it below the space the main bar
+  // reserves (gaps_out + height): a margin of minus its height lifts it back up
+  // beside the main bar.
+  "margin-top": -{{ bar.height }},
+  "margin-left": {{ layout.gaps_out }},
+  "margin-right": {{ layout.gaps_out }}
+}

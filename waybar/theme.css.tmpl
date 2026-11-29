@@ -15,17 +15,21 @@
   font-size: {{ font.size }}px;
 }
 
-#left, #time, #media, #status, #tray, #power,
+#left, #time, #media, #status, #tray,
 window#waybar,
-#image.launcher,
+#image.launcher, #custom-power,
 #custom-ws,
 #custom-media.prev, #custom-media.play, #custom-media.next,
 #health, #upd, #bright, #audio, #net, #bt, #bat, #notif, #idle, #night,
 #custom-control, #custom-more,
-#custom-lock, #custom-logout, #custom-reboot, #custom-shutdown,
 tooltip, menu, menuitem {
   border-radius: {{ shape.radius }}px;
 }
+
+/* the end islands (launcher, power button; config.jsonc's second bar) are squares
+   as high as the bar: the mug is 18 px (config.jsonc "size"), the rest is padding */
+#image.launcher { padding: 0 {{ (bar.height - 2 - 18) // 2 }}px; }
+#custom-power { min-width: {{ bar.height - 2 }}px; padding: 0; }
 
 /* weather is the right half of the clock island */
 #custom-weather {

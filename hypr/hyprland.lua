@@ -620,7 +620,7 @@ end)
 -- `backdrop-filter` in their CSS, and that overrides any layer rule.
 hl.layer_rule({
     name         = "glass-waybar",
-    match        = { namespace = "^waybar$" },
+    match        = { namespace = "^waybar(-islands)?$" },   -- the bar and its end islands
     blur         = true,
     blur_popups  = true,                    -- tooltips and tray menus
     -- Blur only where something is drawn: GTK3 tooltips have an invisible

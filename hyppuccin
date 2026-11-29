@@ -25,6 +25,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 from datetime import datetime
 from pathlib import Path
@@ -476,7 +477,16 @@ def finish(old):
     if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
         if any(p.startswith("hypr/") and p.endswith(".lua") for p in changed) and run("hyprctl", "reload"):
             done.append("Hyprland")
-        if touched("waybar/") and run("pkill", "-SIGUSR2", "-x", "waybar"):
+        if touched("waybar/config.jsonc") and run("pgrep", "-x", "waybar"):
+            # the bars themselves changed: a reload doesn't add or remove a bar, so restart it
+            run("pkill", "-x", "waybar")
+            for _ in range(30):   # up to 3 s for the old one to go
+                if not run("pgrep", "-x", "waybar"):
+                    break
+                time.sleep(0.1)
+            run("hyprctl", "dispatch", 'hl.dsp.exec_cmd("waybar")')
+            done.append("Waybar (restarted)")
+        elif touched("waybar/") and run("pkill", "-SIGUSR2", "-x", "waybar"):
             done.append("Waybar")
         if touched("swaync/") and run("swaync-client", "--reload-config") and run("swaync-client", "--reload-css"):
             done.append("swaync")

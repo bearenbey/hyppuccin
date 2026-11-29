@@ -8,11 +8,13 @@
 <%- set status = ["health", "upd", "idle", "night", "bright", "audio", "net", "bt", "bat", "notif"] | reject("in", hide) | list %>
 <%- set more = status | select("in", bar.collapsed) | list %>
 <%- set pinned = status | reject("in", bar.collapsed) | list %>
+<#- a square end island (the launcher, the power button) and the 5 px gap to it #>
+<%- set island = bar.height + 5 %>
 <%- set hm = "%H:%M" if bar.clock_24h else "%I:%M" %><% set sec = ":%S" if bar.clock_seconds else "" %>
 {
   "height": {{ bar.height }},
   "modules-right": [
-    <% if "media" not in hide %>"group/media", <% endif %>"group/status", "custom/control",<% if "tray" not in hide %> "tray",<% endif %> "group/power"
+    <% if "media" not in hide %>"group/media", <% endif %>"group/status", "custom/control"<% if "tray" not in hide %>, "tray"<% endif %>
   ],
   "group/status": {
     "orientation": "horizontal",
@@ -31,9 +33,11 @@
     "orientation": "horizontal",
     "modules": ["group/clock"<% if "weather" not in hide %>, "custom/weather"<% endif %>]
   },
+  // the launcher and the power button are islands of their own (config.jsonc's
+  // second bar): the main bar starts and ends a square island + 5 px further in
   "margin-top": {{ layout.gaps_out }},
-  "margin-left": {{ layout.gaps_out }},
-  "margin-right": {{ layout.gaps_out }},
+  "margin-left": {{ layout.gaps_out + island }},
+  "margin-right": {{ layout.gaps_out + island }},
   "clock#time": {
     "format": "<span color='{{ c.teal }}'>󰥔</span>  {:{{ hm }}{{ sec }}{{ "" if bar.clock_24h else " %p" }}}",
     "interval": {{ 1 if bar.clock_seconds else 60 }},   // redraw every second only when seconds show

@@ -1,4 +1,5 @@
-/* Waybar — one frosted bar across the screen (rice.toml [glass]).
+/* Waybar — a frosted bar across the screen (rice.toml [glass]), with the launcher
+   and the power button as islands of their own at its ends.
    Colours (@accent, @base …), the font and corner radius come from theme.css,
    which `rice apply` generates from rice.toml + themes/. Nothing in here is a
    colour value or a shared size: use the theme's colour names. */
@@ -20,39 +21,28 @@ window#waybar {
   color: @fg;
 }
 
-/* ── Sections (left, time, media, status, tray, power) ─ */
+/* ── Sections (left, time, media, status, tray) ─────── */
 #left,
 #time,
 #media,
 #status,
-#tray,
-#power {
+#tray {
   margin: 0 5px;
 }
 /* the right-hand sections are split by hairlines */
 #status,
-#tray,
-#power {
+#tray {
   border-left: 1px solid @border;
   margin: 3px 0;
   padding-left: 4px;
 }
 
-/* ── Left: launcher + workspaces ────────────────────── */
+/* ── Left: workspaces ───────────────────────────────── */
 #left {
   margin-left: 4px;
   padding: 0 4px;
 }
 
-/* the hyppuccin mug (image#launcher, waybar/mug.svg) */
-#image.launcher {
-  padding: 0 8px 0 7px;
-  margin: 3px 2px 3px 0;
-  transition: all 0.25s ease;
-}
-#image.launcher:hover {
-  background: @hover;
-}
 
 /* workspace buttons (custom/ws#N, workspaces.py). Their layout colours
    (active fill, number of a non-default layout) are generated in theme.css. */
@@ -287,35 +277,26 @@ window#waybar {
   -gtk-icon-effect: highlight;
 }
 
-/* ── Power drawer ───────────────────────────────────── */
-#power {
-  margin-right: 4px;
-  padding: 0 4px;
+/* ── The end islands: launcher and power button ─────
+   config.jsonc's second bar: see-through itself, with the two buttons drawn as
+   frosted squares like the bar (their size: theme.css). */
+window#waybar.waybar-islands {
+  background-color: transparent;
+  border: none;
+}
+#image.launcher,   /* the hyppuccin mug (waybar/mug.svg) */
+#custom-power {
+  background-color: @glass_bar;
+  border: 1px solid @border;
+  transition: background-color 0.25s ease;
+}
+#image.launcher:hover,
+#custom-power:hover {
+  background-color: @hover;
 }
 #custom-power {
-  padding: 0 10px 0 8px;
   font-size: 15px;
   color: @accent;
-}
-#custom-lock,
-#custom-logout,
-#custom-reboot,
-#custom-shutdown {
-  padding: 0 9px;
-  margin: 0 1px;
-  font-size: 15px;
-  color: @subtle;
-  transition: all 0.25s ease;
-}
-#custom-lock:hover,
-#custom-logout:hover {
-  color: @crust;
-  background-color: @teal;
-}
-#custom-reboot:hover,
-#custom-shutdown:hover {
-  color: @crust;
-  background-color: @accent;
 }
 
 /* ── Tooltips & power menu ──────────────────────────── */
