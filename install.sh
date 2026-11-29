@@ -68,6 +68,7 @@ HYPRLAND=(  # the session, and what its config starts or binds to keys
 BAR=(       # Waybar, its modules and the click drawers
     waybar python python-gobject gtk4 gtk4-layer-shell jq curl playerctl ddcutil brightnessctl
     pacman-contrib pipewire pipewire-pulse wireplumber libpulse
+    python-cairo   # drawing from Python: the health drawer's graph, the theme maker's preview
     rtkit       # realtime priority for PipeWire (no crackle under load)
     power-profiles-daemon   # battery drawer: Saver / Balanced / Performance
     networkmanager bluez bluez-utils

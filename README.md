@@ -11,7 +11,7 @@
 
 <br><br>
 
-<img src="screenshots/desktop.png" alt="hyppuccin desktop" width="100%">
+<img src="screenshots/desktop.png" alt="hyppuccin desktop: neovim editing rice.toml, rice doctor and the clock drawer" width="100%">
 
 <br>
 
@@ -53,6 +53,8 @@
 - 🤖 **Optional Claude apps.** claude.ai and Claude Code in their own themed windows, only if you ask for them (`./install.sh --with-ai`). Unofficial.
 - 🧪 **A theme maker.** Pick ten colours in Settings, watch a live preview, save. Every other shade is mixed for you, the same way the bundled themes are made.
 - 🪶 **Light on memory.** One small bar daemon follows audio, network, Bluetooth, battery, notifications, media, health and workspaces (~13 MB instead of 15 Python processes), and the wallpaper is kept in memory at your screen's size, not 4K.
+
+<p align="center"><img src="screenshots/lockscreen.png" alt="The hyppuccin lock screen: the steaming mug over the clock, the date and the password field" width="100%"><br><sub>The lock screen, which is also the login screen.</sub></p>
 
 ## 🌈 Themes
 
@@ -262,11 +264,18 @@ When an update changes `install.sh`, the login screen or the boot splash, it end
 <table>
 <tr>
 <td><img src="screenshots/settings/appearance.png" alt="Settings: Appearance"></td>
-<td><img src="screenshots/settings/bar.png" alt="Settings: Bar"></td>
+<td><img src="screenshots/settings/thememaker.png" alt="Settings: Theme maker"></td>
 </tr>
 <tr>
+<td><img src="screenshots/settings/bar.png" alt="Settings: Bar"></td>
+<td><img src="screenshots/settings/keyboard.png" alt="Settings: Keyboard"></td>
+</tr>
+<tr>
+<td><img src="screenshots/settings/input.png" alt="Settings: Input devices"></td>
 <td><img src="screenshots/settings/power.png" alt="Settings: Power"></td>
-<td><img src="screenshots/settings/about.png" alt="Settings: About"></td>
+</tr>
+<tr>
+<td colspan="2" align="center"><img src="screenshots/settings/about.png" alt="Settings: About" width="50%"></td>
 </tr>
 </table>
 

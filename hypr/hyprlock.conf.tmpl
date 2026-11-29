@@ -157,7 +157,7 @@ shape {
 }
 label {
     monitor =
-    text = cmd[update:5000] n=$(nmcli -t -f NAME connection show --active | grep -v '^lo$' | head -1); echo "<span foreground='#{{ c.accent }}'>󰤨</span>  ${n:-offline}     <span foreground='#{{ c.accent }}'>󰁹</span>  $(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1)%"
+    text = cmd[update:5000] n=$(nmcli -t -f NAME connection show --active | grep -v '^lo$' | head -1); b=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1); echo "<span foreground='#{{ c.accent }}'>󰤨</span>  ${n:-offline}${b:+     <span foreground='#{{ c.accent }}'>󰁹</span>  $b%}"
     color = $fg
     font_size = 12
     font_family = $font
