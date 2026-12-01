@@ -1,0 +1,82 @@
+<# swaync's config, rendered into config.json by `rice apply` (JSON has no comments, so
+   they live here). The margins are Hyprland's gaps_out, so the notification centre
+   floats like the bar and the drawers; the widths are its own sizes; glyphs are
+   written as JSON escapes (DESIGN.md → Icons). #>
+{
+  "$schema": "/etc/xdg/swaync/configSchema.json",
+  "ignore-gtk-theme": true,
+  "positionX": "right",
+  "positionY": "top",
+  "layer": "overlay",
+  "control-center-layer": "top",
+  "layer-shell": true,
+  "layer-shell-cover-screen": true,
+  "cssPriority": "user",
+  "control-center-margin-top": {{ layout.gaps_out }},
+  "control-center-margin-bottom": {{ layout.gaps_out }},
+  "control-center-margin-right": {{ layout.gaps_out }},
+  "control-center-margin-left": 0,
+  "notification-2fa-action": true,
+  "notification-inline-replies": false,
+  "notification-body-image-height": 100,
+  "notification-body-image-width": 200,
+  "timeout": 8,
+  "timeout-low": 4,
+  "timeout-critical": 0,
+  "fit-to-screen": false,
+  "relative-timestamps": true,
+  "control-center-width": 460,
+  "control-center-height": 640,
+  "notification-window-width": 440,
+  "keyboard-shortcuts": true,
+  "notification-grouping": true,
+  "image-visibility": "when-available",
+  "transition-time": {{ (motion.duration * 1000) | int }},
+  "hide-on-clear": false,
+  "hide-on-action": true,
+  "text-empty": "No notifications",
+  "script-fail-notify": true,
+  "widgets": ["title", "buttons-grid", "dnd", "mpris", "notifications"],
+  "widget-config": {
+    "notifications": { "vexpand": true },
+    "title": {
+      "text": "Notifications",
+      "clear-all-button": true,
+      "button-text": "Clear all"
+    },
+    "dnd": { "text": "Do not disturb" },
+    "mpris": {
+      "blacklist": [],
+      "autohide": true,
+      "show-album-art": "always",
+      "loop-carousel": false
+    },
+    "buttons-grid": {
+      "buttons-per-row": 4,
+      "actions": [
+        {
+          "label": "\udb81\udda9  Wi-Fi",
+          "type": "toggle",
+          "command": "sh -c 'if [ \"$SWAYNC_TOGGLE_STATE\" = true ]; then nmcli radio wifi on; else nmcli radio wifi off; fi'",
+          "update-command": "sh -c '[ \"$(nmcli radio wifi)\" = enabled ] && echo true || echo false'"
+        },
+        {
+          "label": "\udb80\udcaf  Bluetooth",
+          "type": "toggle",
+          "command": "sh -c 'if [ \"$SWAYNC_TOGGLE_STATE\" = true ]; then bluetoothctl power on; else bluetoothctl power off; fi'",
+          "update-command": "sh -c 'bluetoothctl show | grep -q \"Powered: yes\" && echo true || echo false'"
+        },
+        {
+          "label": "\udb80\udf6c  Mic",
+          "type": "toggle",
+          "command": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
+          "update-command": "sh -c 'wpctl get-volume @DEFAULT_AUDIO_SOURCE@ | grep -q MUTED && echo false || echo true'"
+        },
+        {
+          "label": "\udb80\udf3e  Lock",
+          "command": "sh -c 'swaync-client -cp; ~/.config/hypr/scripts/lock.sh'"
+        }
+      ]
+    }
+  }
+}

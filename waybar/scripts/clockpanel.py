@@ -6,7 +6,7 @@ week numbers below. Calendar: scroll, ‹ › or ←/→ to change month; click 
 month title (or press t / Home) for today.
 """
 import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
-from panel import fs, C, RADIUS, GLib, Gtk, Gdk, label, card, hbox, vbox, run
+from panel import C, SIZE, XS, S, L, GLib, Gtk, Gdk, label, card, hbox, vbox, run
 
 import calendar
 from datetime import date, datetime
@@ -15,24 +15,12 @@ from zoneinfo import ZoneInfo
 # ── Settings ────────────────────────────────────────────
 ZONES = [("London", None), ("Tokyo", "Asia/Tokyo")]  # None = local time
 
+# Text, colours and the "today" mark are kit classes; only the calendar grid's own
+# layout is here (DESIGN.md → The kit).
 CSS = f"""
-.zone .time {{ color: {C['bright']}; font-size: {fs(30)}px; font-weight: 700; }}
-.zone .secs {{ color: {C['muted']}; font-size: {fs(16)}px; font-weight: 700; }}
-.zone .sub  {{ font-size: {fs(12)}px; }}
-.zone .off  {{ font-size: {fs(12)}px; }}
-
-.cal-head {{ margin: 14px 0 6px 0; }}
-.cal-head button.month {{ color: {C['bright']}; font-size: {fs(14)}px; font-weight: 700; padding: 0 10px; }}
-
-.cal label {{ font-size: {fs(14)}px; min-width: 34px; min-height: 28px; }}
-.cal .dow   {{ color: {C['teal']}; font-weight: 700; font-size: {fs(12)}px; }}
-.cal .wkh   {{ color: {C['muted']}; font-size: {fs(11)}px; }}
-.cal .wk    {{ color: {C['muted']}; font-size: {fs(12)}px; border-right: 1px solid {C['border']}; }}
-.cal .day   {{ color: {C['fg']}; border-radius: {RADIUS}px; }}
-.cal .wkend {{ color: {C['subtle']}; }}
-.cal .other {{ color: {C['black_hi']}; }}
-.cal .today {{ color: {C['crust']}; background: {C['accent']}; font-weight: 700; }}
-.cal .thisweek {{ color: {C['accent']}; font-weight: 700; }}
+.cal-head {{ margin: {L}px 0 {XS}px 0; }}
+.cal label {{ min-height: {SIZE['control']}px; }}
+.cal .wk   {{ border-right: 1px solid {C['border']}; }}
 """
 
 
@@ -54,12 +42,12 @@ class Zone(Gtk.Box):
     def __init__(self, city, tzname):
         super().__init__(hexpand=True)
         self.tz = ZoneInfo(tzname) if tzname else None
-        self.off = label("", "off", "muted", xalign=1)
-        self.time = label("", "time", "mono")
-        self.secs = label("", "secs", "mono", valign=Gtk.Align.END, margin_bottom=5)
-        self.sub = label("", "sub", "subtle")
+        self.off = label("", "text-small", "muted", xalign=1)
+        self.time = label("", "text-display", "bold", "bright", "mono")
+        self.secs = label("", "bold", "muted", "mono", valign=Gtk.Align.END, margin_bottom=XS)
+        self.sub = label("", "text-small", "subtle")
         c = card(hbox(label(city.upper(), "caption", hexpand=True), self.off),
-                 hbox(self.time, self.secs, spacing=4), self.sub, hexpand=True)
+                 hbox(self.time, self.secs, spacing=XS), self.sub, hexpand=True)
         c.add_css_class("zone")
         self.append(c)
 
@@ -82,8 +70,8 @@ class Calendar(Gtk.Box):
         head = Gtk.Box()
         head.add_css_class("cal-head")
         prev, nxt = Gtk.Button(label="‹"), Gtk.Button(label="›")
-        self.title = Gtk.Button(hexpand=True, tooltip_text="Back to today")
-        self.title.add_css_class("month")
+        self.month_label = label("", "text-large", "bold", "bright", xalign=0.5)   # the button's own colour would win
+        self.title = Gtk.Button(child=self.month_label, hexpand=True, tooltip_text="Back to today")
         for b in (prev, self.title, nxt):
             b.add_css_class("flat")
             head.append(b)
@@ -119,11 +107,11 @@ class Calendar(Gtk.Box):
         while (child := self.grid.get_first_child()):
             self.grid.remove(child)
         today = date.today()
-        self.title.set_label(date(self.year, self.month, 1).strftime("%B %Y"))
+        self.month_label.set_label(date(self.year, self.month, 1).strftime("%B %Y"))
 
-        self.put("wk", 0, 0, "wkh")
+        self.put("wk", 0, 0, "text-small", "muted")
         for i, name in enumerate(calendar.day_abbr):  # Mon … Sun
-            self.put(name[:2], i + 1, 0, "dow")
+            self.put(name[:2], i + 1, 0, "text-small", "bold", "teal")
 
         weeks = calendar.Calendar(firstweekday=0).monthdatescalendar(self.year, self.month)
         while len(weeks) < 6:  # constant height
@@ -132,15 +120,15 @@ class Calendar(Gtk.Box):
         this_week = today.isocalendar()[:2]
         for r, week in enumerate(weeks, start=1):
             wk = week[0].isocalendar()
-            self.put(str(wk[1]), 0, r, "wk", *(["thisweek"] if wk[:2] == this_week else []))
+            self.put(str(wk[1]), 0, r, "wk", "text-small", *(["accent", "bold"] if wk[:2] == this_week else ["muted"]))
             for c, d in enumerate(week):
-                cls = ["day"]
+                cls = []
                 if d.month != self.month:
-                    cls.append("other")
+                    cls.append("disabled")
                 elif d == today:
-                    cls.append("today")
+                    cls.append("chosen")
                 elif c >= 5:
-                    cls.append("wkend")
+                    cls.append("subtle")
                 self.put(str(d.day), c + 1, r, *cls)
 
 
@@ -151,7 +139,8 @@ def build(_win):
     global cal
     zones = [Zone(city, tz) for city, tz in ZONES]
     cal = Calendar()
-    box = vbox(hbox(*zones, spacing=10, homogeneous=True), cal)
+    box = vbox(hbox(*zones, spacing=S, homogeneous=True), cal)
+    box.set_size_request(SIZE["drawer"], -1)
 
     state = {"day": date.today()}
 

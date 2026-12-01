@@ -28,7 +28,7 @@
                 "transition-left-to-right": false },
     "modules": ["custom/more"<% for g in more %>, "group/{{ g }}"<% endfor %>]
   },
-  "custom/more": { "format": "󰅁", "tooltip": false },
+  "custom/more": { "format": "\udb80\udd41", "tooltip": false },
   "group/time": {
     "orientation": "horizontal",
     "modules": ["group/clock"<% if "weather" not in hide %>, "custom/weather"<% endif %>]
@@ -39,13 +39,13 @@
   "margin-left": {{ layout.gaps_out + island }},
   "margin-right": {{ layout.gaps_out + island }},
   "clock#time": {
-    "format": "<span color='{{ c.teal }}'>󰥔</span>  {:{{ hm }}{{ sec }}{{ "" if bar.clock_24h else " %p" }}}",
+    "format": "<span color='{{ c.teal }}'>\udb82\udd54</span>  {:{{ hm }}{{ sec }}{{ "" if bar.clock_24h else " %p" }}}",
     "interval": {{ 1 if bar.clock_seconds else 60 }},   // redraw every second only when seconds show
     "tooltip": false,
     "on-click": "~/.config/waybar/scripts/clockpanel.py"
   },
   "clock#date": {
-    "format": "<span color='{{ c.muted }}'>󰃭</span>  {:%a %d %b}",
+    "format": "<span color='{{ c.muted }}'>\udb80\udced</span>  {:%a %d %b}",
     "interval": 60,
     "tooltip": false,
     "on-click": "~/.config/waybar/scripts/clockpanel.py"

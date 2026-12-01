@@ -6,7 +6,7 @@ import re
 import time
 
 import leadfile
-from panel import C, Gtk, button, hbox, label, vbox
+from panel import C, SIZE, S, Gtk, button, hbox, label, vbox
 
 from core import CACHE_HOME, DATA_HOME, ROOT, applier, later, lead, read_text, save
 from ui import WARN, clear, dropdown, group, message, page, pill, row
@@ -88,7 +88,7 @@ def set_own_shown(path, on):
 
 
 def app_icon(name):
-    img = Gtk.Image(pixel_size=28)
+    img = Gtk.Image(pixel_size=SIZE["icon"])
     if name.startswith("/"):
         img.set_from_file(name)
     else:
@@ -234,8 +234,8 @@ def launcher_page(_win):
             e.set_text("")
         rebuild()
 
-    form = vbox(hbox(name_e, icon_e, spacing=8), hbox(cmd_e, term, pill("Add", add_custom, on=True), spacing=8),
-                msg, spacing=8)
+    form = vbox(hbox(name_e, icon_e, spacing=S), hbox(cmd_e, term, pill("Add", add_custom, on=True), spacing=S),
+                msg, spacing=S)
     form.add_css_class("row")
     search.connect("search-changed", filter_rows)
     rebuild()

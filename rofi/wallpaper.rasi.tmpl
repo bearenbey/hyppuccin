@@ -1,0 +1,40 @@
+/* Wallpaper picker (setwall / SUPER+W): grid of 16:9 previews. {{ generated }} */
+@import "~/.config/rofi/base.rasi"
+
+window   { width: 900px; }   /* own size: the menu's width */
+mainbox  { children: [ inputbar, listview ]; }
+entry    { placeholder: "Search wallpapers…"; }
+
+listview {
+    columns:      3;
+    lines:        2;
+    spacing:      {{ space.s }}px;
+    fixed-height: true;
+    fixed-columns: true;
+    flow:         horizontal;
+}
+
+element {
+    orientation:   vertical;
+    padding:       {{ space.s }}px;
+    spacing:       {{ space.s }}px;
+    border:        2px solid;
+    border-color:  transparent;
+    border-radius: @radius;
+}
+/* the wallpaper that's set now */
+element normal.active,
+element alternate.active { border-color: @border; }
+
+/* rofi loads icons into a size × size square. A 2-value size (264px 149px)
+   loads them at 149 and stretches them (blurry), so keep the square and pull
+   its empty top/bottom in: (264 - 149) / 2 = 57px each side. */
+element-icon {
+    size:          264px;   /* own size: a 16:9 preview */
+    margin:        -57px 0px;   /* own size */
+    horizontal-align: 0.5;
+}
+element-text {
+    horizontal-align: 0.5;
+    text-color:       @subtle;
+}

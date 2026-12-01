@@ -54,7 +54,7 @@ def main_view(s):
     title, artist = s["title"] or "Unknown title", s["artist"]
     line = trunc(f"{title} - {artist}" if artist and artist not in title else title, MAXLEN)
     ic = span(icon, TEAL if playing else MUTED)
-    text = f"{ic}  {esc(line)}" if playing else f"{ic}  <i>{esc(line)}</i>"
+    text = f"{ic}  {esc(line)}"   # paused: the icon and the text go muted (style.css), no italic (DESIGN.md → Type)
     return text, "playing" if playing else "paused"
 
 

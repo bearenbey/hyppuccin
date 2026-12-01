@@ -6,7 +6,7 @@ import time
 import brightpanel
 import monitors as M
 import nightpanel
-from panel import C, GLib, background, hbox, label, switch, vbox
+from panel import C, S, GLib, background, hbox, label, switch, vbox
 
 from core import applier, later, lead, live_refresh, run, save
 from ui import dropdown, embedded, errors, framed, group, live_page, page, pill, row
@@ -157,7 +157,7 @@ def monitor_group(m):
     cur = "{}×{}".format(*m["res"])
     rates = sorted(by_res.get(cur, []), reverse=True)
     scales = hbox(*[pill(f"{s:g}×", lambda s=s: change_monitor(m, scale=s), on=abs(m["scale"] - s) < 0.01)
-                    for s in M.SCALES], spacing=4)
+                    for s in M.SCALES], spacing=S)
     return group(f"{display_title(m)} · {m['name']}",
                  row("Resolution", None, dropdown(list(by_res), cur,
                                                   lambda r: r != cur and change_monitor(m, mode=max(by_res[r])[1]),
@@ -180,7 +180,7 @@ def displays_build(d):
     if d["confirm"]:
         confirm["label"] = label("Keep these display settings?", "ctext", hexpand=True, wrap=True)
         _countdown()
-        bar = hbox(confirm["label"], pill("Revert", revert), pill("Keep", keep, on=True), spacing=6)
+        bar = hbox(confirm["label"], pill("Revert", revert), pill("Keep", keep, on=True), spacing=S)
         bar.add_css_class("confirm")
         box.append(bar)
     else:

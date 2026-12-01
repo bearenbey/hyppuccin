@@ -110,7 +110,7 @@
   // Settings app (rice-settings; also SUPER+C). setsid: when Waybar reloads (a theme
   // change does that) it SIGTERMs what its clicks started and is still running
   "custom/control": {
-    "format": "󰘮",
+    "format": "\udb81\ude2e",
     "tooltip": false,
     "on-click": "setsid -f ~/.local/bin/rice-settings"
   },

@@ -9,5 +9,10 @@ B=$'\e[1m'; D=$'\e[2m'; R=$'\e[0m'
 <% endfor %>
 # Meanings used by the scripts
 FONT_UI='{{ font.ui | replace("'", "'\\''") }}'
+# The design values (rice.toml, DESIGN.md), px; WEIGHT is the regular weight's name for Pango
+<%- set wname = {400: "Regular", 500: "Medium", 600: "SemiBold", 700: "Bold"}.get(font.weight, "Medium") %>
+WEIGHT={{ wname }}
+TYPE_SMALL={{ type.small }}; TYPE_BODY={{ type.body }}; TYPE_LARGE={{ type.large }}; TYPE_TITLE={{ type.title }}; TYPE_DISPLAY={{ type.display }}
+SPACE_XXS={{ space.xxs }}; SPACE_XS={{ space.xs }}; SPACE_S={{ space.s }}; SPACE_M={{ space.m }}; SPACE_L={{ space.l }}; SPACE_XL={{ space.xl }}
 OK=$C_green; BAD=$C_red; WARN=$C_yellow; ACC=$C_accent
 SUSPEND={{ 1 if power.suspend else 0 }}   # rice.toml [power] suspend: the power menu offers Suspend

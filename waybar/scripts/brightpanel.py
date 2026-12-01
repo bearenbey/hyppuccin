@@ -4,7 +4,7 @@ laptop panel's backlight): slider, presets, look again.
 Opened by clicking the bar's brightness module; run again (or Esc) to close."""
 import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
 from panel import (live, run_live, background, header, section, slider_row, hero, kv, vbox, button,
-                   pill, pill_row, footer, label, C)
+                   pill, pill_row, footer, label, C, S)
 
 import os
 import brightness as B
@@ -47,7 +47,7 @@ def build(d):
     box.append(section("Level"))
     box.append(slider_row(icon, v, lambda x: set_to(s, x), 0, 100, 5, classes=["warm"], icon_color=C["yellow"]))
     box.append(pill_row(*[pill(f"{p}%", lambda p=p: (set_to(s, p), live.refresh(delay=300)), p == v)
-                          for p in B.PRESETS], margin_top=4))
+                          for p in B.PRESETS], margin_top=S))
 
     box.append(section("Screen"))
     box.append(kv("Display", f"{s['port']} · DDC/CI bus {s['bus']}" if s["kind"] == "ddc"
@@ -61,4 +61,4 @@ def build(d):
 
 
 if __name__ == "__main__":   # the settings app imports get() / build() for its pages
-    run_live(get, build, 2000, 340)
+    run_live(get, build, 2000)

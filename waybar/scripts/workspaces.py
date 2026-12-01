@@ -32,7 +32,7 @@ STATE = os.path.join(STATE_DIR, "rice", "workspace-layouts")
 ALWAYS = range(1, 6)     # shown even when empty (the old persistent-workspaces)
 ALL = range(1, 11)
 SPECIAL = "magic"
-SPECIAL_ICON = "\U000F0831"   # 󰠱
+SPECIAL_ICON = "\U000F0831"   # \U000F0831
 EVENTS = {"workspace", "workspacev2", "focusedmon", "focusedmonv2", "createworkspace",
           "createworkspacev2", "destroyworkspace", "destroyworkspacev2", "moveworkspace",
           "moveworkspacev2", "openwindow", "closewindow", "movewindow", "movewindowv2",

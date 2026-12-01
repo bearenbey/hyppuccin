@@ -1,0 +1,73 @@
+/* swayosd — the volume pop-up on the media keys.
+   {{ generated }}
+   theme.css gives the colours as @accent, @base … and --radius / --font-ui.
+   Frosted like the bar (rice.toml [glass]), 1px outline, no shadow. Every size
+   is a design value from rice.toml (DESIGN.md); its bar is a slider as wide as
+   the ones in Settings (20 em). Replaces /etc/xdg/swayosd/style.css entirely. */
+
+@import url("theme.css");
+
+window#osd {
+  background: @glass;   /* rice.toml [glass] */
+  backdrop-filter: blur(var(--glass-blur));   /* GTK4 asks Hyprland to blur behind this */
+  border: 1px solid @outline;   /* rice.toml shape.border_opacity */
+  border-radius: var(--radius);
+  font-family: var(--font-ui);
+}
+
+window#osd #container {
+  margin: {{ space.m }}px {{ space.l }}px;
+}
+
+window#osd image,
+window#osd label {
+  color: @fg;
+}
+
+/* the value: bold, like every value (DESIGN.md → Type) */
+window#osd label {
+  font-size: {{ type.body }}px;
+  font-weight: {{ font.bold }};
+  min-width: 3em;           /* "100" doesn't push the bar around */
+}
+
+/* muted: the icon goes muted, the bar dims like a dimmed slider in the drawers */
+window#osd image:disabled {
+  color: @muted;
+}
+
+window#osd progressbar,
+window#osd segmentedprogress {
+  min-height: {{ size.track }}px;
+  min-width: {{ 20 * type.body }}px;
+  border-radius: var(--radius);
+  background: transparent;
+  border: none;
+}
+
+window#osd trough,
+window#osd segment {
+  min-height: inherit;
+  border-radius: inherit;
+  border: none;
+  background: @border;
+}
+
+window#osd progress,
+window#osd segment.active {
+  min-height: inherit;
+  border-radius: inherit;
+  border: none;
+  background: @accent;
+}
+window#osd progressbar:disabled progress {
+  background: @black_hi;
+}
+
+window#osd segment {
+  margin-left: {{ space.xs }}px;
+}
+
+window#osd segment:first-child {
+  margin-left: 0;
+}

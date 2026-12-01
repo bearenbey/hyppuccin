@@ -39,7 +39,10 @@
 ## ✨ Features
 
 - 🧊 **Frosted glass everywhere.** The bar, drawers, menus, notifications, volume pop-up and kitty are see-through with real Hyprland blur behind them.
-- 🎨 **One file to theme it all.** Change `rice.toml` or switch themes with `rice theme NAME`. Every app follows: Hyprland, Waybar, rofi, swaync, swayosd, kitty, GTK 3/4, Qt, hyprlock and the boot splash.
+- 🎨 **One file to theme it all.** Change `rice.toml` or switch themes with `rice theme NAME`. Every app follows: Hyprland, Waybar, rofi, swaync, swayosd, kitty, tmux, fish, starship, Neovim, btop, GTK 3/4, Qt, hyprlock and the boot splash.
+- 🧭 **One design language.** [`DESIGN.md`](DESIGN.md) sets the principles, the values (six spacing steps, five text sizes, colours by what they mean, one icon set) and the kit every part is built from. Change `font.size` and every text size follows. `rice check` catches a size or colour typed in by hand.
+- 📝 **A Neovim that matches.** hyppuccin's own setup (`nvim/`): a dashboard with the mug and your open todos, a statusline, a cheatsheet, and notes and todos in `~/Notes`. It follows the desktop's theme live.
+- 🐟 **fish, starship and tmux in the same look.** fish is the shell, with a starship prompt (time, folder, git, the project's language). tmux gets an island status bar and btop a theme of its own.
 - 🪟 **Three tiling layouts per workspace.** Switch between **dwindle**, **master** and **scrolling** with one click on the bar. Each layout has its own colour.
 - 🗂️ **Click-to-open drawers.** Wi-Fi, Bluetooth, audio, media, battery, brightness, night light, weather, clock, updates and system health, all built in GTK4.
 - 🔒 **A hyppuccin lock screen that doubles as the login screen.** The steaming mug over a clock in mauve, pink and teal, with a gradient-bordered password field. greetd autologins into it, so you only ever type your password once.
@@ -153,7 +156,7 @@ bash arch-install.sh
 `arch-install.sh` asks for your time zone, locale, keymap, hostname, username and passwords. It then does the rest of the Arch install guide and the hyppuccin install in one go:
 
 - 🕰️ **System:** time zone, locale, console keymap and hostname.
-- 📦 **Packages:** the kernel and firmware (if `pacstrap` didn't add them), CPU microcode, and the GPU driver for what `lspci` finds (Mesa for AMD and Intel, `nvidia-open-dkms` for NVIDIA, Turing or newer).
+- 📦 **Packages:** the kernel and firmware (if `pacstrap` didn't add them), CPU microcode, and the GPU driver for what `lspci` finds: Mesa for AMD and Intel, NVIDIA's open driver (`nvidia-open-dkms`) for GeForce 16 / RTX 20 and newer. Older NVIDIA cards stay on Mesa, with a note about the legacy driver.
 - 👤 **Users:** your user with `sudo` through the `wheel` group. Root stays locked unless you ask for a password.
 - 🥾 **Boot loader:** systemd-boot on UEFI, GRUB on BIOS. LUKS, LVM and btrfs subvolume roots are detected, and the initramfs hooks and kernel options are set to match.
 - 🌸 **hyppuccin:** clones this repo into `~/Development/hyppuccin` and runs `install.sh` as you (in `--chroot` mode, so it needs no running session).
@@ -174,7 +177,7 @@ cd ~/Development/hyppuccin
 
 It installs what the desktop needs: Hyprland, Waybar and its drawers, rofi, swaync, kitty, fonts and icons, and greetd. It links the configs into `~/.config` (symlinks, so the project folder is the single copy of every config), writes the GTK/Qt settings and builds the icon theme. It then runs `rice apply` and enables NetworkManager, Bluetooth and the login screen.
 
-It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without overwriting anything already there. Add `--with-ai` for the optional [Claude apps](#-claude-apps-optional), and `--with-printing` for printing (CUPS, plus avahi to find network printers); Settings shows a Printing page once it's installed. Your other apps, drivers, shell setup and your own wallpapers are not touched.
+It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without overwriting anything already there. Add `--with-ai` for the optional [Claude apps](#-claude-apps-optional), and `--with-printing` for printing (CUPS, plus avahi to find network printers); Settings shows a Printing page once it's installed. If your shell is bash, it switches you to fish with the hyppuccin prompt; a shell you chose yourself stays. Your other apps, drivers and your own wallpapers stay as they are.
 
 ## 🔄 Updating
 
@@ -328,6 +331,7 @@ They're not installed unless you ask: `./install.sh --with-ai` adds `webkitgtk-6
 | 🌈 the colour theme | Appearance | `rice theme NAME` (`rice theme` lists them) |
 | 🧪 a theme of your own | Theme maker | copy a file in `themes/`, or add a palette to `tools/make-themes.py` |
 | 🔤 fonts and app text size, corner radius, gaps, border | Appearance | `rice.toml` `[font]` `[shape]` `[layout]` |
+| 📐 spacing, control sizes, text weight, motion | — | `rice.toml` `[space]` `[size]` `[motion]` `font.weight` (see [`DESIGN.md`](DESIGN.md)) |
 | 🧊 how see-through or blurred things are | Appearance | `rice.toml` `[glass]` |
 | 🖼️ the wallpaper | Appearance | `SUPER` `W` or `rice wallpaper` (a picker), `rice wallpaper FILE` |
 | 📊 bar height, clock, which icons show | Bar | `rice.toml` `[bar]` |
@@ -340,6 +344,7 @@ They're not installed unless you ask: `./install.sh --with-ai` adds `webkitgtk-6
 | 💤 idle timers, suspend | Power | `rice.toml` `[idle]`, `[power]` |
 | 🪟 default tiling layout, layout colours, cycle order | — | `rice.toml` `[tiling]` |
 | 🎨 a single colour everywhere | — | `themes/<active>.toml` |
+| 📝 Neovim's theme, notes folder | — | `rice.toml` `[nvim]`, or `Space` `t` `h` in Neovim |
 | 🎨 the hyppuccin wallpaper (after a theme change) | — | `tools/wallpaper.py --hacker-clean [--theme NAME]` |
 | ⚙️ one app's look or behaviour | — | that app's own config |
 
@@ -353,7 +358,7 @@ After editing `rice.toml` or a theme by hand, run `rice apply`. Settings does it
 - 👤 **Login user:** `greetd/config.toml` says `YOUR_USER`. `install.sh` and `rice greeter` fill in `$USER` for you.
 
 > [!TIP]
-> **New theme?** The quickest way is **Settings → Appearance → Theme maker**. By hand: copy `themes/catppuccin-mocha.toml`, change the values (add `variant = "light"` at the top for a light one), then run `rice theme <new-name>`. To add a published palette, add it to `tools/make-themes.py`, which writes the bundled themes from their official palettes. `rice check` reports a theme that's missing a colour, and any hardcoded colour that slipped into an app config.
+> **New theme?** The quickest way is **Settings → Appearance → Theme maker**. By hand: copy `themes/catppuccin-mocha.toml`, change the values (add `variant = "light"` at the top for a light one), then run `rice theme <new-name>`. To add a published palette, add it to `tools/make-themes.py`, which writes the bundled themes from their official palettes. `rice check` reports a theme that's missing a colour, and any hardcoded colour or size that slipped into an app config.
 
 After editing a bar script, a drawer or a config, run **`rice doctor`**. It:
 
@@ -367,7 +372,9 @@ After editing a bar script, a drawer or a config, run **`rice doctor`**. It:
 ## 🧩 How it fits together
 
 ```
-rice.toml          the lead file: theme, fonts, radius, gaps, border, tiling, glass, bar, idle, weather, wallpaper, keybinds, input, accessibility
+rice.toml          the lead file: theme, fonts, radius, gaps, border, the design values (spacing, sizes, weight, motion),
+                   tiling, glass, bar, idle, weather, wallpaper, keybinds, input, accessibility, nvim
+DESIGN.md          the design language: principles, values and the kit every piece of UI is built from
 themes/*.toml      colour themes; every theme fills the same colour roles (variant = "light" for light ones)
 rice               the command that applies it all (also on PATH as `rice`)
 hyppuccin          `hyppuccin update`: what's new in this repo, merged with your changes (see Updating)
@@ -385,11 +392,14 @@ Every app config *imports* its module, so it never contains a colour value or a 
 |---|---|---|
 | Hyprland | `hypr/theme.lua` | `local theme = dofile(…)`, `theme.rgba("accent")`, `theme.radius` |
 | Waybar | `waybar/theme.css`, `waybar/theme.jsonc` | `@import "theme.css"`, `@accent`; `"include"` for the clock |
-| Waybar scripts | `waybar/scripts/theme.py` | `COLORS["teal"]` (via `common.py`) |
+| Waybar scripts | `waybar/scripts/theme.py` | `COLORS["teal"]` (via `common.py`); the drawers, Settings and the Claude apps share one stylesheet and the design values through `waybar/scripts/kit.py` |
 | rofi | `rofi/theme.rasi` | `@import`, `@accent`, `@border-hi` (rofi uses `-` for `_`) |
 | swaync | `swaync/theme.css` | `@import`, `@accent`, `var(--radius)` |
 | swayosd (volume pop-up) | `swayosd/theme.css` | `@import`, `@accent`, `var(--radius)`; restarted by `rice apply` |
 | kitty | `kitty/theme.conf` | `include theme.conf` |
+| tmux | `tmux/theme.conf` | `source-file ~/.config/tmux/theme.conf` |
+| fish | `fish/theme.fish` | `fish/conf.d/hyppuccin.fish` loads it and reloads it when it changes; it also starts starship |
+| Neovim | none: it reads `rice.toml` and `themes/*.toml` itself | `nvim/lua/hyppuccin/theme.lua` maps the colour roles to highlight groups and follows `rice theme` live |
 | Popup scripts | `hypr/scripts/theme.sh` | `. theme.sh`, `$OK`, `$C_accent` |
 
 Some files are generated whole, because they are nothing but theme settings. To change one of them, edit its `.tmpl`:
@@ -400,6 +410,9 @@ Some files are generated whole, because they are nothing but theme settings. To 
 - `gtk-3.0/gtk.css` and `gtk-4.0/gtk.css`
 - `qt6ct/colors/rice.conf`
 - `satty/config.toml` (screenshot annotation, `SUPER` `Print`)
+- `starship/starship.toml` (the prompt) and `btop/themes/rice.theme`
+
+The stylesheets of what hyppuccin draws itself are templates too, because every size in them comes from `rice.toml`'s design values: `waybar/style.css`, the rofi menus that size things (`base`, `launcher`, `powermenu`, `cheatsheet`, `wallpaper`), `swaync/style.css` and `swaync/config.json`, and `swayosd/style.css`.
 
 > [!WARNING]
 > Generated files start with a "GENERATED by `rice apply`" note. Don't edit them: the next `rice apply` overwrites them.

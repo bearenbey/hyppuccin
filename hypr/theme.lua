@@ -12,6 +12,7 @@ local M = {
     gaps_in     = 5,
     gaps_out    = 10,
     border_size = 1,
+    border_opacity = 0.6,   -- window borders' opacity (rice.toml shape.border_opacity)
     tiling      = "dwindle",   -- default layout (rice.toml [tiling])
 }
 

@@ -3,7 +3,7 @@
 with battery levels. Opened by clicking the bar's Bluetooth module."""
 import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
 from panel import (run_live, Jobs, header, section, hero, vbox, item, item_list, button, footer,
-                   switch, label, in_terminal, C)
+                   switch, label, in_terminal, C, S)
 
 import os
 import shlex
@@ -45,9 +45,9 @@ def pair():
 
 def build(d):
     if not d["adapter"]:
-        return vbox(header("󰂲", "Bluetooth"), hero("No adapter", "no Bluetooth controller found", C["muted"]))
+        return vbox(header("\U000F00B2", "Bluetooth"), hero("No adapter", "no Bluetooth controller found", C["muted"]))
     on = d["powered"]
-    box = vbox(header("󰂯" if on else "󰂲", "Bluetooth", switch(on, power)))
+    box = vbox(header("\U000F00AF" if on else "\U000F00B2", "Bluetooth", switch(on, power)))
     conn = [x for x in d["devices"] if x["connected"]]
     box.append(hero(d["alias"], (f"{len(conn)} connected" if conn else "nothing connected") if on else "off",
                     C["teal"] if on else C["muted"]))
@@ -68,7 +68,7 @@ def build(d):
                          icon_color=None if x["connected"] else C["muted"]))
     box.append(item_list(rows, "No paired devices"))
     if not on and d["devices"]:
-        box.append(label("Turn Bluetooth on to connect.", "muted", margin_top=6))
+        box.append(label("Turn Bluetooth on to connect.", "muted", margin_top=S))
     if d["error"]:
         box.append(label(d["error"], "note", wrap=True))
     box.append(footer(right=[button("\U000F0415  Pair a new device…", pair)]))
@@ -76,4 +76,4 @@ def build(d):
 
 
 if __name__ == "__main__":   # the settings app imports get() / build() for its pages
-    run_live(get, build, 3000, 360)
+    run_live(get, build, 3000)

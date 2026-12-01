@@ -238,8 +238,10 @@ hl.config({
         border_size = theme.border_size,
 
         col = {
-            active_border   = { colors = { theme.rgba("accent"), theme.rgba("selection") }, angle = 45 },
-            inactive_border = theme.rgba("hover", 0.8),
+            -- rice.toml shape.border_opacity: softer outlines make big rounded corners look smoother
+            active_border   = { colors = { theme.rgba("accent", theme.border_opacity or 1),
+                                           theme.rgba("selection", theme.border_opacity or 1) }, angle = 45 },
+            inactive_border = theme.rgba("hover", 0.8 * (theme.border_opacity or 1)),
         },
 
         resize_on_border = false,
@@ -252,7 +254,7 @@ hl.config({
 
     decoration = {
         rounding       = theme.radius,
-        rounding_power = 2,
+        rounding_power = 3,   -- 2 = quarter circles; 3 eases the curve into the straight edges
 
         active_opacity   = 1.0,
         inactive_opacity = 1.0,

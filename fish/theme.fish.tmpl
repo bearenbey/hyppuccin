@@ -1,0 +1,37 @@
+# hyppuccin fish colours ({{ theme }}). {{ generated }}
+# Loaded by fish/conf.d/hyppuccin.fish, and again whenever this file changes.
+
+# What you type
+set -g fish_color_normal {{ c.fg.hex }}
+set -g fish_color_command {{ c.accent.hex }}
+set -g fish_color_keyword {{ c.magenta.hex }}
+set -g fish_color_param {{ c.fg.hex }}
+set -g fish_color_option {{ c.subtle.hex }}
+set -g fish_color_quote {{ c.green.hex }}
+set -g fish_color_escape {{ c.cyan.hex }}
+set -g fish_color_redirection {{ c.cyan.hex }}
+set -g fish_color_operator {{ c.cyan.hex }}
+set -g fish_color_end {{ c.magenta.hex }}
+set -g fish_color_comment {{ c.comment.hex }}
+set -g fish_color_error {{ c.red.hex }}
+set -g fish_color_valid_path --underline
+set -g fish_color_autosuggestion {{ c.overlay.hex }}
+set -g fish_color_selection --background={{ c.selection.hex }}
+set -g fish_color_search_match --background={{ c.selection.hex }}
+set -g fish_color_history_current --bold
+set -g fish_color_cancel {{ c.red.hex }} --reverse
+
+# fish's own prompt (starship takes its place, but fish_config and friends use these)
+set -g fish_color_cwd {{ c.accent.hex }}
+set -g fish_color_cwd_root {{ c.red.hex }}
+set -g fish_color_user {{ c.green.hex }}
+set -g fish_color_host {{ c.fg.hex }}
+set -g fish_color_host_remote {{ c.yellow.hex }}
+set -g fish_color_status {{ c.red.hex }}
+
+# The Tab completion list
+set -g fish_pager_color_prefix {{ c.accent.hex }} --bold
+set -g fish_pager_color_completion {{ c.fg.hex }}
+set -g fish_pager_color_description {{ c.comment.hex }}
+set -g fish_pager_color_progress {{ c.crust.hex }} --background={{ c.accent.hex }}
+set -g fish_pager_color_selected_background --background={{ c.selection.hex }}

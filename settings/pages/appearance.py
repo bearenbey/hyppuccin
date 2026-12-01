@@ -57,6 +57,8 @@ def appearance_page(win):
         group("Shape and spacing",
               row("Corner radius", "Windows, bar, menus, notifications, lock (px)",
                   spin("shape", "radius", L["shape"]["radius"], 0, 20)),
+              row("Outline opacity", "The thin outline of windows, bar, menus and notifications: lower blends it in, so rounded corners look smoother",
+                  fraction("shape", "border_opacity", L["shape"].get("border_opacity", 1), 0.2, 1)),
               row("Gaps between windows", "px; Hyprland doubles it between two windows",
                   spin("layout", "gaps_in", L["layout"]["gaps_in"], 0, 30)),
               row("Gaps to the screen edge", "px; the bar floats the same distance",

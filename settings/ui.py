@@ -2,69 +2,62 @@
 pages, groups and rows, and the controls that save to rice.toml."""
 import panel
 from gi.repository import Pango
-from panel import (C, FONT_UI, GLASS_BLUR, RADIUS, GLib, Gtk, Live, button, colored, fs, glass, hbox, label,
-                   sh, slider, slider_row, switch, vbox)
+from panel import (C, FONT_UI, GLASS, GLASS_BLUR, RADIUS, SIZE, TYPE, WEIGHT, XXS, XS, S, M, L, XL, GLib, Gtk, Live,
+                   button, colored, glass, hbox, label, sh, slider, slider_row, switch, vbox)
 
 from core import save
 
 WARN = "\U000F0026"   # the icon of a row that says something is missing
+WIDE = 20 * TYPE["body"]   # px (20 em): every slider in Settings, so they line up from row to row
 
 
 def css():
-    """This app's stylesheet (on top of panel.base_css()), from the colours in C now."""
+    """This app's stylesheet (on top of panel.base_css()), from the colours in C now.
+    Every size is a design value (DESIGN.md)."""
+    ty, z = TYPE, SIZE
     return f"""
-.root {{
-  background: {glass('base')};
-  backdrop-filter: blur({GLASS_BLUR}px);
-  font-family: "{FONT_UI}"; font-size: {panel.FONT_SIZE}px; color: {C['fg']};
-}}
-.sidebar {{ background: {glass('crust', 0.35)}; border-right: 1px solid {C['border']}; padding: 16px 10px; }}
-.sidebar .apptitle {{ color: {C['bright']}; font-size: {fs(18)}px; font-weight: 700; margin: 2px 8px 14px 8px; }}
+.sidebar {{ background: {glass('sidebar', GLASS)}; border-right: 1px solid {C['border']}; padding: {L}px {S}px; }}
+.sidebar .apptitle {{ color: {C['bright']}; font-size: {ty['large']}px; font-weight: 700; margin: {XXS}px {S}px {M}px {S}px; }}
 button.nav {{ background: none; border: none; box-shadow: none; border-radius: {RADIUS}px;
-             padding: 7px 10px; color: {C['fg']}; }}
+             min-height: {z['control']}px; padding: 0 {S}px; color: {C['fg']}; }}
 button.nav:hover {{ background: {C['hover']}; }}
 button.nav.active {{ background: {C['accent']}; color: {C['crust']}; font-weight: 700; }}
-button.nav .nicon {{ font-family: "Symbols Nerd Font"; font-size: {fs(16)}px; min-width: 24px; color: {C['teal']}; }}
+button.nav .nicon {{ font-family: "Symbols Nerd Font"; font-size: {ty['large']}px; min-width: {z['icon']}px; color: {C['teal']}; }}
 button.nav.active .nicon {{ color: {C['crust']}; }}
-.status {{ color: {C['muted']}; font-size: {fs(12)}px; margin: 0 8px; }}
+.status {{ color: {C['muted']}; font-size: {ty['small']}px; margin: 0 {S}px; }}
 .status.busy {{ color: {C['yellow']}; }}
 .status.bad {{ color: {C['red']}; }}
-.page {{ padding: 24px 28px; }}
-.subnav {{ padding: 20px 28px 0 28px; }}
-.ptitle {{ color: {C['bright']}; font-size: {fs(24)}px; font-weight: 700; }}
-.psub {{ color: {C['muted']}; margin-bottom: 8px; }}
+.page {{ padding: {XL}px; }}
+.subnav {{ padding: {XL}px {XL}px 0 {XL}px; }}
+.ptitle {{ color: {C['bright']}; font-size: {ty['title']}px; font-weight: 700; }}
+.psub {{ color: {C['muted']}; margin-bottom: {S}px; }}
 .group {{ background: {glass('header', 0.5)}; border: 1px solid {C['border']}; border-radius: {RADIUS}px; }}
-.row {{ padding: 10px 14px; min-height: 34px; }}
+.row {{ padding: {S}px {M}px; min-height: {z['row']}px; }}
 .row + .row {{ border-top: 1px solid {C['border']}; }}
 .row .rtitle {{ color: {C['fg']}; }}
-.row .rsub {{ color: {C['muted']}; font-size: {fs(12)}px; }}
-.gcap {{ margin: 18px 0 6px 2px; }}
-.rval {{ color: {C['bright']}; font-weight: 700; min-width: 48px; }}
-.found {{ font-size: {fs(12)}px; color: {C['green']}; }}
+.row .rsub {{ color: {C['muted']}; font-size: {ty['small']}px; }}
+.gcap {{ margin: {L}px 0 {XS}px {XXS}px; }}
+.rval {{ color: {C['bright']}; font-weight: 700; min-width: 3.5em; }}
+.found {{ font-size: {ty['small']}px; color: {C['green']}; }}
 .found.bad {{ color: {C['red']}; }}
-entry, spinbutton {{ background: {C['field']}; border: 1px solid {C['border']}; border-radius: {RADIUS}px;
-                    color: {C['fg']}; box-shadow: none; min-height: 28px; }}
-entry:focus-within, spinbutton:focus-within {{ border-color: {C['accent']}; }}
-spinbutton button {{ background: none; border: none; box-shadow: none; color: {C['subtle']}; }}
-spinbutton button:hover {{ color: {C['bright']}; background: {C['hover']}; }}
 dropdown > button {{ background: {C['header']}; border: 1px solid {C['border']}; box-shadow: none;
-                    border-radius: {RADIUS}px; color: {C['fg']}; min-height: 28px; padding: 0 10px; }}
+                    border-radius: {RADIUS}px; color: {C['fg']}; min-height: {z['control']}px; padding: 0 {M}px; }}
 dropdown > button:hover {{ border-color: {C['border_hi']}; }}
 popover contents {{ background: {C['base']}; border: 1px solid {C['border_hi']}; border-radius: {RADIUS}px;
                    color: {C['fg']}; }}
 popover listview row:hover, popover listview row:selected {{ background: {C['hover']}; }}
-.confirm {{ background: {glass('header', 0.6)}; border: 1px solid {C['yellow']}; border-radius: {RADIUS}px;
-           padding: 8px 12px; margin-top: 10px; }}
+.confirm {{ background: {glass('header', 0.5)}; border: 1px solid {C['yellow']}; border-radius: {RADIUS}px;
+           padding: {S}px {M}px; margin-top: {S}px; }}
 .confirm .ctext {{ color: {C['yellow']}; }}
-.row .ricon {{ font-family: "Symbols Nerd Font"; font-size: {fs(17)}px; min-width: 26px; color: {C['subtle']}; }}
+.row .ricon {{ font-family: "Symbols Nerd Font"; font-size: {ty['large']}px; min-width: {z['icon']}px; color: {C['subtle']}; }}
 .row .ractive {{ color: {C['bright']}; font-weight: 700; }}
 .row .rvalue {{ color: {C['subtle']}; }}
 .row .ok {{ color: {C['green']}; }}
 .row .ctl {{ padding: 0; }}
-.hero-row .rtitle {{ font-size: {fs(18)}px; font-weight: 700; color: {C['bright']}; }}
-.search {{ margin: 0 0 8px 0; }}
-.empty {{ color: {C['muted']}; padding: 12px 14px; }}
-.row.subrow {{ padding-left: 52px; }}
+.hero-row .rtitle {{ font-size: {ty['large']}px; font-weight: 700; color: {C['bright']}; }}
+.search {{ margin: 0 0 {S}px 0; }}
+.empty {{ color: {C['muted']}; padding: {S}px {M}px; }}
+.row.subrow {{ padding-left: {M + z['icon'] + M}px; }}   /* lines up with the titles of the rows around it */
 expander-widget.more {{ border-top: 1px solid {C['border']}; }}
 expander-widget.more > box > title {{ padding: 0; }}   /* the row inside brings its own */
 expander-widget.more > box > title > expander {{ -gtk-icon-source: none; -gtk-icon-size: 0; min-width: 0; min-height: 0;
@@ -72,26 +65,26 @@ expander-widget.more > box > title > expander {{ -gtk-icon-source: none; -gtk-ic
 expander-widget.more > box > title:hover {{ background: {C['hover']}; }}
 expander-widget.more > box > box > .row {{ border-top: 1px solid {C['border']}; }}
 .avatar {{ border-radius: 9999px; background: {C['accent_bg']}; }}
-.avatar .initials {{ color: {C['bright']}; font-size: {fs(26)}px; font-weight: 700; }}
-.page .note {{ margin: 8px 2px 0 2px; }}
+.avatar .initials {{ color: {C['bright']}; font-size: {ty['title']}px; font-weight: 700; }}
+.page .note {{ margin: {S}px {XXS}px 0 {XXS}px; }}
 .linked button.pill {{ border-radius: 0; margin-left: -1px; }}
 .linked button.pill:first-child {{ border-radius: {RADIUS}px 0 0 {RADIUS}px; margin-left: 0; }}
 .linked button.pill:last-child {{ border-radius: 0 {RADIUS}px {RADIUS}px 0; }}
-.page .hint {{ margin: 6px 2px 0 2px; }}
-.about-head {{ margin: 8px 0 4px 0; }}
-.about-tag {{ color: {C['subtle']}; font-size: {fs(14)}px; }}
+.page .hint {{ margin: {XS}px {XXS}px 0 {XXS}px; }}
+.about-head {{ margin: {S}px 0 {XS}px 0; }}
+.about-tag {{ color: {C['subtle']}; }}
 .row .link {{ color: {C['accent']}; }}
-.swatch-hex {{ font-family: "{panel.FONT_MONO}"; min-width: 84px; }}
+.swatch-hex {{ font-family: "{panel.FONT_MONO}"; min-width: 6em; }}
 .preview {{ border: 1px solid {C['border']}; border-radius: {RADIUS}px; }}
-.warn {{ color: {C['yellow']}; font-size: {fs(12)}px; }}
-button.pill.danger {{ background: {C['red']}; border-color: {C['red']}; color: {C['crust']}; font-weight: 700; }}
+.warn {{ color: {C['yellow']}; font-size: {ty['small']}px; }}
+button.pill.danger {{ background: {C['red_dark']}; border-color: {C['red_dark']}; color: {C['crust']}; font-weight: 700; }}
 """
 
 
 # ── layout ──────────────────────────────────────────────
 
 def page(title, sub, *children):
-    return vbox(label(title, "ptitle"), label(sub, "psub", wrap=True), *children, spacing=2)
+    return vbox(label(title, "ptitle"), label(sub, "psub", wrap=True), *children, spacing=XXS)
 
 
 def group(title, *rows):
@@ -116,7 +109,7 @@ def row(title, sub=None, *widgets, icon=None, icon_color=None, active=False, her
     widgets = [w for w in widgets if w is not None]
     for w in widgets:
         w.set_valign(Gtk.Align.CENTER)
-    r = hbox(leading, text, *widgets, spacing=12)
+    r = hbox(leading, text, *widgets, spacing=M)
     r.add_css_class("row")
     if hero:
         r.add_css_class("hero-row")
@@ -235,7 +228,7 @@ def volume_slider(v, muted, set_cb, mute_cb, icon, muted_icon):
                    value_text="muted" if muted else None, icon_cb=mute_cb,
                    icon_tooltip="Unmute" if muted else "Mute", icon_color=C["red"] if muted else C["teal"])
     r.scale.set_hexpand(False)          # same slider width on every row
-    r.scale.set_size_request(260, -1)
+    r.scale.set_size_request(WIDE, -1)
     return r
 
 
@@ -249,8 +242,8 @@ def value_slider(value, lo, hi, step, scale, fmt, on_change):
         readout.set_label(fmt(v))
         on_change(v)
     s = slider(round(value * scale), changed, round(lo * scale), round(hi * scale), round(step * scale))
-    s.set_size_request(220, -1)
-    return hbox(s, readout, spacing=6)
+    s.set_size_request(WIDE, -1)
+    return hbox(s, readout, spacing=S)
 
 
 # controls that save to rice.toml [section] key

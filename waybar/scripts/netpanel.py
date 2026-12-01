@@ -4,7 +4,7 @@ Wi-Fi on/off and nearby networks (click to connect).
 Opened by clicking the bar's network module; run again (or Esc) to close."""
 import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
 from panel import (live, run_live, Jobs, header, section, hero, kv, vbox, item, item_list, scrolled,
-                   button, footer, switch, label, sh, in_terminal, C)
+                   button, footer, switch, label, sh, in_terminal, C, S)
 
 from common import cmd_out
 import wifi as N  # links(), networks(), vpns() … are shared with the bar module
@@ -116,7 +116,7 @@ def build(d):
     if info:
         box.append(vbox(kv("IP address", info["ip"]), kv("Gateway", info["gw"]),
                         kv("DNS", info["dns"]) if info["dns"] else None,
-                        kv("Speed", f"⇣ {info['down']}   ⇡ {info['up']}", C["green"]), margin_top=8))
+                        kv("Speed", f"⇣ {info['down']}   ⇡ {info['up']}", C["green"]), margin_top=S))
     if d["vpn_profiles"]:
         box.append(section("VPN"))
         box.append(item_list(vpn_rows(d)))
@@ -133,4 +133,4 @@ def build(d):
 
 
 if __name__ == "__main__":   # the settings app imports get() / build() for its pages
-    run_live(get, build, 2000, 380)
+    run_live(get, build, 2000)

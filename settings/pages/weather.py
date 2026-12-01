@@ -4,7 +4,7 @@ import urllib.parse
 import urllib.request
 
 import weather as W
-from panel import Gtk, background, sh, vbox
+from panel import S, M, Gtk, background, sh, vbox
 
 from core import ROOT, later, lead, save
 from ui import dropdown, group, message, page, pill, row
@@ -52,7 +52,7 @@ def weather_page(_win):
         group("Location",
               row("City", "Press Enter or Save; it's checked before it's used", entry,
                   pill("Save", lookup, on=True)),
-              vbox(found, margin_start=14, margin_end=14, margin_bottom=8)),
+              vbox(found, margin_start=M, margin_end=M, margin_bottom=S)),
         group("Units",
               row("Units", None, dropdown(["metric", "imperial"], w["units"],
                                           lambda u: save("weather", "units", u),

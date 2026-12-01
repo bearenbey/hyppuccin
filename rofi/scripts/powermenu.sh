@@ -9,10 +9,19 @@ pkill -x rofi && exit 0
 
 THEME="$HOME/.config/rofi/powermenu.rasi"
 # shellcheck source=SCRIPTDIR/../../hypr/scripts/theme.sh
-. "$HOME/.config/hypr/scripts/theme.sh"   # FONT_UI, SUSPEND
+. "$HOME/.config/hypr/scripts/theme.sh"   # FONT_UI, WEIGHT, TYPE_*, SPACE_*, SUSPEND
+# icons (DESIGN.md → Icons)
+I_LOCK=$'\U000F033E'
+I_SUSPEND=$'\U000F0904'
+I_LOGOUT=$'\U000F0343'
+I_REBOOT=$'\U000F0709'
+I_POWER=$'\U000F0425'
+I_YES=$'\U000F012C'
+I_NO=$'\U000F0156'
 
-tile() { # glyph, label
-    printf "<span font='%s 22'>%s</span>\n<span font='%s Medium 11'>%s</span>" "$FONT_UI" "$1" "$FONT_UI" "$2"
+tile() { # glyph, label: the glyph at display size, the label at large (DESIGN.md → Type)
+    printf "<span font='%s %spx'>%s</span>\n<span font='%s %s %spx'>%s</span>" \
+        "$FONT_UI" "$TYPE_DISPLAY" "$1" "$FONT_UI" "$WEIGHT" "$TYPE_LARGE" "$2"
 }
 
 pick() { # message, more rofi options: the tiles on stdin; prints the chosen one's index
@@ -24,28 +33,28 @@ pick() { # message, more rofi options: the tiles on stdin; prints the chosen one
 }
 
 # The tiles: glyph, label and the key that picks it
-ITEMS=("󰌾|Lock|l")
-[[ ${SUSPEND:-0} == 1 ]] && ITEMS+=("󰤄|Suspend|s")
-ITEMS+=("󰍃|Log out|e" "󰜉|Reboot|r" "󰐥|Shut down|p")
+ITEMS=("${I_LOCK}|Lock|l")
+[[ ${SUSPEND:-0} == 1 ]] && ITEMS+=("${I_SUSPEND}|Suspend|s")
+ITEMS+=("${I_LOGOUT}|Log out|e" "${I_REBOOT}|Reboot|r" "${I_POWER}|Shut down|p")
 
 menu() { # prints the chosen tile's label
     local -a keys=()
     local i glyph label choice
     for i in "${!ITEMS[@]}"; do keys+=( "-kb-select-$((i + 1))" "${ITEMS[$i]##*|}" ); done
-    # 100 px a tile, 8 px between them, 16 px padding each side (as powermenu.rasi's 4)
+    # 100 px a tile (its own size), space.s between them, space.l padding each side (as powermenu.rasi)
     choice=$(for i in "${!ITEMS[@]}"; do
                  IFS='|' read -r glyph label _ <<<"${ITEMS[$i]}"
                  (( i )) && printf '|'
                  tile "$glyph" "$label"
              done | pick "$(uptime -p)" "${keys[@]}" \
-                 -theme-str "window { width: $(( ${#ITEMS[@]} * 108 + 24 ))px; } listview { columns: ${#ITEMS[@]}; }")
+                 -theme-str "window { width: $(( ${#ITEMS[@]} * (100 + SPACE_S) - SPACE_S + 2 * SPACE_L ))px; } listview { columns: ${#ITEMS[@]}; }")
     [[ -n $choice ]] || return
     IFS='|' read -r _ label _ <<<"${ITEMS[$choice]}"
     printf '%s' "$label"
 }
 
 confirm() { # label
-    { tile "󰄬" "$1"; printf '|'; tile "󰅖" "Cancel"; } |
+    { tile "${I_YES}" "$1"; printf '|'; tile "${I_NO}" "Cancel"; } |
         pick "$1?" -theme-str 'window { width: 280px; } listview { columns: 2; }' -kb-select-1 "y" -kb-select-2 "n"
 }
 

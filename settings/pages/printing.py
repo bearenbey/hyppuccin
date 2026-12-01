@@ -3,7 +3,7 @@ import re
 import urllib.parse
 from pathlib import Path
 
-from panel import C, Gtk, background, hbox, vbox
+from panel import C, S, Gtk, background, hbox, vbox
 
 from core import in_popup, last_line, later, plural, run
 from ui import WARN, clear, confirm_button, group, link_button, message, page, pill, row
@@ -117,7 +117,7 @@ def printing_page(_win):
             add(uri)
 
     addr = Gtk.Entry(placeholder_text="ipp://printer.local/ipp/print", hexpand=True)
-    form = hbox(addr, pill("Add", add_typed, on=True), spacing=8)
+    form = hbox(addr, pill("Add", add_typed, on=True), spacing=S)
     form.add_css_class("row")
 
     refresh()

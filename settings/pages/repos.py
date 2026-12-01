@@ -29,7 +29,7 @@ TESTING = ("core-testing", "extra-testing", "multilib-testing")
 REPO_ABOUT = {
     "core": "Arch's base system: the kernel, pacman, systemd and what it takes to boot",
     "extra": "Arch's other packages: desktops, apps and tools",
-    "multilib": "32-bit libraries, for Steam, Wine and other 32-bit programs",
+    "multilib": "32-bit libraries, for Steam and other 32-bit programs",
     "core-testing": "core's updates before they're released: things can break",
     "extra-testing": "extra's updates before they're released: things can break",
     "multilib-testing": "multilib's updates before they're released: things can break",

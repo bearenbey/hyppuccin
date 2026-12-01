@@ -1,5 +1,6 @@
 # Gotham — https://github.com/whatyouhide/vim-gotham
 # Colour roles are the same in every theme; each app's module maps them to its own settings.
+# What each role means: DESIGN.md → Colour.
 # Values don't have to be unique.
 
 variant = "dark"   # dark | light: GTK/Qt colour scheme and icon set follow it
@@ -7,48 +8,48 @@ variant = "dark"   # dark | light: GTK/Qt colour scheme and icon set follow it
 [colors]
 
 # ── Backgrounds, darkest → lightest ───────────────────
-shadow      = "#040607"   # drop shadows
-crust       = "#06090b"   # deepest background; text on accent
-field       = "#080b0e"   # recessed inputs: search bars, text fields
-sidebar     = "#0a0e12"   # GTK sidebars
-base        = "#0c1014"   # main background: windows, bar islands, menus, terminal
-header      = "#0e1218"   # header bars, cards, Qt alternate rows
-hover       = "#11151c"   # hovered and raised surfaces
-border      = "#091f2e"   # 1px borders
-surface     = "#0a2b3c"   # inactive window borders, Qt mid tone
-selection   = "#13312e"   # selected rows, active border gradient end
-border_hi   = "#0a3749"   # hovered borders, dividers
-black_hi    = "#245361"   # terminal bright black
-overlay     = "#39707f"   # faint text: inactive tabs
+shadow      = "#040607"   # text shadows on the wallpaper (lock screen)
+crust       = "#06090b"   # text on an accent fill; the deepest background
+field       = "#080b0e"   # text fields
+sidebar     = "#0a0e12"   # sidebars (Settings, GTK)
+base        = "#0c1014"   # surfaces, as glass: bar, drawers, menus, terminal
+header      = "#0e1218"   # cards (as glass) and controls; GTK header bars
+hover       = "#11151c"   # hovered things
+border      = "#091f2e"   # hairlines, card edges, outlines
+surface     = "#0a2b3c"   # inactive window borders; Qt mid tone
+selection   = "#13312e"   # the keyboard-selected row, selected text
+border_hi   = "#0a3749"   # hovered edges; tooltip and popover edges
+black_hi    = "#245361"   # disabled text; terminal bright black
+overlay     = "#39707f"   # terminal and editor: faint text
 
 # ── Text, dimmest → brightest ─────────────────────────
-muted       = "#245361"   # placeholders, inactive
-comment     = "#599cab"   # comments, dim secondary text
-subtle      = "#76a1a0"   # secondary text
-fg          = "#99d1ce"   # main text
-bright      = "#bde1df"   # emphasised text
-white       = "#e6f4f3"   # text on selections
+muted       = "#245361"   # meta text, placeholders, things that are off
+comment     = "#599cab"   # terminal and editor: comments
+subtle      = "#76a1a0"   # secondary text: dates, details
+fg          = "#99d1ce"   # body text
+bright      = "#bde1df"   # titles, values, hovered text
+white       = "#e6f4f3"   # terminal bright white; text on GTK/Qt selections
 
 # ── Accent ────────────────────────────────────────────
-accent      = "#2aa889"   # THE accent (also terminal blue)
-accent_hi   = "#5fbea6"   # hovered accent (terminal bright blue)
-accent_bg   = "#16453d"   # selected background in GTK/Qt
+accent      = "#2aa889"   # the current choice and the main action (terminal blue)
+accent_hi   = "#5fbea6"   # a hovered accent fill (terminal bright blue)
+accent_bg   = "#16453d"   # selected background in GTK/Qt; the avatar
 accent_dim  = "#143631"   # terminal cursor trail
-critical_bg = "#1b1316"   # critical notification background
-urgent_bg   = "#251517"   # urgent tab / bell background
+critical_bg = "#1b1316"   # a critical notification's background
+urgent_bg   = "#251517"   # terminal: urgent tab, bell flash
 
 # ── Hues ──────────────────────────────────────────────
-teal        = "#33859e"   # cool highlight: status icons, links
-yellow      = "#edb443"   # warnings, night light on
+teal        = "#33859e"   # information: status icons, captions, the item in use
+yellow      = "#edb443"   # attention: warnings, stale data, night light on
 yellow_hi   = "#d26937"   # terminal bright yellow
-green       = "#2aa889"   # ok, charging
+green       = "#2aa889"   # good: connected, charging, done
 green_hi    = "#5fbea6"   # terminal bright green
 blue        = "#3d8fb8"   # btop graphs
 blue_hi     = "#6eabca"   # btop graphs
-magenta     = "#888ca6"   # terminal magenta
+magenta     = "#888ca6"   # tiling layouts, the hyppuccin gradient (terminal magenta)
 magenta_hi  = "#4e5166"   # terminal bright magenta
 cyan        = "#33859e"   # terminal cyan
 cyan_hi     = "#66a4b6"   # terminal bright cyan
-red         = "#c23127"   # errors, critical
-red_hi      = "#ce5a52"   # terminal bright red, error text
+red         = "#c23127"   # error, critical, disconnected
+red_hi      = "#ce5a52"   # error text (terminal bright red)
 red_dark    = "#a52a21"   # destructive buttons

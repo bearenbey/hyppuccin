@@ -6,7 +6,7 @@ import struct
 from pathlib import Path
 
 from gi.repository import Gdk
-from panel import GLib, Gtk, button, hbox, label, sh, vbox
+from panel import S, GLib, Gtk, button, hbox, label, sh, vbox
 
 from core import DATA_HOME, HOME, lead, read_text, save
 from pages.mice import SPEED_SUB, accel_switch, mice_group, speed_slider
@@ -101,7 +101,7 @@ def cursor_preview(theme_dir):
             pic = Gtk.Picture.new_for_paintable(tex)
             pic.set_can_shrink(False)
             pics.append(pic)
-    return hbox(*pics, spacing=10) if pics else label("no preview: a hyprcursor-only theme", "muted")
+    return hbox(*pics, spacing=S) if pics else label("no preview: a hyprcursor-only theme", "muted")
 
 
 def cursor_group(i):

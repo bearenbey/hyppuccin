@@ -42,6 +42,8 @@
 @define-color red_hi      #eba0ac;
 @define-color red_dark    #d4607f;
 
+/* outer 1px outline of rounded surfaces (rice.toml shape.border_opacity) */
+@define-color outline      alpha(@border, 0.6);
 /* frosted background (rice.toml [glass]); Hyprland blurs behind it */
 @define-color glass        alpha(@base, 0.7);
 

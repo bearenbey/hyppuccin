@@ -1,0 +1,330 @@
+/* Waybar — a frosted bar across the screen (rice.toml [glass]), with the launcher
+   and the power button as islands of their own at its ends.
+   {{ generated }}
+   Colours (@accent, @base …), the font and corner radius come from theme.css.
+   Every size is a design value from rice.toml (DESIGN.md): Waybar is GTK3, which
+   has no CSS variables, so this file is a template. */
+<#- Things in the bar stand `inset` px in from its top and bottom edge, so they're
+    `item` px high; a workspace button is that wide, the active one half as wide again. #>
+<%- set inset = space.xxs %>
+<%- set item = bar.height - 2 - 2 * inset %>
+<%- set apart = space.xxs // 2 %>
+
+@import "theme.css";
+
+* {
+  font-weight: {{ font.weight }};
+  border: none;
+  border-radius: 0;
+  min-height: 0;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+window#waybar {
+  background-color: @glass_bar;   /* rice.toml glass.bar; Hyprland blurs behind it (layer rule glass-waybar) */
+  border: 1px solid @outline;   /* floats like a window: margins = gaps_out, corners from theme.css */
+  color: @fg;
+}
+
+/* ── Sections (left, time, media, status, tray) ─────── */
+#left,
+#time,
+#media,
+#status,
+#tray {
+  margin: 0 {{ space.xs }}px;
+}
+/* the right-hand sections are split by hairlines */
+#status,
+#tray {
+  border-left: 1px solid @border;
+  margin: {{ inset }}px 0;
+  padding-left: {{ space.xs }}px;
+}
+
+/* ── Left: workspaces ───────────────────────────────── */
+#left {
+  margin-left: {{ space.xs }}px;
+  padding: 0 {{ space.xs }}px;
+}
+
+
+/* workspace buttons (custom/ws#N, workspaces.py). Their layout colours
+   (active fill, number of a non-default layout) are generated in theme.css. */
+#custom-ws {
+  color: @muted;
+  min-width: {{ item }}px;
+  padding: 0 {{ space.xs }}px;
+  margin: {{ inset }}px {{ apart }}px;
+  transition: all {{ motion.duration }}s ease;
+}
+#custom-ws.occupied {
+  color: @subtle;
+}
+#custom-ws.active {
+  color: @crust;
+  background-color: @accent;
+  font-weight: {{ font.bold }};
+  min-width: {{ item * 3 // 2 }}px;
+}
+#custom-ws.special {
+  color: @teal;
+}
+#custom-ws:hover {
+  background: @hover;
+  color: @bright;
+}
+#custom-ws.active:hover {
+  color: @crust;
+}
+
+/* ── Center: time drawer ────────────────────────────── */
+#time {
+  padding: 0 {{ space.xs }}px;
+}
+#clock {
+  color: @bright;
+  font-weight: {{ font.bold }};
+  padding: 0 {{ space.s }}px;
+}
+#clock.date {
+  color: @subtle;
+  font-weight: {{ font.weight }};
+  padding-left: 0;
+}
+
+/* weather sits beside the clock, split by a hairline */
+#custom-weather {
+  color: @subtle;
+  padding: 0 {{ space.s }}px 0 {{ space.m }}px;
+  margin: {{ inset }}px 0 {{ inset }}px {{ space.xxs }}px;
+  border-left: 1px solid @border;
+  transition: all {{ motion.duration }}s ease;
+}
+#custom-weather:hover        { background: @hover; color: @bright; }
+#custom-weather.clear        { color: @yellow; }
+#custom-weather.partly,
+#custom-weather.drizzle,
+#custom-weather.rain,
+#custom-weather.sleet        { color: @teal; }
+#custom-weather.snow         { color: @bright; }
+#custom-weather.storm        { color: @red; }
+#custom-weather.fog,
+#custom-weather.offline,
+#custom-weather.stale        { color: @muted; }
+
+/* ── Right sections ─────────────────────────────────── */
+#media {
+  padding: 0 {{ space.xs }}px;
+}
+/* nothing playing: collapse the media section */
+#media.empty {
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: none;
+  min-width: 0;
+}
+#custom-media {
+  color: @subtle;
+  padding: 0 {{ space.s }}px;
+}
+#custom-media.paused       { color: @muted; }
+#custom-media.prev,
+#custom-media.play,
+#custom-media.next {
+  color: @teal;
+  font-size: {{ type.large }}px;
+  padding: 0 {{ space.s }}px;
+  margin: {{ inset }}px {{ apart }}px;
+  transition: all {{ motion.duration }}s ease;
+}
+#custom-media.prev:hover,
+#custom-media.play:hover,
+#custom-media.next:hover   { background: @hover; color: @bright; }
+#custom-media.play         { color: @accent; }
+
+#status {
+  padding: 0 {{ space.xs }}px;
+}
+
+#health,
+#upd,
+#bright,
+#audio,
+#net,
+#bt,
+#bat,
+#notif,
+#idle,
+#night {
+  margin: 0 {{ apart }}px;
+  transition: all {{ motion.duration }}s ease;
+}
+#health:hover,
+#upd:hover,
+#bright:hover,
+#audio:hover,
+#net:hover,
+#bt:hover,
+#bat:hover,
+#notif:hover,
+#idle:hover,
+#night:hover {
+  background: @hover;
+}
+
+#custom-health.icon,
+#custom-upd.icon,
+#custom-idle.icon,
+#custom-night.icon,
+#custom-bright.icon,
+#custom-audio.icon,
+#custom-net.icon,
+#custom-bt.icon,
+#custom-bat.icon,
+#custom-notif.icon {
+  padding: 0 {{ space.s }}px;
+  font-size: {{ type.large }}px;
+}
+
+#custom-health.text,
+#custom-upd.text,
+#custom-idle.text,
+#custom-night.text,
+#custom-bright.text,
+#custom-audio.text,
+#custom-net.text,
+#custom-bt.text,
+#custom-bat.text,
+#custom-notif.text {
+  padding: 0 {{ space.s }}px 0 0;
+  font-size: {{ type.body }}px;
+  color: @fg;
+}
+
+#custom-health             { color: @teal; }
+#custom-health.warning     { color: @yellow; }
+#custom-health.critical    { color: @red; }
+
+#custom-upd                { color: @teal; }
+#custom-upd.many           { color: @yellow; }
+#custom-upd.error          { color: @muted; }
+
+#custom-idle               { color: @muted; }
+#custom-idle.activated     { color: @yellow; }
+#custom-idle.text.deactivated { color: @muted; }
+
+#custom-night              { color: @muted; }
+#custom-night.on           { color: @yellow; }
+#custom-night.text.off     { color: @muted; }
+
+#custom-bright             { color: @teal; }
+#custom-bright.low,
+#custom-bright.offline     { color: @muted; }
+
+#custom-audio              { color: @teal; }
+#custom-audio.muted        { color: @muted; }
+
+#custom-net                { color: @teal; }
+#custom-net.disconnected   { color: @red; }
+#custom-net.vpn            { color: @green; }
+
+#custom-bt                 { color: @teal; }
+#custom-bt.off,
+#custom-bt.disabled        { color: @muted; }
+
+#custom-bat                { color: @teal; }
+#custom-bat.charging,
+#custom-bat.plugged        { color: @green; }
+#custom-bat.warning        { color: @yellow; }
+#custom-bat.critical {
+  color: @red;
+  animation: blink 1s ease-in-out infinite alternate;
+}
+/* critical battery blinks: the one thing that may (DESIGN.md → Be considerate) */
+@keyframes blink {
+  to { color: @crust; background: @red; }
+}
+
+#custom-notif.icon,
+#custom-notif.text         { color: @subtle; }
+#custom-notif.notification { color: @accent; }
+#custom-notif.text.none    { color: @muted; }
+#custom-notif.dnd-none,
+#custom-notif.dnd-notification { color: @muted; }
+
+/* the ‹ button in front of [bar] collapsed items */
+#custom-more {
+  padding: 0 {{ space.s }}px;
+  font-size: {{ type.large }}px;
+  color: @muted;
+  transition: all {{ motion.duration }}s ease;
+}
+#custom-more:hover { background: @hover; color: @bright; }
+
+#custom-control {
+  margin: 0 {{ space.xs }}px;
+  padding: 0 {{ space.s }}px;
+  font-size: {{ type.large }}px;
+  color: @subtle;
+  transition: all {{ motion.duration }}s ease;
+}
+#custom-control:hover { background: @hover; color: @bright; }
+
+#tray {
+  padding: 0 {{ space.s }}px;
+}
+#tray > .passive {
+  -gtk-icon-effect: dim;
+}
+#tray > .needs-attention {
+  -gtk-icon-effect: highlight;
+}
+
+/* ── The end islands: launcher and power button ─────
+   config.jsonc's second bar: see-through itself, with the two buttons drawn as
+   frosted squares like the bar (their size: theme.css). */
+window#waybar.waybar-islands {
+  background-color: transparent;
+  border: none;
+}
+#image.launcher,   /* the hyppuccin mug (waybar/mug.svg) */
+#custom-power {
+  background-color: @glass_bar;
+  border: 1px solid @outline;
+  transition: background-color {{ motion.duration }}s ease;
+}
+#image.launcher:hover,
+#custom-power:hover {
+  background-color: @hover;
+}
+#custom-power {
+  font-size: {{ type.large }}px;
+  color: @accent;
+}
+
+/* ── Tooltips & menus ───────────────────────────────── */
+tooltip {
+  background-color: @glass;
+  border: 1px solid @border_hi;
+}
+tooltip label {
+  color: @fg;
+  padding: {{ space.s }}px {{ space.m }}px;
+}
+
+menu {
+  background-color: @glass;
+  border: 1px solid @border_hi;
+  padding: {{ space.xs }}px;
+}
+menuitem {
+  color: @fg;
+  padding: {{ space.s }}px {{ space.m }}px;
+}
+menuitem:hover {
+  background: @hover;
+  color: @bright;
+}

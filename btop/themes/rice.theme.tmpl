@@ -1,0 +1,57 @@
+# btop colours ({{ theme }}). {{ generated }}
+
+# Background (only drawn when theme_background = true)
+theme[main_bg]="{{ c.base }}"
+theme[main_fg]="{{ c.fg }}"
+theme[title]="{{ c.bright }}"
+theme[hi_fg]="{{ c.accent }}"
+theme[selected_bg]="{{ c.selection }}"
+theme[selected_fg]="{{ c.bright }}"
+theme[inactive_fg]="{{ c.muted }}"
+theme[graph_text]="{{ c.subtle }}"
+theme[meter_bg]="{{ c.hover }}"
+theme[proc_misc]="{{ c.teal }}"
+
+# Box outlines and dividers
+theme[cpu_box]="{{ c.border_hi }}"
+theme[mem_box]="{{ c.border_hi }}"
+theme[net_box]="{{ c.border_hi }}"
+theme[proc_box]="{{ c.border_hi }}"
+theme[div_line]="{{ c.surface }}"
+
+# Gradients: teal → yellow → accent
+theme[temp_start]="{{ c.teal }}"
+theme[temp_mid]="{{ c.yellow }}"
+theme[temp_end]="{{ c.accent }}"
+
+theme[cpu_start]="{{ c.teal }}"
+theme[cpu_mid]="{{ c.yellow }}"
+theme[cpu_end]="{{ c.accent }}"
+
+theme[free_start]="{{ c.black_hi }}"
+theme[free_mid]="{{ c.cyan }}"
+theme[free_end]="{{ c.cyan_hi }}"
+
+theme[cached_start]="{{ c.black_hi }}"
+theme[cached_mid]="{{ c.blue }}"
+theme[cached_end]="{{ c.blue_hi }}"
+
+theme[available_start]="{{ c.black_hi }}"
+theme[available_mid]="{{ c.green }}"
+theme[available_end]="{{ c.green_hi }}"
+
+theme[used_start]="{{ c.teal }}"
+theme[used_mid]="{{ c.yellow }}"
+theme[used_end]="{{ c.accent }}"
+
+theme[download_start]="{{ c.selection }}"
+theme[download_mid]="{{ c.cyan }}"
+theme[download_end]="{{ c.cyan_hi }}"
+
+theme[upload_start]="{{ c.urgent_bg }}"
+theme[upload_mid]="{{ c.accent_bg }}"
+theme[upload_end]="{{ c.accent_hi }}"
+
+theme[process_start]="{{ c.teal }}"
+theme[process_mid]="{{ c.yellow }}"
+theme[process_end]="{{ c.accent }}"

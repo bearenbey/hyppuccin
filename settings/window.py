@@ -5,7 +5,7 @@ from collections import namedtuple
 
 import panel
 from gi.repository import Gdk
-from panel import Gtk, Live, hbox, label, sh, vbox
+from panel import TYPE, XXS, S, Gtk, Live, hbox, label, sh, vbox
 
 from core import applier, submap
 from pages import (a11y, about, ai, appearance, bar, displays, graphics, input_devices, keyboard, launcher,
@@ -93,12 +93,12 @@ class Window(Gtk.ApplicationWindow):
         status = label("", "status", wrap=True)
         applier.status = status
 
-        side = vbox(label("Settings", "apptitle"), spacing=2)
+        side = vbox(label("Settings", "apptitle"), spacing=XXS)
         side.add_css_class("sidebar")
-        side.set_size_request(210, -1)
+        side.set_size_request(16 * TYPE["body"], -1)   # 16 em
         self.navs, self.last = {}, {}   # last: the page each tab showed last
         for tab in TABS:
-            b = Gtk.Button(child=hbox(label(tab.icon, "nicon", xalign=0.5), label(tab.title), spacing=8))
+            b = Gtk.Button(child=hbox(label(tab.icon, "nicon", xalign=0.5), label(tab.title), spacing=S))
             b.add_css_class("nav")
             b.connect("clicked", lambda _w, t=tab.id: self.show_tab(t))
             self.navs[tab.id] = b

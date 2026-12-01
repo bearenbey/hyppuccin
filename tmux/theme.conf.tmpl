@@ -1,0 +1,42 @@
+# tmux colours ({{ theme }}). {{ generated }}
+# tmux.conf builds its status line from the @thm_* options below, so it never holds a colour itself.
+
+set -g @thm_crust     "{{ c.crust }}"
+set -g @thm_base      "{{ c.base }}"
+set -g @thm_border_hi "{{ c.border_hi }}"
+set -g @thm_muted     "{{ c.muted }}"
+set -g @thm_bright    "{{ c.bright }}"
+set -g @thm_magenta   "{{ c.magenta }}"
+set -g @thm_subtle    "{{ c.subtle }}"
+set -g @thm_accent    "{{ c.accent }}"
+set -g @thm_yellow    "{{ c.yellow }}"
+set -g @thm_green     "{{ c.green }}"
+set -g @thm_teal      "{{ c.teal }}"
+
+# status bar: transparent, the islands carry their own background (like Waybar)
+set -g status-style "bg=default,fg={{ c.subtle }}"
+
+# panes: background stays default so kitty's transparency shows through;
+# unfocused panes dim like kitty's inactive_text_alpha
+set -g window-style        "fg={{ c.comment }},bg=default"
+set -g window-active-style "fg=default,bg=default"
+set -g pane-border-style        "fg={{ c.surface }}"
+set -g pane-active-border-style "fg={{ c.accent }}"
+set -g display-panes-colour        "{{ c.surface }}"
+set -g display-panes-active-colour "{{ c.accent }}"
+
+# messages, command prompt, selections
+set -g message-style         "bg={{ c.base }},fg={{ c.fg }}"
+set -g message-command-style "bg={{ c.base }},fg={{ c.accent }}"
+set -g mode-style            "bg={{ c.selection }},fg={{ c.bright }}"
+set -g copy-mode-match-style         "bg={{ c.accent_dim }},fg={{ c.fg }}"
+set -g copy-mode-current-match-style "bg={{ c.yellow }},fg={{ c.base }}"
+set -g copy-mode-mark-style          "bg={{ c.yellow }},fg={{ c.base }}"
+set -g clock-mode-colour "{{ c.accent }}"
+
+# right-click menus and popups
+set -g menu-style          "bg={{ c.base }},fg={{ c.fg }}"
+set -g menu-selected-style "bg={{ c.accent }},fg={{ c.crust }}"
+set -g menu-border-style   "fg={{ c.border_hi }}"
+set -g popup-style         "bg={{ c.base }},fg={{ c.fg }}"
+set -g popup-border-style  "fg={{ c.accent }}"

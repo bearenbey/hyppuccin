@@ -7,10 +7,17 @@ FONT_UI = "{{ font.ui }}"
 FONT_MONO = "{{ font.mono }}"
 FONT_SIZE = {{ font.size }}
 RADIUS = {{ shape.radius }}
+# The design values (DESIGN.md), px; MOTION in s
+WEIGHT = {{ font.weight }}   # regular text (bold is 700)
+TYPE = {{ type | tojson }}
+SPACE = {{ space | tojson }}
+SIZE = {{ size | tojson }}
+MOTION = {{ motion.duration }}
 GAPS_OUT = {{ layout.gaps_out }}
 TILING_DEFAULT = "{{ tiling.default }}"
 GLASS_BLUR = {{ glass.blur_size }}
 GLASS = {{ glass.opacity }}   # background opacity of frosted surfaces (rice.toml [glass])
+OUTLINE = {{ shape.border_opacity if shape.border_opacity is defined else 1 }}   # opacity of the drawers' outer outline (rice.toml shape.border_opacity)
 WEATHER_CITY = {{ weather.city | tojson }}
 WEATHER_UNITS = "{{ weather.units }}"   # metric | imperial
 TILINGS = [<% for name in tiling.colors %>"{{ name }}", <% endfor %>]   # cycle order

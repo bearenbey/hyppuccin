@@ -1,0 +1,126 @@
+# hyppuccin starship prompt ({{ theme }}). {{ generated }}
+#
+#   (clock) 14:05 (folder) ~/Development/notes (branch) main !2 ?1 (python) 3.13 ❯
+#
+# Glyphs are Material Design icons written as \U escapes (DESIGN.md → Icons), so
+# this file stays plain text; starship turns them into the symbols.
+# Time, folder, git (branch and what changed) and the project's language with
+# its symbol. Colours come from the hyppuccin theme (the palette below), so the
+# prompt changes with `rice theme`. Starship reads this file before every
+# prompt: a new prompt is enough, no restart.
+# Options: https://starship.rs/config/
+
+"$schema" = "https://starship.rs/config-schema.json"
+
+<#
+  Languages: module, Material Design codepoint (hex), and a name for the ones
+  Material Design has no logo for (they show the code glyph and the name).
+  Starship shows one when the folder has its files (pyproject.toml, *.py,
+  Cargo.toml …); the version shows when the language is installed. All in teal:
+  a language is information (DESIGN.md → Colour).
+#>
+<% set langs = [
+  ("python",  "f0320", ""),
+  ("rust",    "f1617", ""),
+  ("c",       "f0671", ""),
+  ("cpp",     "f0672", ""),
+  ("golang",  "f07d3", ""),
+  ("nodejs",  "f0399", ""),
+  ("deno",    "f0169", "deno"),
+  ("bun",     "f0169", "bun"),
+  ("lua",     "f08b1", ""),
+  ("java",    "f0b37", ""),
+  ("kotlin",  "f1219", ""),
+  ("scala",   "f0169", "scala"),
+  ("ruby",    "f0d2d", ""),
+  ("php",     "f031f", ""),
+  ("perl",    "f0169", "perl"),
+  ("zig",     "f0169", "zig"),
+  ("swift",   "f06e5", ""),
+  ("dart",    "f0169", "dart"),
+  ("dotnet",  "f0169", ".net"),
+  ("elixir",  "f0169", "elixir"),
+  ("erlang",  "f0169", "erlang"),
+  ("haskell", "f0c92", ""),
+  ("julia",   "f0169", "julia"),
+  ("ocaml",   "f0169", "ocaml"),
+  ("nim",     "f0169", "nim"),
+  ("rlang",   "f07d4", ""),
+] %>
+format = """
+$time\
+$directory\
+($git_branch$git_state$git_status )\
+<% for name, cp, label in langs %>${{ name }}\
+<% endfor %>$cmd_duration\
+$character"""
+
+palette = "hyppuccin"
+
+[palettes.hyppuccin]
+# the colour roles the prompt uses, by their meaning (DESIGN.md → Colour)
+fg      = "{{ c.fg }}"
+subtle  = "{{ c.subtle }}"
+muted   = "{{ c.muted }}"
+accent  = "{{ c.accent }}"
+teal    = "{{ c.teal }}"
+red     = "{{ c.red }}"
+yellow  = "{{ c.yellow }}"
+
+[time]
+disabled = false
+time_format = "<% if bar.clock_24h %>%H:%M<% else %>%I:%M %p<% endif %>"   # follows the bar's 12/24 h setting
+format = "[\U000F0954 $time]($style) "
+style = "subtle"
+
+[directory]
+# folder icon; inside a git repo the git icon, the path starting at the repo
+format = "[\U000F0256 $path]($style)[$read_only]($read_only_style) "
+repo_root_format = "[\U000F02A2 $repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) "
+style = "bold accent"
+repo_root_style = "bold accent"
+read_only = " \U000F033E"
+read_only_style = "yellow"
+truncation_length = 3
+truncation_symbol = "…/"
+
+[git_branch]
+symbol = "\U000F062C "
+format = "[$symbol$branch(:$remote_branch)]($style)"
+style = "teal"
+
+[git_state]
+format = "( [$state( $progress_current/$progress_total)]($style))"
+style = "bold yellow"
+
+[git_status]
+# counts after each sign: !2 = two changed files, ?1 = one new file
+format = "([$all_status$ahead_behind]($style))"
+style = "yellow"
+conflicted = " =${count}"
+ahead      = " ⇡${count}"
+behind     = " ⇣${count}"
+diverged   = " ⇕⇡${ahead_count}⇣${behind_count}"
+untracked  = " ?${count}"
+stashed    = " \\$${count}"
+modified   = " !${count}"
+staged     = " +${count}"
+renamed    = " »${count}"
+deleted    = " ✘${count}"
+<% for name, cp, label in langs %>
+[{{ name }}]
+symbol = "\U{{ cp.rjust(8, '0') }}<% if label %> {{ label }}<% endif %>"
+style = "teal"
+<% if name == "python" %>format = "[$symbol( $version)( \\($virtualenv\\))]($style) "
+<% else %>format = "[$symbol( $version)]($style) "
+<% endif %>version_format = "${major}.${minor}"
+<% endfor %>
+[cmd_duration]
+# how long the last command took, when it was 2 s or more
+format = "[\U000F051F $duration]($style) "
+style = "muted"
+
+[character]
+success_symbol = "[❯](bold accent)"
+error_symbol = "[❯](bold red)"
+vimcmd_symbol = "[❮](bold teal)"

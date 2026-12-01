@@ -6,10 +6,10 @@ import tomllib
 
 import themekit as TK
 from gi.repository import Gdk
-from panel import FONT_UI, RADIUS, Gtk, button, hbox, label, vbox
+from panel import FONT_UI, RADIUS, S, M, Gtk, button, hbox, label, vbox
 
 from core import THEMES, applier, later, lead, switch_theme, theme_names
-from ui import dropdown, group, page, pill, row, value
+from ui import WIDE, dropdown, group, page, pill, row, value
 
 
 def theme_colors(name):
@@ -196,13 +196,13 @@ def theme_maker_page(win):
         "brights …) is mixed from them, like the bundled themes.",
         group("Start",
               row("Start from", "Loads that theme's main colours", hbox(
-                  delete_btn, dropdown(theme_names(), st["from"], start_from, search=True, width=220), spacing=8)),
+                  delete_btn, dropdown(theme_names(), st["from"], start_from, search=True, width=WIDE), spacing=S)),
               row("Name", None, name),
               row("Style", "Follows the background colour", kind)),
-        group("Preview", vbox(area, warn, spacing=6, margin_top=10, margin_bottom=10,
-                              margin_start=10, margin_end=10)),
+        group("Preview", vbox(area, warn, spacing=S, margin_top=S, margin_bottom=S,
+                              margin_start=M, margin_end=M)),
         group("Colours", *colour_rows),
         vbox(hbox(pill("Save", lambda: save_theme(False)),
-                  pill("Save and use", lambda: save_theme(True), on=True), spacing=6),
-             status, spacing=6, margin_top=14),
+                  pill("Save and use", lambda: save_theme(True), on=True), spacing=S),
+             status, spacing=S, margin_top=M),
     )

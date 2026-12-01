@@ -2,8 +2,8 @@
 """Now-playing drawer (playerctl): cover art, seek bar, controls, volume, player picker.
 Opened by clicking the bar's media module; run again (or Esc) to close."""
 import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
-from panel import (fs, Gtk, Gdk, GLib, live, run_live, background, header, section, slider, slider_row,
-                   item, item_list, label, vbox, hbox, button, sh, bar_signal, C, RADIUS)
+from panel import (Gtk, Gdk, GLib, live, run_live, background, header, section, slider, slider_row,
+                   item, item_list, label, vbox, hbox, button, sh, bar_signal, C, XXS, XS, S, M, L)
 
 import hashlib
 import os
@@ -16,17 +16,6 @@ import media as M
 ART_DIR = os.path.join(CACHE_DIR, "waybar-media-art")
 ART_KEEP = 40   # downloaded covers kept; older ones are deleted
 FIELDS = M.FIELDS + ["mpris:artUrl"]
-CSS = f"""
-.art        {{ border-radius: {RADIUS}px; background: {C['header']}; }}
-.noart      {{ font-size: {fs(34)}px; color: {C['muted']}; }}
-.mtitle     {{ color: {C['bright']}; font-size: {fs(15)}px; font-weight: 700; }}
-.martist    {{ color: {C['teal']}; }}
-.malbum     {{ color: {C['muted']}; font-size: {fs(12)}px; }}
-.mtime      {{ font-size: {fs(11)}px; color: {C['muted']}; }}
-button.big  {{ font-size: {fs(22)}px; min-width: 44px; min-height: 40px; }}
-button.play {{ font-size: {fs(26)}px; color: {C['crust']}; background: {C['accent']}; }}
-button.play:hover {{ background: {C['accent_hi']}; color: {C['crust']}; }}
-"""
 chosen = [None]   # player picked in the list (else media.py's choice)
 _cover = {}       # the cover on show, decoded once: {(path, mtime): texture}
 _fetching = set()  # cover URLs being downloaded
@@ -118,17 +107,17 @@ def fmt(t):
 
 
 def art(s):
-    """The cover (88 px square), or a placeholder icon while there is none."""
+    """The cover (88 px square: a picture's own size), or a placeholder glyph while there is none."""
     tex = cover(s["art"]) if s["art"] else None
     if tex:
         w = Gtk.Picture.new_for_paintable(tex)
         w.set_content_fit(Gtk.ContentFit.COVER)
-        w.set_size_request(88, 88)
+        w.set_size_request(88, 88)   # own size: a picture
         w.set_overflow(Gtk.Overflow.HIDDEN)
     else:
-        w = label("\U000F075A", "icon", "noart", xalign=0.5)
-        w.set_size_request(88, 88)
-    w.add_css_class("art")
+        w = label("\U000F075A", "icon", xalign=0.5)
+        w.set_size_request(88, 88)   # own size: a picture
+    w.add_css_class("picture")
     w.set_valign(Gtk.Align.START)
     return w
 
@@ -138,14 +127,14 @@ def seek_bar(s, playing):
     pos, length = secs(s["position"]), secs(s["mpris:length"])
     if not length:
         return None
-    at = label(fmt(pos), "mtime", "mono")
+    at = label(fmt(pos), "text-small", "muted", "mono")
 
     def seek(v):
         at.set_label(fmt(v))
         sh("playerctl", "-p", s["player"], "position", str(v))
 
     sc = slider(min(pos, length), seek, 0, length, 1, *([] if playing else ["dim"]))
-    return vbox(sc, hbox(at, Gtk.Box(hexpand=True), label(fmt(length), "mtime", "mono")), margin_top=8)
+    return vbox(sc, hbox(at, Gtk.Box(hexpand=True), label(fmt(length), "text-small", "muted", "mono")), margin_top=S)
 
 
 def players(d, s):
@@ -163,25 +152,25 @@ def build(d):
     s = d["s"]
     if not s:
         return vbox(header(M.ICONS["default"], "Media"),
-                    label("Nothing playing", "empty", xalign=0.5, margin_top=10, margin_bottom=10))
+                    label("Nothing playing", "empty", xalign=0.5, margin_top=S, margin_bottom=S))
     name = s["playerName"].lower()
     playing = s["status"] == "Playing"
     box = vbox(header(M.ICONS.get(name, M.ICONS["default"]), s["playerName"].capitalize() or "Media",
                       "playing" if playing else s["status"].lower()))
 
-    titles = vbox(label(s["title"] or "Unknown title", "mtitle", wrap=True, lines=2, ellipsize=3,
+    titles = vbox(label(s["title"] or "Unknown title", "text-large", "bold", "bright", wrap=True, lines=2, ellipsize=3,
                         max_width_chars=28),
-                  label(s["artist"], "martist", ellipsize=3) if s["artist"] else None,
-                  label(s["album"], "malbum", ellipsize=3) if s["album"] else None,
-                  spacing=2, hexpand=True, valign=Gtk.Align.CENTER)
-    box.append(hbox(art(s), titles, spacing=14))
+                  label(s["artist"], "teal", ellipsize=3) if s["artist"] else None,
+                  label(s["album"], "text-small", "muted", ellipsize=3) if s["album"] else None,
+                  spacing=XXS, hexpand=True, valign=Gtk.Align.CENTER)
+    box.append(hbox(art(s), titles, spacing=M))
     if (bar := seek_bar(s, playing)):
         box.append(bar)
 
     prev = button(M.PREV, lambda: ctl("previous"), "flat", "big", "icon")
-    play = button(M.PAUSE if playing else M.PLAY, lambda: ctl("play-pause"), "flat", "big", "play", "icon")
+    play = button(M.PAUSE if playing else M.PLAY, lambda: ctl("play-pause"), "flat", "big", "primary", "icon")
     nxt = button(M.NEXT, lambda: ctl("next"), "flat", "big", "icon")
-    box.append(hbox(prev, play, nxt, spacing=18, halign=Gtk.Align.CENTER, margin_top=4))
+    box.append(hbox(prev, play, nxt, spacing=L, halign=Gtk.Align.CENTER, margin_top=XS))
 
     try:
         vol = round(float(s["volume"]) * 100)
@@ -211,4 +200,4 @@ def on_key(keyval):
 
 
 if __name__ == "__main__":
-    run_live(get, build, 1000, 380, CSS, on_key)
+    run_live(get, build, 1000, on_key=on_key)

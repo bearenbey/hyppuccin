@@ -1,7 +1,7 @@
 """Keyboard: every Hyprland shortcut (the list hyprland.lua writes); a click and the
 new keys change one in rice.toml [keybinds]."""
 from gi.repository import Gdk
-from panel import GLib, Gtk, button, hbox, vbox
+from panel import S, GLib, Gtk, button, hbox, vbox
 
 from core import STATE_HOME, lead, read_json, save_section, submap
 from ui import clear, group, message, page, pill, row, value
@@ -206,5 +206,5 @@ def keyboard_page(win):
     refresh()
     return page("Keyboard", "Hyprland's shortcuts. Click one and press the new keys; changes are saved in "
                 "rice.toml [keybinds] and apply right away. SUPER+/ shows the active ones.",
-                hbox(search, pill("Reset all", reset_all), spacing=8),
-                hbox(msg, fix, spacing=8), holder)
+                hbox(search, pill("Reset all", reset_all), spacing=S),
+                hbox(msg, fix, spacing=S), holder)

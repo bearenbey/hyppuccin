@@ -7,7 +7,7 @@ import time
 from common import arg, cmd_out, emit, esc, read, watch
 
 SIGNAL = 18
-ICONS = ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"]
+ICONS = ["\U000F092F", "\U000F091F", "\U000F0922", "\U000F0925", "\U000F0928"]
 _counted = {}   # device → (rx bytes, tx bytes, when) at the last rates() call
 
 
@@ -101,17 +101,17 @@ def view():
     """(icon, text, class) for the bar."""
     wifi, eth = links()
     if eth:
-        icon, text, cls = "󰈀", "Wired", "ethernet"
+        icon, text, cls = "\U000F0200", "Wired", "ethernet"
     elif wifi:
         cur = next((n for n in networks() if n[0] == "yes"), None)
         icon, text, cls = sig_icon(int(cur[2] or 0) if cur else 0), wifi[3], "wifi"
     else:
-        icon, text, cls = "󰤮", "Offline", "disconnected"
+        icon, text, cls = "\U000F092E", "Offline", "disconnected"
 
     tunnels = vpns(details=False)
     if tunnels:
         name = tunnels[0]["name"]
-        text = f"{text}  󰖂 {name}" if eth or wifi else f"󰖂 {name}"
+        text = f"{text}  \U000F0582 {name}" if eth or wifi else f"\U000F0582 {name}"
         cls = [cls, "vpn"]
     return icon, esc(text), cls
 

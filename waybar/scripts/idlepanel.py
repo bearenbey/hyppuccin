@@ -3,7 +3,7 @@
 for a while or until turned off. Opened by clicking the bar's keep-awake module."""
 import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
 from panel import (live, run_live, header, section, switch, hero, kv, vbox, pill, pill_row,
-                   bar_signal, label, C)
+                   bar_signal, label, C, S)
 
 import time
 import idle as I
@@ -48,7 +48,7 @@ def build(d):
     pills = [pill(name, lambda s=secs: start(s), active and (secs == d["duration"] if secs else not end))
              for name, secs in DURATIONS]
     box.append(pill_row(*pills[:3]))
-    box.append(pill_row(*pills[3:], margin_top=6))
+    box.append(pill_row(*pills[3:], margin_top=S))
 
     if d["stages"]:
         box.append(section("Idle timers"))
@@ -62,4 +62,4 @@ def build(d):
 
 
 if __name__ == "__main__":
-    run_live(get, build, 5000, 340)
+    run_live(get, build, 5000)

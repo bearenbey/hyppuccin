@@ -3,7 +3,7 @@
 Opened by clicking the bar's updates module; run again (or Esc) to close."""
 import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
 from panel import (live, run_live, background, header, section, hero, kv, vbox, item, item_list, scrolled,
-                   button, pill, footer, label, popup, sh, C)
+                   button, pill, footer, label, popup, sh, C, S)
 
 import os
 import sys
@@ -50,7 +50,7 @@ def build(d):
             box.append(hero("?", "couldn't check", C["muted"]))
         else:
             box.append(hero("Up to date", "nothing to install", C["green"]))
-        box.append(vbox(kv("Official repos", str(len(repo))), kv("AUR", str(len(aur))), margin_top=8))
+        box.append(vbox(kv("Official repos", str(len(repo))), kv("AUR", str(len(aur))), margin_top=S))
         for e in errors:
             box.append(label(e, "note"))
         if n:
@@ -65,4 +65,4 @@ def build(d):
 
 
 if __name__ == "__main__":
-    run_live(get, build, 3000, 380)
+    run_live(get, build, 3000)

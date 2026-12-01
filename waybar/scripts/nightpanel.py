@@ -3,7 +3,7 @@
 Opened by clicking the bar's night light; run again (or Esc) to close."""
 import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
 from panel import (live, run_live, header, section, slider_row, switch, hero, kv, vbox, pill, pill_row,
-                   sh, bar_signal, C)
+                   sh, bar_signal, C, S)
 
 import nightlight as N
 
@@ -39,7 +39,7 @@ def build(d):
     row.scale.set_inverted(True)  # warmer to the right
     box.append(row)
     box.append(pill_row(*[pill(f"{p}K", lambda p=p: (set_temp(p, on), live.refresh(delay=200)), p == t)
-                          for p in PRESETS], margin_top=4))
+                          for p in PRESETS], margin_top=S))
 
     box.append(section("About"))
     box.append(kv("Range", f"{N.MAX}K cool → {N.MIN}K warm"))
@@ -48,4 +48,4 @@ def build(d):
 
 
 if __name__ == "__main__":   # the settings app imports get() / build() for its pages
-    run_live(get, build, 2000, 340)
+    run_live(get, build, 2000)

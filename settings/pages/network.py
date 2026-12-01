@@ -3,7 +3,7 @@ and actions (netpanel, btpanel)."""
 import btpanel
 import netpanel
 import wifi as NET
-from panel import C, Gtk, hbox, in_terminal, label, sh, switch, vbox
+from panel import C, S, Gtk, hbox, in_terminal, label, sh, switch, vbox
 
 from core import live_refresh
 from ui import errors, group, live_page, pill, row, value
@@ -60,7 +60,7 @@ def wifi_build(d):
     box.append(hbox(pill("\U000F0450  Rescan", lambda: (sh("nmcli", "dev", "wifi", "rescan"),
                                                        live_refresh(delay=3000))),
                     Gtk.Box(hexpand=True), pill("Advanced (nmtui)", lambda: in_terminal("nmtui")),
-                    spacing=6, margin_top=10))
+                    spacing=S, margin_top=S))
     if (e := errors(d)):
         box.append(e)
     return box
@@ -90,7 +90,7 @@ def bt_build(d):
         rows.append(row(x["name"], sub, act, icon=x["icon"], icon_color=C["teal"] if x["connected"] else None,
                         active=x["connected"]))
     box.append(group("Paired devices", *(rows or [label("No paired devices", "empty")])))
-    box.append(hbox(Gtk.Box(hexpand=True), pill("\U000F0415  Pair a new device…", B.pair), margin_top=10))
+    box.append(hbox(Gtk.Box(hexpand=True), pill("\U000F0415  Pair a new device…", B.pair), margin_top=S))
     if (e := errors(d)):
         box.append(e)
     return box

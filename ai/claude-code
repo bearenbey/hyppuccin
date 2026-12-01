@@ -9,10 +9,10 @@ Unofficial: part of this desktop setup, not made by or affiliated with Anthropic
 The question lists your recent Claude Code projects, newest first. They come from
 the session files in ~/.claude/projects, which record the exact folder ("cwd");
 the folder names there turn every "/" and " " into "-". Type to filter, Enter or a
-click starts Claude Code there, ↻ continues the last session in that folder, and
-"Open folder…" picks any other one. After that the whole window is an embedded
-terminal (VTE, coloured like kitty) running `claude`; when it exits, the window
-closes. Each launch is its own window.
+click starts Claude Code there, the history button at the end of a row continues
+the last session in that folder, and "Open folder…" picks any other one. After
+that the whole window is an embedded terminal (VTE, coloured like kitty) running
+`claude`; when it exits, the window closes. Each launch is its own window.
 
 Keys (Claude Code keeps every plain Ctrl key): Ctrl+Shift+C / Ctrl+Shift+V copy
 and paste · Ctrl+= / Ctrl+- / Ctrl+0 text size · Ctrl+click a link to open it.
@@ -29,22 +29,27 @@ import time
 from pathlib import Path
 
 import gi
-# shared with claude-chat (ai/claudeapps.py, next to this file; it picks Gdk 4)
-from claudeapps import STATE_DIR, ZOOM_KEYS, load_state, open_link, rgba, save_state, spawn, zoomed
+# shared with claude-chat (ai/claudeapps.py, next to this file; it picks Gdk and Gtk 4
+# and puts the kit, waybar/scripts/kit.py, on the path)
+from claudeapps import STATE_DIR, ZOOM_KEYS, load_state, open_link, rgba, save_state, spawn, style, zoomed
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 gi.require_version("Vte", "3.91")
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango, Vte  # noqa: E402
-
-ROOT = Path(os.path.realpath(__file__)).parent.parent
-sys.path.insert(0, str(ROOT / "waybar/scripts"))
-from theme import COLORS as C, FONT_MONO, FONT_UI, FONT_SIZE, GLASS, GLASS_BLUR, LIGHT, RADIUS  # noqa: E402
+from kit import C, FONT_MONO, GAPS_OUT, GLASS, M, RADIUS, S, SIZE, TYPE, XL, XXS  # noqa: E402  (the design values)
+from theme import LIGHT  # noqa: E402  (a light theme: the terminal's colours map differently)
 
 APP_ID = "rice.claude-code"
 HOME = Path.home()
 PROJECTS = HOME / ".claude/projects"
 STATE = STATE_DIR / "claude-code.json"
-TERM_FONT_SIZE = 12.0   # like kitty.conf
+INSTALL = "curl -fsSL https://claude.ai/install.sh | bash"
+TERM_FONT_SIZE = 12.0   # pt, like kitty.conf's font_size: the terminal's text has its own size
+PICKER_WIDTH = 48 * TYPE["body"]   # px (48 em): holds a project's name and folder
+
+I_FOLDER = "\U000F024B"     # a folder: Open folder…, each project
+I_HOME = "\U000F02DC"       # the home folder
+I_CONTINUE = "\U000F02DA"   # continue the last session (history)
 
 
 def clean_env():
@@ -109,11 +114,6 @@ def folder_name(path):
     return os.path.basename(path.rstrip("/")) or path
 
 
-def glass(role, alpha=GLASS):
-    h = C[role].lstrip("#")
-    return f"rgba({int(h[0:2], 16)}, {int(h[2:4], 16)}, {int(h[4:6], 16)}, {alpha})"
-
-
 # The 16 ANSI colours, as kitty/theme.conf.tmpl maps them
 if LIGHT:
     ANSI = ["fg", "red", "green", "yellow", "accent", "magenta", "cyan", "black_hi",
@@ -122,31 +122,17 @@ else:
     ANSI = ["crust", "red", "green", "yellow", "accent", "magenta", "cyan", "subtle",
             "black_hi", "red_hi", "green_hi", "yellow_hi", "accent_hi", "magenta_hi", "cyan_hi", "fg"]
 
-CSS = f"""
-window.claude-code {{ background: {glass('base')}; backdrop-filter: blur({GLASS_BLUR}px);
-                     font-family: "{FONT_UI}"; font-size: {FONT_SIZE}px; color: {C['fg']}; }}
-.picker {{ padding: 28px; }}
-.title {{ color: {C['bright']}; font-size: {FONT_SIZE + 10}px; font-weight: 700; }}
-.sub {{ color: {C['muted']}; margin-bottom: 10px; }}
-entry {{ background: {C['field']}; border: 1px solid {C['border']}; border-radius: {RADIUS}px;
-        color: {C['fg']}; box-shadow: none; min-height: 34px; padding: 0 10px; }}
-entry:focus-within {{ border-color: {C['accent']}; }}
+
+def css():
+    """This app's few rules on top of the kit (claudeapps.style): the picker's layout, the
+    gap between its rows and the terminal's frame. Every size is a design value (DESIGN.md)."""
+    return f"""
+.picker {{ padding: {XL}px; }}
+/* the projects: kit items (.item, with the kit's hover and keyboard selection) in a kit list */
 list.projects {{ background: none; }}
-list.projects row {{ border-radius: {RADIUS}px; padding: 7px 10px; margin: 1px 0; }}
-list.projects row:hover {{ background: {C['hover']}; }}
-list.projects row:selected, list.projects row:focus {{ background: {C['selection']}; outline: none; }}
-.pname {{ color: {C['fg']}; font-weight: 600; }}
-.ppath {{ color: {C['muted']}; font-size: {FONT_SIZE - 2}px; }}
-.frame {{ background: {glass('header', 0.5)}; border: 1px solid {C['border']}; border-radius: {RADIUS}px;
-         padding: 4px; }}
-button.flat-icon {{ background: none; border: none; box-shadow: none; min-width: 28px; min-height: 28px;
-                   padding: 0; border-radius: {RADIUS}px; color: {C['subtle']}; font-family: "Symbols Nerd Font"; }}
-button.flat-icon:hover {{ background: {C['border']}; color: {C['bright']}; }}
-button.pill {{ background: {C['header']}; border: 1px solid {C['border']}; border-radius: {RADIUS}px;
-              box-shadow: none; color: {C['fg']}; padding: 5px 14px; }}
-button.pill:hover {{ border-color: {C['accent']}; }}
-.hint {{ color: {C['muted']}; font-size: {FONT_SIZE - 2}px; }}
-vte-terminal {{ padding: 8px 10px; }}
+list.projects row.item + row.item {{ margin-top: {XXS}px; }}
+/* the terminal's frame: a window gap, like kitty's padding */
+vte-terminal {{ padding: {GAPS_OUT}px; }}
 """
 
 
@@ -160,51 +146,61 @@ def lbl(text, *classes, **kw):
 
 class Window(Gtk.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="Claude Code", default_width=1100, default_height=760)
+        super().__init__(application=app, title="Claude Code",
+                         default_width=1100, default_height=760)   # own size: the window's first size
         self.set_decorated(False)   # Hyprland draws the border, like the other rice apps
-        self.add_css_class("claude-code")
+        self.add_css_class("root")   # the window surface, as in Settings
         self.state = load_state(STATE)
         self.term = None
         self.show_picker()
 
     # ── The question: which project? ──
     def show_picker(self):
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, halign=Gtk.Align.CENTER,
-                      valign=Gtk.Align.CENTER, width_request=620)
+        # laid out like a Settings page: title, subtitle, then the content
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=XXS, halign=Gtk.Align.CENTER,
+                      valign=Gtk.Align.CENTER, width_request=PICKER_WIDTH)
         box.add_css_class("picker")
-        box.append(lbl("Claude Code", "title"))
-        box.append(lbl("Which project?", "sub"))
-        self.search = Gtk.Entry(placeholder_text="Type to filter…")
+        box.append(lbl("Claude Code", "text-title", "bold", "bright"))
+        box.append(lbl("Which project?", "muted", margin_bottom=S))
+        self.search = Gtk.Entry(placeholder_text="Type to filter…", margin_bottom=S)
         box.append(self.search)
 
         self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
         self.list.add_css_class("projects")
+        self.empty = lbl("No recent projects", "empty", xalign=0.5)   # the kit's empty state
+        self.list.set_placeholder(self.empty)
         for folder, t in recent():
             self.list.append(self.project_row(folder, t))
         self.list.set_filter_func(self.filter_row)
         self.list.connect("row-activated", lambda _l, row: self.start(row.folder))
         scroll = Gtk.ScrolledWindow(child=self.list, hscrollbar_policy=Gtk.PolicyType.NEVER,
-                                    min_content_height=120, max_content_height=420, propagate_natural_height=True)
+                                    min_content_height=SIZE["row"] * 4, max_content_height=SIZE["row"] * 13,
+                                    propagate_natural_height=True)
         frame = Gtk.Box()
-        frame.add_css_class("frame")
+        frame.add_css_class("list")   # the kit's list: a card around the rows
         frame.append(scroll)
         scroll.set_hexpand(True)
         box.append(frame)
+        if not shutil.which("claude", path=os.environ["PATH"]):   # say so before a project is picked
+            box.append(lbl(f"Claude Code isn't installed. To install it, run: {INSTALL}", "note",
+                           wrap=True, selectable=True))
 
-        self.search.connect("changed", lambda *_: (self.list.invalidate_filter(), self.select_first()))
+        self.search.connect("changed", self.filter_changed)
         self.search.connect("activate", lambda *_: self.open_selected())
         keys = Gtk.EventControllerKey()
         keys.connect("key-pressed", self.picker_keys)
         self.search.add_controller(keys)
 
-        foot = Gtk.Box(spacing=8, margin_top=8)
-        for text, cb in (("󰉋  Open folder…", self.pick_folder), ("󰋜  Home", lambda: self.start(str(HOME)))):
+        foot = Gtk.Box(spacing=S, margin_top=M)
+        for text, cb in ((f"{I_FOLDER}  Open folder…", self.pick_folder),
+                         (f"{I_HOME}  Home", lambda: self.start(str(HOME)))):
             b = Gtk.Button(label=text)
             b.add_css_class("pill")
             b.connect("clicked", lambda _b, f=cb: f())
             foot.append(b)
         foot.append(Gtk.Box(hexpand=True))
-        foot.append(lbl("Enter: start  ·  ↻: continue the last session  ·  Esc: close", "hint"))
+        foot.append(lbl(f"Enter: start  ·  {I_CONTINUE}: continue the last session  ·  Esc: close",
+                        "text-small", "muted"))
         box.append(foot)
 
         self.set_child(box)
@@ -213,21 +209,29 @@ class Window(Gtk.ApplicationWindow):
         self.search.grab_focus()
 
     def project_row(self, folder, t):
+        # the kit's item: glyph, title, subtitle, and the continue button on the right
         row = Gtk.ListBoxRow()
+        row.add_css_class("item")
         row.folder = folder
-        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
-        text.append(lbl(folder_name(folder), "pname"))
-        text.append(lbl(f"{short(os.path.dirname(folder))} · {ago(t)}", "ppath",
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
+        text.append(lbl(folder_name(folder), "title", ellipsize=Pango.EllipsizeMode.END))
+        text.append(lbl(f"{short(os.path.dirname(folder))} · {ago(t)}", "sub",
                         ellipsize=Pango.EllipsizeMode.START))
-        cont = Gtk.Button(label="󰑐", tooltip_text="Continue the last session here", valign=Gtk.Align.CENTER)
-        cont.add_css_class("flat-icon")
+        cont = Gtk.Button(label=I_CONTINUE, tooltip_text="Continue the last session here", valign=Gtk.Align.CENTER)
+        cont.add_css_class("flat")
         cont.connect("clicked", lambda _b: self.start(folder, cont=True))
-        box = Gtk.Box(spacing=6)
+        box = Gtk.Box(spacing=S)
+        box.append(lbl(I_FOLDER, "icon", "iicon", xalign=0.5))
         box.append(text)
         box.append(cont)
         row.set_child(box)
         row.set_tooltip_text(short(folder))
         return row
+
+    def filter_changed(self, _entry):
+        self.list.invalidate_filter()
+        self.select_first()
+        self.empty.set_label("Nothing matches" if self.search.get_text().strip() else "No recent projects")
 
     def filter_row(self, row):
         q = self.search.get_text().strip().lower()
@@ -287,7 +291,7 @@ class Window(Gtk.ApplicationWindow):
         t.grab_focus()
         exe = shutil.which("claude", path=os.environ["PATH"])
         if not exe:
-            t.feed(b"\r\n  Claude Code isn't installed:\r\n  curl -fsSL https://claude.ai/install.sh | bash\r\n")
+            t.feed(f"\r\n  Claude Code isn't installed. To install it, run:\r\n  {INSTALL}\r\n".encode())
             return   # nothing runs, so the window stays open to show this
         argv = [exe] + (["--continue"] if cont else [])
         env = ["TERM=xterm-256color", "COLORTERM=truecolor", "TERM_PROGRAM=rice-claude-code"]
@@ -376,9 +380,6 @@ def main():
         args = cmd.get_arguments()[1:]
         cont = "--continue" in args
         dirs = [a for a in args if a != "--continue"]
-        prov = Gtk.CssProvider()
-        prov.load_from_string(CSS)
-        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_USER)
         win = Window(app)
         if dirs:
             folder = os.path.abspath(os.path.expanduser(dirs[0]))
@@ -387,6 +388,7 @@ def main():
         win.present()
         return 0
 
+    app.connect("startup", lambda _app: style(css()))   # the kit's look (claudeapps.style)
     app.connect("command-line", command_line)
     return app.run(sys.argv)
 

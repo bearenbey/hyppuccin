@@ -5,7 +5,7 @@ import time
 import battery as BAT
 import idle as IDLE
 import panel
-from panel import C, hbox, sh, switch, vbox
+from panel import C, S, hbox, sh, switch, vbox
 
 from core import ROOT, later, lead, live_refresh, save
 from ui import confirm_button, embedded, group, page, pill, row, spin, value
@@ -61,7 +61,7 @@ def power_build(d):
                 "performance": "Fans and clocks up, for games and builds"}.get(prof, prof)
         box.append(group("Power mode", row("Power mode", what, hbox(
             *[pill(lab, lambda n=name: (sh("powerprofilesctl", "set", n), live_refresh(delay=400)),
-                   on=name == prof) for name, lab in BAT.PROFILES], spacing=4), icon="\U000F0241")))
+                   on=name == prof) for name, lab in BAT.PROFILES], spacing=S), icon="\U000F0241")))
     else:
         box.append(group("Power mode", row("power-profiles-daemon isn't running", icon="\U000F0241")))
     if d["bat"]:
@@ -77,7 +77,7 @@ def power_build(d):
                                        icon="\U000F0176", icon_color=C["yellow"] if d["awake"] else None),
                      row("For", "No dimming, locking or screens off meanwhile", hbox(
                          *[pill(t, lambda sec=sec: keep_awake(sec), on=d["awake"] and d["dur"] == sec)
-                           for sec, t in choices], spacing=4))))
+                           for sec, t in choices], spacing=S))))
     return box
 
 
@@ -118,5 +118,5 @@ def power_page(win):
                       *session,
                       confirm_button("Log out", ["sh", "-c", "hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"]),
                       confirm_button("Reboot", ["systemctl", "reboot"]),
-                      confirm_button("Shut down", ["systemctl", "poweroff"]), spacing=4))),
+                      confirm_button("Shut down", ["systemctl", "poweroff"]), spacing=S))),
     )

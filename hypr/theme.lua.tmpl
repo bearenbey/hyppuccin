@@ -12,6 +12,7 @@ local M = {
     gaps_in     = {{ layout.gaps_in }},
     gaps_out    = {{ layout.gaps_out }},
     border_size = {{ layout.border_size }},
+    border_opacity = {{ shape.border_opacity if shape.border_opacity is defined else 1 }},   -- window borders' opacity (rice.toml shape.border_opacity)
     tiling      = {{ tiling.default | lua }},   -- default layout (rice.toml [tiling])
 }
 

@@ -47,5 +47,9 @@ C_red_dark=$'\e[38;2;212;96;127m'
 
 # Meanings used by the scripts
 FONT_UI='Ubuntu Nerd Font'
+# The design values (rice.toml, DESIGN.md), px; WEIGHT is the regular weight's name for Pango
+WEIGHT=Medium
+TYPE_SMALL=12; TYPE_BODY=13; TYPE_LARGE=15; TYPE_TITLE=20; TYPE_DISPLAY=26
+SPACE_XXS=2; SPACE_XS=4; SPACE_S=8; SPACE_M=12; SPACE_L=16; SPACE_XL=24
 OK=$C_green; BAD=$C_red; WARN=$C_yellow; ACC=$C_accent
 SUSPEND=0   # rice.toml [power] suspend: the power menu offers Suspend

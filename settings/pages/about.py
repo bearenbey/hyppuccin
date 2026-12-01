@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 import gpu as G
-from panel import Gtk, label, vbox
+from panel import S, Gtk, label, vbox
 
 from core import CACHE_HOME, ROOT, account, first_line, lead, plural, read_json, read_text
 from ui import group, link_button, row, value
@@ -127,8 +127,8 @@ def about_page(_win):
     logo = Gtk.Picture.new_for_filename(str(LOGO))
     logo.set_can_shrink(True)
     logo.set_content_fit(Gtk.ContentFit.CONTAIN)
-    logo.set_size_request(240, 180)
-    head = vbox(logo, label(TAGLINE, "about-tag", xalign=0.5, wrap=True), spacing=6, halign=Gtk.Align.CENTER)
+    logo.set_size_request(240, 180)   # the logo picture's own size (DESIGN.md → Exceptions)
+    head = vbox(logo, label(TAGLINE, "about-tag", xalign=0.5, wrap=True), spacing=S, halign=Gtk.Align.CENTER)
     head.add_css_class("about-head")
     m = re.search(r'^PRETTY_NAME="?([^"\n]+)', read_text("/etc/os-release"), re.M)
     os_name = m.group(1) if m else "Linux"

@@ -29,7 +29,7 @@ def pj(*args):
 
 
 def out_icon(v):
-    return "󰕿" if v < 34 else "󰖀" if v < 67 else "󰕾"
+    return "\U000F057F" if v < 34 else "\U000F0580" if v < 67 else "\U000F057E"
 
 
 def state(apps=False):
@@ -52,12 +52,12 @@ def view():
     st = state()
     sink, src = st["sink"], st["src"]
     if not sink:
-        return "󰝟", "no audio", "muted"
+        return "\U000F075F", "no audio", "muted"
     v, muted = vol(sink), sink["mute"]
-    icon = "󰝟" if muted else out_icon(v)
+    icon = "\U000F075F" if muted else out_icon(v)
     if "bluez" in sink["name"]:
-        icon += "󰂯"
-    text = ("muted" if muted else f"{v}%") + ("  󰍭" if src and src["mute"] else "")
+        icon += "\U000F00AF"
+    text = ("muted" if muted else f"{v}%") + ("  \U000F036D" if src and src["mute"] else "")
     return icon, text, "muted" if muted else ""
 
 

@@ -1,0 +1,131 @@
+/* rofi — base look shared by every menu (the other .rasi files import it).
+   {{ generated }}
+   Colours, @radius and fonts come from theme.rasi. Every size is a design value
+   from rice.toml (DESIGN.md); rofi can't put two variables in one padding, so
+   the menus that size things are templates. */
+@import "~/.config/rofi/theme.rasi"
+
+* {
+    background-color: transparent;
+    text-color:       @fg;
+    spacing:          0;
+    margin:           0;
+    padding:          0;
+}
+
+window {
+    location:         center;
+    anchor:           center;
+    width:            560px;   /* own size: the menu's width */
+    background-color: @glass;   /* see-through; Hyprland blurs behind it */
+    border:           1px solid;
+    border-color:     @outline;
+    border-radius:    @radius;
+    padding:          {{ space.l }}px;
+}
+
+mainbox {
+    spacing:  {{ space.m }}px;
+    children: [ inputbar, message, listview, mode-switcher ];
+}
+
+/* ── Search ─────────────────────────────────────────── */
+inputbar {
+    background-color: @field;
+    border:           1px solid;
+    border-color:     @border;
+    border-radius:    @radius;
+    padding:          {{ space.s }}px {{ space.m }}px;
+    spacing:          {{ space.s }}px;
+    children:         [ icon-search, entry, num-filtered-rows ];
+}
+icon-search {
+    expand:     false;
+    filename:   "system-search";
+    size:       {{ type.title }}px;
+    vertical-align: 0.5;
+}
+entry {
+    placeholder:       "Search…";
+    placeholder-color: @muted;
+    text-color:        @bright;
+    cursor-color:      @accent;
+    vertical-align:    0.5;
+}
+num-filtered-rows {
+    expand:         false;
+    text-color:     @muted;
+    vertical-align: 0.5;
+}
+
+message {
+    background-color: @hover;
+    border-radius:    @radius;
+    padding:          {{ space.s }}px {{ space.m }}px;
+}
+textbox { text-color: @subtle; }
+
+/* ── Results ────────────────────────────────────────── */
+listview {
+    lines:        8;
+    columns:      1;
+    fixed-height: true;
+    dynamic:      true;
+    cycle:        true;
+    scrollbar:    false;
+    spacing:      {{ space.xxs }}px;
+}
+
+element {
+    padding:       {{ space.s }}px {{ space.m }}px {{ space.s }}px {{ space.m - 2 }}px;   /* + the 2px mark = m */
+    spacing:       {{ space.m }}px;
+    border:        0 0 0 2px;
+    border-color:  transparent;
+    border-radius: @radius;
+}
+element normal.normal,
+element alternate.normal { background-color: transparent; }
+element normal.active,
+element alternate.active { text-color: @teal; }
+element normal.urgent,
+element alternate.urgent { text-color: @accent; }
+
+element selected.normal,
+element selected.active,
+element selected.urgent {
+    background-color: @selection;
+    border-color:     @accent;
+}
+
+element-icon {
+    size:           {{ size.icon }}px;
+    vertical-align: 0.5;
+}
+element-text {
+    text-color:       inherit;
+    vertical-align:   0.5;
+}
+element selected element-text { text-color: @bright; }
+
+/* ── Mode switcher (Tab / Shift+Tab) ────────────────── */
+mode-switcher {
+    spacing: {{ space.s }}px;
+}
+button {
+    padding:       {{ (size.control - type.large) // 2 }}px 0;   /* a tab is size.control high */
+    border-radius: @radius;
+    text-color:    @muted;
+    horizontal-align: 0.5;
+}
+button selected {
+    background-color: @hover;
+    text-color:       @bright;
+}
+
+error-message {
+    background-color: @base;
+    border:           1px solid;
+    border-color:     @accent;
+    border-radius:    @radius;
+    padding:          {{ space.m }}px;
+}

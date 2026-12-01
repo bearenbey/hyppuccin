@@ -115,7 +115,7 @@ input-field {
     dots_rounding = -1
 
     fade_on_empty = false
-    placeholder_text = <span foreground='#{{ c.subtle }}'>󰌾   {{ user.name | markup | hyprlang }}</span>
+    placeholder_text = <span foreground='#{{ c.subtle }}'>{{ glyph("F033E") }}   {{ user.name | markup | hyprlang }}</span>
     hide_input = false
 
     check_color = $yellow
@@ -157,7 +157,7 @@ shape {
 }
 label {
     monitor =
-    text = cmd[update:5000] n=$(nmcli -t -f NAME connection show --active | grep -v '^lo$' | head -1); b=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1); echo "<span foreground='#{{ c.accent }}'>󰤨</span>  ${n:-offline}${b:+     <span foreground='#{{ c.accent }}'>󰁹</span>  $b%}"
+    text = cmd[update:5000] n=$(nmcli -t -f NAME connection show --active | grep -v '^lo$' | head -1); b=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1); echo "<span foreground='#{{ c.accent }}'>{{ glyph("F0928") }}</span>  ${n:-offline}${b:+     <span foreground='#{{ c.accent }}'>{{ glyph("F0079") }}</span>  $b%}"
     color = $fg
     font_size = 12
     font_family = $font

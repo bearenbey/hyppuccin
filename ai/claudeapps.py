@@ -6,12 +6,19 @@ import contextlib
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import gi
 
 gi.require_version("Gdk", "4.0")
-from gi.repository import Gdk  # noqa: E402
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gdk, Gtk  # noqa: E402
+
+# The kit (waybar/scripts/kit.py: the design values and the stylesheet of Settings and
+# the drawers) and the theme it reads (theme.py, written by `rice apply`)
+sys.path.insert(0, str(Path(os.path.realpath(__file__)).parent.parent / "waybar/scripts"))
+from kit import base_css  # noqa: E402
 
 # Settings' AI page reads and writes these files too (zoom, text size)
 STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "rice"
@@ -63,3 +70,11 @@ def rgba(hexstr, alpha=1.0):
     c.parse(hexstr)
     c.alpha = alpha
     return c
+
+
+def style(app_css=""):
+    """Style the app like Settings and the drawers: the kit's stylesheet (with the
+    window surface, class root), then the app's own few rules. Once GTK is up (startup)."""
+    prov = Gtk.CssProvider()
+    prov.load_from_string(base_css() + app_css)
+    Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_USER)

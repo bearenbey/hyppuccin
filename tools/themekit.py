@@ -104,6 +104,7 @@ def render(title, url, variant, roles, extra_head=""):
     head = f"# {title}" + (f" — {url}" if url else "") + "\n"
     head += extra_head
     head += ("# Colour roles are the same in every theme; each app's module maps them to its own settings.\n"
+             "# What each role means: DESIGN.md → Colour.\n"
              "# Values don't have to be unique.\n\n")
     head += f'variant = "{variant}"   # dark | light: GTK/Qt colour scheme and icon set follow it\n\n'
     return head + "[colors]" + body

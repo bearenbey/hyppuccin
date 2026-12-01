@@ -9,7 +9,7 @@ import time
 from contextlib import closing
 from pathlib import Path
 
-from panel import Gtk, background, hbox, label, sh
+from panel import XS, S, Gtk, background, hbox, label, sh
 
 from core import (CACHE_HOME, DATA_HOME, HOME, LOCAL_BIN, STATE_HOME, applier, clean_env, in_popup, later,
                   read_json, run)
@@ -113,7 +113,7 @@ def ai_page(_win):
         sp = Gtk.SpinButton.new_with_range(50, 250, 10)
         sp.set_value(round(ai_json(name).get(key, default) * 100))
         sp.connect("value-changed", changed)
-        return hbox(sp, label("%", "muted"), spacing=4)
+        return hbox(sp, label("%", "muted"), spacing=XS)
 
     def claude_popup(title, *args):
         in_popup("claude-popup", title, shlex.join([exe, *args]))
@@ -169,9 +169,9 @@ def ai_page(_win):
         None if exe else row("Claude Code isn't installed", "curl -fsSL https://claude.ai/install.sh | bash",
                              icon=WARN),
         row("Account", "Claude Code's own login (your Claude plan, no API key)",
-            hbox(code_acct, login_btn, spacing=8), icon="\U000F0004"),
+            hbox(code_acct, login_btn, spacing=S), icon="\U000F0004"),
         row("Version", None, hbox(code_ver, pill("Update", lambda: claude_popup("Claude Code update", "update"),
-                                                 sensitive=bool(exe)), spacing=8), icon="\U000F06B0"),
+                                                 sensitive=bool(exe)), spacing=S), icon="\U000F06B0"),
         row("Terminal text size", "Also Ctrl+= / Ctrl+- / Ctrl+0 in a session",
             size_spin("claude-code.json", "scale", 1.0), icon="\U000F0349"),
         row("Health check", "claude doctor: install, settings and connection",

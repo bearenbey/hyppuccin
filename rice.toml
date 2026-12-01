@@ -23,9 +23,36 @@ mono = "UbuntuMono Nerd Font Mono"   # terminal, tooltips, cheatsheet
 size = 13                            # px, text in the bar and its drawers
 gtk_size = 16                        # px, text in GTK apps (16 px = 12 pt)
 qt_size  = 16                        # px, text in Qt/KDE apps (restart them to see it)
+weight   = 500                       # regular text in the bar, drawers, Settings, menus and pop-ups (bold is 700)
+# The five text sizes come from `size` (DESIGN.md → Type): small = size − 1, body = size,
+# large = size + 2, title = size × 1.5, display = size × 2.
 
 [shape]
 radius = 4   # px, every rounded corner: windows, bar, menus, notifications, login, lock
+border_opacity = 0.6   # the 1px outlines of windows, bar, menus, notifications: 1 = solid, lower blends
+                       # them in, so big rounded corners look smoother
+
+[space]
+# px. Every padding, margin and gap in hyppuccin's own UI is one of these (DESIGN.md).
+xxs = 2    # between rows of a list
+xs  = 4    # inside compact things: list items, bar buttons; a caption to its card
+s   = 8    # between related things; top and bottom inset of text
+m   = 12   # side inset of cards, rows, menus, search fields
+l   = 16   # inside a surface (drawer, menu, pop-up); between sections and groups
+xl  = 24   # inside a Settings page or the app drawer; between columns
+
+[size]
+# px (DESIGN.md)
+control = 28    # height of buttons, pills, text fields, dropdowns
+row     = 32    # least height of list rows and Settings rows
+track   = 6     # sliders, meters and progress bars
+icon    = 24    # app icons in lists
+icon_lg = 48    # app icons in tiles and notifications
+drawer  = 360   # width of a bar drawer
+
+[motion]
+duration = 0.25   # s, every hover and state change (accessibility.reduce_motion: 0)
+
 
 [layout]
 gaps_in     = 5    # px between windows
@@ -135,6 +162,13 @@ reduce_motion = false   # no window/workspace animations, and apps told to cut t
 zoom_step     = 0.5     # SUPER+ALT+= / - zoom around the pointer by this much (SUPER+ALT+0 resets)
 screen_reader = false   # Orca, started at login (SUPER+ALT+S toggles it now)
 keyboard      = false   # on-screen keyboard (squeekboard), shows when you type in a text field (SUPER+ALT+K)
+
+[nvim]
+# Neovim (~/.config/nvim → nvim/). It takes its colours from the theme above and
+# follows it live; Space t h in Neovim picks another one for Neovim only.
+theme       = ""          # "" = the desktop's theme, or a name from themes/ for Neovim only
+transparent = true        # kitty's frosted glass shows through (with the desktop's theme)
+notes       = "~/Notes"   # notes and todos (Space n …); quick notes (SUPER+SHIFT+N) go here too
 
 [keybinds]
 # Your changes to Hyprland's shortcuts; Settings → Keyboard writes this section.

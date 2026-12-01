@@ -7,10 +7,17 @@ FONT_UI = "Ubuntu Nerd Font"
 FONT_MONO = "UbuntuMono Nerd Font Mono"
 FONT_SIZE = 13
 RADIUS = 4
+# The design values (DESIGN.md), px; MOTION in s
+WEIGHT = 500   # regular text (bold is 700)
+TYPE = {"body": 13, "display": 26, "large": 15, "small": 12, "title": 20}
+SPACE = {"l": 16, "m": 12, "s": 8, "xl": 24, "xs": 4, "xxs": 2}
+SIZE = {"control": 28, "drawer": 360, "icon": 24, "icon_lg": 48, "row": 32, "track": 6}
+MOTION = 0.25
 GAPS_OUT = 10
 TILING_DEFAULT = "dwindle"
 GLASS_BLUR = 12
 GLASS = 0.7   # background opacity of frosted surfaces (rice.toml [glass])
+OUTLINE = 0.6   # opacity of the drawers' outer outline (rice.toml shape.border_opacity)
 WEATHER_CITY = "London"
 WEATHER_UNITS = "metric"   # metric | imperial
 TILINGS = ["dwindle", "master", "scrolling", ]   # cycle order

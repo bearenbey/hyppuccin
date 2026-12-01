@@ -2,7 +2,7 @@
 """Audio drawer: output and microphone volume, device picker, per-app volume.
 Opened by clicking the bar's audio module; run again (or Esc) to close."""
 import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
-from panel import (live, run_live, header, section, slider_row, item, item_list, label, vbox, sh, C)
+from panel import (live, run_live, header, section, slider_row, item, item_list, label, vbox, sh, C, XS)
 
 import audio as A  # state() and the pactl helpers are shared with the bar module
 
@@ -46,9 +46,9 @@ def device_section(box, title, kind, dev, devs, icon_fn, muted_icon, icon, none)
 
 
 def build(d):
-    box = vbox(header("󰓃", "Audio"))
-    device_section(box, "Output", "sink", d["sink"], d["sinks"], A.out_icon, "󰝟", "󰓃", "No output device")
-    device_section(box, "Microphone", "source", d["src"], d["sources"], lambda v: "󰍬", "󰍭", "󰍬",
+    box = vbox(header("\U000F04C3", "Audio"))
+    device_section(box, "Output", "sink", d["sink"], d["sinks"], A.out_icon, "\U000F075F", "\U000F04C3", "No output device")
+    device_section(box, "Microphone", "source", d["src"], d["sources"], lambda v: "\U000F036C", "\U000F036D", "\U000F036C",
                    "No microphone")
 
     if d["inputs"]:
@@ -58,12 +58,12 @@ def build(d):
             name = p.get("application.name") or p.get("media.name") or "Unknown"
             media = p.get("media.name", "")
             box.append(label(name + (f"  ·  {media}" if media and media != name else ""),
-                             "subtle", ellipsize=3, margin_top=4))
-            box.append(volume_row(lambda v: "󰎈", i,
+                             "subtle", ellipsize=3, margin_top=XS))
+            box.append(volume_row(lambda v: "\U000F0388", i,
                                   ("pactl", "set-sink-input-volume", str(i["index"])),
-                                  ("pactl", "set-sink-input-mute", str(i["index"]), "toggle"), "󰎊"))
+                                  ("pactl", "set-sink-input-mute", str(i["index"]), "toggle"), "\U000F038A"))
     return box
 
 
 if __name__ == "__main__":   # the settings app imports get() / build() for its pages
-    run_live(get, build, 1500, 380)
+    run_live(get, build, 1500)

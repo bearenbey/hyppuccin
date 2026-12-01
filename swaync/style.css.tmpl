@@ -1,0 +1,183 @@
+/* swaync — notification centre and popups.
+   {{ generated }}
+   Starts from swaync's own default stylesheet, then theme.css (colours as
+   @accent, @base …, --radius, --font-ui, and swaync's own variables), then the
+   overrides below. Every size is a design value from rice.toml and every piece
+   looks like its twin in the drawers (DESIGN.md → The kit): pills, a flat close
+   button, the switch, cards, 2px marks. */
+
+@import url("file:///etc/xdg/swaync/style.css");
+@import url("theme.css");
+
+/* default draws these as circles; keep every corner the same */
+.close-button,
+.notification-row .notification-background .notification .notification-default-action .notification-content .image {
+  border-radius: var(--radius);
+}
+
+* {
+  font-family: var(--font-ui), sans-serif;
+  font-weight: {{ font.weight }};
+}
+
+.notification-row .notification-background .notification,
+.control-center {
+  background-color: @glass;   /* rice.toml [glass] */
+  backdrop-filter: blur(var(--glass-blur));   /* GTK4 asks Hyprland to blur behind this */
+  border: 1px solid @outline;   /* rice.toml shape.border_opacity */
+  box-shadow: none;   /* depth comes from glass, not shadows */
+}
+.notification-row .notification-background .notification {
+  background-color: @glass_noti;   /* rice.toml glass.notifications */
+}
+.control-center .control-center-list .notification {
+  box-shadow: none;
+}
+
+/* urgency: a 2px mark on the left */
+.notification-row .notification-background .notification.low      { border-left: 2px solid @border_hi; }
+.notification-row .notification-background .notification.normal   { border-left: 2px solid @teal; }
+.notification-row .notification-background .notification.critical {
+  border-left: 2px solid @red;
+  background-color: @critical_bg;
+}
+
+.notification-row .notification-background .notification .notification-default-action:hover,
+.notification-row .notification-background .notification .notification-action:hover {
+  background-color: @hover;
+}
+
+.notification-row .notification-background .notification .notification-default-action .notification-content .text-box .summary {
+  color: @bright;
+  font-weight: {{ font.bold }};
+}
+.notification-row .notification-background .notification .notification-default-action .notification-content .text-box .time {
+  color: @muted;
+  font-size: {{ type.small }}px;
+}
+.notification-row .notification-background .notification .notification-default-action .notification-content .text-box .body {
+  color: @fg;
+}
+.notification-row .notification-background .notification.critical .notification-default-action .notification-content .text-box .summary {
+  color: @red_hi;
+}
+
+/* a meter (DESIGN.md → The kit) */
+.notification-row .notification-background .notification .notification-default-action .notification-content progressbar trough {
+  background: @border;
+  border-radius: var(--radius);
+  min-height: {{ size.track }}px;
+}
+.notification-row .notification-background .notification .notification-default-action .notification-content progressbar progress {
+  background: @accent;
+  border-radius: var(--radius);
+  min-height: {{ size.track }}px;
+}
+
+/* actions are pills */
+.notification-row .notification-background .notification .notification-action > button,
+.notification-row .notification-background .notification .notification-alt-actions button,
+.widget-title > button {
+  color: @fg;
+  background: @header;
+  border: 1px solid @border;
+  border-radius: var(--radius);
+  box-shadow: none;
+  min-height: {{ size.control }}px;
+  padding: 0 {{ space.m }}px;
+}
+.notification-row .notification-background .notification .notification-action > button:hover,
+.notification-row .notification-background .notification .notification-alt-actions button:hover,
+.widget-title > button:hover {
+  background: @hover;
+  border-color: @border_hi;
+  color: @bright;
+}
+
+/* close is a flat button: a fill only on hover */
+.close-button {
+  background: transparent;
+  color: @subtle;
+  box-shadow: none;
+}
+.close-button:hover {
+  background: @hover;
+  color: @bright;
+}
+
+/* Popups float a window gap (gaps_out) from the screen edge and below the bar,
+   like the drawers; swaync pads each one (6px 12px by default), so that padding
+   is set here too: xs above and below (s between two popups), none on the left. */
+.floating-notifications {
+  margin-top: {{ layout.gaps_out - space.xs }}px;
+}
+.floating-notifications .notification-row {
+  margin: 0;
+}
+.floating-notifications .notification-row .notification-background {
+  padding: {{ space.xs }}px {{ layout.gaps_out }}px {{ space.xs }}px 0;
+}
+.control-center .notification-row .notification-background {
+  padding: {{ space.xs }}px {{ space.m }}px;
+}
+
+/* ── Control center widgets ─────────────────────────────── */
+.widget-title > label {
+  font-size: {{ type.large }}px;
+  font-weight: {{ font.bold }};
+  color: @bright;
+}
+
+.widget-dnd label {
+  color: @fg;
+}
+/* the switch (DESIGN.md → The kit) */
+.widget-dnd switch {
+  background: @border;
+  border: none;
+}
+.widget-dnd switch:checked {
+  background: @accent;
+}
+.widget-dnd switch slider {
+  background: @bright;
+}
+
+.widget-buttons-grid {
+  padding: {{ space.xs }}px {{ space.s }}px;
+}
+/* toggles are pills; on = chosen (accent fill) */
+.widget-buttons-grid button,
+.widget-buttons-grid > flowbox > flowboxchild > button {
+  color: @fg;
+  background: @header;
+  border: 1px solid @border;
+  border-radius: var(--radius);
+  box-shadow: none;
+  min-height: {{ size.control }}px;
+  padding: 0 {{ space.s }}px;
+}
+.widget-buttons-grid button:hover,
+.widget-buttons-grid > flowbox > flowboxchild > button:hover {
+  background: @hover;
+  border-color: @border_hi;
+  color: @bright;
+}
+.widget-buttons-grid button.toggle:checked,
+.widget-buttons-grid > flowbox > flowboxchild > button.toggle:checked {
+  background: @accent;
+  border-color: @accent;
+  color: @crust;
+  font-weight: {{ font.bold }};
+}
+
+/* the player is a card */
+.widget-mpris .widget-mpris-player {
+  border: 1px solid @border;
+  margin: {{ space.s }}px {{ space.m }}px;
+}
+
+.control-center .control-center-list-placeholder {
+  color: @muted;
+  opacity: 1;
+}

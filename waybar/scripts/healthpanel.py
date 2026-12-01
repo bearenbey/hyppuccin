@@ -3,7 +3,7 @@
 Opened by clicking the bar's health item; run again (or Esc) to close."""
 import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
 from panel import (run_live, header, section, hero, kv, vbox, hbox, meter, pill, item,
-                   item_list, footer, popup, Gtk, C)
+                   item_list, footer, popup, Gtk, C, SIZE, XS, XL)
 
 import time
 import health as H
@@ -47,9 +47,8 @@ def tcolor(val, limits):
     return C[H.ROLE[H.level(val, limits)]] if val is not None else C["muted"]
 
 
-CSS = """
-.cores { margin: 6px 0 4px 0; }
-.col { min-width: 300px; }
+CSS = f"""
+.cores {{ margin: {XS}px 0; }}
 """
 
 
@@ -82,9 +81,7 @@ def cores(threads):
 
 
 def column(*widgets):
-    col = vbox(*widgets)
-    col.add_css_class("col")
-    return col
+    return vbox(*widgets)
 
 
 def processor(d):
@@ -170,7 +167,7 @@ def build(d):
 
     left = column(*processor(d), *memory(d), *graphics(d["gpu"]))
     right = column(*temperatures(d), *disks(d), *busiest(d))
-    box.append(hbox(left, right, spacing=24, homogeneous=True))
+    box.append(hbox(left, right, spacing=XL, homogeneous=True))
 
     box.append(section("Services"))
     if d["failed"]:
@@ -190,4 +187,4 @@ def build(d):
 
 
 if __name__ == "__main__":
-    run_live(get, build, 2000, 660, CSS)
+    run_live(get, build, 2000, 2 * SIZE["drawer"], CSS)   # a wide drawer: two drawers wide

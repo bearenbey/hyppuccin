@@ -1,0 +1,373 @@
+# hyppuccin design
+
+Everything hyppuccin draws itself follows this page: the bar and its drawers,
+Settings, the rofi menus, notifications, the volume pop-up and the lock screen.
+The website isn't covered yet. It has three parts: the principles, a small set
+of values, and a kit of pieces built from those values.
+
+**The rule:** new work is put together from what's on this page. If a piece is
+missing, it's added here and to the kit first, then used. If a rule gets in the
+way, change the rule and everything that follows it. A one-off exception in a
+single place isn't allowed.
+
+> Agreed on 2026-12-01. The values live in `rice.toml`, the pieces in the kit,
+> and `rice check` catches a colour or a size typed in by hand.
+
+
+## Principles
+
+### Make it simple
+
+- **One job per surface.**
+  - The bar shows what's going on at a glance.
+  - A drawer covers one subject and its everyday controls.
+  - Settings holds what you change once in a while.
+  - A rofi menu finds something and takes you there.
+
+  A feature that needs a second subject gets its own drawer or Settings page.
+- **Show a little, and more on request.** Today the bar shows icons and slides values out
+  on hover. Items you rarely need wait behind ‹. Drawers open on click, and
+  Settings opens advanced rows from a disclosure row. New features take the
+  same path: the bar, then a drawer, then Settings.
+- **Keep frequent things close and rare things further away.** The control you use every day
+  sits at the top of a drawer. Rare actions go in its footer or to Settings.
+
+### Reduce effort
+
+- **If it can happen automatically, it does.** Paired Bluetooth devices are trusted so they
+  reconnect by themselves. Light or dark follows the theme. Neovim follows the
+  theme live. The wallpaper is scaled to the screen. Detect what you can instead
+  of asking.
+- **Changes apply at once.** Switches, sliders, pills and dropdowns take effect
+  when touched. There's no Apply button. Text fields save on Enter.
+- **hyppuccin remembers, so you don't have to.** The app drawer can put the apps
+  you use most first, each workspace keeps its layout, and each monitor keeps
+  its mode wherever it's plugged in. Nothing asks twice.
+- **Keep text short.** See [Words](#words).
+
+### Be considerate
+
+- **Prevent mistakes.** Offer only what works. A feature whose package is
+  missing shows a "needs the X package" row instead of a control that fails.
+  Settings never installs anything.
+- **Offer Undo instead of a question.** Anything that can be undone happens at once
+  and offers Undo. Confirmation is only for what can't be undone: log out, reboot,
+  shut down, remove a printer, sign out. Those use the confirm pill, which needs
+  a second click within 3 s.
+- **Be quiet by default.** Show the result where the person is already
+  looking: the status line under the control, or the icon in the bar. Send a
+  notification only when they aren't looking: a job that finished in the
+  background, a change from outside (a monitor plugged in), or a problem. Only a
+  critical battery may blink.
+
+
+## Values
+
+`rice.toml` holds every shared value, and `rice apply` writes it into every app.
+App configs and kit code use these values by name. A colour or size typed into
+one place won't follow a theme or a setting, so it's a bug: `rice check` reports
+both.
+
+### Colour
+
+Every theme has the same roles. A role is chosen for its **meaning**, not its
+look, so every theme stays readable.
+
+| Role | Means |
+|---|---|
+| `bright` | titles, values, hovered text |
+| `fg` | body text |
+| `subtle` | secondary text: dates, details |
+| `muted` | meta text, placeholders, things that are off or inactive |
+| `black_hi` | disabled text |
+| `accent` | the current choice and the main action: active workspace, chosen pill, switch on, slider fill, today, play, focus |
+| `accent_hi` | a hovered accent fill (each hue's `*_hi` the same way) |
+| `teal` | information: status icons, captions, the icon of the item in use |
+| `green` | good: connected, charging, done |
+| `yellow` | attention: warnings, stale data, a mode that changes the screen is on (night light, keep awake) |
+| `red` | error, critical, disconnected (`red_hi`: error text, `red_dark`: destructive buttons, `critical_bg`: a critical notification) |
+| `magenta` | tiling layout colour and the hyppuccin gradient only |
+| `crust` | text on an accent fill |
+| `field` | text fields |
+| `base` | surfaces (as glass) |
+| `header` | cards (as glass) and controls |
+| `sidebar` | the Settings sidebar (as glass) |
+| `hover` | hovered things |
+| `surface` | inactive window borders, unfocused panes |
+| `selection` | the keyboard-selected row |
+| `accent_bg` | selected text, the avatar |
+| `border` / `border_hi` | hairlines, card edges and outlines / hovered edges, tooltip and popover edges |
+
+`comment`, `overlay`, `white`, `urgent_bg` and `accent_dim` are for terminals,
+editors and GTK/Qt apps. hyppuccin's own UI doesn't use them.
+
+**The hyppuccin gradient** runs `magenta → accent → teal`. It's used only on
+identity elements: the lock screen's password ring and the avatar ring. It never shows a state.
+
+**Show one main action per view in accent.** Status colours (green, yellow, red)
+are for status only, never for decoration.
+
+#### States
+
+| State | Look |
+|---|---|
+| hover | `hover` background, `bright` text |
+| chosen (the current pick among options) | `accent` fill, `crust` text, bold |
+| in use (connected network, playing device) | `teal` icon, `bright` bold title |
+| keyboard selection (rofi) | `selection` background, 2px `accent` mark on the left |
+| focus (text field) | `accent` border |
+| off, inactive | `muted` |
+| disabled | `black_hi` |
+
+### Type
+
+Two fonts: `font.ui` for everything and `font.mono` for terminals and changing
+numbers (a slider's value, so it doesn't jiggle). Icons are Nerd Font glyphs
+(see [Icons](#icons)).
+
+**Five sizes, all worked out from `font.size`**, so one setting scales them
+together. Templates use `type.small` … `type.display`, the drawers and
+Settings use `TYPE` and the classes `text-small` … `text-display`.
+
+| Step | Size | At 13 px | For |
+|---|---|---|---|
+| `small` | size − 1 | 12 | captions, subtitles, hints, times |
+| `body` | size | 13 | almost everything |
+| `large` | size + 2 | 15 | bar icons, row icons, menu text, a title that leads |
+| `title` | size × 1.5 | 20 | page titles, big glyphs (search, player controls) |
+| `display` | size × 2 | 26 | the one big value of a drawer (time, temperature, "All good") |
+
+**Two weights:** regular (`font.weight`, 500) and bold (700). Bold marks
+titles, values and the chosen item. There's no italic.
+
+**Captions** name a section or group. They are `small`, bold, `teal`, UPPERCASE,
+2px letter spacing. Captions are the only text in capitals.
+
+### Space and size
+
+**Six spacing steps** (`[space]`). Every padding, margin and gap in hyppuccin's
+own UI is one of them:
+
+| Step | px | For |
+|---|---|---|
+| `xxs` | 2 | between rows of a list |
+| `xs` | 4 | inside compact things: list items, bar buttons; a caption to its card |
+| `s` | 8 | between related things (pills in a row, an icon and its text); top and bottom inset of text |
+| `m` | 12 | side inset of cards, rows, menus, search fields |
+| `l` | 16 | inside a surface (drawer, menu, pop-up); between sections and groups |
+| `xl` | 24 | inside a Settings page or the app drawer; between columns |
+
+Two insets cover nearly everything that holds text. **Inset** is `s × m`
+(8 × 12 px): cards, rows, tooltips, menu items, rofi rows, search fields.
+**Compact inset** is `xs × s` (4 × 8 px): items inside a list, flat buttons.
+
+**Sizes** (`[size]`):
+
+| Name | px | For |
+|---|---|---|
+| `control` | 28 | height of buttons, pills, text fields, dropdowns, Settings nav, calendar cells |
+| `row` | 32 | least height of list rows and Settings rows; big glyph buttons |
+| `track` | 6 | sliders, meters and progress bars |
+| `icon` | 24 | app icons in lists; the glyph column of a row |
+| `icon_lg` | 48 | app icons in tiles and notifications |
+| `drawer` | 360 | a drawer's width; a wide drawer (health) is two drawers wide |
+
+Some sizes are worked out from these, never typed:
+
+- A slider knob is `control / 2`, a switch knob `control − 2 × xs`.
+- Every slider in Settings and the volume pop-up is 20 em wide, so they line up.
+- The Settings sidebar is 16 em.
+- The bar's buttons stand `xxs` in from its edges, so they're `bar.height − 2 − 2 × xxs` high. A workspace button is as wide as it's high, and the active one half as wide again.
+
+Widths that hold text, such as a column of values, are in em. Glyph icons
+follow the type steps. The bar's height (`bar.height`) and the window gaps
+(`layout`) are settings of their own. Everything that floats sits a window gap
+(`gaps_out`) from the screen's edge and below the bar: the drawers, the
+notifications and the notification centre.
+
+### Shape, lines and glass
+
+- **One radius:** `shape.radius`, on every corner. Two exceptions only: 0 where
+  two shapes join (linked pills, the weather half of the clock), and fully round
+  for pictures of people and the lock screen's password dots.
+- **Lines are 1px:** outlines, hairlines and card edges. **Marks are 2px:** selection
+  marks, focus rings, the notification urgency stripe. Window borders follow
+  `layout.border_size`.
+- **Depth comes from glass, not shadows.** Floating surfaces sit on the wallpaper in layers:
+
+  | Layer | Look |
+  |---|---|
+  | surface (drawer, menu, tooltip, pop-up, notification) | `base` at `glass.opacity` + blur + 1px outline (`border` at `shape.border_opacity`) |
+  | card | `header` at 0.5 + 1px `border` |
+  | control | `header`, or `field` for text |
+  | hover / chosen | `hover` / `accent` |
+
+  The bar uses `glass.bar`, and notifications use `glass.notifications`.
+  Beyond those settings and the 0.5 for cards there are no other see-through
+  values. The only shadow is on text that sits straight on the wallpaper
+  (the lock screen), to keep it readable.
+
+### Motion
+
+- **One duration** (`motion.duration`, 0.25 s), ease, for every hover and state change.
+- Window and workspace animations are Hyprland's own (`hypr/hyprland.lua`).
+- `accessibility.reduce_motion` turns them all off (the duration becomes 0).
+- Nothing moves without a reason. A critical battery blinks; that's the only loop.
+
+### Icons
+
+- **Glyphs** come from one set: Material Design in Symbols Nerd Font (U+F0000 and up), so
+  they share one drawing style. Never type the character itself. Write it as an escape:
+  - Python: `"\U000F0026"`
+  - JSON: `"󰀦"`
+  - shell: `I_WARN=$'\U000F0026'` at the top of the script
+  - Lua (Neovim): `"\u{F0026}"`
+  - tmux and TOML (starship): `"\U000F0026"`
+  - a template that can't take escapes (hyprlock, kitty): `{{ glyph("F033E") }}`
+
+  Material Design has no logo for some programs (Vim, many languages). They get a
+  plain glyph that says what they are, such as a document being edited or `{}` plus the
+  language's name.
+
+  One meaning, one glyph: reuse the constant that already exists. The ones every
+  part shares:
+
+  | Meaning | Glyph |
+  |---|---|
+  | ok, done | F012C check |
+  | warning, needs attention | F0026 alert |
+  | error | F0159 close-circle |
+  | a step, a row that opens | F0142 chevron-right |
+  | hyppuccin itself | F0176 coffee |
+  | search | F0349 magnify |
+- **App icons** come from the Papirus-Crossing theme.
+
+### Words
+
+- Sentence case everywhere. Captions are the only capitals.
+- Labels: one to three words, no full stop. A subtitle fits on one line.
+- Say what happened and what to do: "Couldn't reach wttr.in. Try again in a
+  minute."
+- Describe what hyppuccin does in plain words. No comparisons with other
+  projects, no "first" or "only" claims, no lists of things it doesn't do.
+
+
+## The kit
+
+Every piece exists once and is used everywhere. For GTK4, the kit is
+`waybar/scripts/kit.py`: the stylesheet and the design values (`TYPE`, `SIZE`,
+the spacing steps `XXS` … `XL`), with no side effects, so anything can import it.
+The drawers get it through `panel.py`, Settings adds its own pieces on top in
+`settings/ui.py`, and the Claude apps load it through `ai/claudeapps.py`. rofi's
+kit is `rofi/base.rasi.tmpl`. The bar, notifications
+and the pop-up are styled in their `style.css.tmpl`, and each piece there looks
+like its twin in the drawers.
+
+| Piece | Use it for | Where | Built from |
+|---|---|---|---|
+| Surface | anything floating | `.panel`, rofi `window`, bar `tooltip`/`menu`, swaync, swayosd | glass layer, radius, padding `l` |
+| Window | an app's window (Settings, the Claude apps) | class `root` | `base` as glass, blur, the UI font at `body` |
+| Header | the top line of a drawer | `panel.header` | `teal` glyph, caption, `muted` text on the right |
+| Caption | naming a section or group | `panel.section`, `ui.group` | see [Type](#type) |
+| Card / group | a block that belongs together | `panel.card`, `ui.group` | card layer, inset |
+| Row / item | one thing: title, subtitle, value or control | `panel.item`, `ui.row` | `large` glyph, `body` title, `small` `muted` subtitle, right side; at least `row` high |
+| List | rows of one kind | `panel.item_list` | card with `xs` padding, `xxs` between rows, empty state |
+| Hero | the one big value of a drawer | `panel.hero` | `display` bold `bright`, subtitle |
+| Key–value | facts | `panel.kv` | key `muted`, value right-aligned |
+| Flat button | a quiet or icon-only action | `panel.button` | `control` high, fill only on hover |
+| Big glyph button | a player's controls | `button(…, "flat", "big")` | `title` glyph, `row` square |
+| Main action | the one main action of a view | class `primary` | `accent` fill, `crust` glyph |
+| Pill | a choice or an action | `panel.pill`, `panel.pill_row` | `control` high, `header` fill, 1px edge; chosen = accent |
+| Confirm pill | an action that can't be undone | `ui.confirm_button` | pill + second click within 3 s |
+| Slider row | a level you set | `panel.slider_row`, `ui.volume_slider` | glyph, `track` with `accent` fill, `mono` value |
+| Switch | on or off | `panel.switch`, `ui.toggle` | `accent` when on |
+| Meter | a level you read | `panel.meter` | `track`, `accent` or a status colour |
+| Text field | typing | `entry`, `spinbutton`, rofi `inputbar` | `control` high, `m` side inset, `field`, 1px `border`, `accent` border on focus |
+| List row (GtkListBox) | a row you pick with the keyboard | `row` with class `item` | like an item; hover, and keyboard selection as in [States](#states) |
+| Dropdown | one of many | `ui.dropdown`, `ui.choice` | like a pill |
+| Disclosure | rows shown on request | `ui.disclosure` | a row with a chevron |
+| Status line | how something went | `ui.message`, `.note`, `.hint` | `small`; `green`, `red`, `yellow` or `muted` |
+| Empty state | nothing to show | `panel.item_list`, `.empty` | `muted`, centred |
+| Footer | the rare actions of a drawer | `panel.footer` | flat buttons |
+| Picture | cover art, a picture | class `picture` | radius, `header` behind it, a `muted` `display` glyph while empty |
+| Page | a Settings page | `ui.page` | `title` bold `bright`, a one-line subtitle, groups |
+
+**Text classes** style a label without new CSS:
+
+- the sizes: `text-small`, `text-body`, `text-large`, `text-title`, `text-display`
+- `bold`
+- the text colours: `bright`, `subtle`, `muted`, `disabled`, `teal`, `accent`
+- `mono` and `icon`
+- `chosen` (an accent fill)
+
+The calendar's "today" is `chosen`, and the clock's time is
+`text-display bold bright mono`.
+
+**Terminal output** (`install.sh`, `arch-install.sh`, `hyppuccin`, the pop-up
+scripts in `hypr/scripts/`) has the same pieces in text:
+
+- a title in accent, once
+- a step: a teal chevron and bold text
+- ok: a green check with dim text for what was already in place, normal text for what just changed
+- a warning: a yellow alert
+- an error: a red close-circle with what happened and what to do, on stderr
+- the result: a bold line with a green check
+
+Colours come from the generated `hypr/scripts/theme.sh` where the terminal shows
+them, plain ANSI colours elsewhere and none in a log. Icons fall back to plain
+marks (`==>`, `ok`, `!`, `error:`) on the Linux console.
+
+**A drawer adds no CSS of its own**, with one exception: the layout of content
+only it has (the calendar grid, the forecast columns). Even then, every value
+comes from the design values or is in em.
+
+
+## Building something new
+
+1. **Pick the surface** by its job: bar, drawer, Settings or a rofi menu.
+2. **Build it from kit pieces.**
+3. **Missing a piece?** Add it to the kit and to the table above first, then use it.
+   A new look needs a yes from the owner before it goes in.
+4. **Use only named values:** colour roles and the shared values in `rice.toml`.
+   `rice check` must pass.
+5. **Keep the words short,** in sentence case.
+6. **Check it:** screenshot in one dark and one light theme, at the normal text
+   size and a larger one (Settings → Accessibility).
+
+
+## Exceptions
+
+These are the only places allowed to differ, each for a reason:
+
+- **Own sizes:** a menu's width (each rofi menu has its own), an app window's
+  first size, a dialog's size (the password dialog), a picture (cover art, the
+  About logo, wallpaper previews) and the power menu's tiles. Each
+  line carries the words `own size`, which is how `rice check` lets it through.
+- **Lock screen:** it's seen from further away, so it has its own sizes (the
+  128px clock, the 360 × 54 password field). Its colours, radius and fonts still
+  come from the shared values.
+- **Wallpapers and the boot splash** are illustrations, not UI.
+- **Terminal and editor colours** (the text, syntax highlighting, Markdown
+  rendering, plugins' own windows) follow the ANSI mapping of each theme and may
+  use `comment`, `overlay` and `white`. The terminal's own text size is its own.
+  Their frame follows this page:
+  - kitty's padding is a window gap, and its split borders are as wide as window borders
+  - tmux's status line and the starship prompt use the colour meanings and Material Design icons
+  - hyppuccin's own pieces in Neovim (statusline, dashboard, cheatsheet, pickers,
+    floats, diagnostics signs) follow the roles and states, drawn in terminal cells:
+    - the radius is a rounded box border (`winborder = "rounded"`)
+    - the 2px selection mark is a left quarter block (or the picker's caret)
+    - a caption is teal, bold and UPPERCASE
+    - the current mode is a chosen pill: an accent fill with crust bold text
+    - diagnostics are red for errors, yellow for warnings, and teal for info and hints
+- **Other people's apps** (Firefox, Qt and GTK apps) get colours, fonts and
+  sizes through their own theming. Their layout is their own.
+
+
+## Where hyppuccin doesn't follow this yet
+
+Checked on 2026-12-01, after the move to these values.
+
+1. **The Claude Code picker** is at least 48 em wide, so in a narrow tile it's cut
+   off on the right instead of narrowing.
+2. **No Undo piece** in the kit yet. It gets added the first time an undoable action needs one.

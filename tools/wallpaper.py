@@ -628,7 +628,7 @@ def main():
     if "--theme" in args:   # another theme's colours; fonts and shapes stay rice.toml's
         i = args.index("--theme")
         if i + 1 >= len(args):
-            sys.exit("--theme needs a theme name (see `rice theme`)")
+            sys.exit("--theme needs a theme name. `rice theme` lists them.")
         ctx["theme"] = args[i + 1]
         ctx["c"] = rice.load_theme(ctx["theme"])   # exits with a clear message if it's missing
         del args[i:i + 2]

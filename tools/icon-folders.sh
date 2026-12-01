@@ -14,8 +14,8 @@ DEST="$HOME/.local/share/icons/$NAME"
 RICE=$(dirname "$(dirname "$(readlink -f "$0")")")
 
 [[ -e "$SRC/Papirus/64x64/places/folder-$COLOR.svg" ]] || {
-    echo "No Papirus folder colour '$COLOR'. Available:"
-    printf '%s\n' "$SRC"/Papirus/64x64/places/folder-*.svg | sed -n 's|.*/folder-\([a-z]*\)\.svg$|\1|p' | tr '\n' ' '; echo
+    echo "Papirus has no $COLOR folders. Pick one of these:" >&2
+    printf '%s\n' "$SRC"/Papirus/64x64/places/folder-*.svg | sed -n 's|.*/folder-\([a-z]*\)\.svg$|\1|p' | tr '\n' ' ' >&2; echo >&2
     exit 1
 }
 
@@ -74,4 +74,4 @@ for _ in 1 2 3; do
 done
 
 gtk-update-icon-cache -f -q "$DEST" 2>/dev/null || true
-echo "Built $NAME with $COLOR folders ($links icons) in $DEST"
+echo "Built $NAME, with $COLOR folders, in ${DEST/#"$HOME"/\~} ($links icons)"

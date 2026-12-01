@@ -42,6 +42,8 @@
 @define-color red_hi      #eba0ac;
 @define-color red_dark    #d4607f;
 
+/* outer 1px outline of rounded surfaces (rice.toml shape.border_opacity) */
+@define-color outline      alpha(@border, 0.6);
 /* frosted background (rice.toml [glass]); Hyprland blurs behind it */
 @define-color glass        alpha(@base, 0.7);
 
@@ -61,12 +63,12 @@
 /* swaync's own variables (used by its default stylesheet) */
 :root {
   --cc-bg: #1e1e2e;
-  --noti-border-color: rgba(148, 226, 213, 0.18);
+  --noti-border-color: #313244;
   --noti-bg: 30, 30, 46;
   --noti-bg-alpha: 1;
   --noti-bg-darker: #11111b;
   --noti-bg-hover: #2a2b3c;
-  --noti-bg-focus: rgba(148, 226, 213, 0.08);
+  --noti-bg-focus: #2a2b3c;
   --noti-close-bg: #2a2b3c;
   --noti-close-bg-hover: #89b4fa;
   --text-color: #cdd6f4;
@@ -75,9 +77,9 @@
   --notification-icon-size: 48px;
   --border: 1px solid var(--noti-border-color);
   --border-radius: 4px;
-  --notification-shadow: 0 2px 8px rgba(11, 11, 18, 0.5);
+  --notification-shadow: none;   /* depth comes from glass, not shadows */
   --font-size-body: 13px;
-  --font-size-summary: 14px;
+  --font-size-summary: 15px;
   --mpris-album-art-shadow: none;
-  --mpris-button-hover: rgba(148, 226, 213, 0.15);
+  --mpris-button-hover: #2a2b3c;
 }
