@@ -91,7 +91,7 @@ def keyboard_page(win):
             st["custom"][other["default"]] = ""
         st["pending"] = None
         assign(b, keys)
-        say(f"✓  {combo_pretty(keys)} → {bind_name(b)}; "
+        say(f"\U000F012C  {combo_pretty(keys)} → {bind_name(b)}; "
             f"{bind_name(other) if other else 'the other shortcut'} is off now.")
 
     fix = pill("Take it", take_over, on=True)
@@ -135,7 +135,7 @@ def keyboard_page(win):
             return True
         if not mods and name == "BackSpace":
             assign(b, "")
-            say(f"✓  {bind_name(b)} is off.")
+            say(f"\U000F012C  {bind_name(b)} is off.")
             return True
         # the key as Hyprland names it: without Shift (SHIFT + 1, not SHIFT + exclam)
         ok, base, *_ = win.get_display().translate_key(code, 0, 0)
@@ -150,7 +150,7 @@ def keyboard_page(win):
                 "Take it (that one turns off), or pick another.", bad=True, offer=True)
             return True
         assign(b, keys)
-        say(f"✓  {bind_name(b)}: {combo_pretty(keys)}")
+        say(f"\U000F012C  {bind_name(b)}: {combo_pretty(keys)}")
         return True
 
     win.key_hook = on_key
@@ -200,7 +200,7 @@ def keyboard_page(win):
     def reset_all():
         st["custom"] = {}
         commit()
-        say("✓  Every shortcut is back to its default.")
+        say("\U000F012C  Every shortcut is back to its default.")
 
     search.connect("search-changed", filter_rows)
     refresh()

@@ -33,7 +33,7 @@ def weather_page(_win):
                                   if x and x[0]["value"])
                 # prime the bar's cache for the new city, so it shows at once
                 W.write_atomic(W.cache_path(city), json.dumps(data))
-                later(done, city, f"✓  {where} · {W.temp(cur, 'temp_')} "
+                later(done, city, f"\U000F012C  {where} · {W.temp(cur, 'temp_')} "
                                   f"{cur['weatherDesc'][0]['value'].strip()}", None)
             except Exception as e:
                 later(done, city, None, str(e))

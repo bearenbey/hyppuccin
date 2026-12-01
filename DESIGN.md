@@ -1,9 +1,9 @@
 # hyppuccin design
 
 Everything hyppuccin draws itself follows this page: the bar and its drawers,
-Settings, the rofi menus, notifications, the volume pop-up and the lock screen.
-The website isn't covered yet. It has three parts: the principles, a small set
-of values, and a kit of pieces built from those values.
+Settings, the rofi menus, notifications, the volume pop-up, the lock screen and
+the website (hyppuccin.org). It has three parts: the principles, a small set of
+values, and a kit of pieces built from those values.
 
 **The rule:** new work is put together from what's on this page. If a piece is
 missing, it's added here and to the kit first, then used. If a rule gets in the
@@ -15,6 +15,13 @@ single place isn't allowed.
 
 
 ## Principles
+
+These three principles come from the
+[GNOME Human Interface Guidelines' design principles](https://developer.gnome.org/hig/principles.html):
+*make it simple*, *reduce user effort* and *be considerate*. Below they're put
+in hyppuccin's words, with what each one means here. Heartfelt thanks to the
+GNOME design team for thinking them through so carefully and sharing them with
+everyone. hyppuccin is better for them.
 
 ### Make it simple
 
@@ -362,6 +369,40 @@ These are the only places allowed to differ, each for a reason:
     - diagnostics are red for errors, yellow for warnings, and teal for info and hints
 - **Other people's apps** (Firefox, Qt and GTK apps) get colours, fonts and
   sizes through their own theming. Their layout is their own.
+
+
+## The website
+
+hyppuccin.org (its source lives outside this repository) follows the same principles, colour meanings,
+icons and words, with the values set for a page you read instead of a panel
+you glance at. They're at the top of `web/assets/css/site.css`, and every size
+in the stylesheet is one of them:
+
+| Value | Website | Like the desktop's |
+|---|---|---|
+| spacing | `--sp-xxs` … `--sp-xl`: 2, 4, 8, 12, 16, 24 px; page sections `--sp-2xl` … `--sp-5xl`: 32, 48, 64, 96 | `[space]` |
+| text | `--t-small` 14, `--t-body` 15, `--t-large` 17 (reading text), `--t-title` 22, `--t-display` 30 | the same formula on a 15 px size |
+| headings that grow | `clamp(one step, vw, the next)`; display grows up to 45 px | — |
+| controls | `--control-sm` 32 (chips), `--control` 40 (fields, icon buttons), `--control-lg` 48 (buttons) | `[size]` |
+| corners | `--r`: 8 px, on every corner | `shape.radius` |
+| motion | `--motion`: 0.25 s | `motion.duration` |
+| glass | surfaces `base` at 70 %, cards `header` at 50 %, blur 12 px; the nav `base` at 90 % | `[glass]` |
+
+The current page in the nav is the chosen state (accent fill). Icons that carry
+information are teal, and values are `bright`.
+
+**The website's own exceptions**, its personality, chosen by the owner:
+
+- **The offset second card:** cards, buttons and title text sit on an offset
+  copy of themselves, each in its own hue. The yellow rule under the nav and
+  above the footer goes with it.
+- **The tilted ticker strips, the drifting aurora glow and the scroll-in
+  entrances.** A visitor who asks for reduced motion gets none of them.
+- **UPPERCASE** section titles, nav and buttons, and the shell prompts in front
+  of them (`>`, `//`, `./`).
+- **The hyppuccin wordmark** in the hero is as large as the screen allows, and
+  the desktop mock in the hero keeps the desktop's own sizes and colours.
+- **Text fields on phones are 16 px**, or iOS zooms into them.
 
 
 ## Where hyppuccin doesn't follow this yet

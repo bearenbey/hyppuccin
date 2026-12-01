@@ -70,11 +70,11 @@ def printing_page(_win):
         for p in d["printers"]:
             n, is_def = p["name"], p["name"] == d["default"]
             rows.append(row(n, f"{p['state'] or '?'} · {p['uri']}",
-                            pill("Default", lambda n=n: act(["lpoptions", "-d", n], f"✓  {n} is the default"),
+                            pill("Default", lambda n=n: act(["lpoptions", "-d", n], f"\U000F012C  {n} is the default"),
                                  on=is_def),
                             pill("Test page", lambda n=n: act(
-                                ["lp", "-d", n, "/usr/share/cups/data/testprint"], f"✓  Test page sent to {n}")),
-                            confirm_button("Remove", lambda n=n: act(["lpadmin", "-x", n], f"✓  Removed {n}")),
+                                ["lp", "-d", n, "/usr/share/cups/data/testprint"], f"\U000F012C  Test page sent to {n}")),
+                            confirm_button("Remove", lambda n=n: act(["lpadmin", "-x", n], f"\U000F012C  Removed {n}")),
                             icon=PRINTER_ICON, active=is_def))
         holder.append(group(f"Printers ({len(rows)})", *rows) if rows else
                       group("Printers", row("No printers yet", "Search the network below, or add one by its address")))
@@ -82,7 +82,7 @@ def printing_page(_win):
         holder.append(group("Print queue", row(
             f"{plural(len(jobs), 'job')} waiting" if jobs else "Nothing waiting",
             ", ".join(jobs[:6]) or None,
-            pill("Cancel all", lambda: act(["cancel", "-a"], "✓  Queue cleared")) if jobs else None)))
+            pill("Cancel all", lambda: act(["cancel", "-a"], "\U000F012C  Queue cleared")) if jobs else None)))
 
     def search():
         say("Searching the network and USB… (this takes about 15 s)")
@@ -110,7 +110,7 @@ def printing_page(_win):
         say(f"Adding {name}…")
         # IPP Everywhere: driverless, works with nearly every printer made since ~2013
         act(["lpadmin", "-p", name, "-E", "-v", uri, "-m", "everywhere"],
-            f"✓  Added {name}. Apps' print dialogs show it now.")
+            f"\U000F012C  Added {name}. Apps' print dialogs show it now.")
 
     def add_typed():
         if (uri := addr.get_text().strip()):

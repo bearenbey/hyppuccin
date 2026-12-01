@@ -229,7 +229,7 @@ def launcher_page(_win):
         except OSError as e:
             say(f"Not saved: {e}", bad=True)
             return
-        say(f"✓  Added {name}; it's in the launcher now.")
+        say(f"\U000F012C  Added {name}; it's in the launcher now.")
         for e in (name_e, cmd_e, icon_e):
             e.set_text("")
         rebuild()
