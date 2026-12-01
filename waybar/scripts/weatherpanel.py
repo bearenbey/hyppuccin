@@ -144,6 +144,9 @@ def build(_win):
 
         def work():
             new, stale = W.fetch()
+            if stale and force and mtime:   # offline: keep the real "updated" time
+                with contextlib.suppress(OSError):
+                    os.utime(W.CACHE, (mtime, mtime))
             _, m = W.load_cache()
             GLib.idle_add(lambda: show(new or data, m or mtime, stale) or False)
             bar_signal(W.SIGNAL)  # bar picks up the new data

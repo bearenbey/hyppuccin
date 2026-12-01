@@ -14,7 +14,7 @@ What an update leaves yours:
 Theme modules (what `rice apply` renders from *.tmpl) and the boot-splash images
 aren't merged: they're redrawn from your theme afterwards. Your old version of every
 file an update rewrites, and hyppuccin's version of every file it leaves alone, are
-kept in ~/.local/state/rice/update-<date>/.
+kept in ~/.local/state/rice/update-<date>/, with everything it printed (output.log).
 
 This folder has to be a git clone of hyppuccin; the README's install steps,
 arch-install.sh and the ISO all make one. Theming and settings: `rice`.
@@ -44,57 +44,9 @@ UPDATE_AVAILABLE = 10         # `update --check`'s exit status when there is one
 GIT_ENV = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"}   # never ask for a password; plain output
 MISSING = object()
 
-# ── Look (DESIGN.md: colour meanings, icons; the same as install.sh's) ──
-# Icons: Material Design glyphs in a terminal; on the console, or into a file,
-# plain marks instead. Colours by meaning: the theme's (hypr/scripts/theme.sh,
-# written by `rice apply`) in a terminal that shows them, plain ANSI colours in
-# other terminals, none into a file.
-TTY = sys.stdout.isatty()
-if TTY and os.environ.get("TERM") != "linux":
-    I_UPDATE, I_STEP, I_OK, I_WARN, I_BAD = "\U000F06B0", "\U000F0142", "\U000F012C", "\U000F0026", "\U000F0159"
-else:
-    I_UPDATE, I_STEP, I_OK, I_WARN, I_BAD = "==>", "==>", "ok", "! ", "error:"
-IN = " " * (len(I_OK) + 2)   # detail lines line up with the text after an icon
-
-
-def colours():
-    if not TTY:
-        return dict.fromkeys(("green", "yellow", "red", "accent", "teal"), "")
-    c = {"green": "\033[32m", "yellow": "\033[33m", "red": "\033[31m", "accent": "\033[34m", "teal": "\033[36m"}
-    if os.environ.get("COLORTERM") in ("truecolor", "24bit") and os.environ.get("TERM") != "linux":
-        try:
-            text = (ROOT / "hypr/scripts/theme.sh").read_text()
-        except OSError:
-            text = ""
-        for name, esc in re.findall(r"^C_(\w+)=\$'\\e\[([\d;]+)m'", text, re.M):
-            if name in c:
-                c[name] = f"\033[{esc}m"
-    return c
-
-
-_c = colours()
-B, D, R = ("\033[1m", "\033[2m", "\033[0m") if TTY else ("", "", "")
-OK, WARN, BAD, ACC, INFO = _c["green"], _c["yellow"], _c["red"], _c["accent"], _c["teal"]
-
-
-def ok(text):
-    print(f"{OK}{I_OK}{R}  {text}")
-
-
-def warn(text):
-    print(f"{WARN}{I_WARN}{R}  {text}")
-
-
-def die(msg):
-    """What happened. What to do."""
-    print(f"{BAD}{I_BAD}{R}  {msg}", file=sys.stderr)
-    sys.exit(1)
-
-
-def home(p):
-    """A path as you'd type it: ~/… under your home folder."""
-    p, h = str(p), str(Path.home())
-    return "~" + p[len(h):] if p == h or p.startswith(h + "/") else p
+# ── Look: DESIGN.md → Terminal output, shared with install.sh (tools/term.sh) ──
+import term  # noqa: E402
+from term import GREEN, IN, MUTED, R, YELLOW, did, die, home, warn  # noqa: E402
 
 
 def git(*args, raw=False, stdin=None, timeout=60, check=True):
@@ -385,7 +337,7 @@ def keep_copies(old):
                 except OSError as e:
                     warn(f"{home(link)} points at a file hyppuccin removed, and copying it failed ({e.strerror})")
                 else:
-                    ok(f"{home(link)} is now your own copy {D}(hyppuccin removed it){R}")
+                    did(f"{home(link)} is now your own copy {MUTED}(hyppuccin removed it){R}")
             if len(Path(d).relative_to(top).parts) >= 3:
                 dirs.clear()   # links are made a few folders deep: no need to walk app data
 
@@ -399,58 +351,89 @@ def report(steps, backup, dry):
     plain = by.get("update", []) + by.get("delete", []) + by.get("chmod", [])
     if plain:
         n = len(plain)
-        ok(f"{'Would update' if dry else 'Updated'} {n} file{'s' * (n != 1)} you hadn't changed")
+        did(f"{'Would update' if dry else 'Updated'} {n} file{'s' * (n != 1)} you hadn't changed")
         label = {"update": "new    ", "delete": "removed", "chmod": "mode   "}
         for s in plain if dry else []:
-            print(f"{IN}{D}{label[s.kind]}{R} {s.path}")
+            print(f"{IN}{MUTED}{label[s.kind]}{R} {s.path}")
     if by.get("merge"):
-        ok(f"{'Would merge' if dry else 'Merged'} hyppuccin's changes into files you edited")
+        n = len(by["merge"])
+        did(f"{'Would merge' if dry else 'Merged'} hyppuccin's changes into {n} file{'s' * (n != 1)} you edited")
         for s in by["merge"]:
-            print(f"{IN}{OK}merged{R}  {s.path}")
+            print(f"{IN}{GREEN}merged{R}  {s.path}")
     if by.get("keep"):
-        warn(f"{'Would keep' if dry else 'Kept'} your version of these files")
+        n = len(by["keep"])
+        warn(f"{'Would keep' if dry else 'Kept'} your version of {n} file{'s' * (n != 1)}")
         for s in by["keep"]:
-            print(f"{IN}{WARN}kept{R}    {s.path} {D}— {s.why}{R}")
+            print(f"{IN}{YELLOW}kept{R}    {s.path} {MUTED}— {s.why}{R}")
         if not dry and any(s.data is not None for s in by["keep"]):
-            print(f"{IN}{D}hyppuccin's versions are in {home(backup / 'hyppuccin')}{R}")
+            print(f"{IN}{MUTED}hyppuccin's versions are in {home(backup / 'hyppuccin')}{R}")
     for s in by.get("settings", []):
-        ok(f"rice.toml: {'would keep' if dry else 'kept'} your {len(s.kept)} "
+        did(f"rice.toml: {'would keep' if dry else 'kept'} your {len(s.kept)} "
            f"setting{'s' * (len(s.kept) != 1)}" + (f", {len(s.new)} new" if s.new else ""))
         for sec, key, val, new in s.kept:   # all of them in a dry run, else the ones whose default moved
             if new is not MISSING:
-                print(f"{IN}{WARN}yours{R}   {setting(sec, key)} = {shown(val)} {D}(hyppuccin's default is now {shown(new)}){R}")
+                print(f"{IN}{YELLOW}yours{R}   {setting(sec, key)} = {shown(val)} {MUTED}(hyppuccin's default is now {shown(new)}){R}")
             elif dry:
                 print(f"{IN}yours   {setting(sec, key)} = {shown(val)}")
         for sec, key, val in s.dropped:
-            print(f"{IN}{WARN}gone{R}    {setting(sec, key)} {D}is no longer a setting (yours was {shown(val)}){R}")
+            print(f"{IN}{YELLOW}gone{R}    {setting(sec, key)} {MUTED}is no longer a setting (yours was {shown(val)}){R}")
         for sec, key, val in s.new:
-            print(f"{IN}{OK}new{R}     {setting(sec, key)} = {shown(val)}")
+            print(f"{IN}{GREEN}new{R}     {setting(sec, key)} = {shown(val)}")
     if by.get("redraw"):
         k = len(by["redraw"])
-        print(f"{IN}{D}{k} theme file{'s' * (k != 1)} {'would be' if dry else 'will be'} redrawn from your theme{R}")
+        print(f"{IN}{MUTED}{k} theme file{'s' * (k != 1)} {'would be' if dry else 'will be'} redrawn from your theme{R}")
     if not dry and (by.get("merge") or by.get("settings")):
-        print(f"{IN}{D}Your files from before the update are in {home(backup / 'yours')}{R}")
+        print(f"{IN}{MUTED}Your files from before the update are in {home(backup / 'yours')}{R}")
 
 
 def news(head, target, rewritten):
-    """The commits you're getting, newest first."""
+    """The commits you're getting, newest first: ["hash subject", …]."""
     if rewritten:
-        lines = unique_commits(target, head)
-    else:
-        lines = git("log", "--format=%h %s", f"{head}..{target}").splitlines()
+        return unique_commits(target, head)
+    return git("log", "--format=%h %s", f"{head}..{target}").splitlines()
+
+
+def show_news(lines):
+    term.caption("What's new")
     if not lines:
-        print(f"{IN}{D}(the same changes, under new commit ids){R}")
-    shown_lines = lines[:15]
-    for line in shown_lines:
+        term.note("The same changes, under new commit ids")
+    for line in lines[:15]:
         h, _, subject = line.partition(" ")
-        print(f"{IN}{D}{h}{R} {subject}")
-    if len(lines) > len(shown_lines):
-        print(f"{IN}{D}… and {len(lines) - len(shown_lines)} more{R}")
-    return len(lines)
+        term.info(f"{MUTED}{h}{R}  {subject}")
+    if len(lines) > 15:
+        term.note(f"… and {len(lines) - 15} more")
 
 
 def version(rev="HEAD"):
-    return git("log", "-1", "--format=%h, %cs", rev).strip()
+    """The desktop's version at rev (the VERSION file: 1.7, 2.1 …), or "" before it had one."""
+    return git("show", f"{rev}:VERSION", check=False).strip()
+
+
+def theme():
+    try:
+        return tomllib.loads((ROOT / LEAD).read_text()).get("theme") or "your theme"
+    except (OSError, ValueError):
+        return "your theme"
+
+
+def drew(out):
+    """What `rice apply` did, from what it printed. → the apps it reloaded."""
+    n = sum(line.startswith("  wrote ") for line in out)
+    if n:
+        did(f"Drew {n} file{'s' * (n != 1)} in {theme()}")
+    reloaded = []
+    for line in out:
+        if line.startswith("  wrote ") or not line.strip():
+            continue
+        if line.startswith("Everything is up to date"):
+            term.ok(f"Already drawn in {theme()}")
+        elif line.startswith("Reloaded: "):
+            reloaded = line[len("Reloaded: "):].split(", ")
+        elif line.startswith("rice: "):
+            warn(line[len("rice: "):])
+        else:
+            did(line)   # fonts set, what's picked up on next start …
+    return reloaded
 
 
 # ── The update ──────────────────────────────────────────────────────────
@@ -479,6 +462,7 @@ def check_checkout():
 
 
 def cmd_update(args):
+    started = time.time()
     dry, check = "--dry-run" in args, "--check" in args
     unknown = [a for a in args if a not in ("--dry-run", "--check")]
     if unknown:
@@ -491,18 +475,19 @@ def cmd_update(args):
     except BlockingIOError:
         die("Another hyppuccin update is running. Wait for it to finish.")
 
-    url = re.sub(r"//[^/@]*@", "//", git("remote", "get-url", remote, check=False).strip() or remote)
-    print(f"{D}Checking {url} …{R}", flush=True)
+    url = re.sub(r"//[^/@]*@", "//", git("config", "--get", f"remote.{remote}.url", check=False).strip() or remote)
+    term.status(f"Checking {re.sub(r'^[a-z+]+://|[.]git$', '', url)} …")
     git("fetch", "--quiet", remote, timeout=180)
     target = git("rev-parse", "-q", "--verify", "@{upstream}", check=False).strip()
     if not target:   # a remote without the usual fetch refspec: the branch straight from the fetch
         git("fetch", "--quiet", remote, merge, timeout=180)
         target = git("rev-parse", "FETCH_HEAD").strip()
     head = git("rev-parse", "HEAD").strip()
+    term.status()
 
     rewritten = False
     if head == target or git_ok("merge-base", "--is-ancestor", target, head):
-        ok(f"{B}hyppuccin is up to date{R} {D}({version()}){R}")
+        term.last("hyppuccin is up to date", version(), gap=False)
         return 0
     if not git_ok("merge-base", "--is-ancestor", head, target):
         # Not a plain fast-forward: either you made commits of your own, or
@@ -511,24 +496,39 @@ def cmd_update(args):
         if own:
             warn(f"This clone has {len(own)} commit{'s' * (len(own) != 1)} of your own that GitHub doesn't have:")
             for c in own[:10]:
-                print(IN + c)
-            print(f"{IN}Update it yourself, keeping them: git -C {home(ROOT)} pull --rebase --autostash")
+                term.info(c)
+            term.info(f"Update it yourself, keeping them: git -C {home(ROOT)} pull --rebase --autostash")
             return 1
         rewritten = True
 
-    print(f"{ACC}{I_UPDATE}{R}  {B}{ACC}hyppuccin has an update{R} {D}({version()} → {version(target)}){R}"
-          + (f"{D}; its history was rewritten on GitHub{R}" if rewritten else ""))
-    news(head, target, rewritten)
+    lines = news(head, target, rewritten)
+    have, new = version(), version(target)
+    if new and new != have:
+        headline, about = f"hyppuccin {new} is available", f"you have {have}" if have else ""
+    else:
+        n = len(lines)
+        headline, about = f"hyppuccin {new} has updates".replace("  ", " "), f"{n} change{'s' * (n != 1)}" if n else ""
+    if rewritten:
+        about = "; ".join(filter(None, (about, "its history was rewritten on GitHub")))
+    term.title(headline, about, icon=term.I_UPDATE)
+    print()
+    show_news(lines)
     if check:
         return UPDATE_AVAILABLE
 
     steps = plan(head, target)
     backup = STATE / f"update-{datetime.now():%Y%m%d-%H%M%S}"
-    print()
     if dry:
+        term.step("Files")
         report(steps, backup, dry=True)
-        print(f"\n{D}Dry run: nothing was changed{R}")
+        print()
+        term.note("Dry run: nothing was changed")
         return 0
+    backup.mkdir(parents=True, exist_ok=True)
+    term.LOG = backup / "output.log"   # what it prints, and what `rice apply` prints
+    term.log(f"{headline}  ({about})" if about else headline, "", *lines)
+    term.STEPS = 2
+    term.step("Files")
     try:
         apply(steps, backup)
         # HEAD (the version you're on) moves only once every file is written: an
@@ -537,9 +537,10 @@ def cmd_update(args):
     except KeyboardInterrupt:
         die("The update was interrupted. Run hyppuccin update again to finish it.")
     report(steps, backup, dry=False)
-    print(flush=True)
     # The rest (redraw, reloads, what's left to do) runs from the version just
-    # installed, so it knows about the files this update brought.
+    # installed, so it knows about the files this update brought. The look carries
+    # over: the step count, the time it started and the log.
+    os.environ.update(HYPPUCCIN_STARTED=str(started), HYPPUCCIN_LOG=str(term.LOG))
     new_self = ROOT / "hyppuccin"
     if new_self.is_file():
         lock.close()
@@ -557,13 +558,22 @@ def finish(old):
     def touched(*prefixes):
         return any(p.startswith(prefixes) for p in changed)
 
+    # set by the first half of the update (cmd_update): not there when an older
+    # hyppuccin ran that half
+    started = os.environ.pop("HYPPUCCIN_STARTED", "")
+    if os.environ.get("HYPPUCCIN_LOG"):
+        term.LOG = Path(os.environ.pop("HYPPUCCIN_LOG"))
+        term.STEPS, term._count["step"] = 2, 1
+    term.step("Theme")
     keep_copies(old)
-    print(f"{INFO}{I_STEP}{R}  {B}Redrawing your theme{R} {D}(rice apply){R}", flush=True)
-    applied = subprocess.run([str(ROOT / "rice"), "apply"]).returncode == 0
-    done = []
+    code, out = term.live([ROOT / "rice", "apply"])
+    applied = code == 0
+    done = drew(out) if applied else []
+    if not applied:
+        warn("rice apply failed (above)")
     if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
         if any(p.startswith("hypr/") and p.endswith(".lua") for p in changed) and run("hyprctl", "reload"):
-            done.append("Hyprland")
+            done.insert(0, "Hyprland")
         if touched("waybar/config.jsonc") and run("pgrep", "-x", "waybar"):
             # the bars themselves changed: a reload doesn't add or remove a bar, so restart it
             run("pkill", "-x", "waybar")
@@ -572,7 +582,7 @@ def finish(old):
                     break
                 time.sleep(0.1)
             run("hyprctl", "dispatch", 'hl.dsp.exec_cmd("waybar")')
-            done.append("Waybar (restarted)")
+            done = [d for d in done if d != "Waybar"] + ["Waybar (restarted)"]
         elif touched("waybar/") and run("pkill", "-SIGUSR2", "-x", "waybar"):
             done.append("Waybar")
         if touched("swaync/") and run("swaync-client", "--reload-config") and run("swaync-client", "--reload-css"):
@@ -584,7 +594,7 @@ def finish(old):
         if touched("kitty/") and run("pkill", "-SIGUSR1", "-x", "kitty"):
             done.append("kitty")
     if done:
-        ok("Reloaded " + ", ".join(done))
+        did("Reloaded " + term.listed(dict.fromkeys(done)))   # each once
     if touched("plymouth/build.py"):   # new drawing code: redraw the images in your theme
         with leadfile.locked(leadfile.APPLY_LOCK):     # not while an apply draws them too
             run(str(ROOT / "plymouth/build.py"))
@@ -594,19 +604,21 @@ def finish(old):
         flags = " --with-ai" if (Path.home() / ".local/bin/claude-chat").is_symlink() else ""
         if run("systemctl", "is-enabled", "-q", "cups.socket"):
             flags += " --with-printing"
-        todo.append(f"{home(ROOT)}/install.sh{flags}   {D}(new packages, links or services; it skips what's done){R}")
+        todo.append(f"{home(ROOT)}/install.sh{flags}   {MUTED}new packages, links or services; it skips what's done{R}")
     if touched("greetd/"):
-        todo.append(f"rice greeter   {D}(the login screen changed; it prints the sudo commands){R}")
+        todo.append(f"rice greeter   {MUTED}the login screen changed; it prints the sudo commands{R}")
     if touched("plymouth/") and Path("/usr/share/plymouth/themes/rice").is_dir():
-        todo.append(f"rice plymouth  {D}(the boot splash changed; it prints the sudo commands){R}")
+        todo.append(f"rice plymouth  {MUTED}the boot splash changed; it prints the sudo commands{R}")
     if not applied:
-        todo.insert(0, f"rice apply     {D}(it failed above: fix what it says, then run it again){R}")
+        todo.insert(0, f"rice apply     {MUTED}it failed above: fix what it says, then run it again{R}")
     if todo:
         print()
-        warn("To finish, run in a terminal:")
+        warn("To finish, run in a terminal:", top=True)
         for t in todo:
-            print(IN + t)
-    print(f"\n{OK}{I_OK}{R}  {B}hyppuccin is up to date{R} {D}({version()}){R}")
+            term.info(t)
+    term.last("hyppuccin is up to date", " · ".join(filter(None, (version(), started and term.took(float(started))))))
+    if term.LOG:
+        term.note(f"Everything it printed: {home(term.LOG)}")
     return 0 if applied else 1
 
 

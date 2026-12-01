@@ -311,17 +311,32 @@ The calendar's "today" is `chosen`, and the clock's time is
 `text-display bold bright mono`.
 
 **Terminal output** (`install.sh`, `arch-install.sh`, `hyppuccin`, the pop-up
-scripts in `hypr/scripts/`) has the same pieces in text:
+scripts in `hypr/scripts/`) has the same pieces in text. For bash they're in
+`tools/term.sh`, for Python in `tools/term.py`. arch-install.sh keeps a copy,
+because it's downloaded and run on its own.
 
-- a title in accent, once
-- a step: a teal chevron and bold text
-- ok: a green check with dim text for what was already in place, normal text for what just changed
+- a title in accent, once, with a `muted` note: the version, the folder
+- a step: a teal chevron, bold text and a `muted` count (`3/8`)
+- a caption names a group of lines: teal, bold, UPPERCASE ("WHAT'S NEW")
+- done: a green check with normal text for what just changed
+- already so: a green check with `muted` text. What was already in place is
+  counted on one line at the end of the step ("21 already in place"), and
+  `--verbose` lists it
+- the live line: another program (pacman, makepkg, systemctl, `rice apply`) runs
+  quietly. One `muted` line shows its latest output, and a result line replaces it
+  ("Drew 64 files in oxocarbon"). It moves only when the program prints, so it
+  isn't a loop. If the program fails, its last lines follow
 - a warning: a yellow alert
 - an error: a red close-circle with what happened and what to do, on stderr
-- the result: a bold line with a green check
+- the result: a bold line with a green check and a `muted` note (the version, how
+  long it took), then where the log is
 
-Colours come from the generated `hypr/scripts/theme.sh` where the terminal shows
-them, plain ANSI colours elsewhere and none in a log. Icons fall back to plain
+Quiet text is `muted`, never ANSI dim, which some terminals don't show. Every
+line, and the programs' full output, also goes to a log:
+`~/.local/state/rice/install-<date>.log`, `…/rice/update-<date>/output.log` and
+`/var/log/hyppuccin-install.log`. Colours come from the generated
+`hypr/scripts/theme.sh` where the terminal shows them, plain ANSI colours
+elsewhere (`muted` is bright black) and none in a log. Icons fall back to plain
 marks (`==>`, `ok`, `!`, `error:`) on the Linux console.
 
 **A drawer adds no CSS of its own**, with one exception: the layout of content

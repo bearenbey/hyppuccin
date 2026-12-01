@@ -33,25 +33,39 @@ sed -e "s/^Name=.*/Name=$NAME/" \
     -e "s/^Inherits=.*/Inherits=$INHERITS/" \
     "$SRC/Papirus-Dark/index.theme" > "$DEST/index.theme"
 
+# Each folder's links are read once (find), and what this script made is kept in
+# MADE (path → target): a readlink or basename per icon took minutes.
 links=0
+declare -A MADE
+LINKS=() TARGETS=()
+list() {   # list DIR: LINKS/TARGETS = its .svg links (in name order) and where they point
+    LINKS=() TARGETS=()
+    local name target
+    while IFS=$'\t' read -r name target; do LINKS+=( "$name" ); TARGETS+=( "$target" ); done \
+        < <(find -H "$1" -maxdepth 1 -type l -name '*.svg' -printf '%f\t%l\n' | sort)   # -H: some places folders are links
+}
+make() {   # make TARGET PATH: the link, and remember it
+    ln -sfn "$1" "$2"
+    MADE[$2]=$1
+    links=$((links + 1))
+}
+
 for theme in Papirus Papirus-Dark; do   # Papirus-Dark second: its own small places icons win
     for dir in "$SRC/$theme"/*/places; do
-        size=$(basename "$(dirname "$dir")")
+        size=${dir%/places}; size=${size##*/}
         out="$DEST/$size/places"; mkdir -p "$out"
-        for link in "$dir"/*.svg; do
-            [[ -L "$link" ]] || continue
-            target=$(readlink "$link")
+        list "$dir"
+        for i in "${!LINKS[@]}"; do
+            target=${TARGETS[i]}
             # folder-blue*.svg / user-blue-*.svg → same icon in the chosen colour
             [[ "$target" =~ ^(folder|user)-blue(-|\.svg) ]] || continue
             new="${target/-blue/-$COLOR}"
             [[ -e "$dir/$new" ]] || continue
-            ln -sfn "$dir/$new" "$out/$(basename "$link")"
-            links=$((links + 1))
+            make "$dir/$new" "$out/${LINKS[i]}"
         done
         # Small sizes ship folder.svg as a real file (blue) rather than a link
         if [[ -f "$dir/folder.svg" && ! -L "$dir/folder.svg" && -e "$dir/folder-$COLOR.svg" ]]; then
-            ln -sfn "$dir/folder-$COLOR.svg" "$out/folder.svg"
-            links=$((links + 1))
+            make "$dir/folder-$COLOR.svg" "$out/folder.svg"
         fi
     done
 done
@@ -61,13 +75,12 @@ done
 for _ in 1 2 3; do
     for theme in Papirus Papirus-Dark; do
         for dir in "$SRC/$theme"/*/places; do
-            out="$DEST/$(basename "$(dirname "$dir")")/places"
-            for link in "$dir"/*.svg; do
-                [[ -L "$link" ]] || continue
-                name=$(basename "$link"); target=$(readlink "$link")
-                [[ "$target" == */* || -e "$out/$name" || ! -e "$out/$target" ]] && continue
-                ln -sfn "$(readlink "$out/$target")" "$out/$name"
-                links=$((links + 1))
+            size=${dir%/places}; out="$DEST/${size##*/}/places"
+            list "$dir"
+            for i in "${!LINKS[@]}"; do
+                name=${LINKS[i]} target=${TARGETS[i]}
+                [[ "$target" == */* || -n ${MADE[$out/$name]:-} || -z ${MADE[$out/$target]:-} ]] && continue
+                make "${MADE[$out/$target]}" "$out/$name"
             done
         done
     done

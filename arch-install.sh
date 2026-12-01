@@ -31,33 +31,56 @@ set -euo pipefail
 
 REPO_URL=${RICE_REPO:-https://github.com/bearenbey/hyppuccin.git}
 
-# ── Look (DESIGN.md: colour meanings, icons; the same as install.sh's) ──
-# Icons: Material Design glyphs, where a font has them; on the console (the
-# usual place for this), or without a terminal, plain marks instead. Colours:
-# plain ANSI ones by meaning, since the project and its theme aren't here yet.
+# ── Look: DESIGN.md → Terminal output. A copy of tools/term.sh's pieces (this
+# script is downloaded on its own, so it can't load that file). Icons: Material
+# Design glyphs where a font has them; on the console (the usual place for this),
+# or without a terminal, plain marks. Colours: plain ANSI ones by meaning, since
+# the project and its theme aren't here yet. Quiet text is muted (bright black).
+shopt -s extglob
+TERM_TTY=0; [[ -t 1 ]] && TERM_TTY=1
+TERM_STEP=0 STEPS= LOG= DRY=0
+LIVE_OUT=${TMPDIR:-/tmp}/hyppuccin-live.$$
 I_HYPPUCCIN=$'\U000F0176'   # hyppuccin itself (as Settings → About)
-I_STEP=$'\U000F0142'
-I_OK=$'\U000F012C'
-I_WARN=$'\U000F0026'
-I_BAD=$'\U000F0159'
+I_STEP=$'\U000F0142' I_OK=$'\U000F012C' I_WARN=$'\U000F0026' I_BAD=$'\U000F0159'
 IN='      '                 # detail lines line up with the text after an icon
-if [[ ! -t 1 || ${TERM:-} == linux ]] || ! fc-list -q ':charset=f0026' 2>/dev/null; then
+if (( ! TERM_TTY )) || [[ ${TERM:-} == linux ]] || ! fc-list -q ':charset=f0026' 2>/dev/null; then
     I_HYPPUCCIN='' I_STEP='==>' I_OK='ok' I_WARN='! ' I_BAD='error:' IN='       '
 fi
-B='' D='' R='' OK='' WARN='' BAD='' ACC='' C_teal=''
-if [[ -t 1 ]]; then
-    B=$'\e[1m' D=$'\e[2m' R=$'\e[0m' OK=$'\e[32m' WARN=$'\e[33m' BAD=$'\e[31m' ACC=$'\e[34m' C_teal=$'\e[36m'
+B='' R='' C_accent='' C_teal='' C_green='' C_yellow='' C_red='' C_muted=''
+if (( TERM_TTY )); then
+    B=$'\e[1m' R=$'\e[0m' C_accent=$'\e[34m' C_teal=$'\e[36m'
+    C_green=$'\e[32m' C_yellow=$'\e[33m' C_red=$'\e[31m' C_muted=$'\e[90m'
 fi
-title() { printf '%s%s%s%s%s\n' "$ACC" "${I_HYPPUCCIN:+$I_HYPPUCCIN  }" "$B" "$*" "$R"; }   # once, at the top
-step()  { printf '\n%s%s%s  %s%s%s\n' "$C_teal" "$I_STEP" "$R" "$B" "$*" "$R"; }
-ok()    { printf '   %s%s%s  %s%s%s\n' "$OK" "$I_OK" "$R" "$D" "$*" "$R"; }   # already in place
-did()   { printf '   %s%s%s  %s\n' "$OK" "$I_OK" "$R" "$*"; }                 # changed just now
-info()  { printf '%s%s\n' "$IN" "$*"; }
-warn()  { printf '   %s%s%s  %s\n' "$WARN" "$I_WARN" "$R" "$*"; }
-die()   { printf '%s%s%s  %s\n' "$BAD" "$I_BAD" "$R" "$*" >&2; exit 1; }      # what happened. What to do.
-last()  { printf '\n%s%s%s  %s%s%s\n' "$OK" "$I_OK" "$R" "$B" "$*" "$R"; }    # the result, at the end
-
-DRY=0
+_log() {   # into the log, without colours
+    [[ -n $LOG ]] || return 0
+    local l
+    for l; do printf '%s\n' "${l//$'\e['*([0-9;])m/}"; done >> "$LOG"
+}
+_line() { printf '   %s%s%s  %s\n' "$1" "$2" "$R" "$3"; }
+title() { printf '%s%s%s%s%s\n' "$C_accent" "${I_HYPPUCCIN:+$I_HYPPUCCIN  }" "$B" "$1" "$R"; _log "$1"; }   # once, at the top
+step() {   # counted (3/5) once STEPS is set
+    local n=
+    if [[ -n $STEPS ]]; then TERM_STEP=$((TERM_STEP + 1)); n=$TERM_STEP/$STEPS; fi
+    printf '\n%s%s%s  %s%s%s%s\n' "$C_teal" "$I_STEP" "$R" "$B" "$1" "$R" "${n:+  $C_muted$n$R}"
+    _log "" "==> $1${n:+  ($n)}"
+}
+did()  { _line "$C_green" "$I_OK" "$1"; _log "   ok  $1"; }                  # done just now
+ok()   { _line "$C_green" "$I_OK" "$C_muted$1$R"; _log "   ok  $1"; }       # already so
+warn() { _line "$C_yellow" "$I_WARN" "$1"; _log "   !   $1"; }
+info() { printf '%s%s\n' "$IN" "$1"; _log "      $1"; }
+note() { printf '%s%s%s%s\n' "$IN" "$C_muted" "$1" "$R"; _log "      $1"; }
+die()  {   # what happened. What to do.
+    printf '%s%s%s  %s\n' "$C_red" "$I_BAD" "$R" "$1" >&2; _log "error: $1"
+    if [[ -s $LOG ]]; then printf '%s%s%s%s\n' "$IN" "$C_muted" "Everything it printed: $LOG" "$R" >&2; fi
+    exit 1
+}
+last() { printf '\n%s%s%s  %s%s%s%s\n' "$C_green" "$I_OK" "$R" "$B" "$1" "$R" "${2:+  $C_muted$2$R}"; _log "" "ok  $1${2:+  ($2)}"; }
+took() {
+    local s=$SECONDS
+    if (( s < 60 )); then echo "$s s"
+    elif (( s < 3600 )); then echo "$((s / 60)) min $((s % 60)) s"
+    else echo "$((s / 3600)) h $((s % 3600 / 60)) min"; fi
+}
 for arg in "$@"; do
     case $arg in
         --dry-run) DRY=1 ;;
@@ -73,13 +96,47 @@ run()  {   # run a command, or with --dry-run show it (quoted where needed, so i
     for a; do
         if [[ $a =~ ^[[:alnum:]_./:=@%+,-]+$ ]]; then shown+=( "$a" ); else shown+=( "${a@Q}" ); fi
     done
-    printf '%s%s$ %s%s\n' "$IN" "$D" "${shown[*]}" "$R"
+    printf '%s%s$ %s%s\n' "$IN" "$C_muted" "${shown[*]}" "$R"
+}
+
+live() {   # live CMD…: run a program quietly: its output goes to the log, and a
+           # terminal shows its latest line meanwhile. When it fails, its last lines are shown.
+    if (( DRY )); then run "$@"; return; fi
+    local - status=0 cols width line
+    set -o pipefail
+    _log "\$ $*"
+    : > "$LIVE_OUT"
+    if (( ! TERM_TTY )); then
+        "$@" 2>&1 </dev/null | tee "$LIVE_OUT" || status=$?
+    else
+        cols=$(stty size </dev/tty 2>/dev/null) || cols=
+        cols=${cols#* }; (( ${cols:-0} > 0 )) || cols=80
+        width=$(( cols - ${#IN} - 1 )); (( width >= 20 )) || width=20
+        "$@" 2>&1 </dev/null | while IFS= read -r line || [[ -n $line ]]; do
+            printf '%s\n' "$line" >> "$LIVE_OUT"
+            _plain "$line"
+            [[ -n ${PLAIN//[[:space:]]/} ]] || continue
+            printf '\r\e[K%s%s%s%s' "$IN" "$C_muted" "${PLAIN:0:width}" "$R"
+        done || status=$?
+        printf '\r\e[K'
+        if (( status )); then
+            tail -n 12 "$LIVE_OUT" | while IFS= read -r line; do
+                _plain "$line"; printf '%s%s%s%s\n' "$IN" "$C_muted" "${PLAIN:0:width}" "$R"
+            done >&2
+        fi
+    fi
+    if [[ -n $LOG ]]; then cat "$LIVE_OUT" >> "$LOG"; fi
+    return "$status"
+}
+_plain() {   # PLAIN = a line of program output as one plain line
+    PLAIN=${1%$'\r'}; PLAIN=${PLAIN##*$'\r'}
+    PLAIN=${PLAIN//$'\e['*([0-9;?])[a-zA-Z]/}; PLAIN=${PLAIN//$'\t'/ }
 }
 
 write_file() {   # write_file <path> <content>: only when different
     local dst=$1 content=$2
     if [[ -f $dst && "$(cat "$dst")" == "$content" ]]; then ok "$dst"; return; fi
-    if (( DRY )); then info "${D}write $dst${R}"; return; fi
+    if (( DRY )); then note "write $dst"; return; fi
     mkdir -p "$(dirname "$dst")"; printf '%s\n' "$content" > "$dst"
     did "Wrote $dst"
 }
@@ -105,7 +162,7 @@ yes_no() {   # yes_no "question" y|n → 0 for yes
 
 set_password() {   # asks until passwd succeeds
     local who=$1
-    (( DRY )) && { info "${D}passwd $who${R}"; return; }
+    (( DRY )) && { note "passwd $who"; return; }
     until passwd "$who" </dev/tty; do warn "The password wasn't set. Try again."; done
 }
 
@@ -121,6 +178,11 @@ valid_user()   { [[ $1 =~ ^[a-z_][a-z0-9_-]{0,31}$ && $1 != root ]]; }
 valid_gpu()    { [[ $1 =~ ^(auto|amd|intel|nvidia|none)$ ]]; }
 
 # ── Checks ──────────────────────────────────────────────────────────────
+trap 'rm -f "$LIVE_OUT"' EXIT
+if (( ! DRY && EUID == 0 )); then   # everything it prints, and the programs it runs
+    LOG=/var/log/hyppuccin-install.log
+    : > "$LOG"
+fi
 title "Install hyppuccin"
 (( DRY )) && warn "Dry run: nothing is changed"
 command -v pacman >/dev/null || die "pacman wasn't found. Run this on Arch Linux, inside arch-chroot."
@@ -171,6 +233,7 @@ info "Time zone ${B}$RICE_TZ${R} · locale ${B}$RICE_LOCALE${R} · keymap ${B}$R
 info "Hostname ${B}$RICE_HOST${R} · user ${B}$RICE_USER${R} · GPU ${B}${GPU_PKGS[*]}${R}"
 info "Boot loader ${B}$( (( UEFI )) && echo systemd-boot '(UEFI)' || echo GRUB '(BIOS)')${R}"
 (( DRY )) || yes_no "Go ahead?" y || exit 1
+STEPS=5   # the steps below are counted (1/5 …)
 
 # ── 1. System ───────────────────────────────────────────────────────────
 step "Time zone, locale, keymap, hostname"
@@ -182,7 +245,8 @@ locale_re=${RICE_LOCALE//./\\.}
 if grep -Eq "^${locale_re}[[:space:]]" /etc/locale.gen; then ok "Locale $RICE_LOCALE"
 else
     run sed -i -E "s/^#[[:space:]]*(${locale_re}[[:space:]])/\1/" /etc/locale.gen
-    run locale-gen
+    live locale-gen || die "locale-gen failed. Fix what it says above, then run this again."
+    did "Locale $RICE_LOCALE"
 fi
 write_file /etc/locale.conf "LANG=$RICE_LOCALE"
 write_file /etc/vconsole.conf "KEYMAP=$RICE_KEYMAP"
@@ -203,7 +267,9 @@ esac
 (( UEFI )) || PKGS+=( grub )
 # faster downloads for the ~1.5 GB the desktop pulls in
 if grep -q '^#ParallelDownloads' /etc/pacman.conf; then run sed -i 's/^#ParallelDownloads/ParallelDownloads/' /etc/pacman.conf; fi
-run pacman -Syu --needed --noconfirm "${PKGS[@]}"
+live pacman -Syu --needed --noconfirm "${PKGS[@]}" ||
+    die "pacman couldn't install the packages. Fix what it says above, then run this again."
+did "Kernel, firmware, drivers and tools: ${#PKGS[@]} packages installed and up to date"
 
 # ── 3. Users ────────────────────────────────────────────────────────────
 step "Users"
@@ -246,11 +312,12 @@ if [[ $chain == *crypt* ]]; then
     else
         OPTS+=" cryptdevice=UUID=$luks_uuid:$luks_name"; HOOKS_ADD+=( encrypt )
     fi
-    info "Encrypted root: LUKS $luks_uuid → /dev/mapper/$luks_name"
+    note "Encrypted root: LUKS $luks_uuid → /dev/mapper/$luks_name"
 fi
 if [[ $chain == *lvm* ]]; then
-    run pacman -S --needed --noconfirm lvm2; HOOKS_ADD+=( lvm2 )
-    info "LVM root"
+    live pacman -S --needed --noconfirm lvm2 || die "pacman couldn't install lvm2. Fix what it says above, then run this again."
+    HOOKS_ADD+=( lvm2 )
+    note "LVM root"
 fi
 if [[ $chain == *crypt* || $chain == *lvm* ]]; then OPTS+=" root=$ROOT_DEV"
 else OPTS+=" root=UUID=$(findmnt -no UUID /)"; fi
@@ -276,7 +343,7 @@ UCODE=()
 if ! has_hook microcode; then
     for u in intel-ucode amd-ucode; do installed "$u" && UCODE+=( "/$u.img" ); done
 fi
-info "Kernel options: $OPTS"
+note "Kernel options: $OPTS"
 
 if (( UEFI )); then
     # systemd-boot reads kernels from the ESP (or an XBOOTLDR partition); pacman puts them in /boot
@@ -284,7 +351,11 @@ if (( UEFI )); then
     [[ -n $ESP ]] || die "No EFI system partition was found. Mount it at /boot, then run this again."
     BOOT=$(bootctl --print-boot-path 2>/dev/null || echo "$ESP")
     [[ $BOOT == /boot ]] || die "The kernels in /boot aren't on the ESP ($ESP). Mount the ESP (or an XBOOTLDR partition) at /boot, then run this again."
-    if bootctl is-installed &>/dev/null; then ok "systemd-boot is installed"; else run bootctl install; fi
+    if bootctl is-installed &>/dev/null; then ok "systemd-boot is installed"
+    else
+        live bootctl install || die "bootctl couldn't install systemd-boot. Fix what it says above, then run this again."
+        did "Installed systemd-boot"
+    fi
     first=
     for k in "${KERNELS[@]}"; do
         name=arch.conf; [[ $k == linux ]] || name="arch-${k#linux-}.conf"
@@ -312,13 +383,19 @@ else
         # GRUB finds root= and the btrfs subvolume itself; it only needs the LUKS option
         extra=$(sed -E 's/^rw//; s/ root=[^ ]+//; s/ rootflags=[^ ]+//' <<<"$OPTS")
         [[ -n ${extra// } ]] && run sed -i -E "s|^GRUB_CMDLINE_LINUX=\"(.*)\"|GRUB_CMDLINE_LINUX=\"\1$extra\"|" /etc/default/grub
-        run grub-install --target=i386-pc "/dev/$disk"
-        run grub-mkconfig -o /boot/grub/grub.cfg
+        live grub-install --target=i386-pc "/dev/$disk" || die "grub-install failed. Fix what it says above, then run this again."
+        live grub-mkconfig -o /boot/grub/grub.cfg || die "grub-mkconfig failed. Fix what it says above, then run this again."
+        did "Installed GRUB on /dev/$disk"
     fi
 fi
-(( REBUILD )) && run mkinitcpio -P
+if (( REBUILD )); then
+    live mkinitcpio -P || die "mkinitcpio couldn't rebuild the initramfs. Fix what it says above, then run this again."
+    did "Rebuilt the initramfs"
+fi
 
-run systemctl enable NetworkManager systemd-timesyncd fstrim.timer
+live systemctl enable NetworkManager systemd-timesyncd fstrim.timer ||
+    die "systemctl couldn't turn on NetworkManager, clock sync and TRIM. Fix what it says above, then run this again."
+did "NetworkManager, clock sync and weekly TRIM on"
 
 # ── 5. hyppuccin ────────────────────────────────────────────────────────
 step "The hyppuccin desktop"
@@ -326,13 +403,15 @@ USER_HOME=$(getent passwd "$RICE_USER" | cut -d: -f6 || true); USER_HOME=${USER_
 DEST=$USER_HOME/Development/hyppuccin
 if [[ -f $DEST/install.sh ]]; then ok "$DEST"
 else
-    run runuser -u "$RICE_USER" -- git clone "$REPO_URL" "$DEST"
+    live runuser -u "$RICE_USER" -- git clone "$REPO_URL" "$DEST" ||
+        die "hyppuccin couldn't be downloaded from GitHub. Check the connection, then run this again."
+    did "Downloaded hyppuccin into $DEST"
 fi
 # install.sh runs as you and uses sudo; nobody can type a password for it in
 # here, so allow it without one until this script exits (also when interrupted:
 # the signal traps exit, and exiting runs cleanup).
 NOPASS=/etc/sudoers.d/99-hyppuccin-install
-cleanup() { (( DRY )) || rm -f "$NOPASS"; }
+cleanup() { (( DRY )) || rm -f "$NOPASS"; rm -f "$LIVE_OUT"; }
 cleanup                         # a leftover from an earlier, interrupted run
 trap cleanup EXIT
 trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
@@ -345,7 +424,7 @@ run runuser -l "$RICE_USER" -c "$(printf '%q' "$DEST/install.sh") --chroot"
 cleanup
 
 # ── Done ────────────────────────────────────────────────────────────────
-last "Done"
+last "Done" "$(took)"
 info "Now leave the chroot and reboot:"
 info "  ${B}exit${R}"
 info "  ${B}umount -R /mnt${R}"
@@ -355,3 +434,4 @@ if [[ $chain != *crypt* ]]; then
     warn "Your root isn't encrypted. The desktop starts before the lock screen asks for"
     info "the password, so someone with the disk in hand could read it. See the README."
 fi
+if [[ -n $LOG ]]; then note "Everything it printed: $LOG"; fi

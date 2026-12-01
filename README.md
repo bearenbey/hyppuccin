@@ -179,6 +179,8 @@ It installs what the desktop needs: Hyprland, Waybar and its drawers, rofi, sway
 
 It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without overwriting anything already there. Add `--with-ai` for the optional [Claude apps](#-claude-apps-optional), and `--with-printing` for printing (CUPS, plus avahi to find network printers); Settings shows a Printing page once it's installed. If your shell is bash, it switches you to fish with the hyppuccin prompt; a shell you chose yourself stays. Your other apps, drivers and your own wallpapers stay as they are.
 
+It's quiet while it works: what's already in place is counted on one line per step, and pacman's output passes by on a single line. `--verbose` shows all of it, and everything it printed is kept in `~/.local/state/rice/install-<date>.log`.
+
 ## 🔄 Updating
 
 ```sh
@@ -193,7 +195,7 @@ hyppuccin update             # 🚀 get it
 - ✏️ **Your edits are merged.** A file you changed (say `hypr/hyprland.lua` or `rofi/apps.txt`) is merged with the new version. Where you and hyppuccin changed the same lines, your file stays as it is and the new one is set aside for you.
 - 🎨 **Your theme stays.** The generated files (everything rendered from a `*.tmpl`) and the boot splash images are never merged: they're redrawn from your theme.
 - 📁 **Your own files are left alone** (themes you made, notes), and a file you deleted stays deleted.
-- 💾 **Nothing is lost.** What it rewrites is saved first, in `~/.local/state/rice/update-<date>/`: `yours/` holds your versions, `hyppuccin/` the new versions you didn't get.
+- 💾 **Nothing is lost.** What it rewrites is saved first, in `~/.local/state/rice/update-<date>/`: `yours/` holds your versions, `hyppuccin/` the new versions you didn't get, and `output.log` everything it printed.
 
 When an update changes `install.sh`, the login screen or the boot splash, it ends with the command to run in a terminal (those need `sudo`). It works in any clone of this repo, shallow ones included. If you make commits of your own, it leaves the merge to you: `git pull --rebase --autostash`.
 
@@ -383,6 +385,7 @@ settings/          the Settings app (`rice-settings`), a GTK4 front end for the 
 ai/                the optional Claude apps (./install.sh --with-ai)
 partials/          pieces shared by several modules (GTK colour definitions …)
 tools/leadfile.py  the one way rice.toml is edited (rice, Settings, setwall): locked, atomic, comments kept
+tools/term.*       the terminal look of install.sh and hyppuccin (DESIGN.md → Terminal output)
 <app>/…*.tmpl      module templates; `rice apply` renders each into the file next to it
 <app>/…            the app's own config, which imports its generated module
 ```
