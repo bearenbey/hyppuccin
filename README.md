@@ -375,6 +375,7 @@ After editing a bar script, a drawer or a config, run **`rice doctor`**. It:
 rice.toml          the lead file: theme, fonts, radius, gaps, border, the design values (spacing, sizes, weight, motion),
                    tiling, glass, bar, idle, weather, wallpaper, keybinds, input, accessibility, nvim
 DESIGN.md          the design language: principles, values and the kit every piece of UI is built from
+VERSION            the desktop's version (1.7, 2.1 …), shown in Settings → About; `hyppuccin update` brings the next
 themes/*.toml      colour themes; every theme fills the same colour roles (variant = "light" for light ones)
 rice               the command that applies it all (also on PATH as `rice`)
 hyppuccin          `hyppuccin update`: what's new in this repo, merged with your changes (see Updating)
