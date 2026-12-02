@@ -10,6 +10,7 @@
 #   same TEXT           already in place: counted into one line at the end of the step
 #                       (VERBOSE=1 lists each)
 #   warn TEXT           needs attention
+#   error TEXT          went wrong (on stderr); the run goes on (a failed check)
 #   die TEXT            what happened, what to do (on stderr); exits
 #   info TEXT           a detail line, lined up under the text above it
 #   note TEXT           the same in muted
@@ -83,6 +84,7 @@ same() {
     if (( VERBOSE )); then _line "$C_green" "$I_OK" "$C_muted$1$R"; else TERM_SAME=$((TERM_SAME + 1)); fi
 }
 warn() { _line "$C_yellow" "$I_WARN" "$1"; _log "   !   $1"; }
+error() { _line "$C_red" "$I_BAD" "$1" >&2; _log "   error: $1"; }   # went wrong, the run goes on
 info() { printf '%s%s\n' "$IN" "$1"; _log "      $1"; }
 note() { printf '%s%s%s%s\n' "$IN" "$C_muted" "$1" "$R"; _log "      $1"; }
 caption() { printf '%s%s%s%s%s\n' "$IN" "$B" "$C_teal" "${1^^}" "$R"; _log "      ${1^^}"; }

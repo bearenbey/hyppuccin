@@ -1,0 +1,201 @@
+"""./test quick: what to run after any change (a few seconds).
+
+  rice doctor        the live setup, read only: hardcoded colours and sizes, every
+                     theme complete, Hyprland's config errors, each bar script run
+                     once, the drawers' names, shell scripts, ~/.config paths
+  Python             every Python file in the project compiles
+  Defaults           every setting in rice.toml has a default of its type, so a
+                     deleted one is at hyppuccin's value (tools/leadfile.py DEFAULTS)
+  Templates          every *.tmpl drawn in a dark and a light theme and from an empty
+                     rice.toml (every setting at its default), in a scratch copy, and
+                     each result read back as what it is (JSON, TOML, Lua …)
+  Settings pages     every page builds and its live views load, in a scratch copy
+                     with its own state, in a window that's never shown; again from
+                     an empty rice.toml"""
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tomllib
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import leadfile
+from lib import NOT_COPIED, ROOT, gtk_script, has_display, own_dirs, scratch_tree
+
+
+def doctor(g, _ctx):
+    r = subprocess.run([str(ROOT / "rice"), "doctor"], capture_output=True, text=True, timeout=180,
+                       stdin=subprocess.DEVNULL)
+    ran = re.search(r"ran (\d+) module scripts", r.stdout)
+    g.summary = "colours and sizes, themes, Hyprland config, " + \
+                (f"{ran[1]} bar scripts" if ran else "bar scripts") + ", drawers, shell scripts"
+    section = ""
+    for line in r.stdout.splitlines():
+        if not line.startswith(" "):
+            section = line.rstrip(":")
+        elif line.strip() not in ("ok", "") and not line.strip().startswith(("ran ", "no hardcoded")):
+            g.check(section, False, line.strip())
+    g.check("rice doctor", r.returncode == 0, (r.stderr or r.stdout).strip().splitlines()[-1:] or "")
+
+
+def python_files(root=ROOT):
+    """The project's Python: *.py, and scripts whose first line names python."""
+    out = []
+    for d, dirs, files in os.walk(root):
+        dirs[:] = sorted(x for x in dirs if x not in NOT_COPIED)   # pruned, not walked: distro/ and qemu/ are big
+        out += [Path(d, f) for f in sorted(files) if Path(d, f).suffix in (".py", "")]
+    return [p for p in out if p.suffix == ".py" or is_python_script(p)]
+
+
+def is_python_script(path):
+    try:
+        with path.open("rb") as f:
+            first = f.readline(200)
+    except OSError:
+        return False
+    return first.startswith(b"#!") and b"python" in first
+
+
+def python(g, _ctx):
+    files = python_files()
+    for path in files:
+        try:
+            compile(path.read_bytes(), str(path), "exec", dont_inherit=True)
+            g.check(str(path.relative_to(ROOT)), True)
+        except (SyntaxError, ValueError) as e:
+            g.check(str(path.relative_to(ROOT)), False, f"line {getattr(e, 'lineno', '?')}: {e.msg if isinstance(e, SyntaxError) else e}")
+    g.summary = f"{len(files)} files compile"
+
+
+OWN_TABLES = {("keybinds",), ("input", "mice")}   # tables of your own: no defaults
+
+
+def same_kind(a, b):
+    number = (int, float)
+    if isinstance(a, bool) or isinstance(b, bool):
+        return type(a) is type(b)
+    return (isinstance(a, number) and isinstance(b, number)) or type(a) is type(b)
+
+
+def defaults(g, _ctx):
+    """Every setting in rice.toml has a default in leadfile.DEFAULTS, of its type."""
+    count = 0
+
+    def walk(table, d, path):
+        nonlocal count
+        for k, v in table.items():
+            here = path + (k,)
+            if here in OWN_TABLES:
+                continue
+            if isinstance(v, dict):
+                walk(v, d.get(k) if isinstance(d.get(k), dict) else {}, here)
+                continue
+            count += 1
+            name = ".".join(here)
+            if k not in d:
+                g.check(name, False, "has no default: add it to DEFAULTS in tools/leadfile.py")
+            else:
+                g.check(name, same_kind(v, d[k]),
+                        f"is a {type(v).__name__} in rice.toml, its default a {type(d[k]).__name__}")
+    walk(tomllib.loads((ROOT / "rice.toml").read_text()), leadfile.DEFAULTS, ())
+    g.summary = f"each of the {count} settings in rice.toml has one"
+
+
+def load_rice(tree):
+    """The scratch copy's `rice` as a module: its ROOT is the copy."""
+    path = sys.path[:]
+    loader = importlib.machinery.SourceFileLoader("rice_scratch", str(tree / "rice"))
+    spec = importlib.util.spec_from_loader("rice_scratch", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    sys.path[:] = path
+    mod.monitors = lambda: []   # no Hyprland: the wallpaper is used as it is, nothing scaled
+    return mod
+
+
+def braces(text):
+    """CSS and rasi: comments and strings out, then { and } must pair up."""
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    text = re.sub(r'"(?:\\.|[^"\\])*"', '""', text)
+    depth = 0
+    for ch in text:
+        depth += (ch == "{") - (ch == "}")
+        if depth < 0:
+            return "a } without its {"
+    return "" if depth == 0 else f"{depth} {{ not closed"
+
+
+def problem(rice, out):
+    """Why a drawn file isn't what its name says it is, or ""."""
+    text = out.read_text()
+    kind = out.suffix
+    try:
+        if kind == ".json":
+            json.loads(text)
+        elif kind == ".jsonc":
+            json.loads(rice.strip_jsonc(text))
+        elif kind == ".toml":
+            tomllib.loads(text)
+        elif kind == ".py":
+            compile(text, str(out), "exec", dont_inherit=True)
+        elif kind == ".svg":
+            ET.fromstring(text)
+        elif kind in (".css", ".rasi"):
+            return braces(text)
+        elif kind in (".lua", ".sh", ".fish"):
+            cmd = {".lua": ["luac", "-p", "-"], ".sh": ["bash", "-n"], ".fish": ["fish", "--no-execute"]}[kind]
+            if shutil.which(cmd[0]):
+                r = subprocess.run(cmd, input=text, capture_output=True, text=True, timeout=20)
+                return (r.stderr.strip().splitlines() or ["doesn't parse"])[-1] if r.returncode else ""
+    except (ValueError, SyntaxError, ET.ParseError) as e:
+        return str(e).splitlines()[0]
+    return ""
+
+
+def templates(g, ctx):
+    tree = scratch_tree(ctx.base / "templates", stub_rice=False)   # only drawn here: no apply, no reloads
+    rice = load_rice(tree)
+    lead = tree / "rice.toml"
+    current = tomllib.loads(lead.read_text())["theme"]
+    want = "light" if rice.theme_variant(current) == "dark" else "dark"
+    other = next(n for n in rice.theme_names() if rice.theme_variant(n) == want)
+    tmpls = sorted(rice.templates())
+    full = lead.read_text()
+    for theme in (current, other, None):
+        if theme:
+            leadfile.write_atomic(lead, leadfile.with_key(full, None, "theme", theme))
+        else:   # every setting at its default
+            leadfile.write_atomic(lead, "")
+        how = f"in {theme}" if theme else "from an empty rice.toml"
+        try:
+            rice.render_all(rice.context())
+        except (SystemExit, Exception) as e:   # rice reports a template error by exiting
+            g.check(f"draws {how}", False, getattr(e, "code", None) or f"{type(e).__name__}: {e}")
+            continue
+        for t in tmpls:
+            out = t.with_suffix("")
+            why = problem(rice, out)
+            g.check(f"{out.relative_to(tree)} {how}", not why, why)
+    g.summary = f"{len(tmpls)} templates in {current}, in {other} and from an empty rice.toml, each read back"
+
+
+def pages(g, ctx, empty=False):
+    if not has_display():
+        g.skip("no display to build them on")
+        return
+    base = ctx.base / "pages"
+    tree = scratch_tree(base / "tree")
+    if empty:
+        (tree / "rice.toml").write_text("")
+    gtk_script(g, "gtk_pages.py", tree, own_dirs(base), log=ctx.log)
+    g.summary = f"{sum(r[0].endswith('builds') for r in g.results)} pages build, their live views load"
+
+
+GROUPS = [("rice doctor", doctor), ("Python", python), ("Defaults", defaults), ("Templates", templates),
+          ("Settings pages", pages),
+          ("Settings pages, from an empty rice.toml", lambda g, ctx: pages(g, ctx, empty=True))]

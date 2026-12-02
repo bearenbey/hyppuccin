@@ -46,7 +46,7 @@ MISSING = object()
 
 # ── Look: DESIGN.md → Terminal output, shared with install.sh (tools/term.sh) ──
 import term  # noqa: E402
-from term import GREEN, IN, MUTED, R, YELLOW, did, die, home, warn  # noqa: E402
+from term import GREEN, MUTED, R, YELLOW, did, die, home, warn  # noqa: E402
 
 
 def git(*args, raw=False, stdin=None, timeout=60, check=True):
@@ -151,7 +151,8 @@ def merge_settings(base, ours, theirs):
 
     Per setting: a value you changed (or added) stays yours; one you never changed
     follows hyppuccin (its new default, or gone if hyppuccin dropped it); one you
-    deleted stays deleted. Starting from hyppuccin's file keeps its new comments."""
+    deleted stays deleted, which keeps it at hyppuccin's default (tools/leadfile.py
+    DEFAULTS). Starting from hyppuccin's file keeps its new comments."""
     b, o, t = leadfile.key_values(base), leadfile.key_values(ours), leadfile.key_values(theirs)
     text, kept, dropped = theirs, [], []
     for (sec, key), val in o.items():
@@ -305,41 +306,90 @@ def apply(steps, backup):
             put(s.path, s.data, s.mode, backup / "hyppuccin")
 
 
-def keep_copies(old):
-    """A link in ~/.config or ~/.local/share to a file (or folder) this update took
-    out of the project becomes a copy of it as it was, so the app, and a config of
-    yours that includes the file, keep working."""
-    removed = git("diff", "--name-only", "-z", "--no-renames", "--diff-filter=D", old, "HEAD").split("\0")
-    before = {p: e for p, e in tree(old).items() if p in removed} if any(removed) else {}
+def project_links():
+    """The links in ~/.config and ~/.local/share to something in this project (what
+    install.sh made): [(link, path in the project)]."""
     tops = (os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config",
             os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
-    for top in tops if before else ():
+    out = []
+    for top in tops:
         for d, dirs, files in os.walk(top):
             for link in (Path(d, n) for n in dirs + files if os.path.islink(os.path.join(d, n))):
                 target = Path(os.path.realpath(link))
-                if target.exists() or not target.is_relative_to(ROOT):
-                    continue
-                rel = target.relative_to(ROOT).as_posix()
-                gone = [p for p in before if p == rel or p.startswith(rel + "/")]
-                if not gone:
-                    continue
-                data = blobs(before[p][1] for p in gone)
-                try:
-                    if gone == [rel]:   # a file: put() swaps the link for it in one step
-                        put(link.name, data[before[rel][1]], before[rel][0], link.parent)
-                    else:               # a folder: built next to the link, then swapped in
-                        new = link.with_name(f".{link.name}.hyppuccin-new")
-                        shutil.rmtree(new, ignore_errors=True)
-                        for p in gone:
-                            put(p[len(rel) + 1:], data[before[p][1]], before[p][0], new)
-                        link.unlink()
-                        new.rename(link)
-                except OSError as e:
-                    warn(f"{home(link)} points at a file hyppuccin removed, and copying it failed ({e.strerror})")
-                else:
-                    did(f"{home(link)} is now your own copy {MUTED}(hyppuccin removed it){R}")
+                if target != ROOT and target.is_relative_to(ROOT):
+                    out.append((link, target.relative_to(ROOT).as_posix()))
             if len(Path(d).relative_to(top).parts) >= 3:
                 dirs.clear()   # links are made a few folders deep: no need to walk app data
+    return out
+
+
+def keep_copies(old):
+    """A link in ~/.config or ~/.local/share to a file (or folder) this update took
+    out of the project becomes a copy of it as it was, so the app, and a config of
+    yours that includes the file, keep working. becomes_copies() predicts it."""
+    removed = git("diff", "--name-only", "-z", "--no-renames", "--diff-filter=D", old, "HEAD").split("\0")
+    before = {p: e for p, e in tree(old).items() if p in removed} if any(removed) else {}
+    for link, rel in project_links() if before else ():
+        if (ROOT / rel).exists():
+            continue
+        gone = [p for p in before if p == rel or p.startswith(rel + "/")]
+        if not gone:
+            continue
+        data = blobs(before[p][1] for p in gone)
+        try:
+            if gone == [rel]:   # a file: put() swaps the link for it in one step
+                put(link.name, data[before[rel][1]], before[rel][0], link.parent)
+            else:               # a folder: built next to the link, then swapped in
+                new = link.with_name(f".{link.name}.hyppuccin-new")
+                shutil.rmtree(new, ignore_errors=True)
+                for p in gone:
+                    put(p[len(rel) + 1:], data[before[p][1]], before[p][0], new)
+                link.unlink()
+                new.rename(link)
+        except OSError as e:
+            warn(f"{home(link)} points at a file hyppuccin removed, and copying it failed ({e.strerror})")
+        else:
+            did(f"{home(link)} is now your own copy {MUTED}(hyppuccin removed it){R}")
+
+
+def emptied(folder, deleted, written):
+    """Whether the update takes a folder of the project away: remove() deletes a
+    file, then each folder that leaves empty, going up. A file it writes there, or
+    anything else in it (a file of yours, an empty folder), keeps the folder."""
+    if any(p.startswith(folder + "/") for p in written):
+        return False
+    left = {}   # each folder under it → the names that stay in it
+    for d, dirs, files in os.walk(ROOT / folder):
+        here = Path(d).relative_to(ROOT).as_posix()
+        left[here] = {n for n in dirs + files if f"{here}/{n}" not in deleted}
+    up = {p.rsplit("/", i)[0] for p in deleted for i in range(1, p.count("/") + 1)}   # where remove() looks
+    gone = set()
+    for d in sorted(left, key=lambda d: -d.count("/")):   # deepest first, as remove() goes up
+        if not left[d] and d in up:
+            gone.add(d)
+            parent, _, name = d.rpartition("/")
+            left.get(parent, set()).discard(name)
+    return folder in gone
+
+
+def becomes_copies(steps, removed):
+    """The links keep_copies() will turn into copies once these steps are written:
+    to something the update takes out of the project (removed: as git sees it) that
+    won't be there afterwards. A file you edited stays, and so does a folder with
+    anything left in it."""
+    deleted = {s.path for s in steps if s.kind == "delete"}
+    written = [s.path for s in steps if s.kind in ("update", "merge")]
+    out = []
+    for link, rel in project_links() if removed else ():
+        if not any(p == rel or p.startswith(rel + "/") for p in removed):
+            continue
+        target = ROOT / rel
+        if target.is_dir() and not target.is_symlink():
+            if emptied(rel, deleted, written):
+                out.append(link)
+        elif rel in deleted or not os.path.lexists(target):   # deleted now, or by you before
+            out.append(link)
+    return out
 
 
 # ── Reporting ───────────────────────────────────────────────────────────
@@ -354,36 +404,36 @@ def report(steps, backup, dry):
         did(f"{'Would update' if dry else 'Updated'} {n} file{'s' * (n != 1)} you hadn't changed")
         label = {"update": "new    ", "delete": "removed", "chmod": "mode   "}
         for s in plain if dry else []:
-            print(f"{IN}{MUTED}{label[s.kind]}{R} {s.path}")
+            term.info(f"{MUTED}{label[s.kind]}{R} {s.path}")
     if by.get("merge"):
         n = len(by["merge"])
         did(f"{'Would merge' if dry else 'Merged'} hyppuccin's changes into {n} file{'s' * (n != 1)} you edited")
         for s in by["merge"]:
-            print(f"{IN}{GREEN}merged{R}  {s.path}")
+            term.info(f"{GREEN}merged{R}  {s.path}")
     if by.get("keep"):
         n = len(by["keep"])
         warn(f"{'Would keep' if dry else 'Kept'} your version of {n} file{'s' * (n != 1)}")
         for s in by["keep"]:
-            print(f"{IN}{YELLOW}kept{R}    {s.path} {MUTED}— {s.why}{R}")
+            term.info(f"{YELLOW}kept{R}    {s.path} {MUTED}— {s.why}{R}")
         if not dry and any(s.data is not None for s in by["keep"]):
-            print(f"{IN}{MUTED}hyppuccin's versions are in {home(backup / 'hyppuccin')}{R}")
+            term.info(f"{MUTED}hyppuccin's versions are in {home(backup / 'hyppuccin')}{R}")
     for s in by.get("settings", []):
         did(f"rice.toml: {'would keep' if dry else 'kept'} your {len(s.kept)} "
            f"setting{'s' * (len(s.kept) != 1)}" + (f", {len(s.new)} new" if s.new else ""))
         for sec, key, val, new in s.kept:   # all of them in a dry run, else the ones whose default moved
             if new is not MISSING:
-                print(f"{IN}{YELLOW}yours{R}   {setting(sec, key)} = {shown(val)} {MUTED}(hyppuccin's default is now {shown(new)}){R}")
+                term.info(f"{YELLOW}yours{R}   {setting(sec, key)} = {shown(val)} {MUTED}(hyppuccin's default is now {shown(new)}){R}")
             elif dry:
-                print(f"{IN}yours   {setting(sec, key)} = {shown(val)}")
+                term.info(f"yours   {setting(sec, key)} = {shown(val)}")
         for sec, key, val in s.dropped:
-            print(f"{IN}{YELLOW}gone{R}    {setting(sec, key)} {MUTED}is no longer a setting (yours was {shown(val)}){R}")
+            term.info(f"{YELLOW}gone{R}    {setting(sec, key)} {MUTED}is no longer a setting (yours was {shown(val)}){R}")
         for sec, key, val in s.new:
-            print(f"{IN}{GREEN}new{R}     {setting(sec, key)} = {shown(val)}")
+            term.info(f"{GREEN}new{R}     {setting(sec, key)} = {shown(val)}")
     if by.get("redraw"):
         k = len(by["redraw"])
-        print(f"{IN}{MUTED}{k} theme file{'s' * (k != 1)} {'would be' if dry else 'will be'} redrawn from your theme{R}")
+        term.info(f"{MUTED}{k} theme file{'s' * (k != 1)} {'would be' if dry else 'will be'} redrawn from your theme{R}")
     if not dry and (by.get("merge") or by.get("settings")):
-        print(f"{IN}{MUTED}Your files from before the update are in {home(backup / 'yours')}{R}")
+        term.info(f"{MUTED}Your files from before the update are in {home(backup / 'yours')}{R}")
 
 
 def news(head, target, rewritten):
@@ -521,6 +571,9 @@ def cmd_update(args):
     if dry:
         term.step("Files")
         report(steps, backup, dry=True)
+        removed = git("diff", "--name-only", "-z", "--no-renames", "--diff-filter=D", head, target).split("\0")
+        for link in becomes_copies(steps, {p for p in removed if p}):   # what keep_copies() does in the second half
+            did(f"{home(link)} would become your own copy {MUTED}(hyppuccin removes it){R}")
         print()
         term.note("Dry run: nothing was changed")
         return 0
@@ -544,6 +597,8 @@ def cmd_update(args):
     new_self = ROOT / "hyppuccin"
     if new_self.is_file():
         lock.close()
+        sys.stdout.flush()   # execv drops what's still buffered (stdout is a pipe under tee or a script)
+        sys.stderr.flush()
         os.execv(sys.executable, [sys.executable, "-I", str(new_self), "update", "--finish", head])
     return finish(head)
 

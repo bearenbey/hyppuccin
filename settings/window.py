@@ -4,13 +4,20 @@ import traceback
 from collections import namedtuple
 
 import panel
-from gi.repository import Gdk
+from gi.repository import Gdk, GLib
 from panel import TYPE, XXS, S, Gtk, Live, hbox, label, sh, vbox
 
 from core import applier, submap
 from pages import (a11y, about, ai, appearance, bar, displays, graphics, input_devices, keyboard, launcher,
                    network, power, printing, repos, security, sound, thememaker, user, weather)
-from ui import clear, css, page, pill
+from ui import clear, css, page, pill, undo
+
+def _ctrl_z(keyval, state):
+    """Ctrl+Z alone (not with Shift, Alt or Super)."""
+    mods = state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK
+                    | Gdk.ModifierType.ALT_MASK | Gdk.ModifierType.SUPER_MASK)
+    return keyval in (Gdk.KEY_z, Gdk.KEY_Z) and mods == Gdk.ModifierType.CONTROL_MASK
+
 
 Page = namedtuple("Page", "id title build")   # build(window) → the page's widget
 Tab = namedtuple("Tab", "id icon title pages")
@@ -116,21 +123,39 @@ class Window(Gtk.ApplicationWindow):
         self.set_child(root)
 
         # key_hook(keyval, keycode, state) sees every key first (the Keyboard page
-        # recording a shortcut, Esc included); Esc otherwise closes the window, after
-        # the focused widget had its turn (a search entry clears itself)
+        # recording a shortcut, Esc included); Esc otherwise closes the window and
+        # Ctrl+Z runs the Undo on screen, after the focused widget had its turn (a
+        # search entry clears itself, a text field undoes its own typing)
         self.key_hook = None
         first = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
-        first.connect("key-pressed", lambda _c, kv, code, state: bool(self.key_hook and self.key_hook(kv, code, state)))
+        first.connect("key-pressed", self._first_key)
         self.add_controller(first)
         last = Gtk.EventControllerKey()
         last.connect("key-pressed", self._on_key)
         self.add_controller(last)
 
-    def _on_key(self, _c, keyval, _code, _state):
+    def _first_key(self, _c, keyval, code, state):
+        if self.key_hook and self.key_hook(keyval, code, state):
+            return True
+        field = self.get_focus()
+        if _ctrl_z(keyval, state) and isinstance(field, Gtk.Text):
+            # a text field takes every Ctrl+Z, even with none of its typing left to
+            # undo: when its text is the same after its turn, the Undo on screen runs
+            was = field.get_text()
+            GLib.idle_add(lambda: bool(field.get_text() == was and self._undo()) and False)
+        return False
+
+    def _on_key(self, _c, keyval, _code, state):
         if keyval == Gdk.KEY_Escape:
             self.close()   # cleanup() runs as the app shuts down
             return True
+        if _ctrl_z(keyval, state):
+            return self._undo()
         return False
+
+    def _undo(self):
+        """The Undo on the page being shown (ui.undo)."""
+        return undo(self.stack.get_visible_child())
 
     def show_tab(self, tid):
         tab = TAB[tid]

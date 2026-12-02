@@ -14,6 +14,8 @@
 #   rice doctor             rice check + run every bar script, lint drawers, scripts, paths
 #   rice greeter            print the sudo command that installs greetd/config.toml
 #   rice plymouth           redraw the boot splash and print its sudo install commands
+#
+# A setting you delete is back at hyppuccin's default (tools/leadfile.py, DEFAULTS).
 
 theme = "catppuccin-mocha"
 

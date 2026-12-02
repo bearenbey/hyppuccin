@@ -1,0 +1,241 @@
+"""Undo in every place Settings offers it (DESIGN.md → The kit → Undo): the change is
+made, the line offers Undo, the button or Ctrl+Z puts it back exactly, and a deleted
+row's line takes its place. argv: TREE [--shots DIR]. Part of ./test settings."""
+import hashlib
+import os
+import sys
+import tomllib
+from pathlib import Path
+
+import gtk_common as G
+from gtk_common import Gdk, Graphene, Gtk, button, buttons, check, lines_shown, walk
+
+TREE = G.TREE
+SHOTS = Path(sys.argv[sys.argv.index("--shots") + 1]) if "--shots" in sys.argv else None
+STATE, DATA = Path(os.environ["XDG_STATE_HOME"]), Path(os.environ["XDG_DATA_HOME"])
+THEME = TREE / "themes/hyppuccin-test.toml"
+APP = DATA / "applications/rice-custom-hyppuccin-test.desktop"
+DISPLAY = "Test Display T1"
+
+
+def lead():
+    return tomllib.loads((TREE / "rice.toml").read_text())
+
+
+def sha(p):
+    return hashlib.sha256(Path(p).read_bytes()).hexdigest() if Path(p).exists() else None
+
+
+def ctrl_z(win):
+    return win._on_key(None, Gdk.KEY_z, 0, Gdk.ModifierType.CONTROL_MASK)
+
+
+def page(win):
+    return win.stack.get_visible_child()
+
+
+def line_label(win):
+    return next((w for w in walk(page(win)) if isinstance(w, Gtk.Label) and w.has_css_class("found")
+                 and w.get_mapped() and w.get_label()), None)
+
+
+def row_of(w):
+    """The row (class row) a widget is in."""
+    while w and not w.has_css_class("row"):
+        w = w.get_parent()
+    return w
+
+
+def row_titled(win, title):
+    """The row on screen whose title is `title`."""
+    return next((row_of(w) for w in walk(page(win)) if isinstance(w, Gtk.Label) and w.has_css_class("rtitle")
+                 and w.get_label() == title and w.get_mapped()), None)
+
+
+def title_of(r):
+    lab = next((w for w in walk(r) if isinstance(w, Gtk.Label) and w.has_css_class("rtitle")), None)
+    return lab.get_label() if lab else None
+
+
+def neighbours(r):
+    """The titles of the rows just above and below r (None at an end). Pages that
+    redraw a list build new boxes, so a place is told by its neighbours."""
+    def near(step):
+        w = step(r)
+        while w and not w.has_css_class("row"):
+            w = step(w)
+        return title_of(w) if w else None
+    return near(Gtk.Widget.get_prev_sibling), near(Gtk.Widget.get_next_sibling)
+
+
+def line_row(win):
+    lab = line_label(win)
+    r = lab and lab.get_parent().get_parent()   # label → line → its row (ui.in_place)
+    return r if r and r.has_css_class("row") else None
+
+
+def in_place_of(win, was):
+    """Whether the status line is a row between the same neighbours as the row that went."""
+    r = line_row(win)
+    now = neighbours(r) if r else None
+    return now == was and any(was), f"between {now}, the row was between {was}"   # any: a place to tell
+
+
+def scroll_to(win, widget):
+    sw = page(win)
+    ok, pt = widget.compute_point(sw.get_child(), Graphene.Point().init(0, 0))
+    if ok:
+        sw.get_vadjustment().set_value(max(0, pt.y - sw.get_height() / 3))
+
+
+def shot(win, name, near=None):
+    """With --shots: scroll near the widget, then a PNG (a frame later, so the scroll is drawn)."""
+    if SHOTS:
+        SHOTS.mkdir(parents=True, exist_ok=True)
+        if near is not None:
+            scroll_to(win, near)
+        yield 250
+        G.shot(win, SHOTS / f"{name}.png")
+
+
+def steps(win):
+    # ── Keyboard: a shortcut back to its default; Reset all ──
+    win.show_page("keyboard")
+    yield 500
+    check("keyboard: a changed shortcut has its back-to-default button",
+          (b := button(page(win), tooltip="Back to Super + Enter")))
+    b.emit("clicked")
+    yield 300
+    kb = lead().get("keybinds", {})
+    check("keyboard: back to default, in rice.toml", "SUPER + Return" not in kb and "SUPER + E" in kb, kb)
+    check("keyboard: its line offers Undo", lines_shown(page(win))[:1] and lines_shown(page(win))[0][1],
+          lines_shown(page(win)))
+    check("keyboard: Ctrl+Z is handled", ctrl_z(win) is True)
+    yield 300
+    check("keyboard: Ctrl+Z put it back", lead().get("keybinds") == {"SUPER + Return": "SUPER + T",
+                                                                     "SUPER + E": "SUPER + SHIFT + F"},
+          lead().get("keybinds"))
+    check("keyboard: no Undo after undoing", not any(u for _, u in lines_shown(page(win))))
+    check("keyboard: Ctrl+Z with nothing to undo does nothing", ctrl_z(win) is False)
+    button(page(win), "Reset all").emit("clicked")
+    yield 300
+    check("keyboard: Reset all empties [keybinds]", not lead().get("keybinds"), lead().get("keybinds"))
+    yield from shot(win, "keyboard-reset")
+    check("keyboard: Undo is there", (u := button(page(win), "Undo")))
+    u.emit("clicked")
+    yield 300
+    check("keyboard: Undo put every shortcut back", len(lead().get("keybinds", {})) == 2, lead().get("keybinds"))
+    button(page(win), "Reset all").emit("clicked")
+    yield 200
+    button(page(win), "Reset all").emit("clicked")
+    yield 200
+    check("keyboard: Reset all with nothing to reset offers no Undo", not any(u for _, u in lines_shown(page(win))))
+
+    # ── Theme maker: delete a theme made in Settings ──
+    win.show_page("thememaker")
+    yield 500
+    dd = next(w for w in walk(page(win)) if isinstance(w, Gtk.DropDown) and w.get_model().get_n_items() > 3)
+    names = [dd.get_model().get_string(i) for i in range(dd.get_model().get_n_items())]
+    dd.set_selected(names.index(THEME.stem))
+    yield 300
+    before = sha(THEME)
+    check("theme maker: Delete is offered for a theme made here", (d := button(page(win), "Delete this theme")))
+    d.emit("clicked")
+    yield 300
+    check("theme maker: the file is gone", not THEME.exists())
+    dd = next(w for w in walk(page(win)) if isinstance(w, Gtk.DropDown) and w.get_model().get_n_items() > 3)
+    listed = [dd.get_model().get_string(i) for i in range(dd.get_model().get_n_items())]
+    check("theme maker: it left the list, which starts from your theme",
+          THEME.stem not in listed and dd.get_selected_item().get_string() == lead()["theme"])
+    check("theme maker: its line offers Undo", any(u for _, u in lines_shown(page(win))), lines_shown(page(win)))
+    yield from shot(win, "thememaker-deleted")
+    check("theme maker: Ctrl+Z is handled", ctrl_z(win) is True)
+    yield 300
+    check("theme maker: the file is back, the same bytes", sha(THEME) == before)
+    dd = next(w for w in walk(page(win)) if isinstance(w, Gtk.DropDown) and w.get_model().get_n_items() > 3)
+    check("theme maker: it's picked again", dd.get_selected_item().get_string() == THEME.stem)
+
+    # ── Input devices: remove a keyboard layout ──
+    win.show_page("input")
+    yield 500
+    remove = buttons(page(win), tooltip="Remove")[0]   # the first layout's
+    first = row_of(remove)
+    was = neighbours(first)
+    remove.emit("clicked")
+    yield 300
+    check("layouts: removed from rice.toml", lead()["input"]["layouts"] == ["tr"], lead()["input"]["layouts"])
+    check("layouts: the line takes its place", *in_place_of(win, was))
+    yield from shot(win, "layout-removed", line_label(win))
+    button(page(win), "Undo").emit("clicked")
+    yield 300
+    check("layouts: Undo puts it back first", lead()["input"]["layouts"] == ["us", "tr"], lead()["input"]["layouts"])
+    check("layouts: the line goes", not lines_shown(page(win)))
+
+    # ── Launcher: delete an entry made in Settings ──
+    win.show_page("launcher")
+    yield 800
+    r = row_titled(win, "Hyppuccin test app")
+    check("launcher: the entry is listed", r)
+    was = neighbours(r)
+    before = sha(APP)
+    button(r, tooltip="Delete this entry").emit("clicked")
+    yield 600
+    check("launcher: the file is gone", not APP.exists())
+    check("launcher: the line takes its place", *in_place_of(win, was))
+    yield from shot(win, "launcher-deleted", line_label(win))
+    check("launcher: Ctrl+Z is handled", ctrl_z(win) is True)
+    yield 600
+    check("launcher: the file is back, the same bytes", sha(APP) == before)
+    check("launcher: listed again, the line gone", row_titled(win, "Hyppuccin test app")
+          and not any(t for t, _ in lines_shown(page(win))))
+
+    # ── Displays: forget a remembered display ──
+    mons = STATE / "rice/monitors"
+    before = mons.read_text()
+    win.show_page("displays")
+    for _ in range(30):   # the live view fetches in the background
+        yield 300
+        if row_titled(win, DISPLAY):
+            break
+    r = row_titled(win, DISPLAY)
+    check("displays: the remembered display is listed", r)
+    was = neighbours(r)
+    button(r, "Forget").emit("clicked")
+    yield 800
+    check("displays: forgotten", DISPLAY not in mons.read_text())
+    check("displays: the line takes its place", *in_place_of(win, was))
+    yield from shot(win, "display-forgotten", line_label(win))
+    win.show_page("keyboard")   # the pages cross-fade: Displays is still on screen
+    check("displays: Ctrl+Z right after going to another page does nothing",
+          ctrl_z(win) is False and DISPLAY not in mons.read_text())
+    yield 500
+    check("displays: …nor once that page is shown", ctrl_z(win) is False and DISPLAY not in mons.read_text())
+    win.show_page("displays")
+    yield 500
+    check("displays: Ctrl+Z back on the page is handled", ctrl_z(win) is True)
+    yield 800
+    check("displays: remembered again, the same line", mons.read_text() == before, mons.read_text())
+
+    # ── With --shots: a light theme and larger text ──
+    if SHOTS:
+        import panel
+        from ui import css
+        other = next(t for t in sorted((TREE / "themes").glob("*.toml"))
+                     if tomllib.loads(t.read_text()).get("variant") == "light")
+        panel.C.clear()
+        panel.C.update(tomllib.loads(other.read_text())["colors"])
+        win.style.load_from_string(panel.base_css() + css())
+        for p in list(win.built):
+            win.forget(p)
+        win.show_page("input")
+        yield 500
+        buttons(page(win), tooltip="Remove")[0].emit("clicked")
+        yield 300
+        yield from shot(win, "light-layout-removed")
+        for k in panel.TYPE:
+            panel.TYPE[k] = round(panel.TYPE[k] * 1.3)
+        win.style.load_from_string(panel.base_css() + css())
+        yield from shot(win, "light-larger-text")
+
+
+G.app(steps)

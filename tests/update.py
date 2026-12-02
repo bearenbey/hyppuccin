@@ -1,0 +1,443 @@
+"""./test update: `hyppuccin update` against a stand-in GitHub (a few seconds).
+
+Each scenario makes a bare repository (GitHub), a developers' clone that publishes
+hyppuccin 1.8 and then a change, and a user's clone with its own HOME, XDG folders
+and runtime folder, then runs the user's `hyppuccin update` as you would. The project
+is small and made up, but `hyppuccin`, tools/leadfile.py and tools/term.py are this
+project's own. `rice` is a stand-in, and nothing reaches the desktop."""
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+from lib import ROOT, STUB_RICE, own_dirs
+
+GIT = ["git", "-c", "user.name=hyppuccin test", "-c", "user.email=test@hyppuccin.invalid",
+       "-c", "init.defaultBranch=main", "-c", "advice.detachedHead=false", "-c", "core.quotepath=off"]
+
+
+# your own git settings (signing, hooks, a default branch …) stay out of it
+GIT_ENV = {**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}
+
+
+def git(cwd, *args, env=None):
+    r = subprocess.run([*GIT, *map(str, args)], cwd=cwd, capture_output=True, text=True, env=env or GIT_ENV)
+    if r.returncode:
+        raise RuntimeError(f"git {args[0]}: {r.stderr.strip()}")
+    return r.stdout.strip()
+
+
+def lines(name, n=10):
+    return "".join(f"{name} line {i}\n" for i in range(1, n + 1))
+
+
+def edit(text, n, new):
+    """text with line n (from 1) replaced by new."""
+    ls = text.splitlines(keepends=True)
+    ls[n - 1] = new + "\n"
+    return "".join(ls)
+
+
+RICE_TOML = """\
+# hyppuccin's settings
+theme = "oxocarbon"
+
+[font]
+size = 13          # px
+weight = 500
+
+[layout]
+gaps = 4
+
+[bar]
+height = 30
+old = 1            # dropped in 1.9
+"""
+
+
+def base_files():
+    """hyppuccin 1.8 in miniature: the updater and what it needs, then sample files."""
+    return {
+        "hyppuccin": ((ROOT / "hyppuccin").read_text(), 0o755),
+        "tools/leadfile.py": (ROOT / "tools/leadfile.py").read_text(),
+        "tools/term.py": (ROOT / "tools/term.py").read_text(),
+        "rice": (STUB_RICE, 0o755),
+        "VERSION": "1.8\n",
+        "rice.toml": RICE_TOML,
+    }
+
+
+class Hub:
+    """The stand-in GitHub and the developers' clone that publishes to it."""
+
+    def __init__(self, base, files=None):
+        self.base = base
+        self.bare, self.dev = base / "github.git", base / "dev"
+        git(base, "init", "-q", "--bare", self.bare)
+        git(base, "init", "-q", self.dev)
+        self.write({**base_files(), **(files or {})})
+        git(self.dev, "add", "-A")
+        git(self.dev, "commit", "-qm", "hyppuccin 1.8")
+        git(self.dev, "remote", "add", "origin", self.bare)
+        git(self.dev, "push", "-q", "origin", "main")
+
+    def write(self, files, root=None):
+        for rel, content in files.items():
+            p = (root or self.dev) / rel
+            if content is None:
+                p.unlink()
+                continue
+            text, mode = content if isinstance(content, tuple) else (content, 0o644)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text)
+            p.chmod(mode)
+
+    def publish(self, subject, files, version="1.9"):
+        """A new hyppuccin on GitHub: files changed (None: deleted)."""
+        self.write({**files, "VERSION": f"{version}\n"})
+        git(self.dev, "add", "-A")
+        git(self.dev, "commit", "-qm", subject)
+        git(self.dev, "push", "-q", "-f", "origin", "main")
+        return git(self.dev, "rev-parse", "HEAD")
+
+    def user(self, name="you", depth=None):
+        return User(self, name, depth)
+
+
+class User:
+    """Someone with hyppuccin installed: a clone, and a home of their own."""
+
+    def __init__(self, hub, name, depth):
+        self.env = own_dirs(hub.base / name, home=True)
+        self.home = Path(self.env["HOME"])
+        self.root = self.home / ".hyppuccin"
+        src = f"file://{hub.bare}" if depth else hub.bare
+        git(hub.base, "clone", "-q", *(["--depth", depth] if depth else []), src, self.root)
+
+    def update(self, *args):
+        return subprocess.run([str(self.root / "hyppuccin"), "update", *args], capture_output=True, text=True,
+                              env=self.env, cwd=self.home, timeout=120, stdin=subprocess.DEVNULL)
+
+    def path(self, rel):
+        return self.root / rel
+
+    def text(self, rel):
+        return self.path(rel).read_text()
+
+    def head(self):
+        return git(self.root, "rev-parse", "HEAD")
+
+    def files(self):
+        """Everything in the clone but .git: {path: (mode, content)}, links as links."""
+        out = {}
+        for d, dirs, names in os.walk(self.root):
+            dirs[:] = [x for x in dirs if x != ".git"]
+            for n in names:
+                p = Path(d, n)
+                rel = p.relative_to(self.root).as_posix()
+                out[rel] = ("link", os.readlink(p)) if p.is_symlink() else (p.stat().st_mode & 0o777, p.read_bytes())
+        return out
+
+    def log(self):
+        """The last update's output.log ("Everything it printed")."""
+        runs = sorted((Path(self.env["XDG_STATE_HOME"]) / "rice").glob("update-*"))
+        return (runs[-1] / "output.log").read_text() if runs else ""
+
+    def backup(self, kind, rel):
+        """A file the update set aside: kind yours | hyppuccin."""
+        runs = sorted((Path(self.env["XDG_STATE_HOME"]) / "rice").glob("update-*"))
+        return (runs[-1] / kind / rel) if runs else Path("/nonexistent")
+
+
+def said(r):
+    """What it printed (both streams), for a check's detail."""
+    text = (r.stdout + r.stderr).strip().splitlines()
+    return " / ".join(text[-6:])
+
+
+def ran(g, r, code=0, what="finished"):
+    return g.check(what, r.returncode == code, f"exit {r.returncode}: {said(r)}")
+
+
+# ── Scenarios ────────────────────────────────────────────────────────────
+
+def up_to_date(g, base):
+    you = Hub(base).user()
+    r = you.update()
+    ran(g, r)
+    g.check("says it's up to date", "up to date" in r.stdout, said(r))
+
+
+def check_only(g, base):
+    hub = Hub(base, {"conf/a.conf": lines("a")})
+    you = hub.user()
+    hub.publish("Change a.conf", {"conf/a.conf": lines("a2")})
+    before, head = you.files(), you.head()
+    r = you.update("--check")
+    ran(g, r, 10, "exits 10: there's an update")
+    g.check("names both versions", "1.9 is available" in r.stdout and "you have 1.8" in r.stdout, said(r))
+    g.check("changes nothing", you.files() == before and you.head() == head)
+
+
+def untouched_follow(g, base):
+    hub = Hub(base, {"conf/a.conf": lines("a"), "conf/b.conf": lines("b"), "conf/d.sh": "echo d\n"})
+    you = hub.user()
+    target = hub.publish("Change, delete, add, make executable",
+                         {"conf/a.conf": lines("a2"), "conf/b.conf": None, "conf/c.conf": lines("c"),
+                          "conf/d.sh": ("echo d\n", 0o755)})
+    r = you.update()
+    ran(g, r)
+    g.check("changed file follows", you.text("conf/a.conf") == lines("a2"))
+    g.check("deleted file goes", not you.path("conf/b.conf").exists())
+    g.check("new file arrives", you.path("conf/c.conf").exists())
+    g.check("mode follows", os.access(you.path("conf/d.sh"), os.X_OK))
+    g.check("the clone is on the new version", you.head() == target)
+    g.check("headline names both versions", "1.9 is available" in r.stdout, said(r))
+
+
+def merged(g, base):
+    hub = Hub(base, {"conf/m.conf": lines("m")})
+    you = hub.user()
+    mine = edit(lines("m"), 2, "my line 2")
+    you.path("conf/m.conf").write_text(mine)
+    hub.publish("Change line 9", {"conf/m.conf": edit(lines("m"), 9, "hyppuccin line 9")})
+    r = you.update()
+    ran(g, r)
+    text = you.text("conf/m.conf")
+    g.check("your line stays", "my line 2" in text, text)
+    g.check("hyppuccin's line arrives", "hyppuccin line 9" in text, text)
+    g.check("your version before is set aside", you.backup("yours", "conf/m.conf").read_text() == mine)
+    g.check("says it merged", "Merged" in r.stdout, said(r))
+
+
+def conflicts(g, base):
+    hub = Hub(base, {"conf/k.conf": lines("k"), "conf/del.conf": lines("del")})
+    you = hub.user()
+    mine = edit(lines("k"), 3, "my line 3")
+    you.path("conf/k.conf").write_text(mine)
+    you.path("conf/del.conf").unlink()
+    you.path("conf/own.conf").write_text("a file of my own\n")
+    theirs = edit(lines("k"), 3, "hyppuccin line 3")
+    hub.publish("Same lines, a file you deleted, a file you have",
+                {"conf/k.conf": theirs, "conf/del.conf": lines("del2"), "conf/own.conf": "hyppuccin's own\n"})
+    r = you.update()
+    ran(g, r)
+    g.check("same lines changed: yours stays", you.text("conf/k.conf") == mine)
+    g.check("…and hyppuccin's is set aside", you.backup("hyppuccin", "conf/k.conf").read_text() == theirs)
+    g.check("a file you deleted stays deleted", not you.path("conf/del.conf").exists())
+    g.check("a file of yours where hyppuccin adds one stays", you.text("conf/own.conf") == "a file of my own\n")
+    g.check("says what it kept and why", "you and hyppuccin changed the same lines" in r.stdout
+            and "you deleted it" in r.stdout, said(r))
+    g.check("…in its log too", "you deleted it" in you.log(), you.log()[-300:])
+
+
+def union(g, base):
+    hub = Hub(base, {"rofi/apps.txt": "kitty\nfirefox\n"})
+    you = hub.user()
+    you.path("rofi/apps.txt").write_text("kitty\nfirefox\ngimp\n")
+    hub.publish("A new app in the drawer", {"rofi/apps.txt": "kitty\nfirefox\nvlc\n"})
+    ran(g, you.update())
+    apps = you.text("rofi/apps.txt").split()
+    g.check("both added apps are listed", "gimp" in apps and "vlc" in apps, apps)
+
+
+def settings(g, base):
+    hub = Hub(base)
+    you = hub.user()
+    mine = (RICE_TOML.replace("size = 13 ", "size = 15 ").replace("weight = 500", "weight = 600")
+            .replace("old = 1 ", "old = 2 ").replace("[layout]\ngaps = 4\n", "[layout]\n")
+            + "\n[mine]\nx = 1\n")
+    you.path("rice.toml").write_text(mine)
+    new = (RICE_TOML.replace("weight = 500", "weight = 400").replace("height = 30", "height = 32\nblur = true")
+           .replace("old = 1            # dropped in 1.9\n", "").replace("# hyppuccin's settings", "# hyppuccin's settings, 1.9"))
+    hub.publish("New defaults", {"rice.toml": new})
+    r = you.update()
+    ran(g, r)
+    import tomllib
+    s = tomllib.loads(you.text("rice.toml"))
+    g.check("a value you changed stays", s["font"]["size"] == 15, s["font"])
+    g.check("…also where the default moved, and it says so", s["font"]["weight"] == 600
+            and "default is now 400" in r.stdout, said(r))
+    g.check("a value you never changed follows the new default", s["bar"]["height"] == 32, s["bar"])
+    g.check("a new setting arrives", s["bar"].get("blur") is True, s["bar"])
+    g.check("a dropped setting goes, and it says so", "old" not in s["bar"] and "no longer a setting" in r.stdout,
+            said(r))
+    g.check("a setting you deleted stays deleted", "gaps" not in s.get("layout", {}), s.get("layout"))
+    g.check("a section of your own stays", s.get("mine") == {"x": 1}, s.get("mine"))
+    g.check("hyppuccin's new comments arrive", "settings, 1.9" in you.text("rice.toml"))
+    g.check("your rice.toml before is set aside", you.backup("yours", "rice.toml").read_text() == mine)
+
+
+def redrawn(g, base):
+    hub = Hub(base, {"app/x.conf.tmpl": "colour = {{ c.accent }}\n", "app/x.conf": "colour = blue\n"})
+    you = hub.user()
+    you.path("app/x.conf").write_text("colour = pink\n")   # drawn in your theme
+    hub.publish("A new template", {"app/x.conf.tmpl": "colour = {{ c.accent }}\nsize = 2\n",
+                                   "app/x.conf": "colour = blue\nsize = 2\n",
+                                   "app/y.conf.tmpl": "y = {{ c.teal }}\n", "app/y.conf": "y = cyan\n"})
+    r = you.update()
+    ran(g, r)
+    g.check("a drawn file isn't merged (rice apply redraws it)", you.text("app/x.conf") == "colour = pink\n")
+    g.check("its template follows", "size = 2" in you.text("app/x.conf.tmpl"))
+    g.check("a new drawn file arrives until it's drawn", you.path("app/y.conf").exists())
+    g.check("says it'll be redrawn", "redrawn from your theme" in r.stdout, said(r))
+
+
+def own_commits(g, base):
+    hub = Hub(base, {"conf/a.conf": lines("a")})
+    you = hub.user()
+    you.path("conf/a.conf").write_text(lines("mine"))
+    git(you.root, "commit", "-qam", "My change")
+    hub.publish("Change", {"conf/b.conf": lines("b")})
+    before, head = you.files(), you.head()
+    r = you.update()
+    ran(g, r, 1, "refuses (exit 1)")
+    g.check("says why and what to do", "of your own" in r.stdout + r.stderr and "pull --rebase" in r.stdout, said(r))
+    g.check("changes nothing", you.files() == before and you.head() == head)
+
+
+def rewritten(g, base):
+    hub = Hub(base, {"conf/a.conf": lines("a")})
+    you = hub.user()
+    env = {**GIT_ENV, "GIT_COMMITTER_DATE": "2026-01-01T12:00:00"}
+    git(hub.dev, "commit", "-q", "--amend", "--no-edit", env=env)   # same author time and subject, a new id
+    target = hub.publish("Change after the rewrite", {"conf/a.conf": lines("a2")})
+    r = you.update()
+    ran(g, r)
+    g.check("says the history was rewritten", "rewritten" in r.stdout, said(r))
+    g.check("updates anyway", you.head() == target and you.text("conf/a.conf") == lines("a2"))
+
+
+def dry_run(g, base):
+    hub = Hub(base, {"conf/a.conf": lines("a"), "conf/k.conf": lines("k"), "conf/b.conf": lines("b")})
+    you = hub.user()
+    you.path("conf/k.conf").write_text(edit(lines("k"), 3, "mine"))
+    hub.publish("Changes", {"conf/a.conf": lines("a2"), "conf/k.conf": edit(lines("k"), 3, "theirs"),
+                            "conf/b.conf": None})
+    before, head = you.files(), you.head()
+    state = sorted(Path(you.env["XDG_STATE_HOME"]).rglob("*"))
+    r = you.update("--dry-run")
+    ran(g, r)
+    g.check("changes nothing", you.files() == before and you.head() == head
+            and sorted(Path(you.env["XDG_STATE_HOME"]).rglob("*")) == state)
+    out = r.stdout
+    g.check("lists what it would update", "Would update 3 files" in out and "removed conf/b.conf" in out, said(r))
+    g.check("names what it would keep", "Would keep your version of 1 file" in out, said(r))
+    g.check("says it changed nothing", "Dry run: nothing was changed" in out, said(r))
+
+
+def interrupted(g, base):
+    files = {"conf/a.conf": lines("a"), "conf/b.conf": lines("b"), "conf/c.conf": lines("c")}
+    hub = Hub(base, files)
+    clean, cut = hub.user("clean"), hub.user("interrupted")
+    hub.publish("Several files", {"conf/a.conf": lines("a2"), "conf/b.conf": None, "conf/c.conf": lines("c2"),
+                                  "conf/d.conf": lines("d")})
+    # an update cut off half way: some files written, HEAD not moved yet
+    hub.write({"conf/a.conf": lines("a2"), "conf/b.conf": None}, cut.root)
+    ran(g, clean.update(), what="a clean update finishes")
+    ran(g, cut.update(), what="running it again finishes")
+    g.check("ends exactly like a clean update", cut.files() == clean.files() and cut.head() == clean.head())
+
+
+def shallow(g, base):
+    hub = Hub(base, {"conf/a.conf": lines("a")})
+    you = hub.user(depth="1")   # like the ISO's copy
+    target = hub.publish("Change", {"conf/a.conf": lines("a2")})
+    ran(g, you.update())
+    g.check("updates", you.head() == target and you.text("conf/a.conf") == lines("a2"))
+
+
+def never_fetched(g, base):
+    hub = Hub(base, {"conf/a.conf": lines("a")})
+    you = hub.user()
+    for ref in ("refs/remotes/origin/HEAD", "refs/remotes/origin/main"):   # like the ISO's seed
+        subprocess.run([*GIT, "update-ref", "-d", "--no-deref", ref], cwd=you.root, capture_output=True, env=GIT_ENV)
+    target = hub.publish("Change", {"conf/a.conf": lines("a2")})
+    ran(g, you.update())
+    g.check("updates", you.head() == target)
+
+
+def not_a_clone(g, base):
+    hub = Hub(base)
+    copy = base / "copy"
+    shutil.copytree(hub.dev, copy, ignore=shutil.ignore_patterns(".git"))
+    env = own_dirs(base / "copy-home", home=True)
+    r = subprocess.run([str(copy / "hyppuccin"), "update"], capture_output=True, text=True, env=env,
+                       stdin=subprocess.DEVNULL, timeout=60)
+    ran(g, r, 1, "refuses (exit 1)")
+    g.check("says it isn't a git clone", "isn't a git clone" in r.stderr, said(r))
+
+
+def links(g, base):
+    """Links into the project that become copies when hyppuccin removes what they
+    point at; the dry run predicts exactly those."""
+    files = {p: f"{p} v1\n" for p in (
+        "conf/old.conf", "conf/edited.conf", "conf/stays.conf", "conf/yours-gone.conf", "conf/datafile",
+        "whole/init.lua", "whole/lua/a.lua", "partial/a.conf", "partial/b.conf", "mine/x.conf", "moved/a.conf",
+        "nested/sub/only.conf", "nested/keep.conf", "deep/sub/only.conf", "tidy/sub/only.conf")}
+    hub = Hub(base, files)
+    you = hub.user()
+    cfg, data = Path(you.env["XDG_CONFIG_HOME"]), Path(you.env["XDG_DATA_HOME"])
+    made = {   # link → what it points at; True: it becomes a copy
+        cfg / "app/old.conf": ("conf/old.conf", True),               # removed
+        cfg / "app/edited.conf": ("conf/edited.conf", False),        # removed, but you edited it: it stays
+        cfg / "app/stays.conf": ("conf/stays.conf", False),          # not removed
+        cfg / "app/yours-gone.conf": ("conf/yours-gone.conf", True),  # you deleted it, then hyppuccin did
+        data / "app/datafile": ("conf/datafile", True),             # ~/.local/share too
+        cfg / "whole": ("whole", True),                             # a whole folder removed
+        cfg / "partial": ("partial", False),                        # one of two files removed
+        cfg / "mine": ("mine", False),                              # a file of yours is in it
+        cfg / "moved": ("moved", False),                            # a new file arrives in it
+        cfg / "nested-sub": ("nested/sub", True),                   # emptied
+        cfg / "nested": ("nested", False),                          # keep.conf stays
+        cfg / "deep": ("deep", True),                               # emptied two folders down
+        cfg / "tidy": ("tidy", False),                              # an empty folder of yours is in it
+        cfg / "a/b/c/d/too-deep": ("conf/old.conf", False),         # deeper than links are made: not looked at
+    }
+    for link, (rel, _) in made.items():
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(you.path(rel))
+    you.path("conf/edited.conf").write_text("my edit\n")
+    you.path("conf/yours-gone.conf").unlink()
+    you.path("mine/notes.txt").write_text("my notes\n")
+    you.path("tidy/empty").mkdir()
+    hub.publish("Remove things", {**{p: None for p in files if p not in (
+        "conf/stays.conf", "partial/b.conf", "nested/keep.conf")}, "moved/sub/new.conf": "new\n"})
+
+    def named(out, phrase):
+        home = str(you.home)   # ~ in what it prints
+        return sorted(ln.split()[1].replace("~", home, 1) for ln in out.splitlines() if phrase in ln)
+    expected = sorted(str(link) for link, (_, copy) in made.items() if copy)
+    dry = you.update("--dry-run")
+    ran(g, dry, what="the dry run finishes")
+    g.check("the dry run predicts them", named(dry.stdout, "would become your own copy") == expected,
+            named(dry.stdout, "would become your own copy"))
+    r = you.update()
+    ran(g, r)
+    g.check("the update turns those into copies", named(r.stdout, "is now your own copy") == expected,
+            named(r.stdout, "is now your own copy"))
+    g.check("on disk: those are copies, the rest still links",
+            sorted(str(link) for link in made if not link.is_symlink()) == expected)
+    g.check("a folder copy has its files", (cfg / "whole/lua/a.lua").read_text() == "whole/lua/a.lua v1\n")
+
+
+SCENARIOS = [
+    ("Already up to date", up_to_date),
+    ("--check", check_only),
+    ("Files you never changed follow hyppuccin", untouched_follow),
+    ("Your edits are merged", merged),
+    ("Where you both changed something, yours stays", conflicts),
+    ("rofi/apps.txt keeps both new apps", union),
+    ("rice.toml: your settings stay, new defaults arrive", settings),
+    ("Theme files are redrawn, not merged", redrawn),
+    ("Commits of your own: it refuses", own_commits),
+    ("History rewritten on GitHub", rewritten),
+    ("--dry-run", dry_run),
+    ("An interrupted update finishes on the next run", interrupted),
+    ("A shallow clone (the ISO's)", shallow),
+    ("A clone that never fetched (the ISO's seed)", never_fetched),
+    ("A copy without .git: it refuses", not_a_clone),
+    ("Links that become copies, and the dry run's prediction", links),
+]
+# ./test runs each with a scratch folder of its own (ctx.base)
+GROUPS = [(title, lambda g, ctx, fn=fn: fn(g, ctx.base)) for title, fn in SCENARIOS]

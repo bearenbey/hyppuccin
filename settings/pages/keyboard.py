@@ -60,25 +60,37 @@ def keyboard_page(win):
     def current(b):
         return st["custom"].get(b["default"], b["default"])
 
-    def say(text, bad=False, offer=False):
-        show_msg(text, bad)
+    def say(text, bad=False, offer=False, undo=None):
+        show_msg(text, bad, undo)
         fix.set_visible(offer)
 
     def commit():
-        """Rewrite the key lines of rice.toml [keybinds] (its comments stay) and apply."""
+        """Rewrite the key lines of rice.toml [keybinds] (its comments stay) and apply.
+        False, with the reason on the line, when it couldn't be saved."""
         st["custom"] = {k: v for k, v in st["custom"].items() if v != k}
         if (err := save_section("keybinds", st["custom"])):
             say(err, bad=True)
-            return
+            return False
         refresh()
+        return True
 
     def assign(b, keys):
         st["custom"][b["default"]] = keys
-        commit()
+        return commit()
+
+    def put_back(custom, text):
+        """The Undo of a reset: the shortcuts as they were before it."""
+        def undo():
+            st["custom"] = custom
+            return text if commit() else None
+        return undo
 
     def back_to_default(b):
+        before, was = dict(st["custom"]), current(b)
         st["custom"].pop(b["default"], None)
-        commit()
+        if commit():
+            say(f"\U000F012C  {bind_name(b)} is back to {combo_pretty(b['default'])}.",
+                undo=put_back(before, f"\U000F012C  {bind_name(b)} is {combo_pretty(was)} again."))
 
     def owner(keys, skip):
         n = combo_norm(keys)
@@ -90,9 +102,9 @@ def keyboard_page(win):
         if other:
             st["custom"][other["default"]] = ""
         st["pending"] = None
-        assign(b, keys)
-        say(f"\U000F012C  {combo_pretty(keys)} → {bind_name(b)}; "
-            f"{bind_name(other) if other else 'the other shortcut'} is off now.")
+        if assign(b, keys):
+            say(f"\U000F012C  {combo_pretty(keys)} → {bind_name(b)}; "
+                f"{bind_name(other) if other else 'the other shortcut'} is off now.")
 
     fix = pill("Take it", take_over, on=True)
     fix.set_visible(False)
@@ -134,8 +146,8 @@ def keyboard_page(win):
             say("")
             return True
         if not mods and name == "BackSpace":
-            assign(b, "")
-            say(f"\U000F012C  {bind_name(b)} is off.")
+            if assign(b, ""):
+                say(f"\U000F012C  {bind_name(b)} is off.")
             return True
         # the key as Hyprland names it: without Shift (SHIFT + 1, not SHIFT + exclam)
         ok, base, *_ = win.get_display().translate_key(code, 0, 0)
@@ -149,8 +161,8 @@ def keyboard_page(win):
             say(f"{combo_pretty(keys)} is already “{bind_name(other)}”. "
                 "Take it (that one turns off), or pick another.", bad=True, offer=True)
             return True
-        assign(b, keys)
-        say(f"\U000F012C  {bind_name(b)}: {combo_pretty(keys)}")
+        if assign(b, keys):
+            say(f"\U000F012C  {bind_name(b)}: {combo_pretty(keys)}")
         return True
 
     win.key_hook = on_key
@@ -198,9 +210,11 @@ def keyboard_page(win):
         filter_rows()
 
     def reset_all():
+        before = dict(st["custom"])
         st["custom"] = {}
-        commit()
-        say("\U000F012C  Every shortcut is back to its default.")
+        if commit():
+            say("\U000F012C  Every shortcut is back to its default.",
+                undo=put_back(before, "\U000F012C  Your shortcuts are back.") if before else None)
 
     search.connect("search-changed", filter_rows)
     refresh()

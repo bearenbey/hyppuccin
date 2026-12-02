@@ -128,15 +128,82 @@ def value(text, color=None):
     return lab
 
 
-def message(**kw):
-    """A line saying how something went (green, or red when bad): (label, say), where
-    say(text, bad=False) changes it."""
-    lab = label("", "found", wrap=True, **kw)
+_undoable = []   # status lines offering Undo, the latest last (Ctrl+Z: undo())
 
-    def say(text, bad=False):
+
+def message(**kw):
+    """The status line: how something went, green (red when bad), hidden while it says
+    nothing. Returns (line, say), where say(text, bad=False, undo=None) changes it.
+
+    With undo, a function that puts back what was just changed or deleted, it's the
+    Undo piece (DESIGN.md → The kit): an Undo button follows the text, and Ctrl+Z
+    does the same while the line is on screen. The next say() takes it away, so it
+    stays until the next change. undo() returns the line to show after it, or None
+    for nothing more (a row that came back says it itself); an OSError it raises
+    is shown instead. A deleted row's line takes its place: see in_place()."""
+    lab = label("", "found", wrap=True, **kw)
+    line = hbox(lab, spacing=S, visible=False)
+    st = {"undo": None}
+
+    def run_undo():
+        fn = st["undo"]
+        if not fn:
+            return False
+        say("")   # taken away first, so it can't run twice
+        try:
+            text = fn()
+        except OSError as e:
+            say(f"Couldn't undo: {e}", bad=True)
+        else:
+            if text is not None:
+                say(text)
+        return True
+
+    back = button("Undo", run_undo, "flat", "text-small", tooltip="Ctrl+Z")
+    line.append(back)
+
+    def say(text, bad=False, undo=None):
         lab.set_label(text)
         (lab.add_css_class if bad else lab.remove_css_class)("bad")
-    return lab, say
+        line.set_visible(bool(text))
+        st["undo"] = undo
+        back.set_visible(bool(undo))
+        _undoable[:] = [ln for ln in _undoable if ln is not line and ln.get_root()]   # pages rebuilt since drop out
+        if undo:
+            _undoable.append(line)
+
+    line.undo = run_undo
+    return line, say
+
+
+def undo(within=None):
+    """Ctrl+Z: the Undo of the latest status line on screen that offers one, inside
+    `within` when given (the page being shown: while pages cross-fade, the one going
+    away is still on screen). False when there's none (the key goes on as usual)."""
+    for line in reversed(_undoable):
+        if line.get_mapped() and (within is None or line.is_ancestor(within)):
+            return line.undo()
+    return False
+
+
+def in_place(line):
+    """A status line as a row of its group, for the place of a row that went away:
+    a deleted entry turns into its Undo. The text fills the row, so Undo sits on the
+    right, where the row's own buttons were. Shown only while the line says something."""
+    line.get_first_child().set_hexpand(True)
+    r = hbox(line)
+    r.add_css_class("row")
+    r.set_visible(line.get_visible())
+    line.connect("notify::visible", lambda ln, _p: r.set_visible(ln.get_visible()))
+    return r
+
+
+def reuse(widget):
+    """A widget out of the box it's in, to go into a view drawn again (a status line
+    that outlives the redraws of a live view)."""
+    if (parent := widget.get_parent()):
+        parent.remove(widget)
+    return widget
 
 
 def errors(d):

@@ -149,30 +149,11 @@ def theme_variant(name):
 # rice.toml sections templates get as they are
 PLAIN_SECTIONS = ("shape", "layout", "tiling", "glass", "bar", "weather", "idle")
 
-# The design values (DESIGN.md): text weight, spacing steps, sizes, motion. rice.toml
-# holds them; these are what a rice.toml from before them gets.
-FONT_DEFAULTS = {"weight": 500}
-SPACE_DEFAULTS = {"xxs": 2, "xs": 4, "s": 8, "m": 12, "l": 16, "xl": 24}
-SIZE_DEFAULTS = {"control": 28, "row": 32, "track": 6, "icon": 24, "icon_lg": 48, "drawer": 360}
-MOTION_DEFAULTS = {"duration": 0.25}
-
 
 def type_steps(size):
     """The five text sizes (DESIGN.md → Type), in px, from rice.toml font.size."""
     size = int(size)
     return NS(small=size - 1, body=size, large=size + 2, title=round(size * 1.5), display=size * 2)
-
-# Defaults for the optional sections (Settings → Input devices, Displays, Graphics and Accessibility write them)
-INPUT_DEFAULTS = {"layouts": ["us"], "switch": "grp:alt_shift_toggle", "caps": "", "repeat_rate": 25,
-                  "repeat_delay": 600, "numlock": False, "sensitivity": 0.0, "accel": "adaptive",
-                  "left_handed": False, "natural_scroll": False, "cursor_theme": "Adwaita"}
-TOUCHPAD_DEFAULTS = {"natural_scroll": False, "tap_to_click": True, "disable_while_typing": True,
-                     "scroll_factor": 1.0}
-DISPLAY_DEFAULTS = {"main": "", "laptop_screen": False}
-GRAPHICS_DEFAULTS = {"video_decoding": True}
-POWER_DEFAULTS = {"suspend": False, "suspend_after": 0}   # suspend is off unless you turn it on
-A11Y_DEFAULTS = {"text_scale": 1.0, "cursor_size": 18, "reduce_motion": False, "zoom_step": 0.5,
-                 "screen_reader": False, "keyboard": False}
 
 
 def hypr_device_names(name):
@@ -186,13 +167,13 @@ def hypr_device_names(name):
 def input_ctx(lead):
     """[input] (+ [input.touchpad], [input.mice]) with defaults, plus Hyprland's kb_*
     strings: layouts = ["us", "tr:f"] → kb_layout "us,tr", kb_variant ",f"."""
-    raw = dict(lead.get("input", {}))
-    tp = {**TOUCHPAD_DEFAULTS, **raw.pop("touchpad", {})}
+    raw = dict(lead["input"])
+    tp = raw.pop("touchpad")
     # mice with their own speed/acceleration: one Hyprland device rule per name
     mice = [NS(model=model, sensitivity=float(m.get("sensitivity", 0.0)), accel=m.get("accel", "adaptive"),
                devices=[d for n in m.get("names", []) for d in hypr_device_names(n)])
             for model, m in raw.pop("mice", {}).items()]
-    i = {**INPUT_DEFAULTS, **raw}
+    i = raw
     pairs = [(*layout.split(":", 1), "")[:2] for layout in (i["layouts"] or ["us"])]
     i["kb_layout"] = ",".join(layout for layout, _ in pairs)
     i["kb_variant"] = ",".join(variant for _, variant in pairs)
@@ -279,7 +260,7 @@ def screen_wallpaper(path):
 
 
 def context():
-    lead = load(LEAD)
+    lead = leadfile.with_defaults(load(LEAD))   # a setting rice.toml lacks is at hyppuccin's default
     name = lead["theme"]
     colors = load_theme(name)   # first: exits with a clear message if the theme is missing
     variant = theme_variant(name)
@@ -290,20 +271,19 @@ def context():
         "variant": variant,          # dark | light
         "light": variant == "light",
         **{section: NS(lead[section]) for section in PLAIN_SECTIONS},
-        "font": NS({**FONT_DEFAULTS, **lead["font"], "bold": 700}),
+        "font": NS({**lead["font"], "bold": 700}),
         "type": type_steps(lead["font"]["size"]),          # type.small … type.display (px)
-        "space": NS({**SPACE_DEFAULTS, **lead.get("space", {})}),   # space.xxs … space.xl (px)
-        "size": NS({**SIZE_DEFAULTS, **lead.get("size", {})}),      # size.control, .row … (px)
+        "space": NS(lead["space"]),   # space.xxs … space.xl (px)
+        "size": NS(lead["size"]),     # size.control, .row … (px)
         # one duration for every hover and state change; none with reduce_motion
-        "motion": NS({**MOTION_DEFAULTS, **lead.get("motion", {}),
-                      **({"duration": 0} if lead.get("accessibility", {}).get("reduce_motion") else {})}),
+        "motion": NS({**lead["motion"], **({"duration": 0} if lead["accessibility"]["reduce_motion"] else {})}),
         "keybinds": lead.get("keybinds", {}),    # default keys → your keys ("" = off)
         "input": input_ctx(lead),
-        "a11y": NS({**A11Y_DEFAULTS, **lead.get("accessibility", {})}),
+        "a11y": NS(lead["accessibility"]),
         "user": user_ctx(),
-        "displays": NS({**DISPLAY_DEFAULTS, **lead.get("displays", {})}),
-        "graphics": NS({**GRAPHICS_DEFAULTS, **lead.get("graphics", {})}),
-        "power": NS({**POWER_DEFAULTS, **lead.get("power", {})}),
+        "displays": NS(lead["displays"]),
+        "graphics": NS(lead["graphics"]),
+        "power": NS(lead["power"]),
         # path: as written in rice.toml; screen: what hyprpaper/hyprlock load
         "wallpaper": NS(path=wp, screen=screen_wallpaper(wp)),
     }
@@ -441,7 +421,6 @@ def reload(changed, ctx):
 INTERFACE = "org.gnome.desktop.interface"
 GTK_INIS = (Path.home() / ".config/gtk-3.0/settings.ini", Path.home() / ".config/gtk-4.0/settings.ini")
 ICON_THEME = Path.home() / ".local/share/icons/Papirus-Crossing/index.theme"   # tools/icon-folders.sh
-FONT_DEFAULTS = {"gtk_size": 16, "qt_size": 16}   # px; 16 px = 12 pt at 96 dpi
 
 
 def gsettings(schema):
@@ -505,9 +484,8 @@ def sync_fonts(font, a11y):
     (what QT_QPA_PLATFORMTHEME=qt6ct apps use) and kdeglobals (KDE apps); Qt ignores
     GNOME's text scale, so it is multiplied in here. Only the family and size are
     touched; the apps own the rest of those files. Returns True when something changed."""
-    f = {**FONT_DEFAULTS, **font}
-    ui, mono = f["ui"], f["mono"].removesuffix(" Mono")   # toolkits want the family, not the " Mono" variant
-    gtk_px, qt_px, scale = float(f["gtk_size"]), float(f["qt_size"]), float(a11y.text_scale)
+    ui, mono = font["ui"], font["mono"].removesuffix(" Mono")   # toolkits want the family, not the " Mono" variant
+    gtk_px, qt_px, scale = float(font["gtk_size"]), float(font["qt_size"]), float(a11y.text_scale)
     gtk, qt = pt(gtk_px), pt(qt_px * scale)
     changed = False
 
@@ -661,7 +639,7 @@ def cmd_apply():
 
 
 def cmd_theme(args):
-    active = load(LEAD)["theme"]
+    active = leadfile.settings(LEAD)["theme"]
     if not args:
         for n in theme_names():
             print(("* " if n == active else "  ") + n)
@@ -700,7 +678,7 @@ def cmd_set(args):
     if len(args) != 2 or "." not in args[0]:
         sys.exit("usage: rice set SECTION.KEY VALUE")
     section, key = args[0].rsplit(".", 1)
-    table = load(LEAD)
+    table = leadfile.with_defaults(load(LEAD))   # a deleted key keeps its default's type
     for part in section.split("."):
         table = table.get(part, {}) if isinstance(table, dict) else {}
     try:

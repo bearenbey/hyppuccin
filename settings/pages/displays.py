@@ -9,7 +9,7 @@ import nightpanel
 from panel import C, S, GLib, background, hbox, label, switch, vbox
 
 from core import applier, later, lead, live_refresh, run, save
-from ui import dropdown, embedded, errors, framed, group, live_page, page, pill, row
+from ui import dropdown, embedded, errors, framed, group, in_place, live_page, message, page, pill, reuse, row
 
 REVERT_S = 15   # an unconfirmed monitor change undoes itself after this
 LAPTOP = "Laptop screen"   # monitors.kind() of the built-in panel
@@ -17,6 +17,9 @@ SCREEN_ICON, LAPTOP_ICON = "\U000F0379", "\U000F0322"
 
 # the change waiting for Keep: which monitor, its settings before and now, the countdown
 confirm = {"name": None, "key": None, "old": None, "new": None, "until": 0, "label": None, "timer": 0, "error": ""}
+# a forgotten display's Undo line, in its place under Remembered displays (at: where):
+# made with the page, it outlives the live view's redraws
+forgot = {"row": None, "say": None, "at": None}
 
 
 def change_monitor(mon, mode=None, scale=None, vrr=None):
@@ -133,20 +136,29 @@ def remembered_displays(d):
     """Screens set up before that aren't plugged in now; their settings come back with them."""
     here = {m["key"] for m in d["mons"]}
     gone = [k for k in d["saved"] if k.startswith("desc:") and k not in here]
-    if not gone:
-        return None
 
-    def forget(k):
+    def forget(k, n):
+        was, place = d["saved"][k], list(d["saved"]).index(k)   # its line in the file
         M.forget(k)
+        forgot["at"] = n
+        forgot["say"](f"\U000F012C  Forgot {k.removeprefix('desc:')}.", undo=lambda: remember(k, was, place))
         live_refresh(force=True)
+
+    def remember(k, was, place):
+        forgot["at"] = None
+        if k not in M.saved():   # set up again since (plugged in): keep that
+            M.save(k, was["mode"], was["scale"], was["vrr"], at=place)
+        live_refresh(force=True)   # its row comes back
     rows = []
-    for k in gone:
+    for n, k in enumerate(gone):
         v = d["saved"][k]
         w, h, hz = M.parse_mode(v["mode"])
         rows.append(row(k.removeprefix("desc:"), f"Not connected · {w}×{h} at {hz:g} Hz, scale {v['scale']}: "
-                        "used again when it's plugged in", pill("Forget", lambda k=k: forget(k)),
+                        "used again when it's plugged in", pill("Forget", lambda k=k, n=n: forget(k, n)),
                         icon=SCREEN_ICON))
-    return group("Remembered displays", *rows)
+    if forgot["at"] is not None and forgot["row"]:
+        rows.insert(min(forgot["at"], len(rows)), reuse(forgot["row"]))
+    return group("Remembered displays", *rows) if rows else None
 
 
 def monitor_group(m):
@@ -193,6 +205,8 @@ def displays_build(d):
 
 
 def displays_page(_win):
+    line, say = message(xalign=0)
+    forgot.update(row=in_place(line), say=say, at=None)
     return page("Displays", "What's connected, and each screen's mode, scale and adaptive sync: changes apply at "
                 f"once and revert after {REVERT_S} s unless you keep them. Kept ones follow that monitor to any port.",
                 embedded(displays_get, displays_build, 3000))

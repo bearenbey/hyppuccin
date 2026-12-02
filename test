@@ -1,0 +1,128 @@
+#!/usr/bin/env -S python3 -I
+"""test — check hyppuccin after a change.
+
+    ./test                 the quick tier: after any change (a few seconds)
+    ./test update          `hyppuccin update` against a stand-in GitHub (a few seconds)
+    ./test settings        Settings clicked through: Undo, Ctrl+Z, saving (about 20 s;
+                           a nearly invisible Settings window opens; needs Hyprland)
+    ./test all             every tier; tiers can be named together (./test quick update)
+    -v, --verbose          list every check, not only the failures
+    --keep                 keep the scratch folders, and say where they are
+    --shots DIR            with settings: screenshots there (Undo lines, a light theme,
+                           larger text)
+
+What each tier checks is at the top of tests/quick.py, tests/update.py and
+tests/settings.py. Tests work on scratch copies of the project, with their own
+state and a stand-in `rice`, so they don't change your settings or reach the running
+desktop; `rice doctor` (in quick) only reads them. Everything it prints goes to
+~/.local/state/rice/test-<date>.log. Exit status: 0 when every check passed.
+"""
+import importlib
+import os
+import shutil
+import sys
+import tempfile
+import time
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True   # -I doesn't imply -B: no __pycache__ in the project
+sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "tools")]
+import term  # noqa: E402  (the terminal look, DESIGN.md → Terminal output)
+from lib import run_group  # noqa: E402
+from term import MUTED, R  # noqa: E402
+
+TIERS = {"quick": "Quick", "update": "Update", "settings": "Settings"}   # tests/<name>.py
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "rice"
+
+
+class Ctx:
+    """What a group of checks gets: a scratch folder of its own (base), the log, --shots."""
+
+    def __init__(self, base, shots):
+        self.base, self.shots, self.log = base, shots, term.log
+
+
+def show(g):
+    """A group as one line; its failures under it (every check with --verbose)."""
+    n = len(g.results)
+    if g.skipped and not n:
+        term.warn(f"{g.title}  {MUTED}skipped: {g.skipped}{R}")
+        return
+    if not g.failed:
+        term.did(f"{g.title}  {MUTED}{g.summary or f'{n} check' + 's' * (n != 1)}{R}")
+        for name, _ok, _detail in g.results if term.VERBOSE else ():
+            term.note(name)
+        return
+    term.error(f"{g.title}  {MUTED}{len(g.failed)} of {n} checks failed{R}")
+    for name, ok, detail in g.results:
+        if not ok:
+            term.info(name)
+            if detail:
+                term.note(detail)
+        elif term.VERBOSE:
+            term.note(name)
+    if getattr(g, "traceback", ""):
+        term.log(g.traceback)
+
+
+def main():
+    args = sys.argv[1:]
+    if any(a in ("-h", "--help", "help") for a in args):
+        print(__doc__.strip())
+        return 0
+    shots = None
+    if "--shots" in args:
+        i = args.index("--shots")
+        if i + 1 >= len(args):
+            term.die("--shots needs a folder: ./test settings --shots ~/Pictures/test")
+        shots = Path(args[i + 1]).expanduser().resolve()
+        del args[i:i + 2]
+    term.VERBOSE = bool({"-v", "--verbose"} & set(args))
+    keep = "--keep" in args
+    rest = [a for a in args if a not in ("-v", "--verbose", "--keep")]
+    if (bad := [a for a in rest if a not in TIERS and a != "all"]):
+        term.die(f"There's no tier called {bad[0]}. The tiers: {', '.join(TIERS)}, all.")
+    tiers = list(TIERS) if "all" in rest else [t for t in TIERS if t in rest] or ["quick"]
+
+    STATE.mkdir(parents=True, exist_ok=True)
+    term.LOG = STATE / f"test-{datetime.now():%Y%m%d-%H%M%S}.log"
+    term.STEPS = len(tiers) if len(tiers) > 1 else None
+    term.title("hyppuccin tests", f"{term.listed(tiers)} · {term.home(ROOT)}")
+    scratch = Path(tempfile.mkdtemp(prefix="hyppuccin-test-"))
+    started, total, failed = time.time(), 0, 0
+    try:
+        for tier in tiers:
+            groups = importlib.import_module(tier).GROUPS
+            term.step(TIERS[tier])
+            for n, (title, fn) in enumerate(groups, 1):
+                base = scratch / tier / f"{n:02d}"
+                base.mkdir(parents=True)
+                if term.TTY:   # what's running now, replaced by its result
+                    term.status(f"{title} …")
+                g = run_group(title, fn, Ctx(base, shots))
+                if term.TTY:
+                    term.status()
+                show(g)
+                total += len(g.results)
+                failed += len(g.failed)
+    except KeyboardInterrupt:
+        term.status()
+        term.die("Stopped.")
+    finally:
+        if keep:
+            term.note(f"Scratch folders: {scratch}")
+        else:
+            shutil.rmtree(scratch, ignore_errors=True)
+    if shots:
+        term.note(f"Screenshots: {term.home(shots)}")
+    if failed:
+        term.die(f"{failed} of {total} checks failed ({term.took(started)}). What went wrong is listed above.")
+    term.last(f"All {total} checks passed", term.took(started))
+    term.note(f"Everything it printed: {term.home(term.LOG)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

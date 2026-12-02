@@ -9,7 +9,7 @@ import leadfile
 from panel import C, SIZE, S, Gtk, button, hbox, label, vbox
 
 from core import CACHE_HOME, DATA_HOME, ROOT, applier, later, lead, read_text, save
-from ui import WARN, clear, dropdown, group, message, page, pill, row
+from ui import WARN, clear, dropdown, group, in_place, message, page, pill, reuse, row
 
 APPS_TXT = ROOT / "rofi/apps.txt"
 USER_APPS = DATA_HOME / "applications"
@@ -120,15 +120,28 @@ def launcher_page(_win):
     holder = vbox()
     search = Gtk.SearchEntry(placeholder_text="Search installed apps…", hexpand=True)
     search.add_css_class("search")
-    state = {"apps": {}, "others": []}
+    # shown / rest: the ids of both lists as drawn; gone_at: (list, index) of a deleted
+    # entry, while its Undo line shows in its place
+    state = {"apps": {}, "others": [], "shown": [], "rest": [], "gone_at": None}
+    gone, say_gone = message(xalign=0)
+    gone_row = in_place(gone)
+
+    def no_undo():
+        """Another change: a deleted entry's Undo goes."""
+        say_gone("")
+        state["gone_at"] = None
 
     def change(fn, *args):
         """fn(*args) changes apps.txt or an entry; then redraw (after this click is done)."""
+        no_undo()
         try:
             fn(*args)
         except OSError as e:
             applier.show(f"Not saved: {e}", "bad")
             return
+        updated()
+
+    def updated():
         applier.show("Launcher updated " + time.strftime("%H:%M:%S"))
         later(rebuild, ms=150)
 
@@ -139,16 +152,29 @@ def launcher_page(_win):
         else:
             change(set_own_shown, a["path"], on)
 
-    def delete(path):
-        path.unlink(missing_ok=True)
+    def delete(app_id, a):
+        """Delete an entry made on this page; Undo writes it back."""
+        path = a["path"]
+        text = path.read_text(errors="replace")
+        path.unlink()
+        where = "shown" if a["shown"] else "rest"
+        state["gone_at"] = (where, state[where].index(app_id))
+        say_gone(f"\U000F012C  Deleted {a['name']}.", undo=lambda: put_back(path, text))
+
+    def put_back(path, text):
+        path.write_text(text)
+        state["gone_at"] = None
+        updated()   # the entry's row comes back in its place
 
     def set_sort(sort):
+        no_undo()
         save("launcher", "sort", sort)
         apps_filter().write_order()   # the next SUPER+Space already has it
         later(rebuild, ms=150)
 
     def move(ids, n, step):
         """Swap app n with its neighbour (step -1 up, +1 down) in your order."""
+        no_undo()
         ids = list(ids)
         ids[n], ids[n + step] = ids[n + step], ids[n]
         save("launcher", "order", ids)
@@ -158,7 +184,7 @@ def launcher_page(_win):
     def app_row(app_id, a, arrows=()):
         sub = {"system": app_id, "own": f"{app_id} · your entry", "custom": "added here"}[a["kind"]]
         r = row(a["name"], a["comment"] or sub, *arrows,
-                button("\U000F0A7A", lambda: change(delete, a["path"]), tooltip="Delete this entry")
+                button("\U000F0A7A", lambda: change(delete, app_id, a), tooltip="Delete this entry")
                 if a["kind"] == "custom" else None,
                 pill("Remove", lambda: toggle_app(app_id, False)) if a["shown"]
                 else pill("Add", lambda: toggle_app(app_id, True)),
@@ -179,6 +205,8 @@ def launcher_page(_win):
         sort = cfg.get("sort", "used")
         shown = launcher_order(apps, [k for k, a in apps.items() if a["shown"]], cfg)
         rest = sorted((k for k, a in apps.items() if not a["shown"]), key=lambda k: apps[k]["name"].lower())
+        state["shown"], state["rest"] = shown, rest
+        at = state["gone_at"]
         missing = [k for k in listed() if k not in apps]
 
         def arrows(n):
@@ -194,11 +222,16 @@ def launcher_page(_win):
         rows = [app_row(k, apps[k], arrows(n)) for n, k in enumerate(shown)]
         rows += [row(k, "In apps.txt but not installed", pill("Remove", lambda k=k: change(set_listed, k, False)),
                      icon=WARN, icon_color=C["yellow"]) for k in missing]
+        if at and at[0] == "shown":
+            rows.insert(at[1], reuse(gone_row))
         holder.append(group(f"In the launcher ({len(shown)})", *rows))
         holder.append(label("OTHER INSTALLED APPS", "caption", "gcap"))
         holder.append(search)
         state["others"] = [app_row(k, apps[k]) for k in rest]
-        g = vbox(*state["others"])
+        others = list(state["others"])
+        if at and at[0] == "rest":
+            others.insert(at[1], reuse(gone_row))
+        g = vbox(*others)
         g.add_css_class("group")
         holder.append(g)
         filter_rows()
@@ -215,6 +248,7 @@ def launcher_page(_win):
         if not name or not cmd:
             say("A name and a command are needed.", bad=True)
             return
+        no_undo()
         slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "app"
         path = USER_APPS / f"rice-custom-{slug}.desktop"
         if path.exists():

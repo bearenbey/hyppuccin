@@ -10,7 +10,7 @@ from panel import S, GLib, Gtk, button, hbox, label, sh, vbox
 
 from core import DATA_HOME, HOME, lead, read_text, save
 from pages.mice import SPEED_SUB, accel_switch, mice_group, speed_slider
-from ui import choice, clear, dropdown, group, number_slider, page, row, spin, toggle
+from ui import choice, clear, dropdown, group, in_place, message, number_slider, page, reuse, row, spin, toggle
 
 XKB_LIST = Path("/usr/share/X11/xkb/rules/base.lst")
 LAYOUT_SWITCHES = [("grp:alt_shift_toggle", "Alt+Shift"), ("grp:ctrl_shift_toggle", "Ctrl+Shift"),
@@ -135,14 +135,24 @@ def layouts_group(i):
     """The keyboard layouts (the first is the default) and the shortcut that switches them."""
     known = xkb_layouts()
     names = dict(known)
-    state = {"layouts": list(i.get("layouts", ["us"]))}
+    # gone_at: where a removed layout was, while its Undo line shows there
+    state = {"layouts": list(i.get("layouts", ["us"])), "gone_at": None}
     lay_box = vbox()
+    line, say = message(xalign=0)
+    gone_row = in_place(line)
 
-    def set_layouts(new):
-        state["layouts"] = new
+    def set_layouts(new, gone_at=None):
+        state["layouts"], state["gone_at"] = new, gone_at
         save("input", "layouts", new)
         add_dd.set_selected(0)
+        if gone_at is None:
+            say("")
         draw_layouts()
+
+    def remove(code):
+        before = state["layouts"]
+        say(f"\U000F012C  Removed {names.get(code, code)}.", undo=lambda: set_layouts(before))
+        set_layouts([x for x in before if x != code], gone_at=before.index(code))
 
     def add_layout(code):
         if code and code not in state["layouts"]:
@@ -151,14 +161,18 @@ def layouts_group(i):
     def draw_layouts():
         clear(lay_box)
         ls = state["layouts"]
+        rows = []
         for n, code in enumerate(ls):
-            lay_box.append(row(
+            rows.append(row(
                 names.get(code, code), ("default · " if n == 0 else "") + code,
                 button("\U000F0737", lambda c=code: set_layouts([c] + [x for x in ls if x != c]),
                        tooltip="Make it the default") if n > 0 else None,
-                button("\U000F0156", lambda c=code: set_layouts([x for x in ls if x != c]),
-                       tooltip="Remove") if len(ls) > 1 else None,
+                button("\U000F0156", lambda c=code: remove(c), tooltip="Remove") if len(ls) > 1 else None,
                 icon="\U000F030C", active=n == 0))
+        if state["gone_at"] is not None:
+            rows.insert(state["gone_at"], reuse(gone_row))
+        for r in rows:
+            lay_box.append(r)
         lay_box.append(row("Add a layout", "Type to search, e.g. “turkish” or “german”", add_dd))
         switch_row.set_visible(len(ls) > 1)
 

@@ -371,21 +371,25 @@ After editing a bar script, a drawer or a config, run **`rice doctor`**. It:
 - runs `bash -n` on the shell scripts
 - checks every `~/.config/…` path the configs mention
 
+Changing hyppuccin itself? Run **`./test`** from the hyppuccin folder. It checks the project in a few seconds: `rice doctor`, every Python file, every template drawn in a dark theme, a light theme and from an empty `rice.toml`, and every Settings page. `./test all` (about 30 s) also runs `hyppuccin update` against a stand-in GitHub and clicks through Settings: Undo, Ctrl+Z, saving. It works on scratch copies, so your settings and the running desktop aren't touched. `./test --help` lists what else it can do.
+
 ## 🧩 How it fits together
 
 ```
 rice.toml          the lead file: theme, fonts, radius, gaps, border, the design values (spacing, sizes, weight, motion),
                    tiling, glass, bar, idle, weather, wallpaper, keybinds, input, accessibility, nvim
 DESIGN.md          the design language: principles, values and the kit every piece of UI is built from
-VERSION            the desktop's version (1.7, 2.1 …), shown in Settings → About; `hyppuccin update` brings the next
+VERSION            the desktop's version (1.8, 1.81 …), shown in Settings → About; `hyppuccin update` brings the next
 themes/*.toml      colour themes; every theme fills the same colour roles (variant = "light" for light ones)
 rice               the command that applies it all (also on PATH as `rice`)
 hyppuccin          `hyppuccin update`: what's new in this repo, merged with your changes (see Updating)
 settings/          the Settings app (`rice-settings`), a GTK4 front end for the same files
 ai/                the optional Claude apps (./install.sh --with-ai)
 partials/          pieces shared by several modules (GTK colour definitions …)
-tools/leadfile.py  the one way rice.toml is edited (rice, Settings, setwall): locked, atomic, comments kept
+tools/leadfile.py  the one way rice.toml is edited (rice, Settings, setwall): locked, atomic, comments kept;
+                   DEFAULTS holds every setting's default (a setting you delete is back at it)
 tools/term.*       the terminal look of install.sh and hyppuccin (DESIGN.md → Terminal output)
+test, tests/       ./test: checks the project after a change (see Make it yours)
 <app>/…*.tmpl      module templates; `rice apply` renders each into the file next to it
 <app>/…            the app's own config, which imports its generated module
 ```

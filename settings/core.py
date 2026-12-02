@@ -6,7 +6,6 @@ import os
 import pwd
 import subprocess
 import time
-import tomllib
 from pathlib import Path
 
 import gi
@@ -34,8 +33,8 @@ LOCAL_BIN = HOME / ".local/bin"
 # ── rice.toml, this user ────────────────────────────────
 
 def lead():
-    with open(LEAD, "rb") as f:
-        return tomllib.load(f)
+    """rice.toml, every setting it lacks at hyppuccin's default (leadfile.DEFAULTS)."""
+    return leadfile.settings(LEAD)
 
 
 def theme_names():

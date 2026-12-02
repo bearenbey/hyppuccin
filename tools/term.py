@@ -138,6 +138,13 @@ def warn(text, top=False):
     log(f"{'' if top else '   '}!   {text}")
 
 
+def error(text):
+    """Something under a step went wrong, and the run goes on (a failed check): the
+    red mark of die(), on stderr."""
+    _line(RED, I_BAD, text, file=sys.stderr)
+    log(f"   error: {text}")
+
+
 def listed(items):
     """"a", "a and b", "a, b and c"."""
     items = list(items)

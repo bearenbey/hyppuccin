@@ -6,10 +6,10 @@ import tomllib
 
 import themekit as TK
 from gi.repository import Gdk
-from panel import FONT_UI, RADIUS, S, M, Gtk, button, hbox, label, vbox
+from panel import FONT_UI, RADIUS, S, M, Gtk, hbox, label, vbox
 
-from core import THEMES, applier, later, lead, switch_theme, theme_names
-from ui import WIDE, dropdown, group, page, pill, row, value
+from core import THEMES, applier, lead, switch_theme, theme_names
+from ui import WIDE, dropdown, group, message, page, pill, row, value
 
 
 def theme_colors(name):
@@ -102,6 +102,7 @@ def theme_maker_page(win):
     area.add_css_class("preview")
     area.set_draw_func(lambda _a, cr, w, h: draw_preview(TK.derive(st["seeds"]), cr, w, h, FONT_UI))
     name = Gtk.Entry(placeholder_text="My theme", width_chars=22)
+    line, say = message(xalign=0)   # under Start: a deleted theme's Undo
 
     def update():
         s = st["seeds"]
@@ -156,6 +157,7 @@ def theme_maker_page(win):
         update()
 
     def save_theme(use):
+        say("")
         title = name.get_text().strip()
         slugged = TK.slug(title)
         if not slugged:
@@ -177,17 +179,35 @@ def theme_maker_page(win):
         else:
             applier.show(f"Saved {slugged}")
 
+    def show_from(theme):
+        """The theme list again (a theme was deleted or put back), starting from theme."""
+        pick.remove(pick.get_last_child())
+        pick.append(dropdown(theme_names(), theme, start_from, search=True, width=WIDE))
+        win.forget("appearance")   # its theme list
+        start_from(theme)
+
     def delete_theme():
         theme = st["from"]
         if not TK.user_made(theme) or theme == lead()["theme"]:
             return
-        (THEMES / f"{theme}.toml").unlink(missing_ok=True)
-        applier.show(f"Deleted {theme}")
-        win.forget("appearance")
-        later(win.reload, "thememaker")   # this page again, without the deleted theme
+        path = THEMES / f"{theme}.toml"
+        try:
+            text = path.read_text()
+            path.unlink()
+        except OSError as e:
+            say(f"Not deleted: {e}", bad=True)
+            return
+        show_from(lead()["theme"])
+        say(f"\U000F012C  Deleted {theme}.", undo=lambda: put_back(path, text, theme))
 
-    delete_btn = button("Delete this theme", delete_theme, "pill", "danger")
+    def put_back(path, text, theme):
+        path.write_text(text)
+        show_from(theme)
+        return f"\U000F012C  {theme} is back."
+
+    delete_btn = pill("Delete this theme", delete_theme)
     delete_btn.set_visible(TK.user_made(st["from"]) and st["from"] != L["theme"])
+    pick = hbox(delete_btn, dropdown(theme_names(), st["from"], start_from, search=True, width=WIDE), spacing=S)
     name.connect("changed", lambda _e: update())
     colour_rows = [color_row(k, t, sub) for k, t, sub in TK.SEEDS]
     update()
@@ -195,10 +215,10 @@ def theme_maker_page(win):
         "Theme maker", "Pick ten colours; every other shade (borders, hovers, faint text, terminal "
         "brights …) is mixed from them, like the bundled themes.",
         group("Start",
-              row("Start from", "Loads that theme's main colours", hbox(
-                  delete_btn, dropdown(theme_names(), st["from"], start_from, search=True, width=WIDE), spacing=S)),
+              row("Start from", "Loads that theme's main colours", pick),
               row("Name", None, name),
               row("Style", "Follows the background colour", kind)),
+        line,
         group("Preview", vbox(area, warn, spacing=S, margin_top=S, margin_bottom=S,
                               margin_start=M, margin_end=M)),
         group("Colours", *colour_rows),

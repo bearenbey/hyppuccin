@@ -58,9 +58,10 @@ everyone. hyppuccin is better for them.
   missing shows a "needs the X package" row instead of a control that fails.
   Settings never installs anything.
 - **Offer Undo instead of a question.** Anything that can be undone happens at once
-  and offers Undo. Confirmation is only for what can't be undone: log out, reboot,
-  shut down, remove a printer, sign out. Those use the confirm pill, which needs
-  a second click within 3 s.
+  and offers Undo: the status line says what happened, with Undo after it, and
+  Ctrl+Z does the same. Confirmation is only for what can't be undone: log out,
+  reboot, shut down, remove a printer, sign out. Those use the confirm pill, which
+  needs a second click within 3 s.
 - **Be quiet by default.** Show the result where the person is already
   looking: the status line under the control, or the icon in the bar. Send a
   notification only when they aren't looking: a job that finished in the
@@ -286,6 +287,7 @@ like its twin in the drawers.
 | Main action | the one main action of a view | class `primary` | `accent` fill, `crust` glyph |
 | Pill | a choice or an action | `panel.pill`, `panel.pill_row` | `control` high, `header` fill, 1px edge; chosen = accent |
 | Confirm pill | an action that can't be undone | `ui.confirm_button` | pill + second click within 3 s |
+| Undo | putting back what was just changed or deleted | `say(text, undo=…)` of `ui.message`; `ui.in_place` | a status line with a flat `small` Undo after the text; Ctrl+Z does the same while it's on screen. A deleted row turns into it, in its place, with Undo on the right where the row's buttons were. It stays until the next change there |
 | Slider row | a level you set | `panel.slider_row`, `ui.volume_slider` | glyph, `track` with `accent` fill, `mono` value |
 | Switch | on or off | `panel.switch`, `ui.toggle` | `accent` when on |
 | Meter | a level you read | `panel.meter` | `track`, `accent` or a status colour |
@@ -293,7 +295,7 @@ like its twin in the drawers.
 | List row (GtkListBox) | a row you pick with the keyboard | `row` with class `item` | like an item; hover, and keyboard selection as in [States](#states) |
 | Dropdown | one of many | `ui.dropdown`, `ui.choice` | like a pill |
 | Disclosure | rows shown on request | `ui.disclosure` | a row with a chevron |
-| Status line | how something went | `ui.message`, `.note`, `.hint` | `small`; `green`, `red`, `yellow` or `muted` |
+| Status line | how something went | `ui.message`, `.note`, `.hint` | `small`; `green`, `red`, `yellow` or `muted`; hidden while it says nothing |
 | Empty state | nothing to show | `panel.item_list`, `.empty` | `muted`, centred |
 | Footer | the rare actions of a drawer | `panel.footer` | flat buttons |
 | Picture | cover art, a picture | class `picture` | radius, `header` behind it, a `muted` `display` glyph while empty |
@@ -355,6 +357,9 @@ comes from the design values or is in em.
 5. **Keep the words short,** in sentence case.
 6. **Check it:** screenshot in one dark and one light theme, at the normal text
    size and a larger one (Settings → Accessibility).
+7. **Run the tests:** `./test` (a few seconds) after any change must pass; `./test all`
+   (about 30 s) after a change to Settings or `hyppuccin update`. A new kit piece
+   or Settings feature gets its checks in `tests/` (see `./test --help`).
 
 
 ## Exceptions
@@ -426,4 +431,3 @@ Checked on 2026-12-01, after the move to these values.
 
 1. **The Claude Code picker** is at least 48 em wide, so in a narrow tile it's cut
    off on the right instead of narrowing.
-2. **No Undo piece** in the kit yet. It gets added the first time an undoable action needs one.

@@ -101,9 +101,17 @@ def _write(s):
     write_atomic(STATE, "".join(f"{k}\t{v['mode']}\t{v['scale']}\t{1 if v['vrr'] else 0}\n" for k, v in s.items()))
 
 
-def save(screen, mode, scale, vrr):
+def save(screen, mode, scale, vrr, at=None):
+    """at: where a screen that isn't saved goes in the file (Settings' Undo of
+    forget() puts it back in its place); else it goes last."""
     s = saved()
-    s[screen] = {"mode": mode, "scale": fmt_scale(scale), "vrr": vrr}
+    v = {"mode": mode, "scale": fmt_scale(scale), "vrr": vrr}
+    if at is not None and screen not in s:
+        items = list(s.items())
+        items.insert(min(at, len(items)), (screen, v))
+        s = dict(items)
+    else:
+        s[screen] = v
     _write(s)
 
 

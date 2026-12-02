@@ -1,5 +1,7 @@
 """Safe edits of rice.toml (and atomic file writes), shared by `rice`, Settings and setwall.
 
+  settings(path)                        rice.toml read, every missing setting at its default
+  with_defaults(table)                  the same for a table already read (DEFAULTS)
   set_key(path, section, key, value)    change one value, keeping comments and alignment
   set_section(path, section, entries)   replace a section's key lines ([keybinds])
   key_values(text)                      {(section, key): value} of every key line
@@ -11,6 +13,7 @@ Values are written as TOML (json.dumps strings are valid TOML basic strings), an
 whole file is parsed with tomllib before it replaces the old one, so a bad edit can
 never leave a broken rice.toml behind.
 """
+import copy
 import fcntl
 import json
 import os
@@ -25,6 +28,55 @@ LOCK = _RUNTIME / f"rice-toml-{os.getuid()}.lock"          # read-modify-write o
 APPLY_LOCK = _RUNTIME / f"rice-apply-{os.getuid()}.lock"   # one `rice apply` at a time
 KEY_RE = re.compile(r'\s*("(?:[^"\\]|\\.)*"|\'[^\']*\'|[\w-]+)\s*=')
 HEADER_RE = re.compile(r"\s*\[\s*([^\]\[]+?)\s*\]\s*(#.*)?$")
+
+# hyppuccin's value for every setting: the rice.toml it ships. A setting missing from
+# rice.toml (deleted by hand, or a deletion `hyppuccin update` kept) is at its value
+# here. Tables of your own ([keybinds], [input.mice]) have none. Keep it in step with
+# the shipped rice.toml: ./test checks that every setting there has one here.
+DEFAULTS = {
+    "theme": "catppuccin-mocha",
+    "font": {"ui": "Ubuntu Nerd Font", "mono": "UbuntuMono Nerd Font Mono", "size": 13,
+             "gtk_size": 16, "qt_size": 16, "weight": 500},
+    "shape": {"radius": 4, "border_opacity": 0.6},
+    "space": {"xxs": 2, "xs": 4, "s": 8, "m": 12, "l": 16, "xl": 24},
+    "size": {"control": 28, "row": 32, "track": 6, "icon": 24, "icon_lg": 48, "drawer": 360},
+    "motion": {"duration": 0.25},
+    "layout": {"gaps_in": 5, "gaps_out": 10, "border_size": 1},
+    "tiling": {"default": "dwindle", "colors": {"dwindle": "accent", "master": "magenta", "scrolling": "green"}},
+    "glass": {"opacity": 0.7, "notifications": 0.95, "bar": 0.9, "blur_size": 12, "blur_passes": 3},
+    "bar": {"height": 30, "clock_24h": True, "clock_seconds": True, "hidden": [],
+            "collapsed": ["idle", "night", "bright", "audio", "net", "bt", "bat"]},
+    "idle": {"dim": 5, "lock": 10, "screen_off": 15},
+    "power": {"suspend": False, "suspend_after": 0},
+    "weather": {"city": "London", "units": "metric"},
+    "wallpaper": {"path": "~/Pictures/wallpapers/hyppuccin-hacker-clean-catppuccin-mocha-4k.png"},
+    "launcher": {"sort": "used", "order": []},
+    "displays": {"main": "", "laptop_screen": False},
+    "graphics": {"video_decoding": True},
+    "input": {"layouts": ["us"], "switch": "grp:alt_shift_toggle", "caps": "", "repeat_delay": 600,
+              "repeat_rate": 25, "numlock": False, "sensitivity": 0.0, "accel": "adaptive",
+              "left_handed": False, "natural_scroll": False, "cursor_theme": "Adwaita",
+              "touchpad": {"natural_scroll": False, "tap_to_click": True, "disable_while_typing": True,
+                           "scroll_factor": 1.0}},
+    "accessibility": {"text_scale": 1.0, "cursor_size": 18, "reduce_motion": False, "zoom_step": 0.5,
+                      "screen_reader": False, "keyboard": False},
+    "nvim": {"theme": "", "transparent": True, "notes": "~/Notes"},
+}
+
+
+def with_defaults(table, defaults=DEFAULTS):
+    """rice.toml's table (as tomllib reads it) with every setting it lacks at its
+    default, table by table; your own keys and tables stay. A new copy each time."""
+    out = copy.deepcopy(defaults)
+    for k, v in table.items():
+        out[k] = with_defaults(v, out[k]) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+def settings(path):
+    """rice.toml at path, every missing setting at its default."""
+    with open(path, "rb") as f:
+        return with_defaults(tomllib.load(f))
 
 
 def toml_value(v):
