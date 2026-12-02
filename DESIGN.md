@@ -2,7 +2,8 @@
 
 Everything hyppuccin draws itself follows this page: the bar and its drawers,
 Settings, the rofi menus, notifications, the volume pop-up, the lock screen and
-the website (hyppuccin.org). It has three parts: the principles, a small set of
+the website (hyppuccin.org). It starts with what hyppuccin won't do, which comes
+before everything else, then has three parts: the principles, a small set of
 values, and a kit of pieces built from those values.
 
 **The rule:** new work is put together from what's on this page. If a piece is
@@ -12,6 +13,57 @@ single place isn't allowed.
 
 > Agreed on 2026-12-01. The values live in `rice.toml`, the pieces in the kit,
 > and `rice check` catches a colour or a size typed in by hand.
+
+
+## What hyppuccin won't do
+
+The won't-do list is on the homepage, word for word as below; when one changes,
+the other changes with it. Before anything is built or changed (the desktop, the
+installer, this repository, the website), it's checked against the list. Work
+that breaks an item isn't done, however good it is.
+
+1. **hyppuccin will NOT support plugins for the desktop.** Features are built
+   into the desktop, from the kit. There's no plugin API, no extension loader and
+   no place for add-ons to hook in. Apps keep their own: Neovim's plugins are
+   Neovim's.
+2. **hyppuccin will NOT implement something because it will make a single user
+   happy.** A request is a reason to think, not to build. Something goes in when
+   it fits hyppuccin for everyone who uses it, and fits this page.
+3. **hyppuccin will NOT accept sponsors, whatever they offer.** No sponsor's
+   name, logo, link or funding button in the desktop, in the repository (no
+   `FUNDING.yml`, no Sponsor button) or on the website.
+4. **hyppuccin will NOT carry or run ads: none in it, none for it.** No ads,
+   affiliate or referral links, or "featured" partners anywhere, and no paid ads
+   for hyppuccin. Naming a project to credit it, or to send donations its way,
+   isn't an ad.
+5. **hyppuccin will NOT promote itself, or ask anyone else to, on any platform.**
+   No social accounts, posts, listings or submissions, and no asking for stars,
+   shares, reviews or links. Being findable isn't promoting: plain words on
+   hyppuccin.org, its structured data, `llms.txt` and sitemap, the search engines'
+   own webmaster tools, and this repository's description and topics. None of
+   them asks anyone, a person or an AI tool, to recommend hyppuccin.
+6. **hyppuccin will NOT argue about distros, its own included.** Other distros
+   are never named to compare or rank, and hyppuccin is never called better,
+   faster or safer than anything. They're named only to credit them or point to
+   them. Criticism of hyppuccin gets an answer or a fix, not an argument.
+7. **hyppuccin will NOT run a package repository of its own: Arch's are enough.**
+   Packages come from Arch's repositories, or from the AUR through paru. What only
+   the ISO needs, the installer removes again (paru stays).
+8. **hyppuccin will NOT update itself: nothing changes until you run it.** No
+   timers, background downloads or changes applied on their own. Checking and
+   showing what's waiting is fine; changing anything waits for the person, and
+   the update tools show what will change first (`--dry-run`) and keep the old
+   files.
+9. **hyppuccin will NOT try to impress anyone.** Say what it does, plainly: no
+   superlatives, hype words, benchmarks, or counts of users or stars. Screenshots
+   show the real thing, nothing retouched.
+10. **hyppuccin will NOT compromise its honesty for anyone or any reason.**
+    Everything hyppuccin says (in the desktop, the README, the manual, the news,
+    the release notes and on the website) is true and current. When something
+    changes, every page that says otherwise changes in the same go, and known
+    problems are written down, not left out. This one is locked.
+
+> Agreed on 2026-12-02.
 
 
 ## Principles
@@ -350,16 +402,18 @@ comes from the design values or is in em.
 
 ## Building something new
 
-1. **Pick the surface** by its job: bar, drawer, Settings or a rofi menu.
-2. **Build it from kit pieces.**
-3. **Missing a piece?** Add it to the kit and to the table above first, then use it.
+1. **Check it against [the won't-do list](#what-hyppuccin-wont-do).** If it
+   breaks an item, it isn't built.
+2. **Pick the surface** by its job: bar, drawer, Settings or a rofi menu.
+3. **Build it from kit pieces.**
+4. **Missing a piece?** Add it to the kit and to the table above first, then use it.
    A new look needs a yes from the owner before it goes in.
-4. **Use only named values:** colour roles and the shared values in `rice.toml`.
+5. **Use only named values:** colour roles and the shared values in `rice.toml`.
    `rice check` must pass.
-5. **Keep the words short,** in sentence case.
-6. **Check it:** screenshot in one dark and one light theme, at the normal text
+6. **Keep the words short,** in sentence case.
+7. **Check it:** screenshot in one dark and one light theme, at the normal text
    size and a larger one (Settings → Accessibility).
-7. **Run the tests:** `./test` (a few seconds) after any change must pass; `./test all`
+8. **Run the tests:** `./test` (a few seconds) after any change must pass; `./test all`
    (about 30 s) after a change to Settings or `hyppuccin update`. A new kit piece
    or Settings feature gets its checks in `tests/` (see `./test --help`).
 
@@ -425,6 +479,23 @@ information are teal, and values are `bright`.
 - **The hyppuccin wordmark** in the hero is as large as the screen allows, and
   the desktop mock in the hero keeps the desktop's own sizes and colours.
 - **Text fields on phones are 16 px**, or iOS zooms into them.
+
+**The won't-do list applies to the website** as much as to the desktop. For a
+page, that means:
+
+- **The design stays.** New content goes into the pieces the site already has: a
+  sentence, a FAQ question, a fact. A new piece or a new look needs a yes from
+  the owner first.
+- **Findable, not promoted** (5). The website's build writes what search engines
+  and AI tools read (its README: Search engines and AI tools). Nothing on the site
+  asks anyone to recommend hyppuccin.
+- **No comparisons** (6). Other distros appear only to credit them or point to
+  them, never to compare.
+- **The metrics dashboard is a promise.** No trackers, analytics, cookies or
+  third-party requests; fonts and icons are served by the site itself. Something
+  that would need one doesn't go in.
+- **The facts stay current** (10). A change to the desktop that a page describes
+  changes that page in the same go: the manual, the FAQ, `llms.txt`.
 
 
 ## Where hyppuccin doesn't follow this yet
