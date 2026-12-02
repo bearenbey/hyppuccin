@@ -301,7 +301,7 @@ notifications and the notification centre.
 - Say what happened and what to do: "Couldn't reach wttr.in. Try again in a
   minute."
 - Describe what hyppuccin does in plain words. No comparisons with other
-  projects, no "first" or "only" claims, no lists of things it doesn't do.
+  projects, and no "first" or "only" claims.
 
 
 ## The kit
