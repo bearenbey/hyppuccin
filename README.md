@@ -546,7 +546,7 @@ Suspend is a setting, off by default (Settings → Power, or `rice.toml` `[power
 
 [Catppuccin](https://github.com/catppuccin/catppuccin) for the palette • [Hyprland](https://hypr.land) for the compositor • the [Dracula](https://draculatheme.com), [Everforest](https://github.com/sainnhe/everforest), [Gruvbox](https://github.com/morhetz/gruvbox), [Kanagawa](https://github.com/rebelot/kanagawa.nvim), [Nord](https://www.nordtheme.com), [One Dark](https://github.com/atom/atom), [Rosé Pine](https://rosepinetheme.com), [Solarized](https://ethanschoonover.com/solarized/) and [Tokyo Night](https://github.com/folke/tokyonight.nvim) authors for theirs
 
-Not affiliated with [MathisP75/hyppuccin](https://github.com/MathisP75/hyppuccin), the Catppuccin theme for Hyprland from 2023 that had the name first. The shared name is an honest coincidence: Hyprland and Catppuccin lead to the same word. By the time that came to light, the name was already on everything, so hyppuccin keeps it. Hopefully Mathis is fine with that.
+Not affiliated with [MathisP75/hyppuccin](https://github.com/MathisP75/hyppuccin), the Catppuccin theme for Hyprland from 2023 that had the name first. The shared name is an honest coincidence: Hyprland and Catppuccin lead to the same word. By the time that came to light, the name was already on everything, so hyppuccin keeps it.
 
 <sub>Made with 🫖 and too many `rice apply` runs.</sub>
 
