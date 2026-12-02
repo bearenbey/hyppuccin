@@ -546,6 +546,10 @@ Suspend is a setting, off by default (Settings → Power, or `rice.toml` `[power
 
 [Catppuccin](https://github.com/catppuccin/catppuccin) for the palette • [Hyprland](https://hypr.land) for the compositor • the [Dracula](https://draculatheme.com), [Everforest](https://github.com/sainnhe/everforest), [Gruvbox](https://github.com/morhetz/gruvbox), [Kanagawa](https://github.com/rebelot/kanagawa.nvim), [Nord](https://www.nordtheme.com), [One Dark](https://github.com/atom/atom), [Rosé Pine](https://rosepinetheme.com), [Solarized](https://ethanschoonover.com/solarized/) and [Tokyo Night](https://github.com/folke/tokyonight.nvim) authors for theirs
 
+### 🔒 Licence
+
+**It will always be MIT.** hyppuccin's licence will never change: every version, today's and every one to come, is under the [MIT licence](LICENSE).
+
 <sub>Made with 🫖 and too many `rice apply` runs.</sub>
 
 </div>
