@@ -158,7 +158,7 @@ bash arch-install.sh
 - 📦 **Packages:** the kernel and firmware (if `pacstrap` didn't add them), CPU microcode, and the GPU driver for what `lspci` finds: Mesa for AMD and Intel, NVIDIA's open driver (`nvidia-open-dkms`) for GeForce 16 / RTX 20 and newer. Older NVIDIA cards stay on Mesa, with a note about the legacy driver.
 - 👤 **Users:** your user with `sudo` through the `wheel` group. Root stays locked unless you ask for a password.
 - 🥾 **Boot loader:** systemd-boot on UEFI, GRUB on BIOS. LUKS, LVM and btrfs subvolume roots are detected, and the initramfs hooks and kernel options are set to match.
-- 🌸 **hyppuccin:** clones this repo into `~/Development/hyppuccin` and runs `install.sh` as you (in `--chroot` mode, so it needs no running session).
+- 🌸 **hyppuccin:** clones this repo into `~/.hyppuccin` and runs `install.sh` as you (in `--chroot` mode, so it needs no running session).
 
 Then `exit`, `umount -R /mnt` and `reboot`. Every step checks first and skips what's done, so it's safe to run again. `bash arch-install.sh --dry-run` shows what it would do, and `--help` lists the variables that preset the answers.
 
@@ -168,8 +168,8 @@ Then `exit`, `umount -R /mnt` and `reboot`. Every step checks first and skips wh
 ### 🧩 On an existing Arch install
 
 ```sh
-git clone https://github.com/bearenbey/hyppuccin.git ~/Development/hyppuccin
-cd ~/Development/hyppuccin
+git clone https://github.com/bearenbey/hyppuccin.git ~/.hyppuccin
+cd ~/.hyppuccin
 ./install.sh --dry-run   # 👀 see what it would do
 ./install.sh             # 🚀 do it, then reboot
 ```
@@ -358,7 +358,7 @@ After editing a bar script, a drawer or a config, run **`rice doctor`**. It:
 - runs `bash -n` on the shell scripts
 - checks every `~/.config/…` path the configs mention
 
-Changing hyppuccin itself? Run **`./test`** from the hyppuccin folder. It checks the project in a few seconds: `rice doctor`, every Python file, every template drawn in a dark theme, a light theme and from an empty `rice.toml`, and every Settings page. `./test all` (about 30 s) also runs `hyppuccin update` against a stand-in GitHub and clicks through Settings: Undo, Ctrl+Z, saving. It works on scratch copies, so your settings and the running desktop aren't touched. `./test --help` lists what else it can do.
+Changing hyppuccin itself? Run **`./test`** from the hyppuccin folder. It checks the project in a few seconds: `rice doctor`, every Python file, every template drawn in a dark theme, a light theme and from an empty `rice.toml`, and every Settings page. `./test all` (about 30 s) also runs `hyppuccin update` against a stand-in GitHub and clicks through Settings: Undo, Ctrl+Z, saving. It works on scratch copies, so your settings and the running desktop aren't touched. `./test --help` lists what else it can do. GitHub also runs `./test quick update` on Arch for every push and pull request; the Settings checks need a Hyprland session, so they run only on your desktop.
 
 ## 🧩 How it fits together
 
