@@ -2,8 +2,9 @@
 
   rice doctor        the live setup, read only: hardcoded colours and sizes, every
                      theme complete, Hyprland's config errors, each bar script run
-                     once, the drawers' names, shell scripts, ~/.config paths
-  Python             every Python file in the project compiles
+                     once, the drawers' names, shell scripts, ~/.config paths;
+                     outside Hyprland (GitHub's tests) not the bar scripts or paths
+  Python            every Python file in the project compiles
   Defaults           every setting in rice.toml has a default of its type, so a
                      deleted one is at hyppuccin's value (tools/leadfile.py DEFAULTS)
   Templates          every *.tmpl drawn in a dark and a light theme and from an empty
@@ -29,22 +30,38 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import leadfile
-from lib import NOT_COPIED, ROOT, gtk_script, has_display, own_dirs, scratch_tree
+from lib import NOT_COPIED, ROOT, gtk_script, has_display, in_hyprland, own_dirs, scratch_tree
 
 
 def doctor(g, _ctx):
     r = subprocess.run([str(ROOT / "rice"), "doctor"], capture_output=True, text=True, timeout=180,
                        stdin=subprocess.DEVNULL)
     ran = re.search(r"ran (\d+) module scripts", r.stdout)
-    g.summary = "colours and sizes, themes, Hyprland config, " + \
-                (f"{ran[1]} bar scripts" if ran else "bar scripts") + ", drawers, shell scripts"
-    section = ""
+    # Outside a Hyprland session (GitHub's tests, a TTY) there's no installed desktop to
+    # look at: the bar scripts it runs and the ~/.config paths it looks for aren't there,
+    # so only what it reads from the project counts
+    live = in_hyprland()
+    section, left_out = "", 0
     for line in r.stdout.splitlines():
         if not line.startswith(" "):
             section = line.rstrip(":")
-        elif line.strip() not in ("ok", "") and not line.strip().startswith(("ran ", "no hardcoded")):
+        elif line.strip() in ("ok", "") or line.strip().startswith(("ran ", "no hardcoded")):
+            continue
+        elif not live and (section.startswith("Bar modules")
+                           or re.search(r": ~/\.config/\S+ doesn't exist$", line)):
+            left_out += 1
+        else:
             g.check(section, False, line.strip())
-    g.check("rice doctor", r.returncode == 0, (r.stderr or r.stdout).strip().splitlines()[-1:] or "")
+    last = (r.stderr or r.stdout).strip().splitlines()[-1:] or ""
+    if live:
+        g.summary = "colours and sizes, themes, Hyprland config, " + \
+                    (f"{ran[1]} bar scripts" if ran else "bar scripts") + ", drawers, shell scripts"
+        g.check("rice doctor", r.returncode == 0, last)
+    else:
+        g.summary = "colours and sizes, themes, drawers, shell scripts " \
+                    "(no Hyprland session: not the bar scripts or ~/.config paths)"
+        total = re.search(r"^(\d+) problem\(s\)\.$", r.stdout, re.M)   # it ran to the end
+        g.check("rice doctor", r.returncode == 0 or (total and int(total[1]) == left_out), last)
 
 
 def python_files(root=ROOT):

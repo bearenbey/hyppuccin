@@ -1,0 +1,38 @@
+# ./test on GitHub: the quick and update tiers, on every push and pull request, on Arch.
+# There's no Hyprland session here, so the Settings pages and the Settings tier are left
+# out (run `./test all` on the desktop for those), and rice doctor checks the project
+# but not an installed desktop (tests/quick.py).
+name: test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 15
+    steps:
+      # python-jinja for rice; lua (luac) and fish so the templates' Lua and fish are parsed too
+      - name: Install what the tests use
+        run: pacman -Syu --noconfirm --needed git python python-jinja lua fish
+
+      - uses: actions/checkout@v5
+
+      # install.sh refuses to run as root, and so would you
+      - name: Add a user to run them as
+        run: |
+          useradd -m tester
+          chown -R tester "$GITHUB_WORKSPACE"
+
+      - name: ./test quick update
+        run: runuser -u tester -- ./test quick update
+
+      - name: Everything it printed
+        if: failure()
+        run: cat ~tester/.local/state/rice/test-*.log

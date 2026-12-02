@@ -16,7 +16,7 @@
 #   2. packages    kernel + firmware (if missing), CPU microcode, GPU driver, NetworkManager, sudo, git
 #   3. users       your user (sudo through the wheel group), optional root password
 #   4. boot        systemd-boot (UEFI) or GRUB (BIOS); LUKS, LVM and btrfs subvolume roots detected
-#   5. hyppuccin   cloned into ~/Development/hyppuccin, install.sh run as you
+#   5. hyppuccin   cloned into ~/.hyppuccin, install.sh run as you
 #
 # Every step checks first and skips what is already done, so it is safe to run
 # again. Answers can be preset to skip the questions (passwords are always asked):
@@ -400,7 +400,7 @@ did "NetworkManager, clock sync and weekly TRIM on"
 # ── 5. hyppuccin ────────────────────────────────────────────────────────
 step "The hyppuccin desktop"
 USER_HOME=$(getent passwd "$RICE_USER" | cut -d: -f6 || true); USER_HOME=${USER_HOME:-/home/$RICE_USER}
-DEST=$USER_HOME/Development/hyppuccin
+DEST=$USER_HOME/.hyppuccin
 if [[ -f $DEST/install.sh ]]; then ok "$DEST"
 else
     live runuser -u "$RICE_USER" -- git clone "$REPO_URL" "$DEST" ||
