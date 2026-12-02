@@ -18,9 +18,10 @@ jobs:
     container: archlinux:latest
     timeout-minutes: 15
     steps:
-      # python-jinja for rice; lua (luac) and fish so the templates' Lua and fish are parsed too
+      # python-jinja for rice; lua (luac) and fish so the templates' Lua and fish are parsed too;
+      # python-gobject for SUPER+E's hypr/scripts/files.py (Gio finds the file manager)
       - name: Install what the tests use
-        run: pacman -Syu --noconfirm --needed git python python-jinja lua fish
+        run: pacman -Syu --noconfirm --needed git python python-jinja python-gobject lua fish
 
       - uses: actions/checkout@v5
 
