@@ -2,14 +2,13 @@
 
 Everything hyppuccin draws itself follows this page: the bar and its drawers,
 Settings, the rofi menus, notifications, the volume pop-up, the lock screen and
-the website (hyppuccin.org). It starts with what hyppuccin won't do, which comes
-before everything else, then has three parts: the principles, a small set of
-values, and a kit of pieces built from those values.
+the website (hyppuccin.org). First comes what hyppuccin won't do, which
+overrules the rest. After that: the principles, the values, and the kit of
+pieces built from them.
 
-**The rule:** new work is put together from what's on this page. If a piece is
-missing, it's added here and to the kit first, then used. If a rule gets in the
-way, change the rule and everything that follows it. A one-off exception in a
-single place isn't allowed.
+**The rule:** build new things from what's on this page. If a piece is missing,
+add it here and to the kit first, then use it. If a rule gets in the way, change
+the rule and everything that follows it. No one-off exceptions.
 
 > Agreed on 2026-12-01. The values live in `rice.toml`, the pieces in the kit,
 > and `rice check` catches a colour or a size typed in by hand.
@@ -17,51 +16,46 @@ single place isn't allowed.
 
 ## What hyppuccin won't do
 
-The won't-do list is on the homepage, word for word as below; when one changes,
-the other changes with it. Before anything is built or changed (the desktop, the
-installer, this repository, the website), it's checked against the list. Work
-that breaks an item isn't done, however good it is.
+The homepage has this list word for word. Change one, change the other.
+Anything new is checked against it first, on the desktop or on the website. If
+it breaks one of the ten, it doesn't go in.
 
-1. **hyppuccin will NOT support plugins for the desktop.** Features are built
-   into the desktop, from the kit. There's no plugin API, no extension loader and
-   no place for add-ons to hook in. Apps keep their own: Neovim's plugins are
-   Neovim's.
+1. **hyppuccin will NOT support plugins for the desktop.** Features go into the
+   desktop itself, built from the kit, and nothing from outside hooks into it.
+   Neovim's plugins are Neovim's own.
 2. **hyppuccin will NOT implement something because it will make a single user
-   happy.** A request is a reason to think, not to build. Something goes in when
-   it fits hyppuccin for everyone who uses it, and fits this page.
-3. **hyppuccin will NOT accept sponsors, whatever they offer.** No sponsor's
-   name, logo, link or funding button in the desktop, in the repository (no
-   `FUNDING.yml`, no Sponsor button) or on the website.
-4. **hyppuccin will NOT carry or run ads: none in it, none for it.** No ads,
-   affiliate or referral links, or "featured" partners anywhere, and no paid ads
-   for hyppuccin. Naming a project to credit it, or to send donations its way,
-   isn't an ad.
+   happy.** A feature goes in when it's right for everyone who uses hyppuccin and
+   fits this page. Who asked for it doesn't matter.
+3. **hyppuccin will NOT accept sponsors, whatever they offer.** No sponsor names
+   or logos anywhere. The repository has no `FUNDING.yml` and no Sponsor button.
+4. **hyppuccin will NOT carry or run ads: none in it, none for it.** There are no
+   ads or affiliate links in hyppuccin or on its website, and hyppuccin doesn't
+   pay for ads anywhere.
 5. **hyppuccin will NOT promote itself, or ask anyone else to, on any platform.**
-   No social accounts, posts, listings or submissions, and no asking for stars,
-   shares, reviews or links. Being findable isn't promoting: plain words on
-   hyppuccin.org, its structured data, `llms.txt` and sitemap, the search engines'
-   own webmaster tools, and this repository's description and topics. None of
-   them asks anyone, a person or an AI tool, to recommend hyppuccin.
-6. **hyppuccin will NOT argue about distros, its own included.** Other distros
-   are never named to compare or rank, and hyppuccin is never called better,
-   faster or safer than anything. They're named only to credit them or point to
-   them. Criticism of hyppuccin gets an answer or a fix, not an argument.
+   hyppuccin has no social accounts and doesn't post anywhere. It never asks for
+   stars, reviews or links, and it isn't submitted to lists. It does describe
+   itself clearly on hyppuccin.org and in this repository, and the site is
+   registered with search engines, so people who look for it find it.
+6. **hyppuccin will NOT argue about distros, its own included.** It never
+   compares itself with another distro or calls itself better, faster or safer.
+   Other distros come up only to thank them or to point people to them, as the
+   donate panel does. When someone criticises hyppuccin, answer it or fix it.
 7. **hyppuccin will NOT run a package repository of its own: Arch's are enough.**
-   Packages come from Arch's repositories, or from the AUR through paru. What only
-   the ISO needs, the installer removes again (paru stays).
-8. **hyppuccin will NOT update itself: nothing changes until you run it.** No
-   timers, background downloads or changes applied on their own. Checking and
-   showing what's waiting is fine; changing anything waits for the person, and
-   the update tools show what will change first (`--dry-run`) and keep the old
-   files.
-9. **hyppuccin will NOT try to impress anyone.** Say what it does, plainly: no
-   superlatives, hype words, benchmarks, or counts of users or stars. Screenshots
-   show the real thing, nothing retouched.
+   Every package comes from Arch's repositories, or from the AUR through paru.
+   The few packages only the ISO needs are removed by the installer, apart from
+   paru.
+8. **hyppuccin will NOT update itself: nothing changes until you run it.**
+   The bar checks for updates every half hour and shows how many are waiting.
+   Installing them is always up to you. `hyppuccin update --dry-run` shows what
+   an update would change, and your old files are kept in
+   `~/.local/state/rice/update-<date>/`.
+9. **hyppuccin will NOT try to impress anyone.** Say what it does and stop
+   there. Benchmarks, user counts and words like "blazing fast" stay out.
+   Screenshots aren't retouched.
 10. **hyppuccin will NOT compromise its honesty for anyone or any reason.**
-    Everything hyppuccin says (in the desktop, the README, the manual, the news,
-    the release notes and on the website) is true and current. When something
-    changes, every page that says otherwise changes in the same go, and known
-    problems are written down, not left out. This one is locked.
+    Everything hyppuccin says, in the desktop or on the website, has to be true
+    today. When something changes, every page that mentions it gets fixed at the
+    same time. Known problems get written down. This one is locked.
 
 > Agreed on 2026-12-02.
 
@@ -70,10 +64,8 @@ that breaks an item isn't done, however good it is.
 
 These three principles come from the
 [GNOME Human Interface Guidelines' design principles](https://developer.gnome.org/hig/principles.html):
-*make it simple*, *reduce user effort* and *be considerate*. Below they're put
-in hyppuccin's words, with what each one means here. Heartfelt thanks to the
-GNOME design team for thinking them through so carefully and sharing them with
-everyone. hyppuccin is better for them.
+*make it simple*, *reduce user effort* and *be considerate*. Here they are in
+hyppuccin's words, with what each one means here. Thank you, GNOME design team.
 
 ### Make it simple
 
@@ -84,7 +76,7 @@ everyone. hyppuccin is better for them.
   - A rofi menu finds something and takes you there.
 
   A feature that needs a second subject gets its own drawer or Settings page.
-- **Show a little, and more on request.** Today the bar shows icons and slides values out
+- **Show a little, and more on request.** The bar shows icons and slides values out
   on hover. Items you rarely need wait behind ‹. Drawers open on click, and
   Settings opens advanced rows from a disclosure row. New features take the
   same path: the bar, then a drawer, then Settings.
@@ -99,7 +91,7 @@ everyone. hyppuccin is better for them.
   of asking.
 - **Changes apply at once.** Switches, sliders, pills and dropdowns take effect
   when touched. There's no Apply button. Text fields save on Enter.
-- **hyppuccin remembers, so you don't have to.** The app drawer can put the apps
+- **Remember what people chose.** The app drawer can put the apps
   you use most first, each workspace keeps its layout, and each monitor keeps
   its mode wherever it's plugged in. Nothing asks twice.
 - **Keep text short.** See [Words](#words).
@@ -130,8 +122,8 @@ both.
 
 ### Colour
 
-Every theme has the same roles. A role is chosen for its **meaning**, not its
-look, so every theme stays readable.
+Every theme has the same roles. Pick a role for what it **means**, and every
+theme stays readable.
 
 | Role | Means |
 |---|---|
@@ -161,11 +153,11 @@ look, so every theme stays readable.
 `comment`, `overlay`, `white`, `urgent_bg` and `accent_dim` are for terminals,
 editors and GTK/Qt apps. hyppuccin's own UI doesn't use them.
 
-**The hyppuccin gradient** runs `magenta → accent → teal`. It's used only on
-identity elements: the lock screen's password ring and the avatar ring. It never shows a state.
+**The hyppuccin gradient** runs `magenta → accent → teal`. It's only on the lock
+screen's password ring and the avatar ring, and it never shows a state.
 
 **Show one main action per view in accent.** Status colours (green, yellow, red)
-are for status only, never for decoration.
+only ever show a status.
 
 #### States
 
@@ -253,7 +245,7 @@ notifications and the notification centre.
 - **Lines are 1px:** outlines, hairlines and card edges. **Marks are 2px:** selection
   marks, focus rings, the notification urgency stripe. Window borders follow
   `layout.border_size`.
-- **Depth comes from glass, not shadows.** Floating surfaces sit on the wallpaper in layers:
+- **Depth comes from glass.** Floating surfaces sit on the wallpaper in layers:
 
   | Layer | Look |
   |---|---|
@@ -317,9 +309,8 @@ notifications and the notification centre.
 Every piece exists once and is used everywhere. For GTK4, the kit is
 `waybar/scripts/kit.py`: the stylesheet and the design values (`TYPE`, `SIZE`,
 the spacing steps `XXS` … `XL`), with no side effects, so anything can import it.
-The drawers get it through `panel.py`, Settings adds its own pieces on top in
-`settings/ui.py`. rofi's
-kit is `rofi/base.rasi.tmpl`. The bar, notifications
+The drawers get it through `panel.py`, and Settings adds its own pieces on top
+in `settings/ui.py`. rofi's kit is `rofi/base.rasi.tmpl`. The bar, notifications
 and the pop-up are styled in their `style.css.tmpl`, and each piece there looks
 like its twin in the drawers.
 
@@ -403,7 +394,7 @@ comes from the design values or is in em.
 ## Building something new
 
 1. **Check it against [the won't-do list](#what-hyppuccin-wont-do).** If it
-   breaks an item, it isn't built.
+   breaks one, it doesn't get built.
 2. **Pick the surface** by its job: bar, drawer, Settings or a rofi menu.
 3. **Build it from kit pieces.**
 4. **Missing a piece?** Add it to the kit and to the table above first, then use it.
@@ -420,7 +411,7 @@ comes from the design values or is in em.
 
 ## Exceptions
 
-These are the only places allowed to differ, each for a reason:
+Only these places may differ, and each has its reason:
 
 - **Own sizes:** a menu's width (each rofi menu has its own), an app window's
   first size, a dialog's size (the password dialog), a picture (cover art, the
@@ -429,7 +420,8 @@ These are the only places allowed to differ, each for a reason:
 - **Lock screen:** it's seen from further away, so it has its own sizes (the
   128px clock, the 360 × 54 password field). Its colours, radius and fonts still
   come from the shared values.
-- **Wallpapers and the boot splash** are illustrations, not UI.
+- **Wallpapers and the boot splash** are illustrations, so the UI rules don't
+  apply to them.
 - **Terminal and editor colours** (the text, syntax highlighting, Markdown
   rendering, plugins' own windows) follow the ANSI mapping of each theme and may
   use `comment`, `overlay` and `white`. The terminal's own text size is its own.
@@ -449,10 +441,10 @@ These are the only places allowed to differ, each for a reason:
 
 ## The website
 
-hyppuccin.org (its source lives outside this repository) follows the same principles, colour meanings,
-icons and words, with the values set for a page you read instead of a panel
-you glance at. They're at the top of `web/assets/css/site.css`, and every size
-in the stylesheet is one of them:
+hyppuccin.org (its source lives outside this repository) follows the same
+principles, colour meanings, icons and words, with the values set for a page
+you read instead of a panel you glance at. They're at the top of
+`web/assets/css/site.css`, and every size in the stylesheet is one of them:
 
 | Value | Website | Like the desktop's |
 |---|---|---|
@@ -467,7 +459,7 @@ in the stylesheet is one of them:
 The current page in the nav is the chosen state (accent fill). Icons that carry
 information are teal, and values are `bright`.
 
-**The website's own exceptions**, its personality, chosen by the owner:
+**The website's own exceptions**, chosen by the owner:
 
 - **The offset second card:** cards, buttons and title text sit on an offset
   copy of themselves, each in its own hue. The yellow rule under the nav and
@@ -480,22 +472,21 @@ information are teal, and values are `bright`.
   the desktop mock in the hero keeps the desktop's own sizes and colours.
 - **Text fields on phones are 16 px**, or iOS zooms into them.
 
-**The won't-do list applies to the website** as much as to the desktop. For a
-page, that means:
+**The website follows the won't-do list too.** For a page, that means:
 
-- **The design stays.** New content goes into the pieces the site already has: a
-  sentence, a FAQ question, a fact. A new piece or a new look needs a yes from
-  the owner first.
-- **Findable, not promoted** (5). The website's build writes what search engines
-  and AI tools read (its README: Search engines and AI tools). Nothing on the site
-  asks anyone to recommend hyppuccin.
-- **No comparisons** (6). Other distros appear only to credit them or point to
-  them, never to compare.
-- **The metrics dashboard is a promise.** No trackers, analytics, cookies or
-  third-party requests; fonts and icons are served by the site itself. Something
-  that would need one doesn't go in.
-- **The facts stay current** (10). A change to the desktop that a page describes
-  changes that page in the same go: the manual, the FAQ, `llms.txt`.
+- **Leave the design alone.** New content goes into what's already there, like a
+  sentence or a FAQ answer. Anything that would look new needs the owner's yes
+  first.
+- **Be easy to find (5).** The website's build writes what search engines and AI
+  tools read, and its README explains how. Nothing on the site asks anyone to
+  recommend hyppuccin.
+- **Don't compare (6).** Other distros are mentioned to thank them or point to
+  them, as the donate panel does.
+- **Keep the dashboard true.** The homepage promises no trackers, analytics,
+  cookies or third-party requests, so fonts and icons come from the site itself.
+  Anything that needs an outside request stays out.
+- **Keep it current (10).** When the desktop changes, the manual, the FAQ and
+  `llms.txt` change with it.
 
 
 ## Where hyppuccin doesn't follow this yet
