@@ -2,7 +2,7 @@
 
 # 🌸 hyppuccin
 
-**A soft, frosted Hyprland rice in Catppuccin Mocha, with 99 more themes and a theme maker. One `rice.toml` themes it all.**
+**A frosted Hyprland desktop for Arch Linux. It's Catppuccin Mocha by default, with 99 more themes and a theme maker, and one file, `rice.toml`, sets the look of every app.**
 
 <a href="https://hypr.land"><img src="https://img.shields.io/badge/Hyprland-Lua_config-89b4fa?style=for-the-badge&labelColor=1e1e2e&logo=hyprland&logoColor=89b4fa" alt="Hyprland"></a>
 <a href="https://catppuccin.com"><img src="https://img.shields.io/badge/Catppuccin-Mocha-cba6f7?style=for-the-badge&labelColor=1e1e2e&logo=catppuccin&logoColor=cba6f7" alt="Catppuccin Mocha"></a>
@@ -38,8 +38,8 @@
 
 ## ✨ Features
 
-- 🧊 **Frosted glass everywhere.** The bar, drawers, menus, notifications, volume pop-up and kitty are see-through with real Hyprland blur behind them.
-- 🎨 **One file to theme it all.** Change `rice.toml` or switch themes with `rice theme NAME`. Every app follows: Hyprland, Waybar, rofi, swaync, swayosd, kitty, tmux, fish, starship, Neovim, btop, GTK 3/4, Qt, hyprlock and the boot splash.
+- 🧊 **Frosted glass.** The bar, drawers, menus, notifications, volume pop-up and kitty are see-through, with Hyprland's blur behind them.
+- 🎨 **Themed from one file.** Change `rice.toml` or switch themes with `rice theme NAME`. Every app follows: Hyprland, Waybar, rofi, swaync, swayosd, kitty, tmux, fish, starship, Neovim, btop, GTK 3/4, Qt, hyprlock and the boot splash.
 - 🧭 **One design language.** [`DESIGN.md`](DESIGN.md) sets the principles, the values (six spacing steps, five text sizes, colours by what they mean, one icon set) and the kit every part is built from. Change `font.size` and every text size follows. `rice check` catches a size or colour typed in by hand.
 - 📝 **A Neovim that matches.** hyppuccin's own setup (`nvim/`): a dashboard with the mug and your open todos, a statusline, a cheatsheet, and notes and todos in `~/Notes`. It follows the desktop's theme live.
 - 🐟 **fish, starship and tmux in the same look.** fish is the shell, with a starship prompt (time, folder, git, the project's language). tmux gets an island status bar and btop a theme of its own.
@@ -54,7 +54,7 @@
 - 🎀 **100 themes, dark and light.** All four Catppuccin flavours, Tokyo Night, Kanagawa, Rosé Pine and the Nightfox family, plus Dracula, Nord, Gruvbox, Everforest, Solarized, Flexoki, GitHub, Monokai, Ayu, Material, Modus, Iceberg, Doom One, Darcula, Synthwave '84, Cyberdream and more. Light themes switch GTK, Qt and the icon set to light too.
 - ⌨️ **Shortcuts you can change.** Settings → Keyboard & mouse: click a shortcut, press the new keys. Taken combos are caught before they clash.
 - 🧪 **A theme maker.** Pick ten colours in Settings, watch a live preview, save. Every other shade is mixed for you, the same way the bundled themes are made.
-- 🪶 **Light on memory.** One small bar daemon follows audio, network, Bluetooth, battery, notifications, media, health and workspaces (~13 MB instead of 15 Python processes), and the wallpaper is kept in memory at your screen's size, not 4K.
+- 🪶 **Light on memory.** One bar daemon of about 13 MB follows audio, network, Bluetooth, battery, notifications, media, health and workspaces, where there used to be 15 Python processes. The wallpaper is kept in memory at your screen's size, not at 4K.
 
 <p align="center"><img src="screenshots/lockscreen.png" alt="The hyppuccin lock screen: the steaming mug over the clock, the date and the password field" width="100%"><br><sub>The lock screen, which is also the login screen.</sub></p>
 
@@ -534,8 +534,6 @@ Suspend is a setting, off by default (Settings → Power, or `rice.toml` `[power
 
 ### 🔒 Licence
 
-**It will always be MIT.** hyppuccin's licence will never change: every version, today's and every one to come, is under the [MIT licence](LICENSE).
-
-<sub>Made with 🫖 and too many `rice apply` runs.</sub>
+hyppuccin is under the [MIT licence](LICENSE), and every version to come will be too.
 
 </div>
