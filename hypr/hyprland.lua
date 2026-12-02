@@ -148,7 +148,7 @@ end
 ---------------------
 
 local terminal    = "kitty"
-local fileManager = "dolphin"
+local fileManager = "~/.config/hypr/scripts/files.py"   -- SUPER+E: the file manager you install (hyppuccin has none), or put its command here
 local menu        = "~/.config/rofi/scripts/launcher.sh"   -- app drawer, in the order from Settings → Launcher
 
 
@@ -669,7 +669,7 @@ hl.window_rule({
 hl.window_rule({
     name  = "float-dialogs",
     match = { title = "^(Open|Save|Save As|Open File|Open Folder|Select|Choose|Rename|Export|Import|Upload|File Upload|Properties|Confirm).*",
-              class = "negative:^(brave-browser|firefox|chromium|kitty)$" },
+              class = "negative:^(brave-browser|firefox|chromium|vivaldi-stable|kitty)$" },
     float  = true,
     center = true,
 })

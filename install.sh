@@ -66,13 +66,14 @@ done
 HYPRLAND=(  # the session, and what its config starts or binds to keys
     hyprland hypridle hyprlock hyprpaper hyprshot hyprshutdown hyprsunset
     hyprpolkitagent polkit xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
-    xdg-user-dirs kitty tmux dolphin rofi rofi-calc rofi-emoji swaync qt6ct
+    xdg-user-dirs kitty tmux rofi rofi-calc rofi-emoji swaync qt6ct
     cliphist wl-clipboard libnotify desktop-file-utils
     ffmpeg      # wallpaper picker thumbnails (setwall)
     neovim      # the editor (nvim/, hyppuccin's own setup) and quick note (SUPER+SHIFT+N)
     ripgrep fd tree-sitter-cli unzip   # Neovim: search in files, find files, syntax parsers, Mason
     swayosd     # volume pop-up on the media keys
     satty       # screenshot annotation (SUPER+Print)
+    btop        # the system monitor the health drawer opens
 )
 BAR=(       # Waybar, its modules and the click drawers
     waybar python python-gobject gtk4 gtk4-layer-shell jq curl playerctl ddcutil brightnessctl
@@ -349,6 +350,12 @@ gtk-application-prefer-dark-theme=1
 gtk-icon-theme-name=$ICONS" "$GTK_SYNCED"
 
 qfont() { echo "$1,$2,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"; }
+# btop: in the theme (btop/themes/rice.theme), on kitty's frosted background.
+# btop writes the rest of its settings into this file itself.
+write_once "$CONFIG/btop/btop.conf" 'color_theme = "rice"
+theme_background = false
+truecolor = true'
+
 write_once "$CONFIG/qt6ct/qt6ct.conf" "[Appearance]
 color_scheme_path=$CONFIG/qt6ct/colors/rice.conf
 custom_palette=true

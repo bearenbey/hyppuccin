@@ -15,7 +15,11 @@
                      an empty rice.toml
   install.sh         --dry-run --no-packages in a scratch copy with a home of its own,
                      sudo and the session's tools stood in: it runs to the end, changes
-                     nothing, never calls sudo, and sums up the config links"""
+                     nothing, never calls sudo, and sums up the config links
+  SUPER+E            hypr/scripts/files.py with stand-in apps: it opens the file manager
+                     that's installed (never kitty, which also opens folders), a terminal
+                     one in kitty, your default for folders first, and with none a
+                     notification"""
 import hashlib
 import importlib.machinery
 import importlib.util
@@ -25,6 +29,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import tomllib
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -260,7 +265,57 @@ def install(g, ctx):
     g.summary = "a dry run in a scratch copy runs to the end and changes nothing"
 
 
+# Stand-in apps for SUPER+E: desktop file → (Exec, Categories, more lines)
+APPS = {
+    "kitty-open": ("kitty +open %U", "System;TerminalEmulator;", ""),
+    "org.kde.dolphin": ("dolphin %u", "Qt;KDE;System;FileTools;FileManager;", ""),
+    "thunar": ("thunar %F", "System;FileTools;FileManager;", ""),
+    "yazi": ("yazi %u", "Utility;Core;System;FileTools;FileManager;ConsoleOnly;", "Terminal=true\n"),
+}
+
+
+def file_manager(g, ctx):
+    base = ctx.base / "files"
+    bins, calls = base / "bin", base / "calls.log"
+    bins.mkdir(parents=True)
+    for name in ("kitty", "notify-send", "dolphin", "thunar", "yazi"):   # each says how it was run
+        (bins / name).write_text(f'#!/bin/sh\necho "{name} $*" >> "{calls}"\n')
+        (bins / name).chmod(0o755)
+    cases = [   # (check, installed apps, default for folders, what runs: start of the line)
+        ("with no file manager, a notification says so", ["kitty-open"], None, "notify-send -a File manager"),
+        ("opens dolphin, not kitty (which opens folders too)", ["kitty-open", "org.kde.dolphin"], None, "dolphin HOME"),
+        ("a file manager for the terminal opens in kitty, at home", ["kitty-open", "yazi"], None, "kitty --directory HOME -e yazi"),
+        ("your default for folders comes first", ["org.kde.dolphin", "thunar"], "thunar", "thunar HOME"),
+        ("never kitty, even as the default for folders", ["kitty-open", "thunar"], "kitty-open", "thunar HOME"),
+    ]
+    for i, (what, apps, default, want) in enumerate(cases):
+        case = base / f"case-{i}"
+        home, apps_dir, config, empty = case / "home", case / "share/applications", case / "config", case / "empty"
+        for d in (home, apps_dir, config, empty):
+            d.mkdir(parents=True)
+        for app in apps:
+            exe, categories, more = APPS[app]
+            (apps_dir / f"{app}.desktop").write_text(f"[Desktop Entry]\nType=Application\nName={app}\nExec={exe}\n"
+                                                     f"Categories={categories}\nMimeType=inode/directory;\n{more}")
+        if default:
+            (config / "mimeapps.list").write_text(f"[Default Applications]\ninode/directory={default}.desktop\n")
+        calls.unlink(missing_ok=True)
+        env = {"PATH": f"{bins}:/usr/bin", "HOME": str(home), "LANG": "C.UTF-8",
+               "XDG_DATA_HOME": str(empty), "XDG_DATA_DIRS": str(case / "share"),
+               "XDG_CONFIG_HOME": str(config), "XDG_CONFIG_DIRS": str(empty)}
+        r = subprocess.run([sys.executable, str(ROOT / "hypr/scripts/files.py")], env=env,
+                           capture_output=True, text=True, timeout=30)
+        for _ in range(60):   # an app starts in the background
+            if calls.exists() and calls.read_text().strip():
+                break
+            time.sleep(0.05)
+        ran = calls.read_text().strip() if calls.exists() else ""
+        g.check(what, r.returncode == 0 and ran.startswith(want.replace("HOME", str(home))),
+                f"exit {r.returncode}, ran: {ran or 'nothing'} {r.stderr.strip()[-300:]}")
+    g.summary = "opens the file manager that's installed, or says there's none"
+
+
 GROUPS = [("rice doctor", doctor), ("Python", python), ("Defaults", defaults), ("Templates", templates),
           ("Settings pages", pages),
           ("Settings pages, from an empty rice.toml", lambda g, ctx: pages(g, ctx, empty=True)),
-          ("install.sh", install)]
+          ("install.sh", install), ("SUPER+E", file_manager)]

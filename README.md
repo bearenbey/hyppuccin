@@ -220,7 +220,7 @@ Updates come from the repository you installed from. `hyppuccin source` says whi
 |---|---|
 | `SUPER` `Return` | Terminal (kitty) |
 | `SUPER` `Space` | App drawer |
-| `SUPER` `E` | File manager |
+| `SUPER` `E` | File manager (the one you install) |
 | `SUPER` `N` | Notification centre |
 | `SUPER` `Z` | Focus mode |
 | `SUPER` `L` | Lock |
@@ -405,7 +405,7 @@ The first update from a new source brings your files to its version, and keeps y
 rice.toml          the lead file: theme, fonts, radius, gaps, border, the design values (spacing, sizes, weight, motion),
                    tiling, glass, bar, idle, weather, wallpaper, keybinds, input, accessibility, nvim
 DESIGN.md          the design language: principles, values and the kit every piece of UI is built from
-VERSION            the desktop's version (1.8, 1.81 …), shown in Settings → About; `hyppuccin update` brings the next
+VERSION            the desktop's version (2.0, 2.1 …), shown in Settings → About; `hyppuccin update` brings the next
 themes/*.toml      colour themes; every theme fills the same colour roles (variant = "light" for light ones)
 rice               the command that applies it all (also on PATH as `rice`)
 hyppuccin          `hyppuccin update`: what's new in this repo, merged with your changes (see Updating);
