@@ -7,8 +7,6 @@
 #   ./install.sh --verbose    show everything as it happens: what's already in place,
 #                             and pacman's own output (always in the log either way)
 #   ./install.sh --no-packages   skip pacman/paru (links, settings, services only)
-#   ./install.sh --with-ai    also the optional Claude apps (ai/: a claude.ai window and a
-#                             Claude Code window; unofficial, not affiliated with Anthropic)
 #   ./install.sh --with-printing   also printing (CUPS + network printer discovery);
 #                             Settings shows a Printing page once it's installed
 #   ./install.sh --chroot     inside arch-chroot on a fresh install (arch-install.sh
@@ -48,7 +46,6 @@ DRY=0
 VERBOSE=0
 PACKAGES=1
 CHROOT=0
-WITH_AI=0
 WITH_PRINTING=0
 for arg in "$@"; do
     case $arg in
@@ -56,7 +53,6 @@ for arg in "$@"; do
         -v|--verbose) VERBOSE=1 ;;
         --no-packages) PACKAGES=0 ;;
         --chroot) CHROOT=1 ;;
-        --with-ai) WITH_AI=1 ;;
         --with-printing) WITH_PRINTING=1 ;;
         -h|--help) sed -n '2,/^set -euo/ { /^#/ s/^# \{0,1\}//p }' "$0"; exit 0 ;;   # the header comment
         *) die "Unknown option $arg. See ./install.sh --help." ;;
@@ -88,7 +84,6 @@ BAR=(       # Waybar, its modules and the click drawers
 )
 RICE=( python-jinja )                           # the `rice` theme tool
 SH=( fish starship )                            # the shell: fish (fish/) with the starship prompt (starship/)
-AI=( webkitgtk-6.0 vte4 )                       # only with --with-ai: ai/claude-chat (claude.ai window), ai/claude-code (embedded terminal)
 PRINT=( cups avahi )                            # only with --with-printing: CUPS, avahi finds network printers
 LOGIN=( greetd )                                # autologin into a locked Hyprland (hyprlock is the login screen; seats via logind)
 LOOK=(      # fonts and icons
@@ -121,11 +116,6 @@ LINKS=(
     "settings/rice-settings:$HOME/.local/bin/rice-settings"
     "hypr/scripts/setwall.sh:$HOME/.local/bin/setwall"   # the wallpaper picker (rofi menus and docs call it so)
 )
-AI_LINKS=(  # only with --with-ai
-    "ai/claude-chat:$HOME/.local/bin/claude-chat"
-    "ai/claude-code:$HOME/.local/bin/claude-code"
-)
-(( WITH_AI )) || AI=()
 (( WITH_PRINTING )) || PRINT=()
 
 # ── Helpers ─────────────────────────────────────────────────────────────
@@ -151,6 +141,8 @@ make_room() {   # make_room <path>: its folder exists, and whatever was there is
     if [[ -e $1 || -L $1 ]]; then backup "$1"; fi
 }
 
+LINKED=()   # every link link() made, for link_each's line
+
 link() {   # link <project path> <target>
     local src="$ROOT/$1" dst=$2
     [[ -e $src ]] || { warn "$1 is missing from the project, so it isn't linked"; return; }
@@ -160,12 +152,24 @@ link() {   # link <project path> <target>
     fi
     make_room "$dst"
     run ln -s "$src" "$dst"
-    did "Linked $(tilde "$dst") → $(tilde "$src")"
+    LINKED+=( "$dst" )
+    each "Linked $(tilde "$dst") → $(tilde "$src")"
 }
 
-link_each() {   # link_each <project path>:<target>...
-    local pair
+link_each() {   # link_each <project path>:<target>...: what it linked on one line
+                # ("Linked 16 configs into ~/.config and 4 commands into ~/.local/bin");
+                # --verbose and the log list each. A backup or a missing file gets its own.
+    local pair dst cfg=0 cmd=0 parts=() from=${#LINKED[@]}
     for pair; do link "${pair%%:*}" "${pair#*:}"; done
+    for dst in "${LINKED[@]:from}"; do
+        if [[ $dst == "$HOME/.local/bin/"* ]]; then cmd=$((cmd + 1)); else cfg=$((cfg + 1)); fi
+    done
+    if (( cfg == 1 )); then parts+=( "1 config into $(tilde "$CONFIG")" )
+    elif (( cfg )); then parts+=( "$cfg configs into $(tilde "$CONFIG")" ); fi
+    if (( cmd == 1 )); then parts+=( "1 command into ~/.local/bin" )
+    elif (( cmd )); then parts+=( "$cmd commands into ~/.local/bin" ); fi
+    if (( ${#parts[@]} == 2 )); then did "Linked ${parts[0]} and ${parts[1]}"
+    elif (( ${#parts[@]} )); then did "Linked ${parts[0]}"; fi
 }
 
 equal() {   # equal <text> <text> [ERE]: the same, apart from lines matching ERE
@@ -256,7 +260,7 @@ if (( PACKAGES )); then
         warn "Replacing ${conflicts//$'\n'/ } with PipeWire, which the bar's sound controls need"
         ask=( --ask 4 )                     # 4 = ALPM_QUESTION_CONFLICT_PKG: yes, replace
     fi
-    PKGS=( base-devel git "${HYPRLAND[@]}" "${BAR[@]}" "${RICE[@]}" "${SH[@]}" "${AI[@]}" "${PRINT[@]}" "${LOGIN[@]}" "${LOOK[@]}" )
+    PKGS=( base-devel git "${HYPRLAND[@]}" "${BAR[@]}" "${RICE[@]}" "${SH[@]}" "${PRINT[@]}" "${LOGIN[@]}" "${LOOK[@]}" )
     mapfile -t new < <(pacman -T "${PKGS[@]}" 2>/dev/null || true)   # the ones not installed yet
     live sudo pacman -Syu --needed --noconfirm "${ask[@]}" "${PKGS[@]}" ||
         die "pacman couldn't install the packages. Fix what it says above, then run install.sh again."
@@ -306,15 +310,6 @@ StartupWMClass=$7"
 }
 desktop_entry rice-settings Settings "Appearance, bar, weather, displays, night light, sound, Wi-Fi and Bluetooth" \
     rice-settings preferences-system "Settings;" rice.settings
-if (( WITH_AI )); then   # the two Claude apps (ai/)
-    link_each "${AI_LINKS[@]}"
-    desktop_entry rice-claude Claude "Chat with Claude (claude.ai)" \
-        claude-chat internet-chat "Network;Utility;" rice.claude
-    desktop_entry rice-claude-code "Claude Code" "Pick a project, then Claude Code runs there" \
-        claude-code terminal "Network;Utility;" rice.claude-code
-    command -v claude >/dev/null || [[ -x $HOME/.local/bin/claude ]] ||
-        warn "The Claude Code app needs Claude Code: curl -fsSL https://claude.ai/install.sh | bash, then run claude once to sign in"
-fi
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) warn "~/.local/bin isn't on your PATH. Add it so rice and hyppuccin work in a terminal." ;; esac
 
 # ── 3. Toolkit settings (files apps rewrite themselves, so written, not linked) ──

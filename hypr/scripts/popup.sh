@@ -1,6 +1,6 @@
 #!/bin/sh
 # popup.sh CLASS TITLE CMD… — run CMD in a kitty window that a window rule
-# floats (vpncheck, sysupdate, sysmon, healthlog, rice-popup, claude-popup).
+# floats (vpncheck, sysupdate, sysmon, healthlog, rice-popup).
 # symbol_map draws Nerd Font icons from the full-size Symbols Nerd Font instead
 # of kitty's "Nerd Font Mono", which squeezes them into one narrow cell.
 set -eu

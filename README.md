@@ -30,7 +30,7 @@
 <img src="https://img.shields.io/badge/%20-89b4fa?style=flat-square" alt="blue">
 <img src="https://img.shields.io/badge/%20-b4befe?style=flat-square" alt="lavender">
 
-[Features](#-features) • [Themes](#-themes) • [Wallpapers](#%EF%B8%8F-wallpapers) • [Install](#-install) • [Update](#-updating) • [Keybindings](#%EF%B8%8F-keybindings) • [Settings](#%EF%B8%8F-settings) • [Claude apps](#-claude-apps-optional) • [Customise](#-make-it-yours) • [How it works](#-how-it-fits-together)
+[Features](#-features) • [Themes](#-themes) • [Wallpapers](#%EF%B8%8F-wallpapers) • [Install](#-install) • [Update](#-updating) • [Keybindings](#%EF%B8%8F-keybindings) • [Settings](#%EF%B8%8F-settings) • [Customise](#-make-it-yours) • [How it works](#-how-it-fits-together)
 
 </div>
 
@@ -53,7 +53,6 @@
 - 🖼️ **The hyppuccin wallpaper in ten themes' colours.** Digital rain over a glowing grid floor, in 4K, drawn by `tools/wallpaper.py`, which can draw it in any theme's colours (`--theme NAME`).
 - 🎀 **100 themes, dark and light.** All four Catppuccin flavours, Tokyo Night, Kanagawa, Rosé Pine and the Nightfox family, plus Dracula, Nord, Gruvbox, Everforest, Solarized, Flexoki, GitHub, Monokai, Ayu, Material, Modus, Iceberg, Doom One, Darcula, Synthwave '84, Cyberdream and more. Light themes switch GTK, Qt and the icon set to light too.
 - ⌨️ **Shortcuts you can change.** Settings → Keyboard & mouse: click a shortcut, press the new keys. Taken combos are caught before they clash.
-- 🤖 **Optional Claude apps.** claude.ai and Claude Code in their own themed windows, only if you ask for them (`./install.sh --with-ai`). Unofficial.
 - 🧪 **A theme maker.** Pick ten colours in Settings, watch a live preview, save. Every other shade is mixed for you, the same way the bundled themes are made.
 - 🪶 **Light on memory.** One small bar daemon follows audio, network, Bluetooth, battery, notifications, media, health and workspaces (~13 MB instead of 15 Python processes), and the wallpaper is kept in memory at your screen's size, not 4K.
 
@@ -177,9 +176,9 @@ cd ~/Development/hyppuccin
 
 It installs what the desktop needs: Hyprland, Waybar and its drawers, rofi, swaync, kitty, fonts and icons, and greetd. It links the configs into `~/.config` (symlinks, so the project folder is the single copy of every config), writes the GTK/Qt settings and builds the icon theme. It then runs `rice apply` and enables NetworkManager, Bluetooth and the login screen.
 
-It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without overwriting anything already there. Add `--with-ai` for the optional [Claude apps](#-claude-apps-optional), and `--with-printing` for printing (CUPS, plus avahi to find network printers); Settings shows a Printing page once it's installed. If your shell is bash, it switches you to fish with the hyppuccin prompt; a shell you chose yourself stays. Your other apps, drivers and your own wallpapers stay as they are.
+It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without overwriting anything already there. Add `--with-printing` for printing (CUPS, plus avahi to find network printers); Settings shows a Printing page once it's installed. If your shell is bash, it switches you to fish with the hyppuccin prompt; a shell you chose yourself stays. Your other apps, drivers and your own wallpapers stay as they are.
 
-It's quiet while it works: what's already in place is counted on one line per step, and pacman's output passes by on a single line. `--verbose` shows all of it, and everything it printed is kept in `~/.local/state/rice/install-<date>.log`.
+It's quiet while it works: what's already in place is counted on one line per step, the config links it makes are summed up on one line, and pacman's output passes by on a single line. `--verbose` shows all of it, and everything it printed is kept in `~/.local/state/rice/install-<date>.log`.
 
 ## 🔄 Updating
 
@@ -310,21 +309,9 @@ When an update changes `install.sh`, the login screen or the boot splash, it end
 | ⚙️ **System** › Security | The firewall (ufw): on or off, incoming and outgoing defaults, logging, your rules with **Remove**, and **Allow a port** from anywhere or only your local network. The antivirus (ClamAV): signature versions and age, **Update now**, automatic updates, the scanner daemon, and scanning a folder (nothing is deleted). Changes ask for your password in a terminal window; without ufw or ClamAV it says which package is needed |
 | ⚙️ **System** › Repositories | Where pacman gets packages: the repositories that are on, in the order pacman looks in them, with how many packages each has and how many you installed; and the ones that are off (testing, multilib, any you turned off). Switch one on or off: you see exactly what changes in `/etc/pacman.conf` (and which installed packages would stop getting updates), then it asks for your password, and only writes the file if nothing else changed it meanwhile. core and extra stay on; the testing repositories go on and off together. Nothing is downloaded or installed: a repository you turn on loads with your next update. The mirror list and `pacman.conf` itself can be edited by hand from the same page |
 | ⚙️ **System** › Printing | Only with printing installed (`./install.sh --with-printing`). Printers, default, test page, print queue; search the network and USB and add a printer without a driver (IPP Everywhere), or by address |
-| 🤖 **AI** | Only with the optional [Claude apps](#-claude-apps-optional): open them, sign-in state, zoom and text size, sign out, Claude Code version / update / doctor |
 | 👤 **User** | Your picture and full name, shown on the lock screen; account details (login name, admin or not, groups, shell, home, how you sign in); change your password |
 
 Appearance, Bar and Weather edit `rice.toml` in place (your comments stay) and run `rice apply` for you, so editing by hand and using the app always agree. `rice-settings PAGE` opens a page directly, e.g. `rice-settings power`, or `rice-settings graphics` for Displays with its Graphics pill. Started without a terminal, it logs to `~/.local/state/rice/settings.log`: a start line, an exit line and anything that went wrong in between, so a crash leaves a trace. The code: `settings/rice-settings` starts the app; next to it are `core.py` (paths, commands, saving), `ui.py` (widgets, stylesheet), `window.py` (pages, tabs, the window) and one `pages/<page>.py` per page (Night light lives in `displays.py`, Wi-Fi and Bluetooth in `network.py`).
-
-## 🤖 Claude apps (optional)
-
-> **Unofficial.** These are part of hyppuccin, not made by or affiliated with Anthropic. They only wrap claude.ai and the `claude` command; you need your own Claude account.
-
-They're not installed unless you ask: `./install.sh --with-ai` adds `webkitgtk-6.0` and `vte4`, links `ai/claude-chat` and `ai/claude-code` into `~/.local/bin` and puts both in the app drawer. Without them there are no `SUPER` `A` bindings and no AI page in Settings. Neither app uses an API key. What both apps share (links, state files, zoom keys) is in `ai/claudeapps.py`.
-
-| App | Key | What it is |
-|---|---|---|
-| **Claude** (`ai/claude-chat`) | `SUPER` `A` | claude.ai in its own themed window. Sign in on the page once; the login stays in `~/.local/share/rice-claude/` until you sign out (Settings → AI clears it). Links to other sites open in your browser, downloads go to `~/Downloads`. The page may show notifications and use the clipboard; **the microphone, camera, screen sharing and location are always refused.** |
-| **Claude Code** (`ai/claude-code`) | `SUPER` `Shift` `A` | Asks which project (your recent Claude Code projects, a filter box, or any folder), then the whole window is Claude Code in an embedded terminal coloured like kitty. ↻ continues a folder's last session. Uses Claude Code's own login; install it first with `curl -fsSL https://claude.ai/install.sh \| bash`. |
 
 ## 🎨 Make it yours
 
@@ -384,7 +371,6 @@ themes/*.toml      colour themes; every theme fills the same colour roles (varia
 rice               the command that applies it all (also on PATH as `rice`)
 hyppuccin          `hyppuccin update`: what's new in this repo, merged with your changes (see Updating)
 settings/          the Settings app (`rice-settings`), a GTK4 front end for the same files
-ai/                the optional Claude apps (./install.sh --with-ai)
 partials/          pieces shared by several modules (GTK colour definitions …)
 tools/leadfile.py  the one way rice.toml is edited (rice, Settings, setwall): locked, atomic, comments kept;
                    DEFAULTS holds every setting's default (a setting you delete is back at it)
@@ -400,7 +386,7 @@ Every app config *imports* its module, so it never contains a colour value or a 
 |---|---|---|
 | Hyprland | `hypr/theme.lua` | `local theme = dofile(…)`, `theme.rgba("accent")`, `theme.radius` |
 | Waybar | `waybar/theme.css`, `waybar/theme.jsonc` | `@import "theme.css"`, `@accent`; `"include"` for the clock |
-| Waybar scripts | `waybar/scripts/theme.py` | `COLORS["teal"]` (via `common.py`); the drawers, Settings and the Claude apps share one stylesheet and the design values through `waybar/scripts/kit.py` |
+| Waybar scripts | `waybar/scripts/theme.py` | `COLORS["teal"]` (via `common.py`); the drawers and Settings share one stylesheet and the design values through `waybar/scripts/kit.py` |
 | rofi | `rofi/theme.rasi` | `@import`, `@accent`, `@border-hi` (rofi uses `-` for `_`) |
 | swaync | `swaync/theme.css` | `@import`, `@accent`, `var(--radius)` |
 | swayosd (volume pop-up) | `swayosd/theme.css` | `@import`, `@accent`, `var(--radius)`; restarted by `rice apply` |

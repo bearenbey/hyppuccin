@@ -266,7 +266,7 @@ Every piece exists once and is used everywhere. For GTK4, the kit is
 `waybar/scripts/kit.py`: the stylesheet and the design values (`TYPE`, `SIZE`,
 the spacing steps `XXS` … `XL`), with no side effects, so anything can import it.
 The drawers get it through `panel.py`, Settings adds its own pieces on top in
-`settings/ui.py`, and the Claude apps load it through `ai/claudeapps.py`. rofi's
+`settings/ui.py`. rofi's
 kit is `rofi/base.rasi.tmpl`. The bar, notifications
 and the pop-up are styled in their `style.css.tmpl`, and each piece there looks
 like its twin in the drawers.
@@ -274,7 +274,7 @@ like its twin in the drawers.
 | Piece | Use it for | Where | Built from |
 |---|---|---|---|
 | Surface | anything floating | `.panel`, rofi `window`, bar `tooltip`/`menu`, swaync, swayosd | glass layer, radius, padding `l` |
-| Window | an app's window (Settings, the Claude apps) | class `root` | `base` as glass, blur, the UI font at `body` |
+| Window | an app's window (Settings) | class `root` | `base` as glass, blur, the UI font at `body` |
 | Header | the top line of a drawer | `panel.header` | `teal` glyph, caption, `muted` text on the right |
 | Caption | naming a section or group | `panel.section`, `ui.group` | see [Type](#type) |
 | Card / group | a block that belongs together | `panel.card`, `ui.group` | card layer, inset |
@@ -320,7 +320,9 @@ because it's downloaded and run on its own.
 - a title in accent, once, with a `muted` note: the version, the folder
 - a step: a teal chevron, bold text and a `muted` count (`3/8`)
 - a caption names a group of lines: teal, bold, UPPERCASE ("WHAT'S NEW")
-- done: a green check with normal text for what just changed
+- done: a green check with normal text for what just changed. Many changes of one
+  kind are summed up on one line ("Linked 16 configs into ~/.config and 4 commands
+  into ~/.local/bin"), and `--verbose` lists each
 - already so: a green check with `muted` text. What was already in place is
   counted on one line at the end of the step ("21 already in place"), and
   `--verbose` lists it
@@ -427,7 +429,4 @@ information are teal, and values are `bright`.
 
 ## Where hyppuccin doesn't follow this yet
 
-Checked on 2026-12-01, after the move to these values.
-
-1. **The Claude Code picker** is at least 48 em wide, so in a narrow tile it's cut
-   off on the right instead of narrowing.
+Checked on 2026-12-02: nothing known.

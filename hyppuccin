@@ -656,9 +656,7 @@ def finish(old):
 
     todo = []
     if touched("install.sh", "systemd/", "logind/"):
-        flags = " --with-ai" if (Path.home() / ".local/bin/claude-chat").is_symlink() else ""
-        if run("systemctl", "is-enabled", "-q", "cups.socket"):
-            flags += " --with-printing"
+        flags = " --with-printing" if run("systemctl", "is-enabled", "-q", "cups.socket") else ""
         todo.append(f"{home(ROOT)}/install.sh{flags}   {MUTED}new packages, links or services; it skips what's done{R}")
     if touched("greetd/"):
         todo.append(f"rice greeter   {MUTED}the login screen changed; it prints the sudo commands{R}")

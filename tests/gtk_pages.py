@@ -6,7 +6,7 @@ import traceback
 import gtk_common as G
 from panel import Live
 
-WAIT_S = 20   # for the slowest live view's first data (nmcli, pacman -Sl, claude …)
+WAIT_S = 20   # for the slowest live view's first data (nmcli, pacman -Sl …)
 lives = []    # every Live made, with what became of it: _t_loaded / _t_error
 
 _init, _get, _apply = Live.__init__, Live._get, Live._apply

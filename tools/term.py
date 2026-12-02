@@ -113,6 +113,14 @@ def did(text):
     log(f"   ok  {text}")
 
 
+def each(text):
+    """Done just now, one of many of a kind: in the log (VERBOSE lists each); the
+    script sums them up on one did() line."""
+    log(f"   ok  {text}")
+    if VERBOSE:
+        _line(GREEN, I_OK, text)
+
+
 def ok(text):
     """Already so."""
     _line(GREEN, I_OK, f"{MUTED}{text}{R}")

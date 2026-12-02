@@ -8,7 +8,7 @@ from gi.repository import Gdk, GLib
 from panel import TYPE, XXS, S, Gtk, Live, hbox, label, sh, vbox
 
 from core import applier, submap
-from pages import (a11y, about, ai, appearance, bar, displays, graphics, input_devices, keyboard, launcher,
+from pages import (a11y, about, appearance, bar, displays, graphics, input_devices, keyboard, launcher,
                    network, power, printing, repos, security, sound, thememaker, user, weather)
 from ui import clear, css, page, pill, undo
 
@@ -41,7 +41,6 @@ PAGES = [
     Page("sound", "Sound", sound.sound_page),
     Page("wifi", "Wi-Fi & VPN", network.wifi_page),
     Page("bluetooth", "Bluetooth", network.bluetooth_page),
-    *([Page("ai", "AI", ai.ai_page)] if ai.AI_INSTALLED else []),
     Page("user", "User", user.user_page),
     Page("about", "About", about.about_page),
 ]
@@ -50,7 +49,7 @@ PAGE = {p.id: p for p in PAGES}
 # The sidebar: one tab per area. A tab with more than one page switches between them
 # with the pills above the page, and remembers the one it showed last. Pages keep their
 # ids, so `rice-settings graphics` still opens Graphics (in Displays); a tab's id opens
-# its first page. Pages that aren't installed (Printing, AI) are left out.
+# its first page. Pages that aren't installed (Printing) are left out.
 TABS = [Tab(tid, icon, title, [p for p in pages if p in PAGE]) for tid, icon, title, pages in (
     ("appearance", "\U000F03D8", "Appearance", ["appearance", "thememaker"]),
     ("desktop", "\U000F1513", "Desktop", ["bar", "launcher", "weather"]),
@@ -61,7 +60,6 @@ TABS = [Tab(tid, icon, title, [p for p in pages if p in PAGE]) for tid, icon, ti
     ("network", "\U000F05A9", "Network", ["wifi", "bluetooth"]),
     ("power", "\U000F0425", "Power", ["power"]),
     ("system", "\U000F08BB", "System", ["security", "repos", "printing"]),
-    ("ai", "\U000F06A9", "AI", ["ai"]),
     ("user", "\U000F0009", "User", ["user"]),
     ("about", "\U000F02FD", "About", ["about"]),
 ) if any(p in PAGE for p in pages)]

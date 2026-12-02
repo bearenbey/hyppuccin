@@ -6,6 +6,8 @@
 #   title TEXT [NOTE]   once, at the top; NOTE in muted (the version, the folder)
 #   step TEXT           a step, counted (3/8) when STEPS is set
 #   did TEXT            done just now
+#   each TEXT           done just now, one of many of a kind: in the log (VERBOSE=1
+#                       lists each); the script sums them up on one did line
 #   ok TEXT             already so (muted)
 #   same TEXT           already in place: counted into one line at the end of the step
 #                       (VERBOSE=1 lists each)
@@ -78,6 +80,10 @@ step() {
     _log "" "==> $1${n:+  ($n)}"
 }
 did()  { _line "$C_green" "$I_OK" "$1"; _log "   ok  $1"; }
+each() {
+    _log "   ok  $1"
+    if (( VERBOSE )); then _line "$C_green" "$I_OK" "$1"; fi
+}
 ok()   { _line "$C_green" "$I_OK" "$C_muted$1$R"; _log "   ok  $1"; }
 same() {
     _log "   ok  $1"

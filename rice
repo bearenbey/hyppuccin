@@ -776,8 +776,7 @@ def cmd_check():
 # draw it; the lock screen, the boot splash and other people's apps are exceptions.
 SIZED = ("waybar/style.css.tmpl", "waybar/theme.css.tmpl", "swaync/style.css.tmpl", "swaync/theme.css.tmpl",
          "swayosd/style.css.tmpl", "swayosd/theme.css.tmpl", "partials/*", "rofi/*.rasi", "rofi/*.rasi.tmpl",
-         "waybar/scripts/*.py", "settings/*.py", "settings/pages/*.py", "settings/rice-settings",
-         "ai/claudeapps.py", "ai/claude-chat", "ai/claude-code")
+         "waybar/scripts/*.py", "settings/*.py", "settings/pages/*.py", "settings/rice-settings")
 PX_RE = re.compile(r"(?<![\w.{-])(\d+(?:\.\d+)?)px")                 # 12px (not {{ x }}px or {X}px)
 FONT_RE = re.compile(r"font-size:\s*\d")                              # font-size: 1.3rem
 KW_RE = re.compile(r"(?<![:\w])(?:spacing|margin_(?:top|bottom|start|end)|pixel_size)=([1-9]\d*)\b"

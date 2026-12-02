@@ -112,21 +112,13 @@ def submap(name):
     run("hyprctl", "dispatch", f"hl.dsp.submap('{name}')")
 
 
-def clean_env():
-    """This environment minus the markers of a Claude Code session (if Settings was
-    started from one), so `claude` subcommands behave as if run from a terminal."""
-    env = {k: v for k, v in os.environ.items()
-           if not k.startswith(("CLAUDE_CODE_", "CLAUDECODE")) and k not in ("CLAUDE_PID", "CLAUDE_EFFORT", "AI_AGENT")}
-    env["PATH"] = os.pathsep.join([str(LOCAL_BIN), env.get("PATH", "/usr/bin:/bin")])
-    return env
-
-
 def in_popup(cls, title, shell_cmd, on_done=None):
     """Run a shell command in a floating kitty that waits for Enter at the end;
     on_done() runs (on the UI thread) once that window is closed."""
+    path = os.pathsep.join([str(LOCAL_BIN), os.environ.get("PATH", "/usr/bin:/bin")])
     proc = subprocess.Popen([str(POPUP), cls, title, "sh", "-c",
                              f"{shell_cmd}; echo; printf 'Press Enter to close'; read _"],
-                            env=clean_env(), cwd=HOME, start_new_session=True)
+                            env={**os.environ, "PATH": path}, cwd=HOME, start_new_session=True)
 
     def wait():
         proc.wait()   # reaps it when the window closes (no zombie)

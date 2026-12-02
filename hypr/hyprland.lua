@@ -445,18 +445,6 @@ end
 bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal),    "Apps|Terminal")
 bind(mainMod .. " + space",  hl.dsp.exec_cmd(menu),        "Apps|App drawer")
 bind(mainMod .. " + E",      hl.dsp.exec_cmd(fileManager), "Apps|File manager")
--- The Claude apps (ai/) are optional (./install.sh --with-ai): bound only when linked
-local function linked(name)   -- is ~/.local/bin/NAME there
-    local f = io.open(home .. "/.local/bin/" .. name, "r")
-    if f then f:close() end
-    return f ~= nil
-end
-if linked("claude-chat") then
-    bind(mainMod .. " + A", hl.dsp.exec_cmd("~/.local/bin/claude-chat"), "Apps|Claude (chat, claude.ai)")
-end
-if linked("claude-code") then
-    bind(mainMod .. " + SHIFT + A", hl.dsp.exec_cmd("~/.local/bin/claude-code"), "Apps|Claude Code (pick a project)")
-end
 
 -- Windows
 bind(mainMod .. " + Q", hl.dsp.window.close(),                   "Windows|Close window")
@@ -699,7 +687,6 @@ for _, w in ipairs({
     { "quicknote",            "^quicknote$",           "720 420" },    -- quick note (SUPER+SHIFT+N)
     { "sysupdate",            "^sysupdate$",           "980 640" },    -- system update (SUPER+U, Waybar)
     { "rice-popup",           "^rice-popup$",          "900 560" },    -- Settings' sudo commands, passwd, virus scan
-    { "claude-popup",         "^claude-popup$",        "900 560" },    -- Claude Code login / update / doctor (Settings → AI)
     { "rice-settings",        "^rice\\.settings$",     "1000 700" },   -- the Settings app
     { "health-popups",        "^(sysmon|healthlog)$",  "1200 760" },   -- health drawer: btop, errors, failed services
 }) do

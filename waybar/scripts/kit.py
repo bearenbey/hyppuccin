@@ -1,5 +1,5 @@
 """The kit's stylesheet and the design values (DESIGN.md), without side effects:
-the drawers (through panel.py), Settings and the Claude apps (ai/) all style
+the drawers (through panel.py) and Settings style
 themselves from here, so every piece looks the same wherever it's used.
 
     from kit import C, TYPE, SPACE, SIZE, XXS, XS, S, M, L, XL, glass, base_css
@@ -8,7 +8,7 @@ from theme import COLORS as C, FONT_UI, FONT_MONO, FONT_SIZE, RADIUS, GAPS_OUT, 
 from theme import WEIGHT, TYPE, SPACE, SIZE, MOTION  # noqa: F401  (the design values)
 
 # The spacing steps by name (rice.toml [space], DESIGN.md): every padding, margin
-# and gap in a drawer, in Settings or in the Claude apps is one of these.
+# and gap in a drawer or in Settings is one of these.
 XXS, XS, S, M, L, XL = (SPACE[k] for k in ("xxs", "xs", "s", "m", "l", "xl"))
 
 
@@ -38,7 +38,7 @@ window {{ background: transparent; }}
   font-weight: {WEIGHT};
   color: {C['fg']};
 }}
-/* an app window's surface (Settings, the Claude apps): give the window class "root" */
+/* an app window's surface (Settings): give the window class "root" */
 .root {{
   background: {glass('base')};
   backdrop-filter: blur({GLASS_BLUR}px);

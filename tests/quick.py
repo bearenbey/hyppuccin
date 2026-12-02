@@ -11,7 +11,11 @@
                      each result read back as what it is (JSON, TOML, Lua …)
   Settings pages     every page builds and its live views load, in a scratch copy
                      with its own state, in a window that's never shown; again from
-                     an empty rice.toml"""
+                     an empty rice.toml
+  install.sh         --dry-run --no-packages in a scratch copy with a home of its own,
+                     sudo and the session's tools stood in: it runs to the end, changes
+                     nothing, never calls sudo, and sums up the config links"""
+import hashlib
 import importlib.machinery
 import importlib.util
 import json
@@ -196,6 +200,50 @@ def pages(g, ctx, empty=False):
     g.summary = f"{sum(r[0].endswith('builds') for r in g.results)} pages build, their live views load"
 
 
+# what install.sh may call: stand-ins that only note the call (and fail, like a missing tool)
+STAND_INS = ("sudo", "systemctl", "gsettings", "hyprctl", "loginctl", "chsh", "pkill", "notify-send",
+             "paru", "mkinitcpio", "plymouth-set-default-theme")
+
+
+def tree_state(root):
+    return {p: hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() and not p.is_symlink() else None
+            for p in sorted(root.rglob("*"))}
+
+
+def install(g, ctx):
+    tree = scratch_tree(ctx.base / "tree")
+    stand_ins, calls = ctx.base / "bin", ctx.base / "calls.log"
+    stand_ins.mkdir()
+    for name in STAND_INS:
+        (stand_ins / name).write_text(f'#!/bin/sh\necho "{name} $*" >> "{calls}"\nexit 1\n')
+        (stand_ins / name).chmod(0o755)
+    before = tree_state(tree)
+    for verbose in (False, True):
+        home = ctx.base / ("home-verbose" if verbose else "home")
+        home.mkdir()
+        env = {"PATH": f"{stand_ins}:/usr/bin", "HOME": str(home), "USER": os.environ.get("USER", "user"),
+               "LANG": "C.UTF-8", "TERM": "dumb"}
+        r = subprocess.run([str(tree / "install.sh"), "--dry-run", "--no-packages", *(["--verbose"] if verbose else [])],
+                           env=env, capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
+        out = re.sub(r"\x1b\[[0-9;]*m", "", r.stdout + r.stderr)
+        how = " (--verbose)" if verbose else ""
+        g.check(f"runs to the end{how}", r.returncode == 0 and re.search(r"^ok\s+Done", out, re.M),
+                f"exit {r.returncode}: " + " / ".join(out.strip().splitlines()[-4:]))
+        g.check(f"changes nothing in the home{how}", not any(home.iterdir()), sorted(map(str, home.rglob("*")))[:5])
+        total = re.findall(r"Linked (\d+) configs into ~/\.config and (\d+) commands into ~/\.local/bin", out)
+        each = re.findall(r"Linked ~/\S+ → ", out)
+        if verbose:
+            g.check("--verbose lists each config link, then sums them up",
+                    total and len(each) == sum(map(int, total[0])), f"{len(each)} listed, {total}")
+        else:
+            g.check("the config links are one line", len(total) == 1 and not each, f"{total}, {len(each)} listed")
+    g.check("changes nothing in the project", tree_state(tree) == before)
+    called = calls.read_text().splitlines() if calls.exists() else []
+    g.check("never calls sudo", not any(c.startswith("sudo") for c in called), [c for c in called if c.startswith("sudo")])
+    g.summary = "a dry run in a scratch copy runs to the end and changes nothing"
+
+
 GROUPS = [("rice doctor", doctor), ("Python", python), ("Defaults", defaults), ("Templates", templates),
           ("Settings pages", pages),
-          ("Settings pages, from an empty rice.toml", lambda g, ctx: pages(g, ctx, empty=True))]
+          ("Settings pages, from an empty rice.toml", lambda g, ctx: pages(g, ctx, empty=True)),
+          ("install.sh", install)]
