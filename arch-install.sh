@@ -26,6 +26,8 @@
 #
 #   RICE_GPU     auto (default: found on the PCI bus; NVIDIA's open driver for GeForce 16 /
 #                RTX 20 and newer), amd, intel, nvidia or none
+#   RICE_REPO    the repository to clone (default: github.com/bearenbey/hyppuccin), say a
+#                fork or a spin; `hyppuccin update` then updates from it
 #   --dry-run    only print what would be done
 set -euo pipefail
 

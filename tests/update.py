@@ -1,15 +1,18 @@
-"""./test update: `hyppuccin update` against a stand-in GitHub (a few seconds).
+"""./test update: `hyppuccin update` and `hyppuccin source` against a stand-in GitHub
+(a few seconds).
 
 Each scenario makes a bare repository (GitHub), a developers' clone that publishes
 hyppuccin 1.8 and then a change, and a user's clone with its own HOME, XDG folders
-and runtime folder, then runs the user's `hyppuccin update` as you would. The project
-is small and made up, but `hyppuccin`, tools/leadfile.py and tools/term.py are this
-project's own. `rice` is a stand-in, and nothing reaches the desktop."""
+and runtime folder, then runs the user's `hyppuccin update` as you would. Forks and
+spins are bare repositories next to it. The project is small and made up, but
+`hyppuccin` and the tools it loads are this project's own. `rice` is a stand-in, and
+nothing reaches the desktop or the internet."""
 import os
 import shutil
 import subprocess
 from pathlib import Path
 
+import source
 from lib import ROOT, STUB_RICE, own_dirs
 
 GIT = ["git", "-c", "user.name=hyppuccin test", "-c", "user.email=test@hyppuccin.invalid",
@@ -55,31 +58,48 @@ old = 1            # dropped in 1.9
 """
 
 
+# what the README's "Installed before `hyppuccin update` existed?" note restores
+BOOTSTRAP = ("hyppuccin", "tools/leadfile.py", "tools/term.py", "tools/source.py")
+
+
+def updater():
+    """The updater and what it loads: this project's own."""
+    return {"hyppuccin": ((ROOT / "hyppuccin").read_text(), 0o755),
+            **{p: (ROOT / p).read_text() for p in BOOTSTRAP[1:]}}
+
+
 def base_files():
     """hyppuccin 1.8 in miniature: the updater and what it needs, then sample files."""
-    return {
-        "hyppuccin": ((ROOT / "hyppuccin").read_text(), 0o755),
-        "tools/leadfile.py": (ROOT / "tools/leadfile.py").read_text(),
-        "tools/term.py": (ROOT / "tools/term.py").read_text(),
-        "rice": (STUB_RICE, 0o755),
-        "VERSION": "1.8\n",
-        "rice.toml": RICE_TOML,
-    }
+    return {**updater(), "rice": (STUB_RICE, 0o755), "VERSION": "1.8\n", "rice.toml": RICE_TOML}
 
 
 class Hub:
-    """The stand-in GitHub and the developers' clone that publishes to it."""
+    """The stand-in GitHub (or a fork's, or a spin's home) and the developers' clone
+    that publishes to it. updater=False: from before hyppuccin had an updater."""
 
-    def __init__(self, base, files=None):
+    def __init__(self, base, files=None, name="github", first="hyppuccin 1.8", updater=True):
         self.base = base
-        self.bare, self.dev = base / "github.git", base / "dev"
+        self.bare, self.dev = base / f"{name}.git", base / ("dev" if name == "github" else f"{name}-dev")
         git(base, "init", "-q", "--bare", self.bare)
         git(base, "init", "-q", self.dev)
-        self.write({**base_files(), **(files or {})})
+        start = base_files() if updater else {k: v for k, v in base_files().items() if k not in BOOTSTRAP}
+        self.write({**start, **(files or {})})
         git(self.dev, "add", "-A")
-        git(self.dev, "commit", "-qm", "hyppuccin 1.8")
+        git(self.dev, "commit", "-qm", first)
         git(self.dev, "remote", "add", "origin", self.bare)
         git(self.dev, "push", "-q", "origin", "main")
+
+    def fork(self, name, at="main"):
+        """Someone's fork: a copy of this history up to at, with its own developers' clone."""
+        f = object.__new__(Hub)
+        f.base, f.bare, f.dev = self.base, self.base / f"{name}.git", self.base / f"{name}-dev"
+        git(self.base, "clone", "-q", "--bare", self.bare, f.bare)
+        git(f.bare, "update-ref", "refs/heads/main", git(self.bare, "rev-parse", at))
+        git(self.base, "clone", "-q", f.bare, f.dev)
+        return f
+
+    def head(self):
+        return git(self.bare, "rev-parse", "main")
 
     def write(self, files, root=None):
         for rel, content in files.items():
@@ -114,9 +134,22 @@ class User:
         src = f"file://{hub.bare}" if depth else hub.bare
         git(hub.base, "clone", "-q", *(["--depth", depth] if depth else []), src, self.root)
 
-    def update(self, *args):
-        return subprocess.run([str(self.root / "hyppuccin"), "update", *args], capture_output=True, text=True,
-                              env=self.env, cwd=self.home, timeout=120, stdin=subprocess.DEVNULL)
+    def update(self, *args, command="update"):
+        return subprocess.run([str(self.root / "hyppuccin"), command, *map(str, args)], capture_output=True,
+                              text=True, env=self.env, cwd=self.home, timeout=120, stdin=subprocess.DEVNULL)
+
+    def source(self, *args):
+        return self.update(*args, command="source")
+
+    def config(self, key):
+        r = subprocess.run([*GIT, "config", "--get", key], cwd=self.root, capture_output=True, text=True, env=GIT_ENV)
+        return r.stdout.strip()
+
+    def moved(self):
+        """What `hyppuccin source` remembers until the next update: anything at all."""
+        tip = subprocess.run([*GIT, "rev-parse", "-q", "--verify", "refs/hyppuccin/moved-from"], cwd=self.root,
+                             capture_output=True, env=GIT_ENV).returncode == 0
+        return bool(self.config("hyppuccin.movedFrom")) or tip
 
     def path(self, rel):
         return self.root / rel
@@ -308,6 +341,25 @@ def rewritten(g, base):
     g.check("updates anyway", you.head() == target and you.text("conf/a.conf") == lines("a2"))
 
 
+def new_messages(g, base):
+    """Every commit's message rewritten (hyppuccin's history, December 2026): same
+    author time, same files, new ids and subjects."""
+    hub = Hub(base, {"conf/a.conf": lines("a")})
+    hub.publish("A change", {"conf/b.conf": lines("b")})
+    you, shallow = hub.user(), hub.user("iso", depth="1")
+    env = {**GIT_ENV, "GIT_COMMITTER_DATE": "2026-12-02T12:00:00"}
+    git(hub.dev, "rebase", "-q", "--root", "--exec", "git commit -q --amend -m \"hyppuccin $(cat VERSION): files\"",
+        env={**env, "GIT_EDITOR": "true"})
+    target = hub.publish("hyppuccin 1.9: conf/c.conf", {"conf/c.conf": lines("c")})
+    for who in (you, shallow):
+        r = who.update()
+        ran(g, r, what=f"{'a shallow clone' if who is shallow else 'a clone'} updates")
+        g.check("…says the history was rewritten", "rewritten" in r.stdout, said(r))
+        g.check("…lists only the new commit", "conf/c.conf" in r.stdout and "A change" not in r.stdout
+                and r.stdout.count("hyppuccin 1.") == 2, said(r))   # the headline and the new commit
+        g.check("…and brings it", who.head() == target and who.path("conf/c.conf").exists())
+
+
 def dry_run(g, base):
     hub = Hub(base, {"conf/a.conf": lines("a"), "conf/k.conf": lines("k"), "conf/b.conf": lines("b")})
     you = hub.user()
@@ -421,6 +473,185 @@ def links(g, base):
     g.check("a folder copy has its files", (cfg / "whole/lua/a.lua").read_text() == "whole/lua/a.lua v1\n")
 
 
+# ── Where updates come from: hyppuccin source ───────────────────────────────
+
+def source_says(g, base):
+    hub = Hub(base)
+    you = hub.user()
+    r = you.source()
+    ran(g, r)
+    g.check("names where updates come from, and the branch", f"Updates come from {source.short(str(hub.bare))}" in r.stdout
+            and "main" in r.stdout, said(r))
+    g.check("…and how to go back to hyppuccin's own", source.short(source.REPO) in r.stdout
+            and "--reset" in r.stdout, said(r))
+    r = you.source("--nonsense")
+    ran(g, r, 1, "an unknown option: refuses (exit 1)")
+    r = you.source(hub.bare)
+    ran(g, r, what="the same address again finishes")
+    g.check("…says so, and remembers nothing", "already come from" in r.stdout and not you.moved(), said(r))
+
+
+def fork_ahead(g, base):
+    hub = Hub(base, {"conf/a.conf": lines("a")})
+    you = hub.user(depth="1")   # like the ISO's copy
+    fork = hub.fork("fork")
+    target = fork.publish("Fork change", {"conf/f.conf": "fork\n"}, version="1.9")
+    r = you.source(fork.bare)
+    ran(g, r, what="hyppuccin source ADDRESS finishes")
+    g.check("says where updates come from now, and its version", f"Updates now come from {source.short(str(fork.bare))}" in r.stdout
+            and "hyppuccin 1.9" in r.stdout, said(r))
+    g.check("says it runs their code", "Follow only someone you trust" in r.stdout, said(r))
+    g.check("the clone follows it", you.config("remote.origin.url") == str(fork.bare))
+    g.check("…and nothing else changed yet", you.head() == hub.head() and not you.path("conf/f.conf").exists())
+    r = you.update()
+    ran(g, r)
+    g.check("the update says it's switching", f"Switching to {source.short(str(fork.bare))}" in r.stdout, said(r))
+    g.check("…lists what the fork has", "Fork change" in r.stdout, said(r))
+    g.check("…and brings it", you.head() == target and you.path("conf/f.conf").exists())
+    g.check("…then forgets where it came from", not you.moved())
+
+
+def fork_behind(g, base):
+    hub = Hub(base, {"conf/a.conf": lines("a"), "conf/m.conf": lines("m")})
+    first = hub.head()
+    you = hub.user()
+    hub.publish("Official fix", {"conf/a.conf": lines("a2")})
+    ran(g, you.update(), what="the official update finishes")
+    fork = hub.fork("spin", at=first)   # made before that fix
+    target = fork.publish("Spin change", {"conf/s.conf": "spin\n"}, version="1.8-spin")
+    mine = edit(lines("m"), 2, "my line 2")
+    you.path("conf/m.conf").write_text(mine)
+    ran(g, you.source(fork.bare), what="hyppuccin source finishes")
+    r = you.update()
+    ran(g, r, what="the update finishes: the official commit isn't yours")
+    g.check("lists what only the spin has", "Spin change" in r.stdout and "Official fix" not in r.stdout, said(r))
+    g.check("says what the spin doesn't have", "doesn't have 1 of the changes" in r.stdout, said(r))
+    g.check("your files follow the spin", you.head() == target and you.text("conf/a.conf") == lines("a")
+            and you.path("conf/s.conf").exists())
+    g.check("your edit stays", "my line 2" in you.text("conf/m.conf"))
+    g.check("then it forgets where it came from", not you.moved())
+    r = you.update()
+    ran(g, r, what="the next update finishes")
+    g.check("…up to date", "up to date" in r.stdout, said(r))
+
+
+def spin_from_scratch(g, base):
+    hub = Hub(base, {"conf/a.conf": lines("a")})
+    you = hub.user()
+    spin = Hub(base, {"conf/a.conf": lines("spin a")}, name="spin", first="My spin 1.0")
+    git(spin.dev, "push", "-q", "origin", "main:stable")
+    stable = spin.head()
+    spin.publish("Not ready yet", {"conf/b.conf": "b\n"}, version="2.0")   # main only
+    ran(g, you.source(spin.bare, "stable"), what="hyppuccin source ADDRESS BRANCH finishes")
+    g.check("follows that branch", you.config("branch.main.merge") == "refs/heads/stable")
+    r = you.update()
+    ran(g, r, what="the update finishes: none of its history is shared")
+    g.check("lists the spin's commits", "My spin 1.0" in r.stdout, said(r))
+    g.check("brings that branch", you.head() == stable and you.text("conf/a.conf") == lines("spin a")
+            and not you.path("conf/b.conf").exists())
+
+
+def own_commits_moved(g, base):
+    hub = Hub(base, {"conf/a.conf": lines("a"), "conf/m.conf": lines("m")})
+    first = hub.head()
+    you = hub.user()
+    hub.publish("Official fix", {"conf/a.conf": lines("a2")})
+    ran(g, you.update(), what="the official update finishes")
+    you.path("conf/m.conf").write_text(edit(lines("m"), 2, "my line 2"))
+    git(you.root, "commit", "-qam", "My change")
+    fork = hub.fork("spin", at=first)
+    fork.publish("Spin change", {"conf/s.conf": "spin\n"})
+    ran(g, you.source(fork.bare), what="hyppuccin source finishes")
+    before, head = you.files(), you.head()
+    r = you.update()
+    ran(g, r, 1, "the update refuses (exit 1)")
+    g.check("lists only your commit", "My change" in r.stdout and "Official fix" not in r.stdout
+            and "1 commit of your own" in r.stdout, said(r))
+    g.check("changes nothing", you.files() == before and you.head() == head)
+    fix = next((ln.split(" rebase ", 1)[1] for ln in r.stdout.splitlines() if " rebase " in ln), "")
+    g.check("says how to keep it", fix.startswith("--autostash --onto"), said(r))
+    if fix:
+        git(you.root, "rebase", "-q", *fix.split())
+        r = you.update()
+        ran(g, r, what="after that git command, the update finishes")
+        log = git(you.root, "log", "--format=%s")
+        g.check("your commit is on top of the spin", log.startswith("My change\nSpin change"), log)
+
+
+def your_fork(g, base):
+    """The README's and the manual's "your own fork": point your copy at it, push to it,
+    update from it, and bring hyppuccin's new versions in with Sync fork."""
+    hub = Hub(base, {"conf/a.conf": lines("a")})
+    you = hub.user(depth="1")   # like the ISO's copy
+    fork = hub.fork("yours")
+    ran(g, you.source(fork.bare), what="hyppuccin source YOUR_FORK finishes")
+    mine = edit(lines("a"), 2, "my line 2")
+    you.path("conf/a.conf").write_text(mine)
+    git(you.root, "add", "conf/a.conf")
+    git(you.root, "commit", "-qm", "My change")
+    git(you.root, "push", "-q")
+    g.check("git push goes to your fork", git(fork.bare, "rev-parse", "main") == you.head())
+    r = you.update()
+    ran(g, r)
+    g.check("…which is then up to date, and done switching", "up to date" in r.stdout and not you.moved(), said(r))
+    hub.publish("Official fix", {"conf/b.conf": lines("b")})
+    for args in (("pull", "-q", "--no-rebase", "origin", "main"),             # Sync fork: your commits,
+                 ("pull", "-q", "--no-rebase", "--no-edit", hub.bare, "main"),   # hyppuccin's new ones,
+                 ("push", "-q", "origin", "main")):                              # into your fork
+        git(fork.dev, *args)
+    r = you.update()
+    ran(g, r, what="the update after Sync fork finishes")
+    g.check("brings hyppuccin's new version", "Official fix" in r.stdout and you.path("conf/b.conf").exists(), said(r))
+    g.check("your change stays", you.text("conf/a.conf") == mine and you.head() == fork.head())
+
+
+def going_back(g, base):
+    hub = Hub(base)
+    you = hub.user()
+    fork = hub.fork("fork")
+    fork.publish("Fork change", {"conf/f.conf": "fork\n"})
+    other = hub.fork("other")
+    ran(g, you.source(fork.bare), what="to a fork finishes")
+    ran(g, you.source(other.bare), what="to another before updating finishes")
+    g.check("remembers where the files came from", you.config("hyppuccin.movedFrom") == f"{hub.bare} main",
+            you.config("hyppuccin.movedFrom"))
+    ran(g, you.source(hub.bare), what="back again finishes")
+    g.check("back where it came from: it forgets the move", not you.moved())
+    r = you.update()
+    ran(g, r)
+    g.check("…and is up to date", "up to date" in r.stdout and "Switching" not in r.stdout, said(r))
+
+
+def not_hyppuccin(g, base):
+    hub = Hub(base)
+    you = hub.user()
+    other = base / "other"
+    git(base, "init", "-q", other)
+    (other / "README.md").write_text("something else\n")
+    git(other, "add", "-A")
+    git(other, "commit", "-qm", "Something else")
+    before = you.config("remote.origin.url")
+    r = you.source(other)
+    ran(g, r, 1, "a repository without hyppuccin: refuses (exit 1)")
+    g.check("…says so", "doesn't look like hyppuccin" in r.stderr, said(r))
+    r = you.source(base / "nothing-here.git")
+    ran(g, r, 1, "an address that doesn't answer: refuses (exit 1)")
+    g.check("…says so", "Couldn't read" in r.stderr, said(r))
+    g.check("…and nothing changed", you.config("remote.origin.url") == before and not you.moved())
+
+
+def bootstrap(g, base):
+    hub = Hub(base, {"conf/a.conf": lines("a")}, updater=False)
+    you = hub.user()
+    target = hub.publish("hyppuccin update", {**updater(), "conf/a.conf": lines("a2")})
+    git(you.root, "fetch", "-q")
+    git(you.root, "restore", "--source=origin/main", "--", *BOOTSTRAP)
+    r = subprocess.run(["./hyppuccin", "update"], cwd=you.root, capture_output=True, text=True, env=you.env,
+                       timeout=120, stdin=subprocess.DEVNULL)
+    ran(g, r)
+    g.check("updates", you.head() == target and you.text("conf/a.conf") == lines("a2"))
+
+
 SCENARIOS = [
     ("Already up to date", up_to_date),
     ("--check", check_only),
@@ -432,12 +663,22 @@ SCENARIOS = [
     ("Theme files are redrawn, not merged", redrawn),
     ("Commits of your own: it refuses", own_commits),
     ("History rewritten on GitHub", rewritten),
+    ("Every commit message rewritten", new_messages),
     ("--dry-run", dry_run),
     ("An interrupted update finishes on the next run", interrupted),
     ("A shallow clone (the ISO's)", shallow),
     ("A clone that never fetched (the ISO's seed)", never_fetched),
     ("A copy without .git: it refuses", not_a_clone),
     ("Links that become copies, and the dry run's prediction", links),
+    ("hyppuccin source: where updates come from", source_says),
+    ("A fork that's ahead (from a shallow clone)", fork_ahead),
+    ("A fork without your newest updates: it follows the fork", fork_behind),
+    ("A spin started from scratch, on a branch of its choosing", spin_from_scratch),
+    ("Commits of your own after a new source: it refuses", own_commits_moved),
+    ("Your own fork: push to it, update from it, Sync fork", your_fork),
+    ("Changing source twice, then going back", going_back),
+    ("Not hyppuccin, or no answer: it refuses", not_hyppuccin),
+    ("A clone from before hyppuccin update: the README's note", bootstrap),
 ]
 # ./test runs each with a scratch folder of its own (ctx.base)
 GROUPS = [(title, lambda g, ctx, fn=fn: fn(g, ctx.base)) for title, fn in SCENARIOS]

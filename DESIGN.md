@@ -3,8 +3,8 @@
 Everything hyppuccin draws itself follows this page: the bar and its drawers,
 Settings, the rofi menus, notifications, the volume pop-up, the lock screen and
 the website (hyppuccin.org). First comes what hyppuccin won't do, which
-overrules the rest. After that: the principles, the values, and the kit of
-pieces built from them.
+overrules the rest, and who changes hyppuccin. After that: the principles, the
+values, and the kit of pieces built from them.
 
 **The rule:** build new things from what's on this page. If a piece is missing,
 add it here and to the kit first, then use it. If a rule gets in the way, change
@@ -58,6 +58,34 @@ it breaks one of the ten, it doesn't go in.
     same time. Known problems get written down. This one is locked.
 
 > Agreed on 2026-12-02.
+
+
+## Who changes hyppuccin
+
+**Only hyppuccin's author pushes to its repository or merges into it.** Pull
+requests aren't taken from anyone, and nobody else gets write access. There are
+no exceptions: not for a small fix, a good idea or a friend. This is as settled
+as the list above.
+
+Why:
+
+- **Every change runs on every hyppuccin.** `hyppuccin update` brings what's in
+  the repository to every install that runs it, and runs it there: the updater
+  itself, `rice`, `install.sh`, the login screen. Code from someone else can hide
+  what it does, however carefully it's read. Taking none leaves nowhere for it
+  to hide.
+- **One person answers for all of it.** When something breaks, or a promise on
+  this page isn't kept, one person answers for it, and that person decided every
+  change. A merge would make them answer for a decision someone else made.
+
+**Want to push something? Push it to your own fork.** Fork the repository, point
+your hyppuccin at the fork with `hyppuccin source ADDRESS`, push your changes
+there, and `hyppuccin update` updates from it, your settings kept as always.
+hyppuccin is MIT licensed, so a fork is yours to change and share. Bugs and
+questions go in an issue. The steps are in the README (Forks and spins) and the
+manual (Your own fork).
+
+> Decided on 2026-12-02.
 
 
 ## Principles

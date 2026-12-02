@@ -5,6 +5,12 @@
     hyppuccin update --check    only say whether there's an update (exit status 10 if there is)
     hyppuccin update --dry-run  show what an update would change; change nothing
 
+    hyppuccin source            say where updates come from
+    hyppuccin source ADDRESS [BRANCH]
+                                get updates from a fork or a spin of hyppuccin instead
+                                (the next `hyppuccin update` brings its version)
+    hyppuccin source --reset    get them from hyppuccin's own repository again
+
 What an update leaves yours:
     rice.toml          every setting you changed keeps your value. Settings you never
                        changed follow hyppuccin's new defaults; new settings arrive.
@@ -17,7 +23,8 @@ file an update rewrites, and hyppuccin's version of every file it leaves alone, 
 kept in ~/.local/state/rice/update-<date>/, with everything it printed (output.log).
 
 This folder has to be a git clone of hyppuccin; the README's install steps,
-arch-install.sh and the ISO all make one. Theming and settings: `rice`.
+arch-install.sh and the ISO all make one. It updates from the repository it was
+cloned from, until `hyppuccin source` says otherwise. Theming and settings: `rice`.
 """
 import fcntl
 import os
@@ -35,6 +42,7 @@ ROOT = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True   # -I doesn't imply -B: no __pycache__ in the project
 sys.path.insert(0, str(ROOT / "tools"))
 import leadfile  # noqa: E402  (rice.toml: key_values / with_key / without_key, its lock, atomic writes)
+import source  # noqa: E402  (hyppuccin's own repository; addresses as you'd say them)
 
 STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "rice"
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir())
@@ -43,6 +51,11 @@ UNION = {"rofi/apps.txt"}     # lists of names: where you both added lines, keep
 UPDATE_AVAILABLE = 10         # `update --check`'s exit status when there is one
 GIT_ENV = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"}   # never ask for a password; plain output
 MISSING = object()
+# Set by `hyppuccin source` when updates start coming from somewhere else, cleared by
+# the next update that moves this clone: where its files came from, and their commit.
+# Commits only that source has aren't commits of your own.
+MOVED_FROM = "hyppuccin.movedFrom"           # git config: "ADDRESS BRANCH"
+MOVED_TIP = "refs/hyppuccin/moved-from"
 
 # ── Look: DESIGN.md → Terminal output, shared with install.sh (tools/term.sh) ──
 import term  # noqa: E402
@@ -74,12 +87,35 @@ def run(*cmd):
         return False
 
 
-def unique_commits(revs, other):
-    """"%h %s" of each commit in revs whose author time + subject isn't in other's
-    history (a commit rewritten on GitHub keeps those under its new id)."""
-    known = set(git("log", "--format=%at %s", other).splitlines())
-    pairs = (line.split("\t", 1) for line in git("log", "--format=%at %s\t%h %s", revs).splitlines())
-    return [shown_as for key, shown_as in pairs if key not in known]
+def unique_commits(revs, other, stop=False):
+    """"%h %s" of each commit in revs (git log's: a list) that other's history doesn't
+    have, under any id. A rewritten commit keeps its author time, and either its
+    subject (files taken out of old history) or its files (a new message).
+    stop: newest first, only those before the first one other has: what's new after
+    a rewrite, even when other's history is shallow (the ISO's copy)."""
+    known = set()
+    for line in git("log", "--format=s %at %s%x00t %at %T", other).splitlines():
+        known.update(line.split("\0"))
+    out = []
+    for line in git("log", "--format=s %at %s%x00t %at %T%x00%h %s", *revs).splitlines():
+        by_subject, by_files, shown_as = line.split("\0", 2)
+        if by_subject in known or by_files in known:
+            if stop:
+                break
+            continue
+        out.append(shown_as)
+    return out
+
+
+def moved_from():
+    """"ADDRESS BRANCH" this clone's files came from when `hyppuccin source` changed
+    where updates come from, until an update moves them; else ""."""
+    return git("config", "--get", MOVED_FROM, check=False).strip()
+
+
+def forget_move():
+    git("config", "--unset", MOVED_FROM, check=False)
+    git("update-ref", "-d", MOVED_TIP, check=False)
 
 
 # ── What changed where ──────────────────────────────────────────────────
@@ -436,10 +472,12 @@ def report(steps, backup, dry):
         term.info(f"{MUTED}Your files from before the update are in {home(backup / 'yours')}{R}")
 
 
-def news(head, target, rewritten):
-    """The commits you're getting, newest first: ["hash subject", …]."""
-    if rewritten:
-        return unique_commits(target, head)
+def news(head, target, by_subject):
+    """The commits you're getting, newest first: ["hash subject", …]. by_subject: when
+    target isn't simply ahead (a rewritten history, another source), the ones whose
+    author time + subject you don't have."""
+    if by_subject:
+        return unique_commits([target, f"^{head}"], head, stop=True)
     return git("log", "--format=%h %s", f"{head}..{target}").splitlines()
 
 
@@ -447,9 +485,10 @@ def show_news(lines):
     term.caption("What's new")
     if not lines:
         term.note("The same changes, under new commit ids")
+    room = max(40, shutil.get_terminal_size().columns - len(term.IN) - 12)
     for line in lines[:15]:
         h, _, subject = line.partition(" ")
-        term.info(f"{MUTED}{h}{R}  {subject}")
+        term.info(f"{MUTED}{h}{R}  {subject if len(subject) <= room else subject[:room - 1] + '…'}")
     if len(lines) > 15:
         term.note(f"… and {len(lines) - 15} more")
 
@@ -489,7 +528,8 @@ def drew(out):
 # ── The update ──────────────────────────────────────────────────────────
 
 def check_checkout():
-    """This folder must be a clean-ish git clone of hyppuccin on a branch that follows GitHub."""
+    """This folder must be a clean-ish git clone of hyppuccin on a branch that follows a
+    repository (GitHub's, or the one `hyppuccin source` set)."""
     top = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--show-toplevel"],
                          capture_output=True, text=True, env=GIT_ENV)
     if top.returncode or Path(top.stdout.strip()).resolve() != ROOT:
@@ -503,12 +543,22 @@ def check_checkout():
     remote = git("config", f"branch.{branch}.remote", check=False).strip()
     merge = git("config", f"branch.{branch}.merge", check=False).strip()
     if not remote or not merge:
-        die(f"The {branch} branch doesn't follow GitHub's. Run git fetch origin && git branch -u origin/main, "
-            "then update again.")
+        die(f"The {branch} branch doesn't follow a repository. Run git fetch origin && git branch -u origin/main, "
+            "then try again.")
     if git("ls-files", "-u").strip() or git_ok("rev-parse", "-q", "--verify", "MERGE_HEAD") \
             or git_ok("rev-parse", "-q", "--verify", "REBASE_HEAD"):
-        die("A git merge or rebase is half done in this folder. Finish or abort it, then update again.")
+        die("A git merge or rebase is half done in this folder. Finish or abort it, then try again.")
     return branch, remote, merge
+
+
+def hold_lock():
+    """One update (or change of source) at a time. → the lock, held until it's closed or we exit."""
+    lock = open(RUNTIME / f"hyppuccin-update-{os.getuid()}.lock", "a")   # noqa: SIM115
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        die("Another hyppuccin update is running. Wait for it to finish.")
+    return lock
 
 
 def cmd_update(args):
@@ -518,15 +568,10 @@ def cmd_update(args):
     if unknown:
         die(f"Unknown option {unknown[0]}. See hyppuccin help.")
     branch, remote, merge = check_checkout()
+    lock = hold_lock()
 
-    lock = open(RUNTIME / f"hyppuccin-update-{os.getuid()}.lock", "a")   # noqa: SIM115 (held until exit)
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        die("Another hyppuccin update is running. Wait for it to finish.")
-
-    url = re.sub(r"//[^/@]*@", "//", git("config", "--get", f"remote.{remote}.url", check=False).strip() or remote)
-    term.status(f"Checking {re.sub(r'^[a-z+]+://|[.]git$', '', url)} …")
+    where = source.short(git("config", "--get", f"remote.{remote}.url", check=False).strip() or remote)
+    term.status(f"Checking {where} …")
     git("fetch", "--quiet", remote, timeout=180)
     target = git("rev-parse", "-q", "--verify", "@{upstream}", check=False).strip()
     if not target:   # a remote without the usual fetch refspec: the branch straight from the fetch
@@ -535,34 +580,48 @@ def cmd_update(args):
     head = git("rev-parse", "HEAD").strip()
     term.status()
 
-    rewritten = False
+    moved = bool(moved_from())   # `hyppuccin source` changed where updates come from
     if head == target or git_ok("merge-base", "--is-ancestor", target, head):
+        if head == target and moved and not (dry or check):
+            forget_move()   # already on exactly what the new source has
         term.last("hyppuccin is up to date", version(), gap=False)
         return 0
-    if not git_ok("merge-base", "--is-ancestor", head, target):
-        # Not a plain fast-forward: either you made commits of your own, or
-        # hyppuccin's history was rewritten (same author time + subject, new ids).
-        own = unique_commits(f"{target}..{head}", target)
+    diverged = not git_ok("merge-base", "--is-ancestor", head, target)
+    rewritten, lost = False, 0
+    if diverged:
+        # Not a plain fast-forward: you made commits of your own, hyppuccin's history
+        # was rewritten (same author time + subject, new ids), or updates come from
+        # somewhere new that doesn't have everything this clone has.
+        before = [f"^{MOVED_TIP}"] if moved and git_ok("rev-parse", "-q", "--verify", MOVED_TIP) else []
+        own = unique_commits([head, f"^{target}", *before], target)
         if own:
-            warn(f"This clone has {len(own)} commit{'s' * (len(own) != 1)} of your own that GitHub doesn't have:")
+            warn(f"This clone has {len(own)} commit{'s' * (len(own) != 1)} of your own that {where} doesn't have:")
             for c in own[:10]:
                 term.info(c)
-            term.info(f"Update it yourself, keeping them: git -C {home(ROOT)} pull --rebase --autostash")
+            keep = (f"rebase --autostash --onto @{{upstream}} {MOVED_TIP}" if before else "pull --rebase --autostash")
+            term.info(f"Update it yourself, keeping them: git -C {home(ROOT)} {keep}")
             return 1
-        rewritten = True
+        rewritten = not moved
+        if moved:   # what the old source had and this one doesn't
+            lost = len(unique_commits([head, f"^{target}"], target))
 
-    lines = news(head, target, rewritten)
+    lines = news(head, target, diverged)
     have, new = version(), version(target)
-    if new and new != have:
+    if moved:
+        headline, about = f"Switching to {where}", ", ".join(
+            filter(None, (new and f"hyppuccin {new}", have and f"you have {have}")))
+    elif new and new != have:
         headline, about = f"hyppuccin {new} is available", f"you have {have}" if have else ""
     else:
         n = len(lines)
         headline, about = f"hyppuccin {new} has updates".replace("  ", " "), f"{n} change{'s' * (n != 1)}" if n else ""
     if rewritten:
-        about = "; ".join(filter(None, (about, "its history was rewritten on GitHub")))
+        about = "; ".join(filter(None, (about, f"its history at {where} was rewritten")))
     term.title(headline, about, icon=term.I_UPDATE)
     print()
     show_news(lines)
+    if lost:
+        term.note(f"It doesn't have {lost} of the changes you have now: your files follow its version")
     if check:
         return UPDATE_AVAILABLE
 
@@ -587,6 +646,7 @@ def cmd_update(args):
         # HEAD (the version you're on) moves only once every file is written: an
         # interrupted update leaves the old HEAD, and running it again finishes it.
         git("reset", "--quiet", target)
+        forget_move()
     except KeyboardInterrupt:
         die("The update was interrupted. Run hyppuccin update again to finish it.")
     report(steps, backup, dry=False)
@@ -675,12 +735,87 @@ def finish(old):
     return 0 if applied else 1
 
 
+# ── Where updates come from ─────────────────────────────────────────────
+
+def reach(where, *args):
+    """git ls-remote / fetch from another repository, with what to do when it fails."""
+    try:
+        r = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, env=GIT_ENV, timeout=180)
+    except subprocess.TimeoutExpired:
+        die(f"{where} took too long to answer. Check your internet connection, then try again.")
+    if r.returncode:
+        if "terminal prompts disabled" in r.stderr:   # GitHub's answer to a private or misspelt address
+            why = "it asks for a login"
+        else:
+            why = next((ln[7:] for ln in r.stderr.splitlines() if ln.startswith("fatal: ")), "no answer")
+        die(f"Couldn't read {where} ({why}). Check the address, then try again. Nothing was changed.")
+    return r.stdout
+
+
+def cmd_source(args):
+    """Say where updates come from, or (ADDRESS [BRANCH] | --reset) change it."""
+    if len(args) > 2 or (args[:1] == ["--reset"] and len(args) > 1) or any(
+            a.startswith("-") and a != "--reset" for a in args):
+        die("Use it as hyppuccin source, hyppuccin source ADDRESS [BRANCH] or hyppuccin source --reset.")
+    branch, remote, merge = check_checkout()
+    url = git("config", "--get", f"remote.{remote}.url", check=False).strip() or remote
+    follows = merge.removeprefix("refs/heads/")
+    if not args:
+        term.title(f"Updates come from {source.short(url)}", follows, icon=term.I_UPDATE)
+        if source.same(url, source.REPO):
+            term.note("hyppuccin's own repository. For a fork or a spin: hyppuccin source ADDRESS")
+        else:
+            term.note(f"hyppuccin's own is {source.short(source.REPO)}: hyppuccin source --reset goes back to it")
+        return 0
+
+    new, want = (source.REPO, None) if args == ["--reset"] else (args[0], args[1] if len(args) > 1 else None)
+    if Path(new).is_dir():
+        new = str(Path(new).resolve())   # a folder: git -C would read it from the hyppuccin folder
+    where = source.short(new)
+    if source.same(new, url) and want in (None, follows):
+        term.last(f"Updates already come from {where}", follows, gap=False)
+        return 0
+    lock = hold_lock()  # noqa: F841  (not while an update runs)
+    term.status(f"Checking {where} …")
+    if not want:   # its default branch
+        m = re.search(r"^ref: refs/heads/(\S+)\tHEAD$", reach(where, "ls-remote", "--symref", new, "HEAD"), re.M)
+        want = m.group(1) if m else "main"
+    reach(where, "fetch", "--quiet", "--no-tags", new, f"refs/heads/{want}")
+    tip = git("rev-parse", "FETCH_HEAD").strip()
+    term.status()
+    missing = [f for f in ("hyppuccin", "rice.toml") if not git_ok("cat-file", "-e", f"{tip}:{f}")]
+    if missing:
+        die(f"{where} doesn't look like hyppuccin: it has no {term.listed(missing)}. Nothing was changed.")
+
+    # Remember where this clone's files came from, until an update moves them: what
+    # only that source had isn't a commit of yours (cmd_update). Changing again before
+    # updating keeps the first; going back there forgets it.
+    came = moved_from()
+    if came and source.same(came.rpartition(" ")[0], new) and came.rpartition(" ")[2] == want:
+        forget_move()
+    elif not came:
+        had = git("rev-parse", "-q", "--verify", "@{upstream}", check=False).strip() or git("rev-parse", "HEAD").strip()
+        git("update-ref", MOVED_TIP, had)
+        git("config", MOVED_FROM, f"{url} {follows}")
+    git("remote", "set-url", remote, new)
+    git("config", f"branch.{branch}.merge", f"refs/heads/{want}")
+
+    term.last(f"Updates now come from {where}", ", ".join(filter(None, (want, (v := version(tip)) and f"hyppuccin {v}"))),
+              gap=False)
+    if not source.same(new, source.REPO):
+        warn("An update runs its code on this computer. Follow only someone you trust.")
+    term.note("hyppuccin update brings its version (--dry-run first shows what it changes)")
+    return 0
+
+
 def main():
     args = sys.argv[1:]
     if args[:1] == ["update"]:
         if args[1:2] == ["--finish"] and len(args) == 3:   # the second half of an update (see cmd_update)
             sys.exit(finish(args[2]))
         sys.exit(cmd_update(args[1:]))
+    if args[:1] == ["source"]:
+        sys.exit(cmd_source(args[1:]))
     print(__doc__.strip())
     sys.exit(0 if args[:1] in ([], ["help"], ["-h"], ["--help"]) else 1)
 

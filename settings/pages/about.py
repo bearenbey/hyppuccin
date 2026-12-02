@@ -8,11 +8,11 @@ import gpu as G
 from panel import S, Gtk, label, vbox
 
 from core import CACHE_HOME, ROOT, account, first_line, lead, plural, read_json, read_text
+from source import REPO, current, short, web  # tools/source.py: hyppuccin's own repository, this copy's
 from ui import group, link_button, row, value
 
 NAME = "hyppuccin"
 TAGLINE = "A soft, frosted Hyprland desktop. One rice.toml themes it all."
-REPO = "https://github.com/bearenbey/hyppuccin"
 DEVELOPER, EMAIL = "Eren Öğrül", "eren@posteo.nl"
 LOGO = ROOT / "plymouth/rice/logo.png"   # drawn from the theme by plymouth/build.py
 VERSION = ROOT / "VERSION"   # the desktop's version (1.7, 2.1 …): `hyppuccin update` brings the next one
@@ -145,12 +145,14 @@ def about_page(_win):
     upd, upd_sub = last_upgrade()
     pw, full, _face = account()
     version = read_text(VERSION).strip()
+    src = current(ROOT)   # where this copy updates from (hyppuccin source): a fork's, a spin's, or hyppuccin's
+    repo = src[1] if src else REPO
     return vbox(
         head,
         group("Project",
               row("Desktop", "Updated with hyppuccin update", value(f"{NAME} {version}".strip()), icon="\U000F0176"),
-              row("Source code", "Dotfiles, install script and this app", link_button(REPO.removeprefix("https://"), REPO),
-                  icon="\U000F02A4"),
+              row("Source code", "Dotfiles, install script and this app",
+                  link_button(short(repo), web(repo)) if web(repo) else value(short(repo)), icon="\U000F02A4"),
               row("Theme", None, value(lead()["theme"]), icon="\U000F03D8"),
               row("License", None, value("MIT"), icon="\U000F0219")),
         group("Developer",

@@ -30,7 +30,7 @@
 <img src="https://img.shields.io/badge/%20-89b4fa?style=flat-square" alt="blue">
 <img src="https://img.shields.io/badge/%20-b4befe?style=flat-square" alt="lavender">
 
-[Features](#-features) • [Themes](#-themes) • [Wallpapers](#%EF%B8%8F-wallpapers) • [Install](#-install) • [Update](#-updating) • [Keybindings](#%EF%B8%8F-keybindings) • [Settings](#%EF%B8%8F-settings) • [Customise](#-make-it-yours) • [How it works](#-how-it-fits-together)
+[Features](#-features) • [Themes](#-themes) • [Wallpapers](#%EF%B8%8F-wallpapers) • [Install](#-install) • [Update](#-updating) • [Keybindings](#%EF%B8%8F-keybindings) • [Settings](#%EF%B8%8F-settings) • [Customise](#-make-it-yours) • [Forks](#-forks-and-spins) • [How it works](#-how-it-fits-together)
 
 </div>
 
@@ -198,14 +198,16 @@ hyppuccin update             # 🚀 get it
 
 When an update changes `install.sh`, the login screen or the boot splash, it ends with the command to run in a terminal (those need `sudo`). It works in any clone of this repo, shallow ones included. If you make commits of your own, it leaves the merge to you: `git pull --rebase --autostash`.
 
+Updates come from the repository you installed from. `hyppuccin source` says which one, and can switch you to a fork or a spin (see [Forks and spins](#-forks-and-spins)).
+
 > [!NOTE]
-> **Installed before `hyppuccin update` existed?** Fetch it once, from your hyppuccin folder:
+> **On 1.82 or older, and `hyppuccin update` says this clone has commits of your own?** In December 2026 every commit message in this repository was rewritten, and the updater before 1.83 doesn't recognise the history under its new messages. **Installed before `hyppuccin update` existed?** Either way, fetch the new updater once, from your hyppuccin folder:
 > ```sh
 > git fetch
-> git restore --source=origin/main -- hyppuccin tools/leadfile.py
+> git restore --source=origin/main -- hyppuccin tools/leadfile.py tools/term.py tools/source.py
 > ./hyppuccin update
 > ```
-> When it's done it asks you to run `install.sh` once more, which puts `hyppuccin` on your PATH.
+> From then on `hyppuccin update` works as usual. Don't follow the `git pull --rebase` hint the old updater prints: on the ISO's shallow copy it stops halfway with conflicts (undo it with `git rebase --abort`). An install from before it existed is asked to run `install.sh` once more, which puts `hyppuccin` on your PATH.
 
 ## ⌨️ Keybindings
 
@@ -360,6 +362,43 @@ After editing a bar script, a drawer or a config, run **`rice doctor`**. It:
 
 Changing hyppuccin itself? Run **`./test`** from the hyppuccin folder. It checks the project in a few seconds: `rice doctor`, every Python file, every template drawn in a dark theme, a light theme and from an empty `rice.toml`, and every Settings page. `./test all` (about 30 s) also runs `hyppuccin update` against a stand-in GitHub and clicks through Settings: Undo, Ctrl+Z, saving. It works on scratch copies, so your settings and the running desktop aren't touched. `./test --help` lists what else it can do. GitHub also runs `./test quick update` on Arch for every push and pull request; the Settings checks need a Hyprland session, so they run only on your desktop.
 
+## 🍴 Forks and spins
+
+hyppuccin doesn't take pull requests, and only its author pushes to this repository ([why](DESIGN.md#who-changes-hyppuccin)). **Want to push something? Push it to a fork of your own, and run your hyppuccin from there.** hyppuccin is [MIT licensed](LICENSE), so your fork is yours to change and share, as long as the licence goes with it. Bugs and questions go in an [issue](https://github.com/bearenbey/hyppuccin/issues).
+
+**Your own fork, step by step:**
+
+1. Fork this repository on GitHub (the **Fork** button at the top of this page).
+2. Point your hyppuccin at your fork. Updates then come from it, and `git push` goes to it:
+   ```sh
+   hyppuccin source git@github.com:YOU/hyppuccin.git   # its SSH address, so git push uses your key
+   ```
+3. Change what you like, then commit and push the files you changed (`git status` lists them):
+   ```sh
+   cd ~/.hyppuccin
+   git add hypr/hyprland.lua
+   git commit -m "My keybinds"
+   git push
+   ```
+   `rice.toml` holds your settings, your weather city among them: commit it only if you want them in your fork.
+4. To get hyppuccin's new versions, press **Sync fork** on your fork's GitHub page, then run `hyppuccin update` as usual.
+
+A new install can start from your fork: clone it into `~/.hyppuccin` instead of this repo, or run `arch-install.sh` with `RICE_REPO=https://github.com/YOU/hyppuccin.git`.
+
+**Following someone else's fork or spin** works the same way:
+
+```sh
+hyppuccin source                                            # where updates come from now
+hyppuccin source https://github.com/SOMEONE/hyppuccin.git   # add a branch name for another branch
+hyppuccin update --dry-run                                  # what switching would change
+hyppuccin update                                            # switch: its version, your settings kept
+hyppuccin source --reset                                    # back to this repo
+```
+
+The first update from a new source brings your files to its version, and keeps your settings and edits as any update does. If the new source doesn't have some of the changes you have, the update says how many it leaves out. An update runs the code of the repository it comes from, so follow only someone you trust. Settings → About shows where your copy updates from.
+
+**A spin for other people to install:** point `REPO` in `tools/source.py` and `REPO_URL` in `arch-install.sh` at your repository, and change the addresses in this README.
+
 ## 🧩 How it fits together
 
 ```
@@ -369,12 +408,14 @@ DESIGN.md          the design language: principles, values and the kit every pie
 VERSION            the desktop's version (1.8, 1.81 …), shown in Settings → About; `hyppuccin update` brings the next
 themes/*.toml      colour themes; every theme fills the same colour roles (variant = "light" for light ones)
 rice               the command that applies it all (also on PATH as `rice`)
-hyppuccin          `hyppuccin update`: what's new in this repo, merged with your changes (see Updating)
+hyppuccin          `hyppuccin update`: what's new in this repo, merged with your changes (see Updating);
+                   `hyppuccin source`: where updates come from (see Forks and spins)
 settings/          the Settings app (`rice-settings`), a GTK4 front end for the same files
 partials/          pieces shared by several modules (GTK colour definitions …)
 tools/leadfile.py  the one way rice.toml is edited (rice, Settings, setwall): locked, atomic, comments kept;
                    DEFAULTS holds every setting's default (a setting you delete is back at it)
 tools/term.*       the terminal look of install.sh and hyppuccin (DESIGN.md → Terminal output)
+tools/source.py    hyppuccin's own repository (REPO), and the one this copy updates from
 test, tests/       ./test: checks the project after a change (see Make it yours)
 <app>/…*.tmpl      module templates; `rice apply` renders each into the file next to it
 <app>/…            the app's own config, which imports its generated module
