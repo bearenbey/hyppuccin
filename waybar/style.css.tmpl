@@ -94,23 +94,17 @@ window#waybar {
 
 /* weather sits beside the clock, split by a hairline */
 #custom-weather {
-  color: @subtle;
+  color: @teal;
   padding: 0 {{ space.s }}px 0 {{ space.m }}px;
   margin: {{ inset }}px 0 {{ inset }}px {{ space.xxs }}px;
   border-left: 1px solid @border;
   transition: all {{ motion.duration }}s ease;
 }
+/* the weather is information (teal), whatever it is; status colours only show a
+   status: yellow while it shows old data (wttr.in out of reach), muted with none */
 #custom-weather:hover        { background: @hover; color: @bright; }
-#custom-weather.clear        { color: @yellow; }
-#custom-weather.partly,
-#custom-weather.drizzle,
-#custom-weather.rain,
-#custom-weather.sleet        { color: @teal; }
-#custom-weather.snow         { color: @bright; }
-#custom-weather.storm        { color: @red; }
-#custom-weather.fog,
-#custom-weather.offline,
-#custom-weather.stale        { color: @muted; }
+#custom-weather.stale        { color: @yellow; }
+#custom-weather.offline      { color: @muted; }
 
 /* ── Right sections ─────────────────────────────────── */
 #media {

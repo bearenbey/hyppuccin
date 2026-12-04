@@ -147,7 +147,7 @@ end
 ---------------------
 
 local terminal    = "kitty"
-local fileManager = "~/.config/hypr/scripts/files.py"   -- SUPER+E: the file manager you install (hyppuccin has none), or put its command here
+local fileManager = "~/.config/hypr/scripts/files.py"   -- Super + E: the file manager you install (hyppuccin has none), or put its command here
 local menu        = "~/.config/rofi/scripts/launcher.sh"   -- app drawer, in the order from Settings → Launcher
 
 
@@ -237,10 +237,10 @@ hl.config({
         border_size = theme.border_size,
 
         col = {
-            -- rice.toml shape.border_opacity: softer outlines make big rounded corners look smoother
-            active_border   = { colors = { theme.rgba("accent", theme.border_opacity or 1),
-                                           theme.rgba("selection", theme.border_opacity or 1) }, angle = 45 },
-            inactive_border = theme.rgba("hover", 0.8 * (theme.border_opacity or 1)),
+            -- rice.toml shape.border_opacity: softer outlines make big rounded corners look smoother.
+            -- DESIGN.md → Colour: accent for focus, surface for inactive window borders
+            active_border   = theme.rgba("accent", theme.border_opacity or 1),
+            inactive_border = theme.rgba("surface", theme.border_opacity or 1),
         },
 
         resize_on_border = false,
@@ -258,8 +258,9 @@ hl.config({
         active_opacity   = 1.0,
         inactive_opacity = 1.0,
 
+        -- depth comes from glass and borders; the only shadow is on lock-screen text (DESIGN.md)
         shadow = {
-            enabled      = true,
+            enabled      = false,
             range        = 4,
             render_power = 3,
             color        = theme.argb("shadow", 0.933),
@@ -346,7 +347,7 @@ hl.config({
     group = {
         groupbar = {
             font_family = theme.font_ui,
-            font_size   = 12,
+            font_size   = theme.type_small,
         },
     },
     layers = {
@@ -441,6 +442,9 @@ end
 bind("terminal",     hl.dsp.exec_cmd(terminal))
 bind("app_drawer",   hl.dsp.exec_cmd(menu))
 bind("file_manager", hl.dsp.exec_cmd(fileManager))
+-- No key unless you give one: Settings and the notification centre, as the bar's buttons open them
+bind("settings",      hl.dsp.exec_cmd("setsid -f ~/.local/bin/rice-settings"))
+bind("notifications", hl.dsp.exec_cmd("swaync-client -t -sw"))
 
 -- Windows
 bind("close_window", hl.dsp.window.close())
@@ -506,8 +510,11 @@ bind("focus_mode",        hl.dsp.exec_cmd(scripts .. "focus.sh"))
 bind("screen_reader",      hl.dsp.exec_cmd(scripts .. "a11y.sh reader"))
 bind("on_screen_keyboard", hl.dsp.exec_cmd(scripts .. "a11y.sh keyboard"))
 
--- the example config's exit key; logging out can't be undone, so it asks first (DESIGN.md)
-bind("log_out", hl.dsp.exec_cmd("~/.config/rofi/scripts/powermenu.sh logout"))
+-- Session: lock and the power menu have no key unless you give one. Log out is the
+-- example config's exit key; logging out can't be undone, so it asks first (DESIGN.md)
+bind("lock",       hl.dsp.exec_cmd(scripts .. "lock.sh"))
+bind("power_menu", hl.dsp.exec_cmd("~/.config/rofi/scripts/powermenu.sh"))
+bind("log_out",    hl.dsp.exec_cmd("~/.config/rofi/scripts/powermenu.sh logout"))
 
 -- Volume and media keys
 -- swayosd-client changes the value and shows the pop-up (swayosd/style.css);
@@ -544,7 +551,8 @@ end
 -- Settings → Shortcuts switches to this empty submap while you press a
 -- new shortcut, so the keys reach the Settings window instead of running their
 -- binds. (A submap needs at least one bind to exist.)
--- SUPER+CTRL+ALT+Escape leaves it by hand, should Settings ever die mid-capture.
+-- Super + Ctrl + Alt + Escape leaves it by hand, should Settings ever die mid-capture
+-- (DESIGN.md names it: it works only while Settings is waiting for a key).
 hl.define_submap("rice-capture", function()
     hl.bind("SUPER + CTRL + ALT + Escape", hl.dsp.submap("reset"))
 end)
@@ -617,7 +625,7 @@ hl.window_rule({
 for _, w in ipairs({
     -- rule name              class                    size
     { "float-portal-pickers", "^(xdg-desktop-portal-gtk|hyprpolkitagent)$" },
-    { "vpncheck",             "^vpncheck$",            "760 560" },    -- VPN check (SUPER+D)
+    { "vpncheck",             "^vpncheck$",            "760 560" },    -- VPN check (Super + D)
     -- screenshot annotation: its toolbars float over the image,
     -- so small regions get room around them
     { "satty",                "^com.gabm.satty$",      min_size = "1000 600" },

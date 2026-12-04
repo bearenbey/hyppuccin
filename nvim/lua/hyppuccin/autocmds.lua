@@ -96,7 +96,8 @@ au("VimResized", {
 })
 
 -- hyppuccin's parts open with commands: the keys are all Neovim's own (DESIGN.md →
--- Stock keys only). The cheatsheet lists them, by their descriptions.
+-- Stock keys only), and a command has a key only when you give it one (Settings →
+-- Shortcuts → Neovim; shortcuts.lua). The cheatsheet lists them, by their descriptions.
 local cmd = vim.api.nvim_create_user_command
 local function notes(fn, ...)
   local args = { ... }
@@ -106,7 +107,8 @@ local function notes(fn, ...)
 end
 cmd("Dashboard", function() require("hyppuccin.dashboard").open() end, { desc = "Start screen" })
 cmd("Cheatsheet", function() require("hyppuccin.cheatsheet").open() end, { desc = "Keys and commands" })
-cmd("Themes", function() require("hyppuccin.themepicker").open() end, { desc = "Pick a theme" })
+cmd("Themes", function(a) require("hyppuccin.themepicker").open(a.bang) end,
+  { bang = true, desc = "Neovim theme (! the desktop theme)" })
 cmd("Note", function(a) require("hyppuccin.notes").new(a.args) end, { nargs = "?", desc = "New note" })
 cmd("Today", notes("daily"), { desc = "Today's note" })
 cmd("Yesterday", notes("daily", -1), { desc = "Yesterday's note" })

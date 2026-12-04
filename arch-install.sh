@@ -21,11 +21,13 @@
 # Every step checks first and skips what is already done, so it is safe to run
 # again. Answers can be preset to skip the questions (passwords are always asked):
 #
-#   RICE_TZ=Europe/London RICE_LOCALE=en_GB.UTF-8 RICE_KEYMAP=uk \
-#   RICE_HOST=hyppuccin RICE_USER=alice RICE_GPU=auto bash arch-install.sh
+#   RICE_TZ=Europe/London RICE_LOCALE=en_GB.UTF-8 RICE_KEYMAP=uk RICE_HOST=hyppuccin \
+#   RICE_USER=alice RICE_GPU=auto RICE_ROOT=locked bash arch-install.sh
 #
 #   RICE_GPU     auto (default: found on the PCI bus; NVIDIA's open driver for GeForce 16 /
 #                RTX 20 and newer), amd, intel, nvidia or none
+#   RICE_ROOT    when root has no password yet: locked (it stays so; you use sudo) or
+#                password (you type one for root). Unset, it asks
 #   RICE_REPO    the repository to clone (default: github.com/bearenbey/hyppuccin), say a
 #                fork or a spin; `hyppuccin update` then updates from it
 #   --dry-run    only print what would be done
@@ -162,10 +164,15 @@ yes_no() {   # yes_no "question" y|n → 0 for yes
     [[ ${ans:-$def} =~ ^[Yy] ]]
 }
 
-set_password() {   # asks until passwd succeeds
+set_password() {   # asks until passwd succeeds; a password is always typed, so it needs a terminal
     local who=$1
     (( DRY )) && { note "passwd $who"; return; }
-    until passwd "$who" </dev/tty; do warn "The password wasn't set. Try again."; done
+    while true; do
+        { : </dev/tty; } 2>/dev/null ||
+            die "There's no terminal to type $who's password in. Run this again from a terminal."
+        passwd "$who" </dev/tty && return
+        warn "The password wasn't set. Try again."
+    done
 }
 
 installed() { pacman -Q "$1" &>/dev/null; }
@@ -208,6 +215,9 @@ cur_host=$(cat /etc/hostname 2>/dev/null || true)
 ask RICE_HOST   "Hostname" "${cur_host:-hyppuccin}" valid_host
 cur_user=$(getent passwd 1000 | cut -d: -f1 || true)
 ask RICE_USER   "Your username" "${cur_user:-}" valid_user
+RICE_ROOT=${RICE_ROOT:-}   # asked at step 3 when it isn't set (and root has no password)
+[[ -z $RICE_ROOT || $RICE_ROOT =~ ^(locked|password)$ ]] ||
+    die "RICE_ROOT is $RICE_ROOT. Set it to locked or password, or leave it out to be asked."
 
 # GPU: Hyprland needs a working Mesa or NVIDIA driver
 gpus=$(lspci -mm 2>/dev/null | grep -Ei '"(VGA|3D|Display)' || true)
@@ -292,7 +302,9 @@ write_file /etc/sudoers.d/10-wheel "%wheel ALL=(ALL:ALL) ALL"
 (( DRY )) || { chmod 440 /etc/sudoers.d/10-wheel; visudo -cqf /etc/sudoers.d/10-wheel || die "The new sudoers rule didn't pass visudo's check. Look at /etc/sudoers.d/10-wheel, then run this again."; }
 if has_password root; then
     ok "root has a password"
-elif (( ! DRY )) && yes_no "Set a root password too? (No keeps root locked; you use sudo)" n; then
+elif [[ $RICE_ROOT == password ]] ||
+     { [[ -z $RICE_ROOT ]] && (( ! DRY )) && yes_no "Set a root password too? (No keeps root locked; you use sudo)" n; }; then
+    info "Password for root:"
     set_password root
 else
     ok "root stays locked; you use sudo"
@@ -406,7 +418,7 @@ DEST=$USER_HOME/.hyppuccin
 if [[ -f $DEST/install.sh ]]; then ok "$DEST"
 else
     live runuser -u "$RICE_USER" -- git clone "$REPO_URL" "$DEST" ||
-        die "hyppuccin couldn't be downloaded from GitHub. Check the connection, then run this again."
+        die "hyppuccin couldn't be downloaded from $REPO_URL. Check the connection and the address, then run this again."
     did "Downloaded hyppuccin into $DEST"
 fi
 # install.sh runs as you and uses sudo; nobody can type a password for it in

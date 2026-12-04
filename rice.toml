@@ -8,21 +8,21 @@
 #   rice apply              render all modules and reload
 #   rice theme              list themes (* = active)
 #   rice theme NAME         switch theme (themes/NAME.toml) and apply
-#   rice set SECTION.KEY V  set one string here from a script (e.g. wallpaper.path)
+#   rice set SECTION.KEY V  set one value here from a script, keeping its type (e.g. wallpaper.path)
 #   rice wallpaper [IMAGE]  set the wallpaper (rofi picker without IMAGE)
-#   rice check              find hardcoded colours that should come from the theme
-#   rice doctor             rice check + run every bar script, lint drawers, scripts, paths
-#   rice greeter            print the sudo command that installs greetd/config.toml
+#   rice check              find hardcoded colours and sizes that should come from here
 #   rice plymouth           redraw the boot splash and print its sudo install commands
+#   hyppuccin doctor        rice check + run every bar script, lint drawers, scripts, paths
+#   hyppuccin greeter       print the sudo commands that install greetd/config.toml
 #
 # A setting you delete is back at hyppuccin's default (tools/leadfile.py, DEFAULTS).
 
 theme = "catppuccin-mocha"
 
 [font]
-ui   = "Ubuntu Nerd Font"            # bar, menus, notifications, dialogs, login
-mono = "UbuntuMono Nerd Font Mono"   # terminal, numbers that change
-size = 13                            # px, text in the bar and its drawers
+ui   = "Ubuntu Nerd Font"                # bar, menus, notifications, dialogs, login
+mono = "UbuntuMono Nerd Font Mono"         # terminal, numbers that change
+size = 13                            # px, hyppuccin's own text: the bar, drawers, menus, Settings
 gtk_size = 16                        # px, text in GTK apps (16 px = 12 pt)
 qt_size  = 16                        # px, text in Qt/KDE apps (restart them to see it)
 weight   = 500                       # regular text in the bar, drawers, Settings, menus and pop-ups (bold is 700)
@@ -30,7 +30,7 @@ weight   = 500                       # regular text in the bar, drawers, Setting
 # large = size + 2, title = size × 1.5, display = size × 2.
 
 [shape]
-radius = 4   # px, every rounded corner: windows, bar, menus, notifications, login, lock
+radius = 4       # px, every rounded corner: windows, bar, menus, notifications, login, lock
 border_opacity = 0.6   # the 1px outlines of windows, bar, menus, notifications: 1 = solid, lower blends
                        # them in, so big rounded corners look smoother
 
@@ -55,10 +55,9 @@ drawer  = 360   # width of a bar drawer, a notification and the notification cen
 [motion]
 duration = 0.25   # s, every hover and state change (accessibility.reduce_motion: 0)
 
-
 [layout]
-gaps_in     = 5    # px between windows
-gaps_out    = 10   # px between windows and the screen edge
+gaps_in     = 5     # px between windows
+gaps_out    = 10    # px between windows and the screen edge
 border_size = 1    # px window border
 
 [tiling]
@@ -78,7 +77,7 @@ scrolling = "green"     # columns on a strip that scrolls sideways
 # notifications, the volume pop-up and kitty. Their background is see-through
 # and Hyprland blurs what's behind it.
 opacity       = 0.70   # background opacity (1 = solid, lower = more glass)
-notifications = 0.95   # notification cards: they pop up over anything, so more solid
+notifications = 0.95    # notification cards: they pop up over anything, so more solid
 bar           = 0.90   # the bar sits on the wallpaper, so it's more solid or it takes the wallpaper's colour
 blur_size     = 12     # blur radius (also behind see-through windows)
 blur_passes   = 3      # more passes = smoother, stronger blur
@@ -88,10 +87,10 @@ blur_passes   = 3      # more passes = smoother, stronger blur
 height        = 30      # px
 clock_24h     = true    # false: 03:05 PM
 clock_seconds = true
-second_clock      = ""   # the clock drawer's second clock: a time zone ("Asia/Tokyo"), "" for none
-second_clock_name = ""   # what it's called there ("" = the time zone's city)
+second_clock      = ""                  # the clock drawer's second clock: a time zone, "" for none
+second_clock_name = ""                  # what it's called there ("" = the time zone's city)
 hidden        = []      # items to hide: media, weather, health, upd, idle, night, bright, audio, net, bt, bat, notif, tray
-collapsed     = ["idle", "night", "bright", "audio", "net", "bt", "bat"]      # status items kept behind the ‹ button (click it to show them): health … notif
+collapsed     = ["idle", "night", "bright", "audio", "net", "bt", "bat"]                                     # status items kept behind the ‹ button (click it to show them): health … notif
 
 [idle]
 # hypridle timers, minutes of no input (0 = never). Settings → Power.
@@ -117,14 +116,14 @@ path = "~/Pictures/wallpapers/hyppuccin-hacker-clean-catppuccin-mocha-4k.png"
 [launcher]
 # Settings → Launcher: the order of the app drawer. Which apps it
 # shows is rofi/apps.txt.
-sort  = "used"   # used: most used first (rofi remembers) · name: A to Z · custom: the order below
-order = []       # app IDs (the .desktop file names) for sort = "custom"; the rest follow A to Z
+sort  = "used"       # used: most used first (rofi remembers) · name: A to Z · custom: the order below
+order = []                                                                                                                                                                                                                                                                                                       # app IDs (the .desktop file names) for sort = "custom"; the rest follow A to Z
 
 [displays]
 # Settings → Displays. Each screen's mode, scale and adaptive sync are kept in
 # ~/.local/state/rice/monitors, per monitor, so they follow it to any port.
-main          = ""      # workspaces 1–10 open on this screen when it's connected ("desc:<make model serial>"; "" = wherever)
-laptop_screen = false   # keep the laptop screen on next to an external one (false: off while one is connected)
+main          = ""                               # workspaces 1–10 open on this screen when it's connected ("" = wherever)
+laptop_screen = false    # keep the laptop screen on next to an external one (false: off while one is connected)
 
 [graphics]
 # Settings → Graphics. Only where the card runs on NVIDIA's own driver: Mesa (AMD,
@@ -144,7 +143,7 @@ sensitivity    = 0.0                     # pointer speed, -1 … 1 (0 = unchange
 accel          = "adaptive"              # adaptive (pointer acceleration) or flat (1:1)
 left_handed    = false                   # swap the mouse buttons
 natural_scroll = false                   # mouse wheel scrolls the content, like a phone
-cursor_theme   = "Adwaita"               # mouse cursor theme: its folder in /usr/share/icons or ~/.icons (size: [accessibility])
+cursor_theme   = "Adwaita"                        # mouse cursor theme: its folder in /usr/share/icons or ~/.icons (size: [accessibility])
 
 [input.touchpad]
 natural_scroll       = false
@@ -155,42 +154,45 @@ scroll_factor        = 1.0               # scroll speed
 [input.mice]
 # A mouse with its own speed and acceleration (Settings → Input devices lists the
 # ones connected). Keyed by model; names = the device names it shows up as, one per
-# way it's connected (receiver, cable, Bluetooth). For example:
-# "Logitech G502" = { sensitivity = -0.2, accel = "flat", names = ["Logitech G502 HERO Gaming Mouse"] }
+# way it's connected (receiver, cable, Bluetooth).
 
 [accessibility]
 # Settings → Accessibility. `rice apply` also sets the GNOME settings GTK/Qt apps read.
-text_scale    = 1.0     # scales app text on top of [font] gtk_size / qt_size (0.9 = 90 %, 1.25 = 125 % …)
+text_scale    = 1.0     # scales all text: hyppuccin's ([font] size) and the apps' (gtk_size / qt_size); 1.25 = 125 %
 cursor_size   = 18      # px
-reduce_motion = false   # no window/workspace animations, and apps told to cut theirs
+reduce_motion = false   # turns off hyppuccin's animations (windows, lock screen, kitty's cursor) and tells apps to cut theirs
 screen_reader = false   # Orca, started at login (Super + Alt + S turns it on or off now)
 keyboard      = false   # on-screen keyboard (squeekboard), shows when you type in a text field
 
 [nvim]
 # Neovim (~/.config/nvim → nvim/). It takes its colours from the theme above and
-# follows it live; :Themes in Neovim picks another one for Neovim only.
+# follows it live; :Themes in Neovim picks another one for Neovim only, :Themes!
+# the whole desktop's.
 theme       = ""          # "" = the desktop's theme, or a name from themes/ for Neovim only
 transparent = true        # kitty's frosted glass shows through (with the desktop's theme)
 notes       = "~/Notes"   # notes and todos (:Note, :Today, :Todos); quick notes go here too
 
 [shortcuts]
-# The shortcuts of the desktop, kitty and tmux, by name, at their keys: each app's
-# own (Hyprland's are those of its example config), and on the desktop three of
-# hyppuccin's: the wallpaper picker, the VPN check and the screen reader. Settings
-# → Shortcuts changes them here, and `rice apply` draws them into each app. Keys
-# are written as you read them: "Super + Shift + Q"; keys pressed one after another
-# with a space between them ("Ctrl + Shift + A M"); a list for more than one key;
-# "" turns a shortcut off. In tmux a letter is what it types (R is Shift + r). What
-# each one does, and every key name: tools/shortcuts.py. Neovim keeps all its own
-# keys.
+# The shortcuts of the desktop, kitty, tmux and Neovim, by name, at their keys:
+# each app's own (Hyprland's are those of its example config), and on the desktop
+# three of hyppuccin's: the wallpaper picker, the VPN check and the screen reader.
+# Settings → Shortcuts changes them here, and `rice apply` draws them into each
+# app. Keys are written as you read them: "Super + Shift + Q"; keys pressed one
+# after another with a space between them ("Ctrl + Shift + A M"); a list for more
+# than one key; "" turns a shortcut off. In tmux and Neovim a letter is what it
+# types (R is Shift + r). What each one does, and every key name:
+# tools/shortcuts.py. Neovim keeps all its own keys; its section gives hyppuccin's
+# commands keys of yours.
 
 [shortcuts.desktop]
 # Hyprland's shortcuts; hypr/hyprland.lua binds them by name. "": no key, for
 # anyone who wants to give one (the tools are in the app drawer too).
 # Apps
-terminal     = "Super + Q"
-app_drawer   = "Super + R"
-file_manager = "Super + E"
+terminal      = "Super + Q"
+app_drawer    = "Super + R"
+file_manager  = "Super + E"
+settings      = ""
+notifications = ""
 # Windows
 close_window      = "Super + C"
 float             = "Super + V"
@@ -253,7 +255,9 @@ focus_mode        = ""
 screen_reader      = "Super + Alt + S"
 on_screen_keyboard = ""
 # Session
-log_out = "Super + M"
+lock       = ""
+power_menu = ""
+log_out    = "Super + M"
 # Media
 volume_up       = "XF86AudioRaiseVolume"
 volume_down     = "XF86AudioLowerVolume"
@@ -380,3 +384,31 @@ paste     = "]"
 # tmux
 command_prompt = ":"
 list_keys      = "?"
+
+[shortcuts.nvim]
+# hyppuccin's Neovim commands and the plugins', with no key until you give one
+# (Normal mode; drawn into nvim/lua/hyppuccin/keys.lua). "\\ n" is \ then n.
+# Commands
+dashboard     = ""
+themes        = ""
+desktop_theme = ""
+cheatsheet    = ""
+# Notes
+new_note     = ""
+today        = ""
+yesterday    = ""
+todos        = ""
+todo_list    = ""
+find_note    = ""
+search_notes = ""
+quick_notes  = ""
+# Finding
+find_file    = ""
+recent_files = ""
+find_word    = ""
+open_buffers = ""
+help_pages   = ""
+file_tree    = ""
+# Plugins
+language_servers = ""
+plugin_manager   = ""

@@ -9,7 +9,8 @@ import nightpanel
 from panel import C, S, GLib, background, hbox, label, switch, vbox
 
 from core import applier, later, lead, live_refresh, run, save
-from ui import dropdown, embedded, errors, framed, group, in_place, live_page, message, page, pill, reuse, row
+from ui import (dropdown, embedded, errors, framed, group, in_place, live_page, main_action, message, page, pill, reuse,
+                row)
 
 REVERT_S = 15   # an unconfirmed monitor change undoes itself after this
 LAPTOP = "Laptop screen"   # monitors.kind() of the built-in panel
@@ -118,7 +119,7 @@ def displays_overview(d):
                     "and wakes every screen", pill("Detect", detect_displays), icon="\U000F0450"))
     setup = []
     if any(m["kind"] == LAPTOP for m in mons):
-        setup.append(row("Laptop screen with an external one", "Off: only the external screen is used",
+        setup.append(row("Laptop screen", "Stays on beside an external screen. Off: only the external one is used",
                          switch(bool(disp.get("laptop_screen", False)),
                                 lambda on: save("displays", "laptop_screen", on))))
     # the main display: where workspaces 1–10 open (connected screens, then remembered ones)
@@ -192,7 +193,7 @@ def displays_build(d):
     if d["confirm"]:
         confirm["label"] = label("Keep these display settings?", "ctext", hexpand=True, wrap=True)
         _countdown()
-        bar = hbox(confirm["label"], pill("Revert", revert), pill("Keep", keep, on=True), spacing=S)
+        bar = hbox(confirm["label"], pill("Revert", revert), main_action("Keep", keep), spacing=S)
         bar.add_css_class("confirm")
         box.append(bar)
     else:

@@ -1,6 +1,6 @@
 /* rofi theme module ({{ theme }}). base.rasi imports it.
    {{ generated }}
-   Colours are @accent, @base …, with - for _ (rofi names can't contain _: @accent-bg, @border-hi); sizes and fonts are @radius, @font, @font-label, @font-mono. */
+   Colours are @accent, @base …, with - for _ (rofi names can't contain _: @accent-bg, @border-hi); sizes and fonts are @radius, @font, @font-bold, @font-label, @font-mono, @font-glyph. */
 
 <%- set wname = {400: "Regular", 500: "Medium", 600: "SemiBold", 700: "Bold"}.get(font.weight, "Medium") %>
 * {
@@ -10,8 +10,10 @@
     outline:     rgba({{ c.border.rgb }}, {{ shape.border_opacity }});   /* outer outline: rice.toml shape.border_opacity */
     radius:      {{ shape.radius }}px;
     font:        "{{ font.ui }} {{ wname }} {{ type.large }}px";   /* menu text: type.large (DESIGN.md) */
+    font-bold:   "{{ font.ui }} Bold {{ type.large }}px";       /* the chosen mode tab */
     font-label:  "{{ font.ui }} {{ wname }} {{ type.body }}px";    /* labels under icons */
     font-mono:   "{{ font.mono }} {{ type.large }}px";
+    font-glyph:  "Symbols Nerd Font {{ type.title }}px";       /* big glyphs (search): type.title */
 }
 
 /* search matches (rofi can't take a variable inside `highlight`) */

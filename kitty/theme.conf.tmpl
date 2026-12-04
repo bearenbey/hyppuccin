@@ -1,4 +1,4 @@
-# kitty colours and font ({{ theme }}). {{ generated }}
+# kitty colours, font, tab icons and cursor ({{ theme }}). {{ generated }}
 
 font_family {{ font.mono }}
 
@@ -9,6 +9,22 @@ window_border_width   {{ layout.border_size }}px
 tab_bar_margin_width  {{ space.xs }}
 tab_bar_margin_height {{ space.xs }} 0
 bell_on_tab           "{{ glyph("F009E") }} "
+tab_activity_symbol   "{{ glyph("F09DE") }} "
+
+# the cursor blinks and leaves a short trail, and the bell flashes the window; with
+# [accessibility] reduce_motion all three stay still (DESIGN.md → Motion)
+<% if a11y.reduce_motion %>
+cursor_blink_interval 0
+cursor_trail          0
+visual_bell_duration  0
+<% else %>
+visual_bell_duration  0.12
+cursor_blink_interval      0.6
+cursor_stop_blinking_after 15.0
+cursor_trail               3
+cursor_trail_decay         0.1 0.4
+cursor_trail_start_threshold 3
+<% endif %>
 
 visual_bell_color     {{ c.urgent_bg }}
 foreground            {{ c.fg }}

@@ -1,15 +1,23 @@
 #!/usr/bin/env -S python3 -I
-"""hyppuccin — update this desktop from GitHub, keeping your settings.
+"""hyppuccin — the desktop's own code: update it keeping your settings, check it, and
+set up its login screen.
 
     hyppuccin update            get the newest hyppuccin, merge it in, then `rice apply`
     hyppuccin update --check    only say whether there's an update (exit status 10 if there is)
     hyppuccin update --dry-run  show what an update would change; change nothing
+    hyppuccin update --verbose  also list each file it updated and drew
 
     hyppuccin source            say where updates come from
     hyppuccin source ADDRESS [BRANCH]
                                 get updates from a fork or a spin of hyppuccin instead
                                 (the next `hyppuccin update` brings its version)
     hyppuccin source --reset    get them from hyppuccin's own repository again
+
+    hyppuccin doctor            check the whole desktop: `rice check`, Hyprland's config,
+                                every bar script run once, the drawers, scripts and paths
+                                (exit status 1 when it finds something)
+    hyppuccin greeter           print the sudo commands that install the login screen
+                                (greetd/config.toml)
 
 What an update leaves yours:
     rice.toml          every setting you changed keeps your value. Settings you never
@@ -444,8 +452,11 @@ def report(steps, backup, dry):
         n = len(plain)
         did(f"{'Would update' if dry else 'Updated'} {n} file{'s' * (n != 1)} you hadn't changed")
         label = {"update": "new    ", "delete": "removed", "chmod": "mode   "}
-        for s in plain if dry else []:
-            term.info(f"{MUTED}{label[s.kind]}{R} {s.path}")
+        for s in plain:
+            if dry:
+                term.info(f"{MUTED}{label[s.kind]}{R} {s.path}")
+            else:
+                term.each(f"{label[s.kind].strip()} {s.path}")
     if by.get("merge"):
         n = len(by["merge"])
         did(f"{'Would merge' if dry else 'Merged'} hyppuccin's changes into {n} file{'s' * (n != 1)} you edited")
@@ -503,15 +514,50 @@ def version(rev="HEAD"):
     return git("show", f"{rev}:VERSION", check=False).strip()
 
 
-# Shortcuts whose default keys moved (version, {old default: new default}, what to
-# know). Before 2.2, Settings → Keyboard saved a change under the shortcut's default
-# keys (rice.toml [keybinds]), so the change follows its shortcut to the new keys;
-# keybinds_to_shortcuts() then moves it to [shortcuts.desktop]. Since 2.2 every
-# shortcut is written out by name, and the rice.toml merge keeps yours.
-MOVED_KEYS = [
-    ("2.1", {"SUPER + Q": "SUPER + C", "SUPER + C": "SUPER + I"},   # DESIGN.md → Stock keys only
-     "Super + C closes a window now, as in Hyprland's example config, and Super + Q opens a terminal."),
+# What to know about a version you update across: said once, by the update that
+# crosses it (version, text).
+NOTICES = [
+    ("2.1", "Every key is the app's own now: Hyprland's example config, kitty's, tmux's and Neovim's, "
+            "so Super + C closes a window and Super + Q opens a terminal. hyppuccin keeps three of its own: "
+            "the wallpaper picker (Super + W), the VPN check (Super + D) and the screen reader (Super + Alt + S). "
+            "Its tools (screenshots, clipboard history, emoji…) are in the app drawer once install.sh has run, "
+            "and Settings → Shortcuts gives anything a key."),
 ]
+
+# The desktop's default keys in 2.0 to 2.05, as rice.toml [keybinds] wrote them, with
+# the shortcut each one is now (tools/shortcuts.py), or what it did if it's gone. A
+# change you made under [keybinds] follows its shortcut by name.
+KEYS_2_0 = {
+    "SUPER + Return": "terminal", "SUPER + space": "app_drawer", "SUPER + E": "file_manager",
+    "SUPER + Q": "close_window", "SUPER + F": "fullscreen", "SUPER + V": "float", "SUPER + P": "pseudo_tile",
+    "SUPER + J": "toggle_split", "ALT + Tab": "window_switcher",
+    **{f"SUPER + {d}": f"focus_{d}" for d in ("left", "right", "up", "down")},
+    **{f"SUPER + SHIFT + {d}": f"move_window_{d}" for d in ("left", "right", "up", "down")},
+    "SUPER + CTRL + left": "narrower", "SUPER + CTRL + right": "wider",
+    "SUPER + CTRL + up": "shorter", "SUPER + CTRL + down": "taller",
+    "SUPER + mouse:272": "drag_move", "SUPER + mouse:273": "drag_resize",
+    **{f"SUPER + {i % 10}": f"workspace_{i}" for i in range(1, 11)},
+    **{f"SUPER + SHIFT + {i % 10}": f"move_to_workspace_{i}" for i in range(1, 11)},
+    "SUPER + mouse_down": "scroll_next_workspace", "SUPER + mouse_up": "scroll_previous_workspace",
+    "SUPER + S": "scratchpad", "SUPER + SHIFT + S": "move_to_scratchpad",
+    "SUPER + SHIFT + V": "clipboard_history", "SUPER + period": "emoji", "SUPER + equal": "calculator",
+    "SUPER + W": "wallpaper", "SUPER + SHIFT + N": "quick_note", "SUPER + D": "vpn_check",
+    "SUPER + ALT + S": "screen_reader", "SUPER + ALT + K": "on_screen_keyboard",
+    "SUPER + N": "notifications", "SUPER + C": "settings", "SUPER + Z": "focus_mode",
+    "SUPER + L": "lock", "SUPER + ESCAPE": "power_menu",
+    "Print": "screenshot_region", "SHIFT + Print": "screenshot_window", "CTRL + Print": "screenshot_screen",
+    "SUPER + Print": "screenshot_draw",
+    "XF86AudioRaiseVolume": "volume_up", "XF86AudioLowerVolume": "volume_down", "XF86AudioMute": "mute",
+    "XF86AudioMicMute": "mute_mic", "XF86AudioPlay": "play_pause", "XF86AudioPause": "play_pause",
+    "XF86AudioNext": "next_track", "XF86AudioPrev": "previous_track",
+    "XF86MonBrightnessUp": "brightness_up", "XF86MonBrightnessDown": "brightness_down",
+}
+GONE_2_0 = {
+    "SUPER + T": "Next tiling layout", "SUPER + Tab": "Next workspace (loops)",
+    "SUPER + SHIFT + Tab": "Previous workspace (loops)", "SUPER + slash": "The shortcut list",
+    "SUPER + U": "Update system", "SUPER + ALT + equal": "Zoom in", "SUPER + ALT + minus": "Zoom out",
+    "SUPER + ALT + 0": "Zoom off", "ALT + Print": "Region screenshot, clipboard only",
+}
 
 
 def number(v):
@@ -527,37 +573,19 @@ def keys_shown(keys):
     return " + ".join(k.capitalize() if len(k) > 1 else k for k in keys.split(" + "))
 
 
-def move_keybinds(old):
-    """The key moves between version(old) and this one: your [keybinds] changes follow
-    their shortcuts, and what to know is said."""
+def notices(old):
+    """What to know about each version between version(old) and this one."""
     was, now = number(version(old)), number(version())
-    crossed = [(moves, about) for v, moves, about in MOVED_KEYS if was < number(v) <= now]
-    if not crossed:
-        return
-    lead = ROOT / LEAD
-    try:
-        mine = tomllib.loads(lead.read_text()).get("keybinds") or {}
-    except (OSError, ValueError):
-        mine = {}
-    keys, moved = dict(mine), []
-    for moves, _ in crossed:
-        stay = {k: v for k, v in keys.items() if k not in moves}
-        go = {moves[k]: v for k, v in keys.items() if k in moves}
-        moved += [(k, moves[k]) for k in keys if k in moves]
-        keys = {**stay, **go}   # all at once: one shortcut's old keys can be another's new ones
-    if moved:
-        leadfile.set_section(lead, "keybinds", {k: v for k, v in keys.items() if v != k})
-        did("Your changed shortcuts moved with their default keys")
-        for a, b in moved:
-            term.info(f"{keys_shown(a)} → {keys_shown(b)}")
-    for _, about in crossed:
-        warn(about)
+    for v, text in NOTICES:
+        if was < number(v) <= now:
+            warn(text)
 
 
 def keybinds_to_shortcuts():
-    """Before 2.2, rice.toml [keybinds] held your changes to the desktop's shortcuts
-    under their default keys ("SUPER + Q" = "SUPER + X"). Now [shortcuts.desktop] holds
-    every shortcut by name: each change moves there, and [keybinds] goes."""
+    """Before 2.1, rice.toml [keybinds] held your changes to the desktop's shortcuts
+    under their default keys of the time ("SUPER + Q" = "SUPER + X"). Now
+    [shortcuts.desktop] holds every shortcut by name: each change moves there, under
+    the name of the shortcut it changed (KEYS_2_0), and [keybinds] goes."""
     import shortcuts   # tools/shortcuts.py, from this hyppuccin
     lead = ROOT / LEAD
     try:
@@ -566,18 +594,30 @@ def keybinds_to_shortcuts():
         return
     if mine is None:
         return
-    where = {shortcuts.normal("desktop", k): (s.name, i)
-             for s in shortcuts.DESKTOP for i, k in enumerate(shortcuts.as_list(s.keys))}
+
+    def normal(keys):
+        try:
+            return shortcuts.normal("desktop", shortcuts.from_hypr(keys))
+        except ValueError:
+            return keys
+    names, gone = {normal(k): n for k, n in KEYS_2_0.items()}, {normal(k): d for k, d in GONE_2_0.items()}
     new, said, left = {}, [], []
     for old, keys in mine.items():
-        try:
-            name, i = where[shortcuts.from_hypr(old)]
-            keys = shortcuts.from_hypr(keys) if keys else ""
-        except (KeyError, ValueError):
-            left.append(old)
+        name = names.get(normal(old))
+        if name not in shortcuts.BY_NAME["desktop"]:
+            left.append(f"{gone[normal(old)]} isn't a shortcut any more" if normal(old) in gone
+                        else f"{keys_shown(old)} wasn't one of the desktop's shortcuts")
             continue
-        new.setdefault(name, dict(enumerate(shortcuts.as_list(shortcuts.BY_NAME["desktop"][name].keys))))[i] = keys
-        said.append(f"{shortcuts.shown('desktop', shortcuts.from_hypr(old))} → {shortcuts.shown('desktop', keys)}")
+        try:
+            keys = shortcuts.from_hypr(keys) if keys else ""
+        except ValueError:
+            left.append(f"{keys} isn't a key hyppuccin can read")
+            continue
+        s = shortcuts.BY_NAME["desktop"][name]
+        defaults = shortcuts.as_list(s.keys)
+        i = next((j for j, k in enumerate(defaults) if shortcuts.same("desktop", k, shortcuts.from_hypr(old))), 0)
+        new.setdefault(name, dict(enumerate(defaults)))[i] = keys
+        said.append(f"{s.desc.partition('|')[2]}: {shortcuts.shown('desktop', keys) if keys else 'Off'}")
     if new:
         values = {name: shortcuts.as_value(k for _, k in sorted(keys.items()) if k) for name, keys in new.items()}
         try:
@@ -589,12 +629,8 @@ def keybinds_to_shortcuts():
         did("Your changed shortcuts are in rice.toml [shortcuts.desktop] now, by name")
         for line in said:
             term.info(line)
-    for old in left:
-        warn(f"{keys_shown(old)} isn't one of the desktop's shortcuts any more, so your change to it was left out")
-    warn("Every key is the app's own now: Hyprland's example config, kitty's, tmux's and Neovim's. "
-         "hyppuccin keeps three: the wallpaper picker (Super + W), the VPN check (Super + D) and the "
-         "screen reader (Super + Alt + S). Its tools (screenshots, clipboard history, emoji…) are in the "
-         "app drawer, and Settings → Shortcuts gives anything a key.")
+    for why in left:
+        warn(f"{why}, so your change to it was left out")
 
 
 def theme():
@@ -606,12 +642,12 @@ def theme():
 
 def drew(out):
     """What `rice apply` did, from what it printed. → the apps it reloaded."""
-    n = sum(line.startswith("  wrote ") for line in out)
-    if n:
-        did(f"Drew {n} file{'s' * (n != 1)} in {theme()}")
     reloaded = []
     for line in out:
-        if line.startswith("  wrote ") or not line.strip():
+        if line.startswith("  wrote "):
+            term.each(f"drew {line[len('  wrote '):]}")
+            continue
+        if not line.strip():
             continue
         if line.startswith("Everything is up to date"):
             term.ok(f"Already drawn in {theme()}")
@@ -663,7 +699,8 @@ def hold_lock():
 def cmd_update(args):
     started = time.time()
     dry, check = "--dry-run" in args, "--check" in args
-    unknown = [a for a in args if a not in ("--dry-run", "--check")]
+    term.VERBOSE = bool({"-v", "--verbose"} & set(args))
+    unknown = [a for a in args if a not in ("--dry-run", "--check", "-v", "--verbose")]
     if unknown:
         die(f"Unknown option {unknown[0]}. See hyppuccin help.")
     _, remote, merge = check_checkout()
@@ -694,12 +731,11 @@ def cmd_update(args):
         before = [f"^{MOVED_TIP}"] if moved and git_ok("rev-parse", "-q", "--verify", MOVED_TIP) else []
         own = unique_commits([head, f"^{target}", *before], target)
         if own:
-            warn(f"This clone has {len(own)} commit{'s' * (len(own) != 1)} of your own that {where} doesn't have:")
             for c in own[:10]:
                 term.info(c)
             keep = (f"rebase --autostash --onto @{{upstream}} {MOVED_TIP}" if before else "pull --rebase --autostash")
-            term.info(f"Update it yourself, keeping them: git -C {home(ROOT)} {keep}")
-            return 1
+            die(f"This clone has {len(own)} commit{'s' * (len(own) != 1)} of your own that {where} doesn't have "
+                f"(above), so it isn't updated. Update it yourself, keeping them: git -C {home(ROOT)} {keep}")
         rewritten = not moved
         if moved:   # what the old source had and this one doesn't
             lost = len(unique_commits([head, f"^{target}"], target))
@@ -751,7 +787,8 @@ def cmd_update(args):
     # The rest (redraw, reloads, what's left to do) runs from the version just
     # installed, so it knows about the files this update brought. The look carries
     # over: the step count, the time it started and the log.
-    os.environ.update(HYPPUCCIN_STARTED=str(started), HYPPUCCIN_LOG=str(term.LOG))
+    os.environ.update(HYPPUCCIN_STARTED=str(started), HYPPUCCIN_LOG=str(term.LOG),
+                      HYPPUCCIN_VERBOSE="1" if term.VERBOSE else "")
     new_self = ROOT / "hyppuccin"
     if new_self.is_file():
         lock.close()
@@ -777,15 +814,16 @@ def finish(old):
     if os.environ.get("HYPPUCCIN_LOG"):
         term.LOG = Path(os.environ.pop("HYPPUCCIN_LOG"))
         term.STEPS, term._count["step"] = 2, 1
+    term.VERBOSE = bool(os.environ.pop("HYPPUCCIN_VERBOSE", ""))
     term.step("Theme")
     keep_copies(old)
-    move_keybinds(old)   # before rice apply, which draws them into Hyprland's theme.lua
-    keybinds_to_shortcuts()
-    code, out = term.live([ROOT / "rice", "apply"])
+    keybinds_to_shortcuts()   # before rice apply, which draws them into Hyprland's theme.lua
+    notices(old)
+    code, out = term.live([ROOT / "rice", "apply", *(["--verbose"] if term.VERBOSE else [])])
     applied = code == 0
     done = drew(out) if applied else []
     if not applied:
-        warn("rice apply failed (above)")
+        term.error("rice apply failed (above)")
     if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
         if any(p.startswith("hypr/") and p.endswith(".lua") for p in changed) and run("hyprctl", "reload"):
             done.insert(0, "Hyprland")
@@ -817,22 +855,38 @@ def finish(old):
     todo = []
     if touched("install.sh", "systemd/", "logind/"):
         flags = " --with-printing" if run("systemctl", "is-enabled", "-q", "cups.socket") else ""
-        todo.append(f"{home(ROOT)}/install.sh{flags}   {MUTED}new packages, links or services; it skips what's done{R}")
+        todo.append(f"{home(ROOT)}/install.sh{flags}   {MUTED}new packages, links, services or app drawer entries; "
+                    f"it skips what's done{R}")
     if touched("greetd/"):
-        todo.append(f"rice greeter   {MUTED}the login screen changed; it prints the sudo commands{R}")
+        todo.append(f"hyppuccin greeter   {MUTED}the login screen changed; it prints the sudo commands{R}")
     if touched("plymouth/") and Path("/usr/share/plymouth/themes/rice").is_dir():
         todo.append(f"rice plymouth  {MUTED}the boot splash changed; it prints the sudo commands{R}")
-    if not applied:
-        todo.insert(0, f"rice apply     {MUTED}it failed above: fix what it says, then run it again{R}")
     if todo:
         print()
         warn("To finish, run in a terminal:", top=True)
         for t in todo:
             term.info(t)
+    if not applied:
+        die(f"hyppuccin {version()} is in, but it isn't drawn in your theme yet: fix what rice apply says above, "
+            "then run rice apply")
     term.last("hyppuccin is up to date", " · ".join(filter(None, (version(), started and term.took(float(started))))))
     if term.LOG:
         term.note(f"Everything it printed: {home(term.LOG)}")
-    return 0 if applied else 1
+    return 0
+
+
+# ── The login screen ────────────────────────────────────────────────────
+
+def greeter():
+    """/etc/greetd needs root, so only print the commands. The autologin user is
+    filled in, so the file in the project needn't match this machine's user."""
+    import getpass
+    user = getpass.getuser()
+    print("Login screen (needs sudo):")
+    print(f"  sed 's/^user = .*/user = \"{user}\"/' {ROOT / 'greetd/config.toml'} | sudo tee /etc/greetd/config.toml >/dev/null")
+    print("greetd reads it only when it starts (a logout reuses the old config): reboot, or")
+    print("  sudo systemctl restart greetd   (ends the running session)")
+    return 0
 
 
 # ── Where updates come from ─────────────────────────────────────────────
@@ -916,8 +970,16 @@ def main():
         sys.exit(cmd_update(args[1:]))
     if args[:1] == ["source"]:
         sys.exit(cmd_source(args[1:]))
-    print(__doc__.strip())
-    sys.exit(0 if args[:1] in ([], ["help"], ["-h"], ["--help"]) else 1)
+    if args == ["doctor"]:
+        import doctor   # tools/doctor.py
+        sys.exit(doctor.run())
+    if args == ["greeter"]:
+        sys.exit(greeter())
+    if args[:1] in ([], ["help"], ["-h"], ["--help"]):
+        print(__doc__.strip())
+        sys.exit(0)
+    print(__doc__.strip(), file=sys.stderr)
+    sys.exit(2)
 
 
 if __name__ == "__main__":

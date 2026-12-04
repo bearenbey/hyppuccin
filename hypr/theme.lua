@@ -8,6 +8,7 @@
 
 local M = {
     font_ui     = "Ubuntu Nerd Font",
+    type_small  = 12,   -- px, the window-group tabs' text (DESIGN.md → Type)
     radius      = 4,
     gaps_in     = 5,
     gaps_out    = 10,
@@ -74,6 +75,8 @@ M.shortcuts = {
     terminal = { desc = "Apps|Terminal", keys = { "SUPER + Q" } },
     app_drawer = { desc = "Apps|App drawer", keys = { "SUPER + R" } },
     file_manager = { desc = "Apps|File manager", keys = { "SUPER + E" } },
+    settings = { desc = "Apps|Settings", keys = {  } },
+    notifications = { desc = "Apps|Notification centre", keys = {  } },
     close_window = { desc = "Windows|Close window", keys = { "SUPER + C" } },
     float = { desc = "Windows|Float / tile", keys = { "SUPER + V" } },
     pseudo_tile = { desc = "Windows|Pseudo-tile", keys = { "SUPER + P" } },
@@ -131,6 +134,8 @@ M.shortcuts = {
     focus_mode = { desc = "Tools|Focus mode", keys = {  } },
     screen_reader = { desc = "Accessibility|Screen reader on / off", keys = { "SUPER + ALT + S" } },
     on_screen_keyboard = { desc = "Accessibility|On-screen keyboard: show / hide", keys = {  } },
+    lock = { desc = "Session|Lock", keys = {  } },
+    power_menu = { desc = "Session|Power menu", keys = {  } },
     log_out = { desc = "Session|Log out (asks first)", keys = { "SUPER + M" } },
     volume_up = { desc = "Media|Volume up", keys = { "XF86AudioRaiseVolume" } },
     volume_down = { desc = "Media|Volume down", keys = { "XF86AudioLowerVolume" } },

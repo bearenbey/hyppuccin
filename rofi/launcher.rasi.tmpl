@@ -15,7 +15,6 @@ mainbox {
 /* ── Search pill ────────────────────────────────────── */
 entry {
     placeholder:       "Search apps…";
-    placeholder-color: @subtle;
 }
 
 /* ── Icon grid ──────────────────────────────────────── */
@@ -34,15 +33,9 @@ element {
     orientation:   vertical;
     padding:       {{ space.l }}px {{ space.s }}px {{ space.m }}px {{ space.s }}px;
     spacing:       {{ space.s }}px;
-    border:        1px solid;
+    border:        2px solid;      /* a tile: selected, its 2px accent mark goes all round (base.rasi) */
     border-color:  transparent;
     border-radius: @radius;
-}
-/* selected app: a tile in the selection colour (base.rasi), with a softer edge */
-element selected.normal,
-element selected.active,
-element selected.urgent {
-    border-color:     @accent-bg;
 }
 
 element-icon {

@@ -21,7 +21,7 @@ configuration {
     me-accept-entry:      "MousePrimary";
     scroll-method:        0;
     disable-history:      false;
-    /* keys: rofi's own (Tab moves down the list, Ctrl+Tab switches mode) */
+    /* keys: rofi's own (Tab moves down the list, Ctrl + Tab switches mode) */
 }
 
 @theme "~/.config/rofi/base.rasi"

@@ -1,6 +1,6 @@
 """./test quick: what to run after any change (a few seconds).
 
-  rice doctor        the live setup, read only: hardcoded colours and sizes, every
+  hyppuccin doctor   the live setup, read only: hardcoded colours and sizes, every
                      theme complete, Hyprland's config errors, each bar script run
                      once, the drawers' names, shell scripts, ~/.config paths;
                      outside Hyprland (GitHub's tests) not the bar scripts or paths
@@ -48,13 +48,14 @@ import tomllib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import doctor as checks   # tools/doctor.py: its JSONC reader
 import leadfile
 import shortcuts
 from lib import NOT_COPIED, ROOT, gtk_script, has_display, in_hyprland, own_dirs, scratch_tree
 
 
 def doctor(g, _ctx):
-    r = subprocess.run([str(ROOT / "rice"), "doctor"], capture_output=True, text=True, timeout=180,
+    r = subprocess.run([str(ROOT / "hyppuccin"), "doctor"], capture_output=True, text=True, timeout=180,
                        stdin=subprocess.DEVNULL)
     ran = re.search(r"ran (\d+) module scripts", r.stdout)
     # Outside a Hyprland session (GitHub's tests, a TTY) there's no installed desktop to
@@ -76,12 +77,12 @@ def doctor(g, _ctx):
     if live:
         g.summary = "colours and sizes, themes, Hyprland config, " + \
                     (f"{ran[1]} bar scripts" if ran else "bar scripts") + ", drawers, shell scripts"
-        g.check("rice doctor", r.returncode == 0, last)
+        g.check("hyppuccin doctor", r.returncode == 0, last)
     else:
         g.summary = "colours and sizes, themes, drawers, shell scripts " \
                     "(no Hyprland session: not the bar scripts or ~/.config paths)"
         total = re.search(r"^(\d+) problem\(s\)\.$", r.stdout, re.M)   # it ran to the end
-        g.check("rice doctor", r.returncode == 0 or (total and int(total[1]) == left_out), last)
+        g.check("hyppuccin doctor", r.returncode == 0 or (total and int(total[1]) == left_out), last)
 
 
 def python_files(root=ROOT):
@@ -179,7 +180,7 @@ def problem(rice, out):
         if kind == ".json":
             json.loads(text)
         elif kind == ".jsonc":
-            json.loads(rice.strip_jsonc(text))
+            json.loads(checks.strip_jsonc(text))
         elif kind == ".toml":
             tomllib.loads(text)
         elif kind == ".py":
@@ -418,7 +419,7 @@ def drawer_tools(g, ctx):
 def shortcut_names(g, _ctx):
     """The names in tools/shortcuts.py are the ones hyprland.lua binds, and rice.toml's."""
     shipped = tomllib.loads((ROOT / "rice.toml").read_text()).get("shortcuts", {})
-    g.check("rice.toml has [shortcuts.*] for the desktop, kitty and tmux only",
+    g.check("rice.toml has [shortcuts.*] for the desktop, kitty, tmux and Neovim only",
             set(shipped) == set(shortcuts.APPS), sorted(shipped))
     for app in shortcuts.APPS:
         want = shortcuts.defaults()[app]
@@ -436,12 +437,15 @@ def shortcut_names(g, _ctx):
     g.check("hyprland.lua binds every desktop shortcut by name", names <= bound | looped,
             sorted(names - bound - looped))
     g.check("…and no name tools/shortcuts.py doesn't have", bound <= names, sorted(bound - names))
-    nvim = "".join(p.read_text() for p in (ROOT / "nvim").rglob("*.lua"))
-    maps = re.findall(r"keymap\.set\(\s*([^,]+),\s*\"([^\"]+)\"[^\n]*", nvim)
-    own = [m for m in maps if "buffer = buf" not in m[1] and "prompt" not in m[1]]
+    # shortcuts.lua maps only the keys you gave hyppuccin's commands (keys.lua)
+    nvim = "".join(p.read_text() for p in (ROOT / "nvim").rglob("*.lua") if p.name != "shortcuts.lua")
     g.check("Neovim maps no key of its own (its dashboard, cheatsheet and pickers' keys are theirs)",
             all("buffer" in line for line in re.findall(r"keymap\.set\([^\n]*", nvim)),
             [line for line in re.findall(r"keymap\.set\([^\n]*", nvim) if "buffer" not in line])
+    commands = set(re.findall(r'cmd\("(\w+)"', (ROOT / "nvim/lua/hyppuccin/autocmds.lua").read_text()))
+    ours = {s.do.rstrip("!") for s in shortcuts.NVIM if not s.do.startswith(("Telescope", "NvimTree", "Mason", "Lazy"))}
+    g.check("every hyppuccin command in Neovim is in Settings → Shortcuts → Neovim, and only those",
+            ours == commands, (sorted(commands - ours), sorted(ours - commands)))
     g.summary = f"{sum(len(e) for e in shortcuts.CATALOGUE.values())} shortcuts, bound by name in step with rice.toml"
 
 
@@ -495,6 +499,8 @@ def stock_keys(g, _ctx):
             if stock.get((shortcuts._table(opts), shortcuts.tmux(s.keys))) != ("-r" in opts, cmd):
                 off.append(s.name)
         g.check("every tmux default is tmux's own bind", stock and not off, off)
+    g.check("Neovim: none of hyppuccin's commands has a key out of the box (its keys are all its own)",
+            all(s.keys == "" for s in shortcuts.NVIM), [s.name for s in shortcuts.NVIM if s.keys])
     g.summary = "every default is the app's own key, read from the apps"
 
 
@@ -503,15 +509,20 @@ def shortcut_keys(g, _ctx):
     for app, keys, want in (("desktop", "Super + Shift + Left", "SUPER + SHIFT + left"),
                             ("desktop", "super+.", "SUPER + period"), ("kitty", "Ctrl + Shift + A M", "ctrl+shift+a>m"),
                             ("kitty", "Ctrl + Shift + ]", "ctrl+shift+]"),
-                            ("tmux", "Ctrl + B", "C-b"), ("tmux", "Shift + r", "R"), ("tmux", "Ctrl + Left", "C-Left")):
-        got = {"desktop": shortcuts.hypr, "kitty": shortcuts.kitty, "tmux": shortcuts.tmux}[app](keys)
+                            ("tmux", "Ctrl + B", "C-b"), ("tmux", "Shift + r", "R"), ("tmux", "Ctrl + Left", "C-Left"),
+                            ("nvim", "\\ n", "<Bslash>n"), ("nvim", "Shift + n", "N"), ("nvim", "Ctrl + P", "<C-p>"),
+                            ("nvim", "Space f f", "<Space>ff"), ("nvim", "Ctrl + W v", "<C-w>v"), ("nvim", "< x", "<lt>x")):
+        got = {"desktop": shortcuts.hypr, "kitty": shortcuts.kitty, "tmux": shortcuts.tmux, "nvim": shortcuts.nvim}[app](keys)
         g.check(f"{app}: {keys} → {want}", got == want, got)
     g.check("Hyprland's keys read back (rice.toml [keybinds] before 2.2)",
             shortcuts.from_hypr("SUPER + SHIFT + left") == "Super + Shift + Left"
             and shortcuts.from_hypr("SUPER + Return") == "Super + Enter")
-    g.check("at their defaults, kitty and tmux get nothing of ours",
-            shortcuts.kitty_lines({}) == "" and shortcuts.tmux_lines({}) == "set -g prefix C-b\nbind C-b send-prefix",
-            (shortcuts.kitty_lines({}), shortcuts.tmux_lines({})))
+    g.check("at their defaults, kitty, tmux and Neovim get nothing of ours",
+            shortcuts.kitty_lines({}) == "" and shortcuts.tmux_lines({}) == "set -g prefix C-b\nbind C-b send-prefix"
+            and shortcuts.nvim_lines({}) == "",
+            (shortcuts.kitty_lines({}), shortcuts.tmux_lines({}), shortcuts.nvim_lines({})))
+    g.check("Neovim takes no key it can't see (Super, the mouse, media keys)",
+            all(not shortcuts._ok(shortcuts.nvim, k) for k in ("Super + N", "Ctrl + LeftButton", "XF86AudioMute")))
     lead = {"shortcuts": {"tmux": {"new_window": "t", "next_window": "N"}, "kitty": {"copy": "Ctrl + C"},
                           "desktop": {"close_window": "Super + Hyper + Q"}}}
     tm = shortcuts.tmux_lines(lead, warn=lambda _t: None).splitlines()
@@ -540,12 +551,99 @@ def shortcut_keys(g, _ctx):
                            capture_output=True, text=True, timeout=20)
         g.check("kitty.conf (with keys.conf) loads in kitty, without complaints", r.returncode == 0 and not r.stderr.strip(),
                 (r.stdout + r.stderr).strip()[-300:])
-    g.summary = "keys in each app's words; the drawn files load in tmux and kitty"
+    if shutil.which("nvim"):
+        g.check("Neovim maps the keys you give, and follows keys.lua when it changes", *nvim_follows(_ctx))
+    g.summary = "keys in each app's words; the drawn files load in tmux, kitty and Neovim"
 
 
-GROUPS = [("rice doctor", doctor), ("Python", python), ("Defaults", defaults), ("Templates", templates),
+def nvim_follows(ctx):
+    """A headless Neovim with a copy of nvim/ as its config: keys.lua drawn with a key
+    for :Note is mapped at once, and cleared again; (ok, detail)."""
+    cfg = ctx.base / "nvim-config"
+    shutil.copytree(ROOT / "nvim", cfg / "nvim", ignore=shutil.ignore_patterns("lazy-lock.json"))
+    keys = cfg / "nvim/lua/hyppuccin/keys.lua"
+    given = shortcuts.nvim_lines({"shortcuts": {"nvim": {"new_note": "\\ n"}}})
+    script = cfg / "follow.lua"
+    script.write_text(f"""
+vim.opt.rtp:prepend(vim.fn.stdpath("config"))
+local sc = require("hyppuccin.shortcuts")
+sc.setup()
+local out = {{ vim.fn.maparg("<Bslash>n", "n") }}
+local function draw(rows)
+  local f = io.open({json.dumps(str(keys))}, "w")
+  f:write("return {{\\n" .. rows .. "\\n}}\\n")
+  f:close()
+end
+draw({json.dumps(given)})
+vim.wait(3000, function() return vim.fn.maparg("<Bslash>n", "n") ~= "" end, 20)
+out[2] = vim.fn.maparg("<Bslash>n", "n") .. " " .. tostring(sc.given.Note)
+draw("")
+vim.wait(3000, function() return vim.fn.maparg("<Bslash>n", "n") == "" end, 20)
+out[3] = vim.fn.maparg("<Bslash>n", "n")
+io.stdout:write(vim.json.encode(out))
+""")
+    env = dict(os.environ, XDG_CONFIG_HOME=str(cfg), XDG_STATE_HOME=str(ctx.base / "nvim-state"),
+               XDG_DATA_HOME=str(ctx.base / "nvim-data"))
+    r = subprocess.run(["nvim", "--headless", "--clean", "-l", str(script)], capture_output=True, text=True,
+                       timeout=20, env=env)
+    try:
+        got = json.loads(r.stdout)
+    except ValueError:
+        return False, (r.stdout + r.stderr).strip()[-300:]
+    return got == ["", "<Cmd>Note<CR> \\ n", ""], got
+
+
+def design_rules(g, _ctx):
+    """DESIGN.md rules a reading of the files can check, beyond rice check's colours
+    and sizes: what the 2026-12-04 review fixed stays fixed."""
+    widgets = re.search(r'"widgets":\s*(\[[^\]]*\])', (ROOT / "swaync/config.json.tmpl").read_text())
+    widgets = json.loads(widgets[1]) if widgets else None
+    g.check("the notification centre has one subject: notifications (Make it simple)",
+            widgets == ["title", "dnd", "notifications"], widgets)
+    power = (ROOT / "rofi/scripts/powermenu.sh").read_text()
+    g.check("the power menu has no letter keys of its own (Stock keys only)",
+            "-kb-select" not in power and "kb-accept" not in power.replace("kb-accept-entry", ""), "kb- options found")
+    rasi = {p.name: p.read_text() for p in (ROOT / "rofi").glob("*.rasi*")   # templates, not what they draw
+            if not p.with_name(p.name + ".tmpl").exists()}
+    images = [n for n, text in rasi.items() if re.search(r'filename:\s*"(system-search|edit-paste)"', text)]
+    g.check("rofi's search icon is the magnify glyph, not an image (Icons)", not images, images)
+    coffee = sorted(rel for p in python_files() + [*(ROOT / "hypr/scripts").glob("*.sh"), *(ROOT / "waybar").rglob("*.tmpl")]
+                    if "F0176" in p.read_text(errors="replace") and (rel := str(p.relative_to(ROOT))))
+    g.check("the coffee glyph means hyppuccin itself, and nothing else (Icons)",
+            [c for c in coffee if c != "tests/quick.py"] == ["settings/pages/about.py", "tools/term.py"], coffee)
+    hypr = (ROOT / "hypr/hyprland.lua").read_text()
+    shadow = re.search(r"shadow = \{\s*enabled\s*=\s*(\w+)", hypr)
+    g.check("windows cast no shadow (Shape, lines and glass)", shadow and shadow[1] == "false", shadow and shadow[0])
+    tmux = (ROOT / "tmux/tmux.conf").read_text()
+    g.check("tmux's copy mode and mouse are its own (Stock keys only)",
+            not re.search(r"^\s*(setw?|set-option)\s.*mode-keys|^\s*bind\s.*Mouse", tmux, re.M))
+    nvim = (ROOT / "nvim/lua/hyppuccin/options.lua").read_text()
+    g.check("Neovim's keys do their own job: no whichwrap, no clipboard option (Stock keys only)",
+            "whichwrap" not in nvim and not re.search(r"^\s*o\.clipboard", nvim, re.M))
+    kitty = (ROOT / "kitty/kitty.conf").read_text()
+    g.check("kitty copies with its own keys, not on select (Stock keys only)",
+            not re.search(r"^\s*copy_on_select\s+(?!no)", kitty, re.M))
+    bell = re.search(r"<% if a11y.reduce_motion %>(.*?)<% else %>", (ROOT / "kitty/theme.conf.tmpl").read_text(), re.S)
+    g.check("kitty's bell doesn't flash with reduce motion (Motion)",
+            bell and re.search(r"^visual_bell_duration\s+0\s*$", bell[1], re.M))
+    # glyphs typed in where Material Design has one: the round dot and the prompt's arrows
+    typed = sorted(str(p.relative_to(ROOT)) for p in [*(ROOT / "nvim").rglob("*.lua"), ROOT / "starship/starship.toml.tmpl"]
+                   if re.search(r"\\u\{25CF\}|\\u\{25CC\}|[●❯❮]", p.read_text()))
+    g.check("Neovim and the prompt draw their dots and arrows from Material Design (Icons)", not typed, typed)
+    # Programs: help on stdout (exit 0), an unknown option on stderr (exit 2)
+    off = []
+    for cmd in (["./rice"], ["./hyppuccin"], ["hypr/scripts/setwall.sh"], ["hypr/scripts/vpncheck.sh"]):
+        h = subprocess.run([*cmd, "--help"], cwd=ROOT, capture_output=True, text=True, timeout=10)
+        u = subprocess.run([*cmd, "--no-such-option"], cwd=ROOT, capture_output=True, text=True, timeout=10)
+        if not (h.returncode == 0 and h.stdout.strip() and u.returncode == 2 and u.stderr.strip() and not u.stdout.strip()):
+            off.append((cmd[0], h.returncode, u.returncode))
+    g.check("--help prints how to use it; an unknown option says so on stderr, exit 2 (Programs)", not off, off)
+    g.summary = "notification centre, power menu keys, search glyph, coffee glyph, shadow, tmux, Neovim, kitty, glyphs, help"
+
+
+GROUPS = [("hyppuccin doctor", doctor), ("Python", python), ("Defaults", defaults), ("Templates", templates),
           ("Settings pages", pages),
           ("Settings pages, from an empty rice.toml", lambda g, ctx: pages(g, ctx, empty=True)),
           ("install.sh", install), ("Super + E", file_manager), ("Pop-up quiet", on_screen),
           ("Shortcuts", shortcut_names), ("Stock keys", stock_keys), ("Shortcut keys", shortcut_keys),
-          ("App drawer tools", drawer_tools)]
+          ("App drawer tools", drawer_tools), ("Design rules", design_rules)]

@@ -2,8 +2,9 @@
    they live here). The margins are Hyprland's gaps_out, so the notification centre
    floats like the bar and the drawers, and like a drawer, notifications and the
    centre are size.drawer wide. The centre fits the screen: from below the bar to a
-   window gap above the bottom edge (DESIGN.md → Space and size). Glyphs are written
-   as JSON escapes (DESIGN.md → Icons). #>
+   window gap above the bottom edge (DESIGN.md → Space and size). The centre has one
+   job, the notifications: Wi-Fi, Bluetooth, the microphone and the player have
+   drawers of their own (DESIGN.md → Make it simple). #>
 {
   "$schema": "/etc/xdg/swaync/configSchema.json",
   "ignore-gtk-theme": true,
@@ -37,7 +38,7 @@
   "hide-on-action": true,
   "text-empty": "No notifications",
   "script-fail-notify": true,
-  "widgets": ["title", "buttons-grid", "dnd", "mpris", "notifications"],
+  "widgets": ["title", "dnd", "notifications"],
   "widget-config": {
     "notifications": { "vexpand": true },
     "title": {
@@ -45,39 +46,6 @@
       "clear-all-button": true,
       "button-text": "Clear all"
     },
-    "dnd": { "text": "Do not disturb" },
-    "mpris": {
-      "blacklist": [],
-      "autohide": true,
-      "show-album-art": "always",
-      "loop-carousel": false
-    },
-    "buttons-grid": {
-      "buttons-per-row": 4,
-      "actions": [
-        {
-          "label": "\udb81\udda9  Wi-Fi",
-          "type": "toggle",
-          "command": "sh -c 'if [ \"$SWAYNC_TOGGLE_STATE\" = true ]; then nmcli radio wifi on; else nmcli radio wifi off; fi'",
-          "update-command": "sh -c '[ \"$(nmcli radio wifi)\" = enabled ] && echo true || echo false'"
-        },
-        {
-          "label": "\udb80\udcaf  Bluetooth",
-          "type": "toggle",
-          "command": "sh -c 'if [ \"$SWAYNC_TOGGLE_STATE\" = true ]; then bluetoothctl power on; else bluetoothctl power off; fi'",
-          "update-command": "sh -c 'bluetoothctl show | grep -q \"Powered: yes\" && echo true || echo false'"
-        },
-        {
-          "label": "\udb80\udf6c  Mic",
-          "type": "toggle",
-          "command": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
-          "update-command": "sh -c 'wpctl get-volume @DEFAULT_AUDIO_SOURCE@ | grep -q MUTED && echo false || echo true'"
-        },
-        {
-          "label": "\udb80\udf3e  Lock",
-          "command": "sh -c 'swaync-client -cp; ~/.config/hypr/scripts/lock.sh'"
-        }
-      ]
-    }
+    "dnd": { "text": "Do not disturb" }
   }
 }

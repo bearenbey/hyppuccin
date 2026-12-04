@@ -3,7 +3,7 @@
 Opened by clicking the bar's updates module; run again (or Esc) to close."""
 import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
 from panel import (live, run_live, background, header, section, hero, kv, vbox, item, item_list, scrolled,
-                   button, pill, footer, label, popup, sh, C, S)
+                   button, footer, label, popup, sh, C, S, SIZE)
 
 import os
 import sys
@@ -58,9 +58,10 @@ def build(d):
             rows = [item("\U000F03D3" if p["src"] == "repo" else "\U000F0AB8", p["name"],
                          f"{p['old']}  →  {p['new']}", "AUR" if p["src"] == "aur" else "")
                     for p in repo + aur]
-            box.append(scrolled(item_list(rows), 280))
+            box.append(scrolled(item_list(rows), SIZE["row"] * 9))
+    # the footer's flat buttons; Update now is the drawer's main action (class primary)
     box.append(footer(button("\U000F0450  Check now", check, sensitive=not d["checking"]),
-                      right=[pill("\U000F06B0  Update now", update_now)]))
+                      right=[button("\U000F06B0  Update now", update_now, "flat", "primary")]))
     return box
 
 

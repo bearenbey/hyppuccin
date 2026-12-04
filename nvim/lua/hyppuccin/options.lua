@@ -6,7 +6,6 @@ vim.g.loaded_netrwPlugin = 1
 
 o.termguicolors = true
 o.mouse = "a"
-o.clipboard = "unnamedplus" -- yank and paste through the desktop clipboard (wl-clipboard)
 o.undofile = true
 o.updatetime = 250
 o.timeoutlen = 400
@@ -45,7 +44,6 @@ o.smartcase = true
 o.inccommand = "split"
 o.splitright = true
 o.splitbelow = true
-o.whichwrap:append("<>[]hl")
 o.virtualedit = "block"
 o.completeopt = { "menu", "menuone", "noselect", "popup" }
 o.spelllang = { "en" }

@@ -9,12 +9,12 @@ function M.setup()
     severity_sort = true,
     underline = true,
     update_in_insert = false,
-    virtual_text = { spacing = 2, prefix = "\u{25CF}" },
+    virtual_text = { spacing = 2, prefix = "\u{F09DE}" },
     float = { border = "rounded", source = "if_many" },
     signs = {
       -- the same Material Design glyphs as the statusline
       text = {
-        [vim.diagnostic.severity.ERROR] = "\u{F015A}",
+        [vim.diagnostic.severity.ERROR] = "\u{F0159}",
         [vim.diagnostic.severity.WARN] = "\u{F0026}",
         [vim.diagnostic.severity.INFO] = "\u{F02FD}",
         [vim.diagnostic.severity.HINT] = "\u{F0336}",

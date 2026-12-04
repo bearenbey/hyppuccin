@@ -63,8 +63,8 @@ return {
               symlink = "\u{F19EE}", symlink_open = "\u{F19EE}",
             },
             git = {
-              unstaged = "\u{25CF}", staged = "\u{F012C}", unmerged = "\u{F062D}", renamed = "\u{F0054}",
-              untracked = "\u{F04CE}", deleted = "\u{F0A7A}", ignored = "\u{25CC}",
+              unstaged = "\u{F03EB}", staged = "\u{F012C}", unmerged = "\u{F062D}", renamed = "\u{F0054}",
+              untracked = "\u{F04CE}", deleted = "\u{F0A7A}", ignored = "\u{F06D1}",
             },
           },
         },
@@ -102,9 +102,9 @@ return {
     event = { "InsertEnter", "CmdlineEnter" },
     dependencies = { "rafamadriz/friendly-snippets" },
     opts = {
-      -- Neovim's own completion keys (blink's default preset): Ctrl+N / Ctrl+P move,
-      -- Ctrl+Y takes the item, Ctrl+E closes the menu, Ctrl+Space opens it. Enter and
-      -- Tab keep their stock jobs: a new line and a tab (Tab also jumps in a snippet)
+      -- Neovim's own completion keys (blink's default preset): Ctrl + N / Ctrl + P move,
+      -- Ctrl + Y takes the item, Ctrl + E closes the menu, Ctrl + Space opens it. Enter
+      -- and Tab keep their stock jobs: a new line and a tab (Tab also jumps in a snippet)
       keymap = { preset = "default" },
       appearance = { nerd_font_variant = "mono" },
       completion = {

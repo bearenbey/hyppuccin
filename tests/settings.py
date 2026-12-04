@@ -1,12 +1,15 @@
-"""./test settings: Settings clicked through (about 20 s).
+"""./test settings: Settings clicked through (about 45 s).
 
 Each group gets a scratch copy of the project with its own state, a stand-in `rice`,
 and a few things to work on (two changed shortcuts, a second keyboard layout, a
-theme made in Settings, a launcher entry made in Settings, a remembered display).
+theme made in Settings, a launcher entry made in Settings, a remembered display, two
+mice that aren't connected, two bar icons behind ‹, a picture standing in for ~/.face).
 A Settings window opens nearly invisible and floating, and the clicks are real
-button clicks; Ctrl+Z goes through the window's key handler. Each page is also shown
+button clicks; Ctrl + Z goes through the window's key handler. Each page is also shown
 at the window's first size, where every subtitle must fit on one line. Needs Hyprland."""
+import struct
 import tomllib
+import zlib
 from pathlib import Path
 
 import leadfile
@@ -17,6 +20,17 @@ CUSTOM = {"terminal": ["Super + T", "Super + Q"], "file_manager": "Super + Shift
 TEST_THEME = "hyppuccin-test"
 TEST_APP = "rice-custom-hyppuccin-test.desktop"
 TEST_DISPLAY = "desc:Test Display T1"
+TEST_MICE = ("Hyppuccin Test Mouse", "Hyppuccin Test Mouse 2")   # [input.mice], not connected
+COLLAPSED = ["night", "bright"]   # [bar] collapsed: icons behind ‹
+
+
+def face_png():
+    """A 1 × 1 PNG: the user picture the Undo test removes and puts back (gtk_undo.py
+    shows Settings this one, never your own ~/.face)."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"\x00\xff\x80\x00")) + chunk(b"IEND", b""))
 
 
 def ready(g, ctx):
@@ -30,6 +44,13 @@ def ready(g, ctx):
     lead = tree / "rice.toml"
     leadfile.set_keys(lead, "shortcuts.desktop", CUSTOM)
     leadfile.set_key(lead, "input", "layouts", ["us", "tr"])
+    leadfile.set_key(lead, "bar", "collapsed", COLLAPSED)
+    mice = {m: {"sensitivity": 0.5, "accel": "flat", "names": [m]} for m in TEST_MICE}
+    try:
+        leadfile.set_keys(lead, "input.mice", mice)
+    except KeyError:   # a rice.toml without the section yet
+        leadfile.set_section(lead, "input.mice", mice)
+    (base / "face.png").write_bytes(face_png())
     state = Path(env["XDG_STATE_HOME"]) / "rice"
     state.mkdir(parents=True, exist_ok=True)
     (state / "monitors").write_text(f"{TEST_DISPLAY}\t1920x1080@60.00\t1\t0\n"   # forgotten, then back
@@ -77,7 +98,7 @@ def words(g, ctx):
 GROUPS = [
     ("Undo, in each place it's offered", undo),
     ("Changes save to rice.toml", saving),
-    ("Real key presses: typing, Ctrl+Z", keys),
-    ("Shortcuts: new keys for the desktop, kitty and tmux", shortcut_keys),
+    ("Real key presses: typing, Ctrl + Z", keys),
+    ("Shortcuts: new keys for the desktop, kitty, tmux and Neovim", shortcut_keys),
     ("Subtitles fit on one line", words),
 ]

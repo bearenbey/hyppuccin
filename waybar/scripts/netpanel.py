@@ -4,11 +4,12 @@ Wi-Fi on/off and nearby networks (click to connect).
 Opened by clicking the bar's network module; run again (or Esc) to close."""
 import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
 from panel import (live, run_live, Jobs, header, section, hero, kv, vbox, item, item_list, scrolled,
-                   button, footer, switch, label, sh, in_terminal, C, S)
+                   button, footer, switch, label, sh, in_terminal, C, S, SIZE)
 
 from common import cmd_out
 import wifi as N  # links(), networks(), vpns() … are shared with the bar module
 
+DOWN, UP = "\U000F0045", "\U000F005D"   # md-arrow_down / md-arrow_up: the speed each way
 jobs = Jobs()   # name -> "connecting…" / "disconnecting…" while nmcli works
 _ssid_of = {}   # saved Wi-Fi profile name → its SSID (a profile can be named anything)
 
@@ -87,8 +88,7 @@ def vpn_rows(d):
         rows.append(item("\U000F0582", name, sub, "connected" if v else "", active=bool(v),
                          on_click=None if p else (lambda n=name, on=bool(v):
                                                   nm(n, "connection", "down" if on else "up", "id", n,
-                                                     done_msg="disconnecting…" if on else "connecting…")),
-                         tooltip="Disconnect" if v else "Connect"))
+                                                     done_msg="disconnecting…" if on else "connecting…"))))
     return rows
 
 
@@ -104,9 +104,7 @@ def wifi_rows(d):
         right = ("\U000F033E  " if secured else "") + f"{sig}%"
         rows.append(item(N.sig_icon(sig), n[1], sub, right, active=on,
                          on_click=None if on or p else (lambda s=n[1], sec=secured, k=known:
-                                                        connect(s, sec, k, d["saved"].get(s))),
-                         tooltip=None if on else ("Connect" if known or not secured
-                                                  else "Connect (asks for the password)")))
+                                                        connect(s, sec, k, d["saved"].get(s)))))
     return rows
 
 
@@ -116,13 +114,13 @@ def build(d):
     if info:
         box.append(vbox(kv("IP address", info["ip"]), kv("Gateway", info["gw"]),
                         kv("DNS", info["dns"]) if info["dns"] else None,
-                        kv("Speed", f"⇣ {info['down']}   ⇡ {info['up']}", C["green"]), margin_top=S))
+                        kv("Speed", f"{DOWN} {info['down']}   {UP} {info['up']}"), margin_top=S))
     if d["vpn_profiles"]:
         box.append(section("VPN"))
         box.append(item_list(vpn_rows(d)))
     if d["radio"]:
         box.append(section("Wi-Fi networks"))
-        box.append(scrolled(item_list(wifi_rows(d), "No networks found"), 230))
+        box.append(scrolled(item_list(wifi_rows(d), "No networks found"), SIZE["row"] * 7))
     if d["error"]:
         box.append(label(d["error"], "note", wrap=True))
 

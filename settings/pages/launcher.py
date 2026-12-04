@@ -6,10 +6,10 @@ import re
 import time
 
 import leadfile
-from panel import C, SIZE, S, Gtk, button, hbox, label, vbox
+from panel import C, SIZE, S, Gtk, button, hbox, label, switch, vbox
 
-from core import CACHE_HOME, DATA_HOME, ROOT, applier, later, lead, read_text, save
-from ui import WARN, clear, dropdown, group, in_place, message, page, pill, reuse, row
+from core import CACHE_HOME, DATA_HOME, ROOT, applier, later, lead, read_text, save, shortcut_keys
+from ui import WARN, clear, dropdown, group, in_place, main_action, message, page, pill, reuse, row
 
 APPS_TXT = ROOT / "rofi/apps.txt"
 USER_APPS = DATA_HOME / "applications"
@@ -182,7 +182,7 @@ def launcher_page(_win):
         later(rebuild, ms=150)
 
     def app_row(app_id, a, arrows=()):
-        sub = {"system": app_id, "own": f"{app_id} · your entry", "custom": "added here"}[a["kind"]]
+        sub = {"system": app_id, "own": f"{app_id} · your entry", "custom": "Added here"}[a["kind"]]
         r = row(a["name"], a["comment"] or sub, *arrows,
                 button("\U000F0A7A", lambda: change(delete, app_id, a), tooltip="Delete this entry")
                 if a["kind"] == "custom" else None,
@@ -215,7 +215,7 @@ def launcher_page(_win):
                     button("\U000F0045", lambda: move(shown, n, 1), tooltip="Down") if n < len(shown) - 1 else None)
         how = {"used": "Most used first: rofi moves an app up each time you start it",
                "name": "A to Z by name", "custom": "In your order: move them with the arrows"}[sort]
-        holder.append(group("Order", row("Order in the drawer", how,
+        holder.append(group("Order", row("Drawer order", how,
                                          dropdown(list(LAUNCHER_SORTS), sort, set_sort,
                                                   names=list(LAUNCHER_SORTS.values()), em=15))))
         rows = [app_row(k, apps[k], arrows(n)) for n, k in enumerate(shown)]
@@ -239,7 +239,7 @@ def launcher_page(_win):
     name_e = Gtk.Entry(placeholder_text="Name", hexpand=True)
     cmd_e = Gtk.Entry(placeholder_text="Command, e.g. kitty -e htop", hexpand=True)
     icon_e = Gtk.Entry(placeholder_text="Icon name (optional)", width_chars=16)
-    term = Gtk.CheckButton(label="Run in a terminal")
+    term = {"on": False}   # Run in a terminal
     msg, say = message()
 
     def add_custom():
@@ -258,7 +258,7 @@ def launcher_page(_win):
             path.write_text("[Desktop Entry]\nType=Application\n"
                             f"Name={one_line(name)}\nExec={one_line(cmd).replace('%', '%%')}\n"
                             f"Icon={one_line(icon_e.get_text()) or 'application-x-executable'}\n"
-                            f"Terminal={'true' if term.get_active() else 'false'}\n{CUSTOM}\n")
+                            f"Terminal={'true' if term['on'] else 'false'}\n{CUSTOM}\n")
         except OSError as e:
             say(f"Not saved: {e}", bad=True)
             return
@@ -267,10 +267,16 @@ def launcher_page(_win):
             e.set_text("")
         rebuild()
 
-    form = vbox(hbox(name_e, icon_e, spacing=S), hbox(cmd_e, term, pill("Add", add_custom, on=True), spacing=S),
+    for e in (name_e, cmd_e, icon_e):
+        e.connect("activate", lambda _e: add_custom())   # Enter in any of them adds it
+    form = vbox(hbox(name_e, icon_e, spacing=S), hbox(cmd_e, main_action("Add", add_custom), spacing=S),
                 msg, spacing=S)
     form.add_css_class("row")
+    in_terminal = row("Run in a terminal", "For a command with no window of its own",
+                      switch(False, lambda on: term.update(on=on)))
     search.connect("search-changed", filter_rows)
     rebuild()
-    return page("Launcher", "The apps in the app grid (Super + R). Apps you install later show once added here.",
-                group("Add your own", form), holder)
+    key = shortcut_keys("app_drawer")   # as set in Settings → Shortcuts
+    return page("Launcher", "The apps in the app drawer" + (f" ({key})" if key else "")
+                + ". Apps you install later show once added here.",
+                group("Add your own", form, in_terminal), holder)

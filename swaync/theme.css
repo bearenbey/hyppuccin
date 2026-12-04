@@ -80,6 +80,4 @@
   --notification-shadow: none;   /* depth comes from glass, not shadows */
   --font-size-body: 13px;
   --font-size-summary: 15px;
-  --mpris-album-art-shadow: none;
-  --mpris-button-hover: #2a2b3c;
 }

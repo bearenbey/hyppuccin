@@ -10,7 +10,7 @@ import leadfile
 from panel import GLib, label, switch, vbox
 
 from core import STATE_HOME, GLibUnix, applier, later, read_json, read_text, save_section
-from ui import clear, disclosure, group, pill, row, value_slider
+from ui import clear, disclosure, group, in_place, message, pill, reuse, row, value_slider
 
 MICE_SEEN = STATE_HOME / "rice/mice-seen.json"   # models that have moved the pointer
 MOUSE_ICON = "\U000F037D"
@@ -132,6 +132,10 @@ def mice_group(i):
     # without the `input` group nothing can be watched: then every pointer device is listed
     watchable = any(os.access(n, os.R_OK) for d in connected.values() for n in d["nodes"])
     box = vbox()
+    # forgot: a mouse forgotten here, while its Undo line shows in its place
+    state = {"forgot": None}
+    line, say = message(xalign=0)
+    forgot_row = in_place(line)
 
     def commit():
         if (err := save_section("input.mice", own)):
@@ -146,7 +150,13 @@ def mice_group(i):
     if grown:
         commit()
 
+    def no_undo():
+        """Another change: a forgotten mouse's Undo goes."""
+        say("")
+        state["forgot"] = None
+
     def set_own(model, on):
+        no_undo()
         if on:
             own[model] = {"sensitivity": float(i.get("sensitivity", 0.0)), "accel": i.get("accel", "adaptive"),
                           "names": sorted(connected[model]["names"])}
@@ -156,14 +166,29 @@ def mice_group(i):
         draw()
 
     def set_value(model, key, v):
+        no_undo()
         own[model][key] = v
         commit()
+
+    def forget(model):
+        """Drop the settings of a mouse that isn't connected; Undo brings them back."""
+        was = own.pop(model)
+        commit()
+        state["forgot"] = model
+        say(f"\U000F012C  Forgot {model}.", undo=lambda: remember(model, was))
+        draw()
+
+    def remember(model, was):
+        own[model] = was
+        state["forgot"] = None
+        commit()
+        draw()   # its row comes back in its place
 
     def rows(model):
         cfg = own.get(model)
         if model not in connected:
             return [row(model, "Not connected · its own settings stay for when it's back",
-                        pill("Forget", lambda: set_own(model, False)), icon=MOUSE_ICON)]
+                        pill("Forget", lambda: forget(model)), icon=MOUSE_ICON)]
         out = [row(model, "Its own speed and acceleration" if cfg else "Uses All mice",
                    switch(bool(cfg), lambda on: set_own(model, on)), icon=MOUSE_ICON, active=bool(cfg))]
         if cfg:
@@ -180,11 +205,12 @@ def mice_group(i):
         seen = mice_seen() if watchable else set(connected)
         shown = sorted(m for m in connected if m in seen or m in own)
         others = sorted(m for m in connected if m not in shown)
-        gone = sorted(m for m in own if m not in connected)
+        forgot = state["forgot"] if state["forgot"] not in own else None
+        gone = sorted([m for m in own if m not in connected] + ([forgot] if forgot else []))
         if not shown:
             box.append(label("Move your mouse and it shows up here.", "empty", wrap=True))
         for model in shown + gone:
-            for r in rows(model):
+            for r in ([reuse(forgot_row)] if model == forgot else rows(model)):
                 box.append(r)
         if others:
             box.append(disclosure(f"Other pointer devices ({len(others)})",

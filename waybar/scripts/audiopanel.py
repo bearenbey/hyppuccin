@@ -17,7 +17,7 @@ def volume_row(icon_fn, obj, set_cmd, mute_cmd, muted_icon):
                       classes=["dim"] if muted else [], value_text="muted" if muted else None,
                       icon_cb=lambda: (sh(*mute_cmd), live.refresh(delay=150)),
                       icon_tooltip="Unmute" if muted else "Mute",
-                      icon_color=C["red"] if muted else C["teal"])
+                      icon_color=C["muted"] if muted else C["teal"])
 
 
 def devices(devs, default, set_default, icon):

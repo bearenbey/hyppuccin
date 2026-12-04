@@ -19,7 +19,8 @@ local LOGO = {
 }
 
 -- { icon, text, command }: Enter runs the command, shown on the right so it can be
--- typed anywhere (the keys are all Neovim's own: DESIGN.md → Stock keys only).
+-- typed anywhere (the keys are all Neovim's own: DESIGN.md → Stock keys only), or the
+-- key you gave it (Settings → Shortcuts → Neovim).
 -- Icons are Material Design glyphs (DESIGN.md → Icons).
 local BUTTONS = {
   { "\u{F0349}", "Find file", "Telescope find_files" },
@@ -28,12 +29,12 @@ local BUTTONS = {
   { "\u{F039E}", "New note", "Note" },
   { "\u{F00ED}", "Today's note", "Today" },
   { "\u{F0756}", "Todo list", "TodoList" },
-  { "\u{F03D8}", "Themes", "Themes" },
+  { "\u{F03D8}", "Neovim theme", "Themes" },
+  { "\u{F03D8}", "Desktop theme", "Themes!" },
   { "\u{F030C}", "Cheatsheet", "Cheatsheet" },
   { "\u{F03D6}", "Language servers", "Mason" },
 }
 local TODO_OPEN, TODO_STARTED = "\u{F0131}", "\u{F0954}" -- - [ ] and - [-]
-local FAST = "\u{F140B}" -- the startup time in the footer
 local MARK = "\u{258E}" -- the keyboard selection's accent mark, left of the row
 
 local WIDTH = 46 -- of a button row
@@ -89,8 +90,9 @@ local function render()
       { #line - #key, #line, "HyDashKey", KEEP },
     }, item)
   end
+  local given = require("hyppuccin.shortcuts").given
   for _, b in ipairs(BUTTONS) do
-    button(b[1], b[2], ":" .. b[3], { cmd = b[3] })
+    button(b[1], b[2], given[b[3]] or (":" .. b[3]), { cmd = b[3] })
   end
 
   local todos = require("hyppuccin.notes").todos(TODOS + 1)
@@ -288,14 +290,14 @@ function M.open()
   render()
 end
 
--- the footer line: plugins and startup time, once lazy.nvim knows them
+-- the footer line: how many plugins there are, once lazy.nvim knows
 function M.stats()
   local ok, lazy = pcall(require, "lazy")
   if not ok then
     return
   end
   local s = lazy.stats()
-  state.footer = string.format("%s %d plugins, %d loaded, in %.0f ms", FAST, s.count, s.loaded, s.startuptime)
+  state.footer = string.format("%d plugins, %d loaded", s.count, s.loaded)
   render()
 end
 

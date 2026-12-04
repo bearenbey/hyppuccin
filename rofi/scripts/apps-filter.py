@@ -165,7 +165,7 @@ def main():
     missing = sorted((keep or set()) - set(system))
     print(f"launcher: {shown} shown, {hidden} hidden")
     if missing:
-        print("not installed (check the ID in apps.txt): " + ", ".join(missing))
+        print("not installed (check the ID in apps.txt): " + ", ".join(missing), file=sys.stderr)
     write_order()
 
 

@@ -99,10 +99,12 @@
   },
 
   // Settings app (rice-settings). setsid: when Waybar reloads (a theme
-  // change does that) it SIGTERMs what its clicks started and is still running
+  // change does that) it SIGTERMs what its clicks started and is still running.
+  // A glyph alone, so its tooltip names it (DESIGN.md → Words), as for the other
+  // glyph-only buttons: the launcher, the power button, ‹ (theme.jsonc.tmpl).
   "custom/control": {
     "format": "\udb81\ude2e",
-    "tooltip": false,
+    "tooltip-format": "Settings",
     "on-click": "setsid -f ~/.local/bin/rice-settings"
   }
   // the tray's icon size and spacing are design values: theme.jsonc.tmpl
@@ -126,17 +128,17 @@
 
   // The launcher button: the hyppuccin mug, in the theme's colours (waybar/mug.svg,
   // rendered from mug.svg.tmpl by `rice apply`; the image module needs a full path).
-  // Its size is the bar's icon size: islands.jsonc.tmpl.
+  // Its size is the bar's icon size: islands.jsonc.tmpl. exec prints the picture's
+  // path, then the tooltip.
   "image#launcher": {
-    "exec": "echo \"$HOME/.config/waybar/mug.svg\"",
-    "tooltip": false,
+    "exec": "printf '%s\\nApp drawer\\n' \"$HOME/.config/waybar/mug.svg\"",
     "on-click": "~/.config/rofi/scripts/launcher.sh"
   },
 
   // The power button: the power menu (lock, log out, reboot, shut down)
   "custom/power": {
     "format": "\udb81\udc25",   // md-power (DESIGN.md → Icons)
-    "tooltip": false,
+    "tooltip-format": "Power menu",
     "on-click": "~/.config/rofi/scripts/powermenu.sh"
   }
 }

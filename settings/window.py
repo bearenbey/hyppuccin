@@ -32,6 +32,7 @@ PAGES = [
     Page("shortcuts", "Desktop", shortcuts.desktop_page),
     Page("kitty", "kitty", shortcuts.kitty_page),
     Page("tmux", "tmux", shortcuts.tmux_page),
+    Page("nvim", "Neovim", shortcuts.nvim_page),
     Page("a11y", "Accessibility", a11y.a11y_page),
     Page("weather", "Weather", weather.weather_page),
     Page("displays", "Displays", displays.displays_page),
@@ -57,8 +58,8 @@ TABS = [Tab(tid, icon, title, [p for p in pages if p in PAGE]) for tid, icon, ti
     ("appearance", "\U000F03D8", "Appearance", ["appearance", "thememaker"]),
     ("desktop", "\U000F1513", "Desktop", ["bar", "launcher", "weather"]),
     ("input", "\U000F030C", "Input devices", ["input"]),
-    ("shortcuts", "\U000F0633", "Shortcuts", ["shortcuts", "kitty", "tmux"]),
-    ("a11y", "\U000F0004", "Accessibility", ["a11y"]),
+    ("shortcuts", "\U000F0633", "Shortcuts", ["shortcuts", "kitty", "tmux", "nvim"]),
+    ("a11y", "\U000F05A4", "Accessibility", ["a11y"]),
     ("displays", "\U000F0379", "Displays", ["displays", "graphics", "nightlight"]),
     ("sound", "\U000F057E", "Sound", ["sound"]),
     ("network", "\U000F05A9", "Network", ["wifi", "bluetooth"]),
@@ -187,10 +188,10 @@ class Window(Gtk.ApplicationWindow):
             content = entry.build(self)
         except Exception:   # a page that can't be built shows why, instead of breaking the window
             traceback.print_exc()
-            content = page(entry.title, "This page couldn't be built: the details are in "
-                           "~/.local/state/rice/settings.log (often a value in rice.toml that "
-                           "isn't what it should be).", label(traceback.format_exc().strip().splitlines()[-1],
-                                                              "note", wrap=True))
+            why = traceback.format_exc().strip().splitlines()[-1]
+            content = page(entry.title, "Couldn't build this page. The details are in ~/.local/state/rice/settings.log.",
+                           label(f"{why}. Often a value in rice.toml isn't what it should be: check this "
+                                 "page's settings there.", "note", wrap=True))
         col = vbox(content, hexpand=True)   # every page as wide as the window allows
         col.add_css_class("page")
         sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=col)

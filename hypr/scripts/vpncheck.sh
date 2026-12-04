@@ -3,15 +3,25 @@
 #
 #   vpncheck.sh            print the report (and a notification if its window
 #                          isn't on screen when it's done)
-#   vpncheck.sh --popup    same, then wait for a key (used by the SUPER+D bind,
+#   vpncheck.sh --popup    same, then wait for a key (used by the Super + D bind,
 #                          which runs it in a floating kitty window)
+#   vpncheck.sh --help     this text
 #
-# The DNS leak test uses bash.ws (same service as the well-known dnsleaktest.sh):
-# it hands out a random id, we resolve 10 unique names under <id>.bash.ws through
-# the normal system resolver, and bash.ws reports which DNS servers asked it for
-# them, plus our public IP. Those servers should belong to the VPN, not the ISP.
+# It exits 1 when a check fails. The DNS leak test uses bash.ws (same service as the
+# well-known dnsleaktest.sh): it hands out a random id, we resolve 10 unique names
+# under <id>.bash.ws through the normal system resolver, and bash.ws reports which
+# DNS servers asked it for them, plus our public IP. Those servers should belong to
+# the VPN, not the ISP.
 
-popup=false; [ "${1:-}" = "--popup" ] && popup=true
+usage() { echo "usage: vpncheck.sh [--popup | --help]"; }
+popup=false
+for arg; do
+    case $arg in
+        --popup) popup=true ;;
+        -h|--help) sed -n '2,/^[^#]/ { /^#/ s/^# \{0,1\}//p }' "$0"; exit 0 ;;   # the header comment
+        *) { echo "vpncheck.sh: Unknown option $arg."; usage; } >&2; exit 2 ;;
+    esac
+done
 
 # The pieces (DESIGN.md → Terminal output): title, step, did, warn, error, last…
 # shellcheck source=../../tools/term.sh

@@ -25,16 +25,17 @@ listview {
     fixed-height: false;
 }
 
+/* tiles are controls (header); selected, the 2px accent mark goes all round (base.rasi) */
 element {
     orientation:   vertical;
     padding:       {{ space.l }}px 0 {{ space.m }}px 0;
-    border:        0 0 2px 0;
+    border:        2px solid;
     border-color:  transparent;
     border-radius: @radius;
-    background-color: @hover;
+    background-color: @header;
 }
 element normal.normal,
-element alternate.normal { background-color: @hover; }
+element alternate.normal { background-color: @header; }
 element-icon { enabled: false; }
 element-text {
     horizontal-align: 0.5;

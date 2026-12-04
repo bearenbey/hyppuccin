@@ -2,7 +2,7 @@
 """Health drawer: CPU, memory, GPU, temperatures, disks, top processes, failed services.
 Opened by clicking the bar's health item; run again (or Esc) to close."""
 import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
-from panel import (run_live, header, section, hero, kv, vbox, hbox, meter, pill, item,
+from panel import (run_live, header, section, hero, kv, vbox, hbox, meter, button, item,
                    item_list, footer, popup, Gtk, C, SIZE, XXS, XS, XL)
 
 import time
@@ -171,15 +171,15 @@ def build(d):
     else:
         box.append(kv("systemd", "no failed services", C["green"]))
 
-    failed = [pill("Failed services", lambda: popup(
+    failed = [button("Failed services", lambda: popup(
         "healthlog", "Failed services", "bash", "-c",
         'systemctl --failed; systemctl --user --failed; read -r -p "Enter to close" _'))] if d["failed"] else []
-    box.append(footer(
-        pill("btop", lambda: popup("sysmon", "System monitor", "btop")),
+    box.append(footer(   # the footer's flat buttons: the drawer's rare actions
+        button("btop", lambda: popup("sysmon", "System monitor", "btop")),
         # journalctl's own pager (less -F) quits when the log fits on one screen, and with
         # no errors it doesn't page at all: either way the pop-up closed before it showed.
         # Piped, less stays open, at the end, until q.
-        pill("Errors this boot", lambda: popup(
+        button("Errors this boot", lambda: popup(
             "healthlog", "Errors this boot", "bash", "-c",
             "SYSTEMD_COLORS=1 journalctl -b -p 3 --no-hostname --no-pager | less -RSXMK~ +G")),
         right=failed))

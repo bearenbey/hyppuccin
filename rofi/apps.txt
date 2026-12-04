@@ -1,4 +1,6 @@
-# Apps shown in the rofi launcher (SUPER+Space). Everything else is hidden.
+# Apps shown in the rofi launcher (Super + R): an installed app that isn't listed
+# here is hidden. Settings, hyppuccin's tools and your own entries in
+# ~/.local/share/applications always show.
 # One desktop-file ID per line (the file name without ".desktop").
 # Find an ID with:  ls /usr/share/applications
 # Changes apply automatically within a second (or run ~/.config/rofi/scripts/apps-filter.py).

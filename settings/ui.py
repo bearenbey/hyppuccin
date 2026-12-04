@@ -24,7 +24,7 @@ button.nav.active {{ background: {C['accent']}; color: {C['crust']}; font-weight
 button.nav .nicon {{ font-family: "Symbols Nerd Font"; font-size: {ty['large']}px; min-width: {z['icon']}px; color: {C['teal']}; }}
 button.nav.active .nicon {{ color: {C['crust']}; }}
 .status {{ color: {C['muted']}; font-size: {ty['small']}px; margin: 0 {S}px; }}
-.status.busy {{ color: {C['yellow']}; }}
+.status.busy {{ color: {C['muted']}; }}
 .status.bad {{ color: {C['red']}; }}
 .page {{ padding: {XL}px; }}
 .subnav {{ padding: {XL}px {XL}px 0 {XL}px; }}
@@ -39,6 +39,8 @@ button.nav.active .nicon {{ color: {C['crust']}; }}
 .rval {{ color: {C['bright']}; font-weight: 700; min-width: 3.5em; }}
 .found {{ font-size: {ty['small']}px; color: {C['green']}; }}
 .found.bad {{ color: {C['red']}; }}
+.found.yellow {{ color: {C['yellow']}; }}
+.found.muted {{ color: {C['muted']}; }}
 dropdown > button {{ background: {C['header']}; border: 1px solid {C['border']}; box-shadow: none;
                     border-radius: {RADIUS}px; color: {C['fg']}; min-height: {z['control']}px; padding: 0 {M}px; }}
 dropdown > button:hover {{ border-color: {C['border_hi']}; }}
@@ -75,7 +77,6 @@ expander-widget.more > box > box > .row {{ border-top: 1px solid {C['border']}; 
 .row .link {{ color: {C['accent']}; }}
 .swatch-hex {{ font-family: "{FONT_MONO}"; min-width: 6em; }}
 .preview {{ border: 1px solid {C['border']}; border-radius: {RADIUS}px; }}
-.warn {{ color: {C['yellow']}; font-size: {ty['small']}px; }}
 button.pill.danger {{ background: {C['red_dark']}; border-color: {C['red_dark']}; color: {C['crust']}; font-weight: 700; }}
 """
 
@@ -134,8 +135,10 @@ _undoable = []   # status lines offering Undo, the latest last (Ctrl+Z: undo())
 
 
 def message(**kw):
-    """The status line: how something went, green (red when bad), hidden while it says
-    nothing. Returns (line, say), where say(text, bad=False, undo=None) changes it.
+    """The status line: how something went, hidden while it says nothing. Returns
+    (line, say), where say(text, bad=False, undo=None, tone=None) changes it. It's
+    green (done), red when bad, or the tone: "muted" for progress and instructions
+    ("Looking up Lisbon…", "Press the new key"), "yellow" for a warning.
 
     With undo, a function that puts back what was just changed or deleted, it's the
     Undo piece (DESIGN.md → The kit): an Undo button follows the text, and Ctrl+Z
@@ -164,9 +167,10 @@ def message(**kw):
     back = button("Undo", run_undo, "flat", "text-small", tooltip="Ctrl + Z")
     line.append(back)
 
-    def say(text, bad=False, undo=None):
+    def say(text, bad=False, undo=None, tone=None):
         lab.set_label(text)
-        (lab.add_css_class if bad else lab.remove_css_class)("bad")
+        for cls, on in (("bad", bad), ("yellow", tone == "yellow"), ("muted", tone == "muted")):
+            (lab.add_css_class if on else lab.remove_css_class)(cls)
         line.set_visible(bool(text))
         st["undo"] = undo
         back.set_visible(bool(undo))
@@ -232,6 +236,12 @@ def disclosure(title, sub, rows):
 
 # ── controls ────────────────────────────────────────────
 
+def main_action(text, cb, **kw):
+    """The one main action of a view (DESIGN.md → The kit → Main action): a pill in
+    accent. A pill with on=True is the chosen state, for choices only."""
+    return button(text, cb, "pill", "primary", **kw)
+
+
 def confirm_button(text, action):
     """A pill that needs a second click within 3 s. action: an argv list to run, or a
     function to call."""
@@ -292,7 +302,7 @@ def volume_slider(v, muted, set_cb, mute_cb, icon, muted_icon):
     """[mute] ====slider==== [50%] sized for a row."""
     r = slider_row(muted_icon if muted else icon, v, set_cb, classes=["dim"] if muted else [],
                    value_text="muted" if muted else None, icon_cb=mute_cb,
-                   icon_tooltip="Unmute" if muted else "Mute", icon_color=C["red"] if muted else C["teal"])
+                   icon_tooltip="Unmute" if muted else "Mute", icon_color=C["muted"] if muted else C["teal"])
     r.scale.set_hexpand(False)          # same slider width on every row
     r.scale.set_size_request(WIDE, -1)
     return r

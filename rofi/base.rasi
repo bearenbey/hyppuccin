@@ -37,12 +37,14 @@ inputbar {
     border-radius:    @radius;
     padding:          8px 12px;
     spacing:          8px;
-    children:         [ icon-search, entry, num-filtered-rows ];
+    children:         [ textbox-search, entry, num-filtered-rows ];
 }
-icon-search {
-    expand:     false;
-    filename:   "system-search";
-    size:       20px;
+/* search is the magnify glyph (DESIGN.md → Icons), muted like the placeholder */
+textbox-search {
+    expand:         false;
+    str:            "󰍉";
+    font:           @font-glyph;
+    text-color:     @muted;
     vertical-align: 0.5;
 }
 entry {
@@ -59,7 +61,7 @@ num-filtered-rows {
 }
 
 message {
-    background-color: @hover;
+    background-color: @header;
     border-radius:    @radius;
     padding:          8px 12px;
 }
@@ -90,6 +92,9 @@ element alternate.active { text-color: @teal; }
 element normal.urgent,
 element alternate.urgent { text-color: @yellow; }   /* a window asking for attention (the window switcher) */
 
+/* keyboard selection (DESIGN.md → States): the selection colour and a 2px accent
+   mark. A row has it on the left; a tile (the app drawer, the power menu, the
+   wallpaper picker) sets a 2px border all round, so its mark goes all round. */
 element selected.normal,
 element selected.active,
 element selected.urgent {
@@ -107,7 +112,7 @@ element-text {
 }
 element selected element-text { text-color: @bright; }
 
-/* ── Mode switcher (Tab / Shift+Tab) ────────────────── */
+/* ── Mode switcher (Ctrl + Tab) ───────────────────────── */
 mode-switcher {
     spacing: 8px;
 }
@@ -117,9 +122,11 @@ button {
     text-color:    @muted;
     horizontal-align: 0.5;
 }
+/* the current mode is the chosen state (DESIGN.md → States) */
 button selected {
-    background-color: @hover;
-    text-color:       @bright;
+    background-color: @accent;
+    text-color:       @crust;
+    font:             @font-bold;
 }
 
 error-message {

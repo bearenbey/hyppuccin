@@ -3,7 +3,7 @@
 
     ./test                 the quick tier: after any change (a few seconds)
     ./test update          `hyppuccin update` against a stand-in GitHub (a few seconds)
-    ./test settings        Settings clicked through: Undo, Ctrl+Z, saving (about 20 s;
+    ./test settings        Settings clicked through: Undo, Ctrl + Z, saving (about 45 s;
                            a nearly invisible Settings window opens; needs Hyprland)
     ./test all             every tier; tiers can be named together (./test quick update)
     -v, --verbose          list every check, not only the failures
@@ -14,7 +14,7 @@
 What each tier checks is at the top of tests/quick.py, tests/update.py and
 tests/settings.py. Tests work on scratch copies of the project, with their own
 state and a stand-in `rice`, so they don't change your settings or reach the running
-desktop; `rice doctor` (in quick) only reads them. Everything it prints goes to
+desktop; `hyppuccin doctor` (in quick) only reads them. Everything it prints goes to
 ~/.local/state/rice/test-<date>.log (it keeps the last five). Exit status: 0 when every
 check passed.
 """

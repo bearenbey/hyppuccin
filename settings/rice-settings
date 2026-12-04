@@ -1,10 +1,13 @@
 #!/usr/bin/env -S python3 -B
 """rice-settings: the desktop's settings app (the bar's button next to the tray).
 
-  rice-settings [PAGE]    open (or raise) it on PAGE, or on a tab's first page:
-                          appearance thememaker bar launcher weather keyboard input a11y displays graphics
-                          nightlight sound wifi bluetooth power security repos printing user about
-                          (tabs: desktop network system)
+  rice-settings [PAGE]    open (or raise) it on PAGE, or on a tab's first page. Pages:
+                          appearance thememaker bar launcher weather input shortcuts kitty
+                          tmux a11y displays graphics nightlight sound wifi bluetooth power
+                          security repos printing (with CUPS) user about
+                          Tabs that aren't also a page: desktop network system
+                          An unknown PAGE prints the usage to stderr and exits 2.
+  rice-settings --help    the usage, with the pages and tabs there are (window.py)
 
 Most pages edit rice.toml (comments and layout kept) and run `rice apply` a
 moment after the last change, exactly like editing the file by hand. Displays,
@@ -18,6 +21,7 @@ import faulthandler
 import os
 import signal
 import sys
+import textwrap
 import time
 from pathlib import Path
 
@@ -32,7 +36,7 @@ from panel import GLib, Gtk  # noqa: E402
 
 from core import STATE_HOME, GLibUnix  # noqa: E402
 from ui import css  # noqa: E402
-from window import Window, cleanup  # noqa: E402
+from window import PAGE, PAGES, TAB, TABS, Window, cleanup  # noqa: E402
 
 LOG = STATE_HOME / "rice/settings.log"
 
@@ -73,7 +77,23 @@ def log_to_file():
     print(f"── {time.strftime('%F %T')} start (pid {os.getpid()}) {' '.join(sys.argv[1:])}", file=sys.stderr)
 
 
+def usage():
+    """How to run it, with the pages and tabs there are (Printing only with CUPS)."""
+    def listed(ids):
+        return textwrap.fill(" ".join(ids), 76, initial_indent="  ", subsequent_indent="  ")
+    return ("usage: rice-settings [PAGE]\n\nOpens Settings (or brings it to the front) on PAGE:\n"
+            f"{listed(p.id for p in PAGES)}\n\nor on a tab's first page:\n"
+            f"{listed(t.id for t in TABS if t.id not in PAGE)}\n")
+
+
 def main():
+    args = sys.argv[1:]
+    if args[:1] in (["-h"], ["--help"]):
+        print(usage(), end="")
+        return
+    if args and (len(args) > 1 or (args[0] not in PAGE and args[0] not in TAB)):
+        print(f"rice-settings: no page called {' '.join(args)!r}\n\n{usage()}", end="", file=sys.stderr)
+        sys.exit(2)
     detach_console()
     log_to_file()
     app = Gtk.Application(application_id="rice.settings", flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)

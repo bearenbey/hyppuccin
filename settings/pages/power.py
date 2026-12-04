@@ -74,7 +74,7 @@ def power_build(d):
         sub = "Off: the idle timers below apply"
     choices = [(30 * 60, "30 min"), (3600, "1 hour"), (7200, "2 hours"), (None, "Until off")]
     box.append(group("Keep awake", row("Keep awake", sub, switch(d["awake"], lambda on: keep_awake(None, on)),
-                                       icon="\U000F0176", icon_color=C["yellow"] if d["awake"] else None),
+                                       icon="\U000F04B3", icon_color=C["yellow"] if d["awake"] else None),
                      row("For", "No dimming, locking or screens off meanwhile", hbox(
                          *[pill(t, lambda sec=sec: keep_awake(sec), on=d["awake"] and d["dur"] == sec)
                            for sec, t in choices], spacing=S))))
@@ -94,9 +94,9 @@ def power_page(win):
         save("power", "suspend", state)
         later(win.reload, "power", ms=150)   # the rows below follow the switch
 
-    timers = [row("Dim the screen after", "Minutes without input; 0 = never", minutes("dim")),
+    timers = [row("Dim screen after", "Minutes without input; 0 = never", minutes("dim")),
               row("Lock after", "Minutes; 0 = never", minutes("lock")),
-              row("Turn screens off after", "Minutes; 0 = never", minutes("screen_off"))]
+              row("Screens off after", "Minutes; 0 = never", minutes("screen_off"))]
     if on:
         timers.append(row("Suspend after", "Minutes; 0 = never",
                           spin("power", "suspend_after", suspend["suspend_after"], 0, 240)))
@@ -113,8 +113,7 @@ def power_page(win):
                   value("Suspends" if on else "Locks the screen")),
               row("Sleep key", None, value("Suspends" if on else "Does nothing"))),
         group("Session",
-              row("Lock, suspend, log out, reboot or shut down" if on else "Lock, log out, reboot or shut down",
-                  "The last three ask for a second click", hbox(
+              row("Lock or leave", "The last three ask for a second click", hbox(
                       *session,
                       confirm_button("Log out", ["sh", "-c", "hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"]),
                       confirm_button("Reboot", ["systemctl", "reboot"]),

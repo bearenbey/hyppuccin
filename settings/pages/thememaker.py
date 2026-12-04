@@ -9,7 +9,7 @@ from gi.repository import Gdk
 from panel import FONT_UI, RADIUS, S, M, Gtk, hbox, label, vbox
 
 from core import THEMES, applier, lead, switch_theme, theme_names
-from ui import dropdown, group, message, page, pill, row, value
+from ui import dropdown, group, main_action, message, page, pill, row, value
 
 
 def theme_colors(name):
@@ -96,7 +96,7 @@ def theme_maker_page(win):
     st = {"seeds": TK.seeds_of(theme_colors(L["theme"])), "from": L["theme"]}
     buttons, entries = {}, {}
     status = label("", "rsub", wrap=True)
-    warn = label("", "warn", wrap=True)
+    warn = label("", "note", wrap=True)   # what's hard to read in these colours
     kind = value("")
     area = Gtk.DrawingArea(content_height=250, hexpand=True)   # own size: a picture (the theme on a small desktop)
     area.add_css_class("preview")
@@ -209,6 +209,7 @@ def theme_maker_page(win):
     delete_btn.set_visible(TK.user_made(st["from"]) and st["from"] != L["theme"])
     pick = hbox(delete_btn, dropdown(theme_names(), st["from"], start_from, search=True, em=20), spacing=S)
     name.connect("changed", lambda _e: update())
+    name.connect("activate", lambda _e: save_theme(False))   # Enter saves it
     color_rows = [color_row(k, t, sub) for k, t, sub in TK.SEEDS]
     update()
     return page(
@@ -222,6 +223,6 @@ def theme_maker_page(win):
                               margin_start=M, margin_end=M)),
         group("Colours", *color_rows),
         vbox(hbox(pill("Save", lambda: save_theme(False)),
-                  pill("Save and use", lambda: save_theme(True), on=True), spacing=S),
+                  main_action("Save and use", lambda: save_theme(True)), spacing=S),
              status, spacing=S, margin_top=M),
     )

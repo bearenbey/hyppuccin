@@ -1,8 +1,8 @@
 """Shortcuts in Settings: a click on a shortcut's keys, then key presses
 through the window's key hook (the way Window passes every key to the page first).
-One key (tmux), keys in a row (kitty), Esc, Backspace, and a key another shortcut
-has: each lands in rice.toml [shortcuts.APP], by name. Hyprland's
-capture submap is a stand-in here, so the desktop never leaves its own keys.
+One key (tmux), keys in a row (kitty, Neovim), Esc, Backspace, and a key another shortcut
+has (taken at once, with Undo): each lands in rice.toml [shortcuts.APP], by name.
+Hyprland's capture submap is a stand-in here, so the desktop never leaves its own keys.
 argv: TREE. Part of ./test settings."""
 import tomllib
 
@@ -63,14 +63,18 @@ def steps(win):
     row_pill(win, "New window").emit("clicked")
     yield 100
     press(win, Gdk.KEY_n)
-    yield 200
-    check("tmux: a key another shortcut has is named, not taken", keys("tmux")["new_window"] == "t"
-          and "already “Next window”" in said(win), said(win))
-    button(page(win), "Take it").emit("clicked")
     yield 300
     t = keys("tmux")
-    check("tmux: Take it moves the key; the other shortcut is off", t["new_window"] == "n" and t["next_window"] == "",
+    check("tmux: a key another shortcut has is taken at once; that one is off now",
+          t["new_window"] == "n" and t["next_window"] == "", (t["new_window"], t["next_window"]))
+    check("tmux: …the line says where it came from", "taken from “Next window”" in said(win), said(win))
+    check("tmux: …and offers Undo", G.undo_offered(page(win)), said(win))
+    button(page(win), "Undo").emit("clicked")
+    yield 300
+    t = keys("tmux")
+    check("tmux: Undo gives both their keys back", t["new_window"] == "t" and t["next_window"] == "n",
           (t["new_window"], t["next_window"]))
+    check("tmux: …and the Undo is gone", not G.undo_offered(page(win)), said(win))
     row_pill(win, "Detach").emit("clicked")
     yield 100
     press(win, Gdk.KEY_Escape)
@@ -85,7 +89,9 @@ def steps(win):
     yield 100
     press(win, Gdk.KEY_percent, Gdk.ModifierType.SHIFT_MASK)
     yield 200
-    check("tmux: a key is what it types (Shift + 5 is %)", "already “Split side by side”" in said(win), said(win))
+    t = keys("tmux")
+    check("tmux: a key is what it types (Shift + 5 is %)", t["find_window"] == "%" and t["split_side"] == ""
+          and "taken from “Split side by side”" in said(win), (t["find_window"], t["split_side"], said(win)))
 
     # ── kitty: keys in a row ──
     win.show_page("kitty")
@@ -116,6 +122,27 @@ def steps(win):
     yield 1600
     check("kitty: modifiers and a key, saved after a moment", keys("kitty")["new_tab"] == "Ctrl + Alt + T",
           keys("kitty")["new_tab"])
+
+    # ── Neovim: no key until you give one; a letter is what it types ──
+    win.show_page("nvim")
+    yield 400
+    check("Neovim: hyppuccin's commands are listed with no key", row_pill(win, "New note").get_label() == "Off"
+          and keys("nvim")["new_note"] == "", row_pill(win, "New note").get_label())
+    row_pill(win, "New note").emit("clicked")
+    yield 100
+    check("Neovim: the capture says a key Neovim uses does this instead", "Neovim uses" in said(win), said(win))
+    press(win, Gdk.KEY_backslash)
+    press(win, Gdk.KEY_n)
+    yield 1600
+    check("Neovim: \\ then n, saved after a moment", keys("nvim")["new_note"] == "\\ n", keys("nvim")["new_note"])
+    check("…shown the way it's typed", row_pill(win, "New note").get_label() == "\\ n", row_pill(win, "New note").get_label())
+    row_pill(win, "Today's note").emit("clicked")
+    yield 100
+    press(win, Gdk.KEY_backslash)
+    press(win, Gdk.KEY_N, Gdk.ModifierType.SHIFT_MASK)
+    yield 1600
+    check("Neovim: Shift + n is N, another key than n", keys("nvim")["today"] == "\\ N" and keys("nvim")["new_note"] == "\\ n",
+          (keys("nvim")["today"], keys("nvim")["new_note"]))
 
     # ── the desktop: modifiers and a key, a drag ──
     win.show_page("shortcuts")

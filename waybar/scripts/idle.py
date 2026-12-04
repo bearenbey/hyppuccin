@@ -15,7 +15,7 @@ SIGNAL = 12
 WHO = "Waybar keep-awake"
 UNTIL = f"{RUNTIME_DIR}/idle-inhibit.until"
 HYPRIDLE = os.path.expanduser("~/.config/hypr/hypridle.conf")
-ON, OFF = "\U000F0176", "\U000F0FAA"      # coffee / coffee-off
+ON, OFF = "\U000F04B3", "\U000F04B2"      # md-sleep_off (kept awake) / md-sleep; coffee is hyppuccin's own
 LISTENER = re.compile(r"listener\s*\{[^}]*?timeout\s*=\s*(\d+)[^}]*?on-timeout\s*=\s*([^\n]+)")
 
 

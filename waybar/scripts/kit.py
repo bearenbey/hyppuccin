@@ -97,6 +97,8 @@ spinbutton button:hover {{ color: {C['bright']}; background: {C['hover']}; }}
 button.flat.big {{ font-size: {ty['title']}px; min-width: {z['row']}px; min-height: {z['row']}px; }}
 button.primary {{ background: {C['accent']}; color: {C['crust']}; }}
 button.primary:hover {{ background: {C['accent_hi']}; color: {C['crust']}; }}
+button.pill.primary {{ border-color: {C['accent']}; }}
+button.pill.primary:hover {{ border-color: {C['accent_hi']}; }}
 /* a picture's frame (cover art); empty, it shows a muted glyph */
 .picture {{ border-radius: {RADIUS}px; background: {C['header']}; color: {C['muted']}; font-size: {ty['display']}px; }}
 

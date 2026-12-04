@@ -67,7 +67,7 @@ def graphics_options(d):
                         switch(d["video_decoding"], lambda on: save("graphics", "video_decoding", on))))
     else:
         rows.append(row("Hardware video decoding", "VA-API: Mesa does it for AMD and Intel by itself",
-                        value(d["vaapi_driver"] or "no VA-API driver found")))
+                        value(d["vaapi_driver"] or "No VA-API driver found")))
     if d["powerd"] is not None:
         def boost(on):
             verb = "enable" if on else "disable"

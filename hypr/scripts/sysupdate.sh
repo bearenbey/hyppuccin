@@ -36,11 +36,19 @@ if [ -f "$cache" ]; then
         column -t -s $'\t' | while IFS= read -r line; do info "$line"; done
 fi
 
+# paru does the update: without it, say so instead of offering one that fails
+if ! command -v paru >/dev/null; then
+    echo
+    error "Updating needs the paru package. Run $(tilde "$(cd "$here/../.." && pwd)")/install.sh to set it up, then try again."
+    pause; exit 1
+fi
+
 echo
 read -rp "${B}Update now?${R} [Y/n] " ans
 case "${ans,,}" in n*) exit 0 ;; esac
 
 step "Updating"
+status=0
 if paru -Syu; then
     # the running kernel's modules disappear when the kernel package is upgraded
     if [ ! -d "/usr/lib/modules/$(uname -r)" ]; then
@@ -51,8 +59,11 @@ if paru -Syu; then
     fi
     last "Up to date"
 else
+    status=1
     echo
     error "The update didn't finish. paru says why above."
+    on_screen || notify-send -a sysupdate -i dialog-error "System update" "The update didn't finish. Its window says why." 2>/dev/null
 fi
 setsid -f "$WB" check >/dev/null 2>&1   # outlives the window, which closes on the next key
 pause
+exit "$status"

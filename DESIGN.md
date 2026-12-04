@@ -2,9 +2,10 @@
 
 Everything hyppuccin draws itself follows this page: the bar and its drawers,
 Settings, the rofi menus, notifications, the volume pop-up, the lock screen and
-the website (hyppuccin.org). First comes what hyppuccin won't do, which
-overrules the rest, and who changes hyppuccin. After that: the principles, the
-values, and the kit of pieces built from them.
+the website (hyppuccin.org), and so do the programs behind them. First comes
+what hyppuccin won't do, which overrules the rest, and who changes hyppuccin.
+After that: the principles, the rules for its programs, the values, and the kit
+of pieces built from them.
 
 **The rule:** build new things from what's on this page. If a piece is missing,
 add it here and to the kit first, then use it. If a rule gets in the way, only
@@ -48,7 +49,7 @@ it breaks one of the ten, it doesn't go in.
    The few packages only the ISO needs are removed by the installer, apart from
    paru.
 8. **hyppuccin will NOT update itself: nothing changes until you run it.**
-   The bar checks for updates every half hour and shows how many are waiting.
+   The bar checks for package updates every half hour and shows how many are waiting.
    Installing them is always up to you. `hyppuccin update --dry-run` shows what
    an update would change, and your old files are kept in
    `~/.local/state/rice/update-<date>/`.
@@ -131,9 +132,19 @@ hyppuccin's words, with what each one means here. Thank you, GNOME design team.
   who can't see the screen needs before anything else. Everything else it brings
   opens from the bar, its drawers and menus, the app drawer (the tools:
   screenshots, clipboard history, emoji…), Settings or a command, and is listed in
-  Settings → Shortcuts with no key, for anyone who wants one. Settings → Shortcuts
-  lets people change any key, theirs to choose. When a key's stock job would break
-  a rule on this page, the key asks first: Super + M asks before logging out.
+  Settings → Shortcuts with no key, for anyone who wants one (hyppuccin's Neovim
+  commands too). Settings → Shortcuts lets people change any key of the desktop,
+  kitty and tmux, and give Neovim's commands keys, theirs to choose. When
+  a key's stock job would break a rule on this page, the key asks first: Super + M
+  asks before logging out.
+- **Inside its own windows, keys do what they do everywhere.** In the drawers,
+  menus, Settings and Neovim's pickers: Esc closes, the arrows move, Enter picks,
+  Space plays or pauses, Home goes back to the start (today, in the calendar) and
+  Ctrl + Z undoes. Nothing else gets a letter key of its own. Two more keys exist,
+  each for one case: Super + Ctrl + Alt + Esc gets out of Settings' key capture,
+  should Settings stop while it waits for a key, and the keyboard layout switch
+  (Alt + Shift, set in Settings → Input devices) does nothing until a second layout
+  is added.
 - **Remember what people chose.** The app drawer can put the apps
   you use most first, each workspace keeps its layout, and each monitor keeps
   its mode wherever it's plugged in. Nothing asks twice.
@@ -148,13 +159,128 @@ hyppuccin's words, with what each one means here. Thank you, GNOME design team.
   and offers Undo: the status line says what happened, with Undo after it, and
   Ctrl + Z does the same. Confirmation is only for what can't be undone: log out,
   reboot, shut down, remove a printer. In Settings those use the confirm pill,
-  which needs a second click within 3 s; the power menu asks again, with Yes and
-  Cancel.
+  which needs a second click within 3 s; the power menu asks again, with the action
+  and Cancel.
 - **Be quiet by default.** Show the result where the person is already
   looking: the status line under the control, or the icon in the bar. Send a
   notification only when they aren't looking: a job that finished in the
   background, a change from outside (a monitor plugged in), or a problem. Only a
   critical battery may blink.
+
+
+## Programs
+
+The surfaces are drawn by programs: the scripts in `hypr/scripts/` and
+`waybar/scripts/`, `rice`, `hyppuccin`, the installers, Settings and the tests.
+Eight rules shape them, from the
+[Unix philosophy](https://en.wikipedia.org/wiki/Unix_philosophy). The first four
+are the design considerations Dennis Ritchie and Ken Thompson gave in their 1974
+paper, *The UNIX Time-Sharing System*. The other four are Doug McIlroy's summary,
+from his foreword to the Bell System Technical Journal's Unix issue (1978). Here
+they are in hyppuccin's words, with what each one means here. Thank you, Dennis
+Ritchie, Ken Thompson and Doug McIlroy.
+
+### Easy to write, test and run
+
+- **Nothing to build.** hyppuccin is bash, Python and config files, run as they
+  are. A template is drawn by `rice apply`, which also reloads what's running, so
+  a change is on screen seconds after it's saved.
+- **Tests in seconds.** `./test` takes a few seconds and works on a scratch copy,
+  so it runs after every change without touching the desktop it runs on.
+- **Everything runs on its own.** A Settings page opens by itself
+  (`rice-settings power`), a bar script prints its state once (`audio.py text`),
+  and the bar daemon runs only the watchers it's given (`bard.py audio net`).
+
+### At once, while you use it
+
+- **The desktop changes while you use it.** A setting shows the moment it's made,
+  with no Apply button and no logging out ([Reduce effort](#reduce-effort)), and a
+  new theme reaches every app in place. Where an app reads a change only when it
+  starts, like Qt apps, the row says so.
+- **Long jobs show where they are.** An install or an update shows its step and
+  the latest line of the program it runs ([Terminal output](#the-kit)), never a
+  silent wait.
+- **Try before you keep.** A new display mode goes back after 15 seconds unless
+  you keep it, and the theme maker shows its theme live.
+
+### Small on purpose
+
+- **Few values, used everywhere.** Six spacing steps, five text sizes, one
+  radius, and a kit where each piece exists once. A limit that makes the whole
+  fit together stays, even when one place would like an extra size.
+- **Few dependencies.** Arch's packages, Python with GTK, and bash. A new package
+  goes into `install.sh`'s list in a group that says what it's for, or with its
+  reason next to it.
+
+### Made on hyppuccin
+
+- **hyppuccin is made on hyppuccin.** The desktop, the ISO and the website are
+  written, built and checked on a hyppuccin desktop.
+- **What it needs is in it.** `hyppuccin update`, when you run it, brings a new
+  version into a running hyppuccin. `./test` and `rice check` run on any
+  hyppuccin, as they do on GitHub for every push. A fork works the same way:
+  `hyppuccin source` points a hyppuccin at it.
+
+### One program, one job
+
+- **A program does one job, and does it well.** `setwall.sh` sets the wallpaper,
+  `vpncheck.sh` checks the VPN and `screenshot.sh` takes screenshots. A command
+  with subcommands keeps to one subject: `rice` is the look and the shared
+  settings, `hyppuccin` is the desktop's own code (its updates, `hyppuccin doctor`,
+  the login screen). Settings is one app with a file per subject in
+  `settings/pages/`.
+- **A new job gets a new program.** It doesn't become an option of an old one
+  that happens to be close by. Surfaces work the same way: a new subject gets its
+  own drawer or page ([Make it simple](#make-it-simple)).
+
+### Output another program can read
+
+- **Expect another program to read it.** The result goes to stdout, a problem to
+  stderr, and the exit status says how it went: `rice check` exits 1 when it finds
+  something, `hyppuccin update --check` exits 10 when an update is waiting. In a
+  pipe or a log, the output has no colours or icons
+  ([Terminal output](#the-kit)).
+- **Say only what's needed.** The result, once, as in
+  [Be quiet by default](#be-considerate). The details wait for `--verbose` or the
+  log.
+- **Plain text in and out.** Settings live in `rice.toml`, state in plain text files
+  in `~/.local/state/rice/` (`workspace-layouts` has one line per entry), and the
+  bar's scripts hand Waybar JSON. Whatever a person might read or edit is text, and
+  nothing depends on columns lining up.
+- **Arguments first, questions only when they're missing.** A command runs
+  without anyone at the keyboard when it's given what it needs: `rice theme NAME`,
+  `rice wallpaper IMAGE`, `rice set SECTION.KEY VALUE`, and `arch-install.sh`
+  takes its answers from the environment. A picker or a question appears only when
+  the answer wasn't given, or before something that can't be undone. Passwords
+  are always typed, because one kept in the environment or a file would leak.
+  Everything Settings changes is also a file or a command of its own.
+
+### Try it early, rebuild what's clumsy
+
+- **Small steps, tried at once.** A change runs on the author's own desktop the
+  day it's made, and reaches everyone in small updates (2.01, 2.02…) between the
+  bigger ones.
+- **Throw away the clumsy part and rebuild it.** Something that works badly is
+  rebuilt, not patched around, and what it replaces leaves in the same update.
+  2.1 rebuilt the shortcut settings as Settings → Shortcuts, and the old
+  shortcut list and its settings went with it.
+- **Your settings survive a rebuild.** `hyppuccin update` carries them across:
+  2.1 moved changed shortcuts from `[keybinds]` to `[shortcuts.desktop]` by name.
+
+### Tools before hand work
+
+- **A job done by hand twice gets a tool.** 98 of the 100 themes come from
+  `tools/make-themes.py` (two were tuned by hand), the wallpaper in ten themes' colours from
+  `tools/wallpaper.py`, the boot splash from `plymouth/build.py`, and every
+  shortcut's keys in three apps from `tools/shortcuts.py`.
+- **A rule a program can check gets a check.** `rice check` finds colours and
+  sizes typed in by hand, and the tests (`./test all`) check what else they can:
+  subtitles that fit on one line, each app's stock keys, Undo, the updater against
+  a stand-in GitHub. What no program can see yet takes a read against this page.
+- **A tool may be thrown away.** One built for a single job, like a one-off
+  migration, is used and deleted. Only tools worth keeping go in `tools/`.
+
+> Added on 2026-12-04.
 
 
 ## Values
@@ -202,7 +328,8 @@ theme stays readable.
 editors and GTK/Qt apps. hyppuccin's own UI doesn't use them.
 
 **The hyppuccin gradient** runs `magenta → accent → teal`. It's only on the lock
-screen's password ring and the avatar ring, and it never shows a state.
+screen (its password ring, the clock and the name) and the avatar ring, and it
+never shows a state.
 
 **Show one main action per view in accent.** Status colours (green, yellow, red)
 only ever show a status.
@@ -215,6 +342,7 @@ only ever show a status.
 | chosen (the current pick among options) | `accent` fill, `crust` text, bold |
 | in use (connected network, playing device) | `teal` icon, `bright` bold title |
 | keyboard selection (rofi) | `selection` background, 2px `accent` mark on the left |
+| keyboard selection of a tile (the app drawer's grid, the power menu, the wallpaper picker) | `selection` background, 2px `accent` border all round |
 | focus (text field) | `accent` border |
 | off, inactive | `muted` |
 | disabled | `black_hi` |
@@ -386,10 +514,11 @@ like its twin in the drawers.
 | Main action | the one main action of a view | class `primary` | `accent` fill, `crust` glyph |
 | Pill | a choice or an action | `panel.pill`, `panel.pill_row` | `control` high, `header` fill, 1px edge; chosen = accent |
 | Confirm pill | an action that can't be undone | `ui.confirm_button` | pill + second click within 3 s |
+| Keep or revert | a change that could leave the screen unusable (a display mode) | class `confirm` (Settings → Displays) | card with a 1px `yellow` edge and `yellow` text counting down, a Revert pill and Keep as the main action; it goes back by itself after 15 s |
 | Undo | putting back what was just changed or deleted | `say(text, undo=…)` of `ui.message`; `ui.in_place` | a status line with a flat `small` Undo after the text; Ctrl + Z does the same while it's on screen. A deleted row turns into it, in its place, with Undo on the right where the row's buttons were. It stays until the next change there |
 | Slider row | a level you set | `panel.slider_row`, `ui.volume_slider` | glyph, `track` with `accent` fill, `mono` value |
 | Switch | on or off | `panel.switch`, `ui.toggle` | `accent` when on |
-| Meter | a level you read | `panel.meter` | `track`, `accent` or a status colour |
+| Meter | a level you read | `panel.meter` | `track`, `teal` (information) or a status colour |
 | Text field | typing | `entry`, `spinbutton`, rofi `inputbar` | `control` high, `m` side inset, `field`, 1px `border`, `accent` border on focus |
 | List row (GtkListBox) | a row you pick with the keyboard | `row` with class `item` | like an item; hover, and keyboard selection as in [States](#states) |
 | Dropdown | one of many | `ui.dropdown`, `ui.choice` | like a pill; a set width is in em (`em=`) |
@@ -453,16 +582,18 @@ comes from the design values or is in em.
 1. **Check it against [the won't-do list](#what-hyppuccin-wont-do).** If it
    breaks one, it doesn't get built.
 2. **Pick the surface** by its job: bar, drawer, Settings or a rofi menu.
-3. **Build it from kit pieces.**
-4. **Missing a piece?** Add it to the kit and to the table above first, then use it.
+3. **Write its program by [the rules for programs](#programs):** one job, output
+   another program can read, arguments before questions.
+4. **Build it from kit pieces.**
+5. **Missing a piece?** Add it to the kit and to the table above first, then use it.
    A new look needs a yes from the owner before it goes in.
-5. **Use only named values:** colour roles and the shared values in `rice.toml`.
+6. **Use only named values:** colour roles and the shared values in `rice.toml`.
    `rice check` must pass.
-6. **Keep the words short,** in sentence case.
-7. **Check it:** screenshot in one dark and one light theme, at the normal text
+7. **Keep the words short,** in sentence case.
+8. **Check it:** screenshot in one dark and one light theme, at the normal text
    size and a larger one (Settings → Accessibility).
-8. **Run the tests:** `./test` (a few seconds) after any change must pass; `./test all`
-   (about 30 s) after a change to Settings or `hyppuccin update`. A new kit piece
+9. **Run the tests:** `./test` (a few seconds) after any change must pass; `./test all`
+   (about a minute) after a change to Settings or `hyppuccin update`. A new kit piece
    or Settings feature gets its checks in `tests/` (see `./test --help`).
 
 
@@ -549,5 +680,6 @@ information are teal, and values are `bright`.
 
 ## Where hyppuccin doesn't follow this yet
 
-Checked on 2026-12-04, this page read section by section against the desktop and
-the website: nothing known.
+Checked on 2026-12-04, every file of the desktop and the website read against this
+page and the differences fixed. Nothing known is left; a difference found later
+goes here until it is fixed.

@@ -57,10 +57,10 @@ def check():
             code, out = _run("checkupdates", "--nocolor")
             # exit 2 = no updates; anything else is a real failure
             if code not in (0, 2):
-                data["errors"].append("repo check failed (offline?)")
+                data["errors"].append("Couldn't check the official repos. Try again in a minute.")
             data["repo"] = parse(out, "repo")
         else:
-            data["errors"].append("install pacman-contrib for repo updates")
+            data["errors"].append("Checking the official repos needs the pacman-contrib package")
         if shutil.which("paru"):
             data["aur"] = parse(_run("paru", "-Qua")[1], "aur")
         write_atomic(CACHE, json.dumps(data))

@@ -1,21 +1,23 @@
-"""tools/shortcuts.py — the shortcuts of the desktop (Hyprland), kitty and tmux: their
-names, their default keys and what they do.
+"""tools/shortcuts.py — the shortcuts of the desktop (Hyprland), kitty, tmux and
+hyppuccin's Neovim commands: their names, their default keys and what they do.
 
 Every default is the app's own key for its own job (DESIGN.md → Stock keys only):
 Hyprland's are those of its example config. hyppuccin adds three of its own on the
 desktop, the wallpaper picker, the VPN check and the screen reader; its other
 actions are here with no key (""), for anyone who wants to give them one. Neovim
-keeps its own keys, all of them, and has no page here.
+keeps its own keys, all of them; hyppuccin's commands there (:Note, :Themes …) and
+the plugins' (:Telescope …) have no key until you give one.
 
-rice.toml [shortcuts.desktop], [shortcuts.kitty] and [shortcuts.tmux] hold the keys
-of each one (name = "keys"); Settings → Shortcuts changes them there, and `rice
-apply` draws them into each app: hypr/theme.lua, kitty/keys.conf, tmux/keys.conf.
-What a desktop shortcut does lives in hypr/hyprland.lua, which binds them by name;
-kitty's and tmux's actions are here.
+rice.toml [shortcuts.desktop], [shortcuts.kitty], [shortcuts.tmux] and
+[shortcuts.nvim] hold the keys of each one (name = "keys"); Settings → Shortcuts
+changes them there, and `rice apply` draws them into each app: hypr/theme.lua,
+kitty/keys.conf, tmux/keys.conf, nvim/lua/hyppuccin/keys.lua. What a desktop
+shortcut does lives in hypr/hyprland.lua, which binds them by name; kitty's, tmux's
+and Neovim's are here.
 
 Keys are written as people read them (DESIGN.md → Words):
   modifiers and a key, joined by " + "      "Super + Shift + Q", "Ctrl + Alt + Left"
-  keys pressed one after another, spaced    "Ctrl + Shift + A M" (kitty)
+  keys pressed one after another, spaced    "Ctrl + Shift + A M" (kitty), "\\ n" (Neovim)
   more than one for a shortcut: a list      ["XF86AudioPlay", "XF86AudioPause"]
   none, the shortcut is off                 ""
 Modifiers are Super, Ctrl, Alt and Shift. A key is a character (Q, 1, /, %, \\) or a
@@ -23,7 +25,8 @@ name: Enter, Space, Tab, Esc, Backspace, Delete, Insert, Home, End, PageUp,
 PageDown, Left, Right, Up, Down, F1 … F24, Print, Plus; on the desktop also
 LeftButton, RightButton, ScrollUp and ScrollDown. Any other name is the key's own
 (XF86AudioMute). On the desktop and in kitty a letter is a key (Super + Q); in tmux
-it is what it types: R is Shift + r. tmux's keys are pressed after its prefix.
+and Neovim it is what it types: R is Shift + r. tmux's keys are pressed after its
+prefix; Neovim's work in Normal mode.
 """
 import re
 import sys
@@ -31,12 +34,12 @@ from collections import namedtuple
 
 # name: its key in rice.toml. keys: the default (a tuple when there are several).
 # desc: "Group|What it does". do: kitty's action, tmux's command (with bind's options
-# first: -r, -T copy-mode-vi), "drag" for a desktop mouse drag.
+# first: -r, -T copy-mode), Neovim's command, "drag" for a desktop mouse drag.
 Shortcut = namedtuple("Shortcut", "name keys desc do", defaults=("",))
 S = Shortcut
 
-APPS = ("desktop", "kitty", "tmux")
-TITLES = {"desktop": "Desktop", "kitty": "kitty", "tmux": "tmux"}
+APPS = ("desktop", "kitty", "tmux", "nvim")
+TITLES = {"desktop": "Desktop", "kitty": "kitty", "tmux": "tmux", "nvim": "Neovim"}
 
 # Hyprland's example config (/usr/share/hypr/hyprland.lua), hyppuccin's three, and
 # hyppuccin's actions with no key ("": the tools are in the app drawer too)
@@ -44,6 +47,8 @@ DESKTOP = [
     S("terminal", "Super + Q", "Apps|Terminal"),
     S("app_drawer", "Super + R", "Apps|App drawer"),
     S("file_manager", "Super + E", "Apps|File manager"),
+    S("settings", "", "Apps|Settings"),
+    S("notifications", "", "Apps|Notification centre"),
 
     S("close_window", "Super + C", "Windows|Close window"),
     S("float", "Super + V", "Windows|Float / tile"),
@@ -89,6 +94,8 @@ DESKTOP = [
     S("screen_reader", "Super + Alt + S", "Accessibility|Screen reader on / off"),
     S("on_screen_keyboard", "", "Accessibility|On-screen keyboard: show / hide"),
 
+    S("lock", "", "Session|Lock"),
+    S("power_menu", "", "Session|Power menu"),
     S("log_out", "Super + M", "Session|Log out (asks first)"),
 
     S("volume_up", "XF86AudioRaiseVolume", "Media|Volume up"),
@@ -164,7 +171,7 @@ KITTY = [
 
 # tmux's own keys (tmux binds them itself: only a moved one is written)
 TMUX = [
-    S("prefix", "Ctrl + B", "Prefix|Prefix: press it first, then a key below"),
+    S("prefix", "Ctrl + B", "Prefix|Prefix key"),
 
     S("split_side", "%", "Panes|Split side by side", "split-window -h"),
     S("split_stacked", '"', "Panes|Split stacked", "split-window"),
@@ -213,7 +220,35 @@ TMUX = [
     S("list_keys", "?", "tmux|List every key", "list-keys -N"),
 ]
 
-CATALOGUE = {"desktop": DESKTOP, "kitty": KITTY, "tmux": TMUX}
+# hyppuccin's Neovim commands and the plugins' (the cheatsheet's): no key until you
+# give one, so every key of Neovim's stays its own (Normal mode)
+NVIM = [
+    S("dashboard", "", "Commands|Start screen", "Dashboard"),
+    S("themes", "", "Commands|Neovim theme", "Themes"),
+    S("desktop_theme", "", "Commands|Desktop theme", "Themes!"),
+    S("cheatsheet", "", "Commands|Cheatsheet", "Cheatsheet"),
+
+    S("new_note", "", "Notes|New note", "Note"),
+    S("today", "", "Notes|Today's note", "Today"),
+    S("yesterday", "", "Notes|Yesterday's note", "Yesterday"),
+    S("todos", "", "Notes|Open todos", "Todos"),
+    S("todo_list", "", "Notes|Todo list", "TodoList"),
+    S("find_note", "", "Notes|Find a note", "FindNote"),
+    S("search_notes", "", "Notes|Search notes", "SearchNotes"),
+    S("quick_notes", "", "Notes|Quick notes", "QuickNotes"),
+
+    S("find_file", "", "Finding|Find file", "Telescope find_files"),
+    S("recent_files", "", "Finding|Recent files", "Telescope oldfiles"),
+    S("find_word", "", "Finding|Find word", "Telescope live_grep"),
+    S("open_buffers", "", "Finding|Open buffers", "Telescope buffers"),
+    S("help_pages", "", "Finding|Help pages", "Telescope help_tags"),
+    S("file_tree", "", "Finding|File tree", "NvimTreeToggle"),
+
+    S("language_servers", "", "Plugins|Language servers", "Mason"),
+    S("plugin_manager", "", "Plugins|Plugin manager", "Lazy"),
+]
+
+CATALOGUE = {"desktop": DESKTOP, "kitty": KITTY, "tmux": TMUX, "nvim": NVIM}
 BY_NAME = {app: {s.name: s for s in entries} for app, entries in CATALOGUE.items()}
 
 
@@ -281,7 +316,7 @@ def parse(keys):
 
 def _canon_step(app, mods, key):
     letter = len(key) == 1 and key.isalpha()
-    if app == "tmux":
+    if app in ("tmux", "nvim"):   # a letter is what it types
         if letter and "Shift" in mods and "Ctrl" not in mods:   # Shift + r types R
             mods, key = tuple(m for m in mods if m != "Shift"), key.upper()
         elif letter and "Ctrl" in mods:
@@ -357,6 +392,10 @@ KITTY_KEYS = {"Enter": "enter", "Space": "space", "Tab": "tab", "Esc": "escape",
               "PageDown": "page_down", "Left": "left", "Right": "right", "Up": "up", "Down": "down",
               "Print": "print_screen", "Plus": "plus", "=": "equal", "-": "minus", "\\": "backslash",
               "'": "apostrophe", ">": "greater", "+": "plus", "#": "numbersign"}
+NVIM_KEYS = {"Enter": "CR", "Space": "Space", "Tab": "Tab", "Esc": "Esc", "Backspace": "BS", "Delete": "Del",
+             "Insert": "Insert", "Home": "Home", "End": "End", "PageUp": "PageUp", "PageDown": "PageDown",
+             "Left": "Left", "Right": "Right", "Up": "Up", "Down": "Down", "Plus": "+",
+             "\\": "Bslash", "<": "lt", "|": "Bar"} | {f"F{i}": f"F{i}" for i in range(1, 25)}
 TMUX_KEYS = {"Esc": "Escape", "Backspace": "BSpace", "Delete": "DC", "Insert": "IC", "PageUp": "PPage",
              "PageDown": "NPage", "Plus": "+"}
 
@@ -375,7 +414,7 @@ def hypr(keys):
 
 
 def from_hypr(keys):
-    """Hyprland's "SUPER + SHIFT + left" → "Super + Shift + Left" (rice.toml [keybinds] before 2.2)."""
+    """Hyprland's "SUPER + SHIFT + left" → "Super + Shift + Left" (rice.toml [keybinds] before 2.1)."""
     back = {v.lower(): k for k, v in HYPR.items()} | {v.lower(): k for k, v in SYMBOLS.items()}
     parts = [p.strip() for p in keys.split("+")] if "+" in keys.strip("+") else [keys.strip()]
     *mods, key = [p for p in parts if p]
@@ -404,6 +443,24 @@ def tmux(keys):
         key = key.lower()
     key = TMUX_KEYS.get(key, key)
     return "".join({"Ctrl": "C-", "Alt": "M-", "Shift": "S-"}[m] for m in mods) + key
+
+
+def nvim(keys):
+    """"\\ n" → "<Bslash>n", "Ctrl + P" → "<C-p>": keys as Neovim's keymap takes them."""
+    out = []
+    for mods, key in steps_of("nvim", keys):
+        if "Super" in mods or key in MOUSE:
+            raise ValueError(f"“{keys}”: Neovim in a terminal doesn't see this key")
+        if len(key) > 1 and key not in NVIM_KEYS:
+            raise ValueError(f"“{keys}”: Neovim has no {key} key")
+        if "Ctrl" in mods and len(key) == 1 and key.isalpha():
+            key = key.lower()   # <C-p> and <C-P> are the same key
+        name = NVIM_KEYS.get(key)
+        if mods:
+            out.append("<" + "".join({"Ctrl": "C-", "Alt": "M-", "Shift": "S-"}[m] for m in mods) + (name or key) + ">")
+        else:
+            out.append(f"<{name}>" if name and name != "+" else name or key)
+    return "".join(out)
 
 
 def tmux_quoted(key):
@@ -544,6 +601,22 @@ def tmux_lines(lead, warn=_warn):
     return "\n".join(lines)
 
 
+def nvim_lines(lead, warn=_warn):
+    """nvim/lua/hyppuccin/keys.lua: a Lua table row for every key you gave a command
+    (shortcuts.lua maps them in Normal mode); none at the defaults."""
+    vals, lines = values(lead, "nvim"), []
+    for s in NVIM:
+        for k in vals[s.name]:
+            try:
+                lhs = nvim(k)
+            except ValueError as e:
+                warn(f"[shortcuts.nvim] {s.name}: {e}; left out")
+                continue
+            lines.append(f"  {{ lhs = {_lua(lhs)}, cmd = {_lua(s.do)}, desc = {_lua(s.desc.partition('|')[2])}, "
+                         f"shown = {_lua(shown('nvim', k))} }},")
+    return "\n".join(lines)
+
+
 def _same_keys(app, a, b):
     try:
         return [normal(app, k) for k in a] == [normal(app, k) for k in b]
@@ -559,7 +632,7 @@ def problems(lead):
     for app in mine:
         if app not in CATALOGUE:
             out.append(f"[shortcuts.{app}]: hyppuccin has shortcuts for {', '.join(APPS)}")
-    convert = {"desktop": hypr, "kitty": kitty, "tmux": tmux}
+    convert = {"desktop": hypr, "kitty": kitty, "tmux": tmux, "nvim": nvim}
     for app in APPS:
         table = mine.get(app) or {}
         out += [f"[shortcuts.{app}] {name}: hyppuccin has no shortcut by this name"

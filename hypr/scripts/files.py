@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SUPER+E: your file manager, in your home folder.
+"""Super + E: your file manager, in your home folder.
 
 hyppuccin comes without a file manager, so this opens the one you install: any
 app that calls itself one (FileManager in its desktop file's Categories). With

@@ -1,8 +1,8 @@
--- The theme picker (:Themes): every hyppuccin theme, shown live as you move.
---   Enter    Neovim only (saved in rice.toml [nvim] theme)
---   Alt + A  the whole desktop (`rice theme NAME`), Neovim follows it
---   Esc      back to what it was
--- The first entry, "Follow the desktop", undoes a Neovim-only choice.
+-- The theme picker: every hyppuccin theme, shown live as you move; Enter picks
+-- it, Esc goes back to what it was.
+--   :Themes   Neovim's theme only (saved in rice.toml [nvim] theme). Its first
+--             entry, "Follow the desktop", undoes a Neovim-only choice.
+--   :Themes!  the whole desktop's theme (`rice theme NAME`), and Neovim follows it
 local M = {}
 
 local SAMPLE = {
@@ -24,7 +24,8 @@ local SAMPLE = {
   "return M",
 }
 
-function M.open()
+-- desktop: true for :Themes! (the whole desktop's theme), false for Neovim's own
+function M.open(desktop)
   local rice = require("hyppuccin.rice")
   local theme = require("hyppuccin.theme")
   local pickers = require("telescope.pickers")
@@ -36,20 +37,21 @@ function M.open()
   local entry_display = require("telescope.pickers.entry_display")
 
   local s = rice.settings()
-  local items = { { name = "", label = "Follow the desktop", note = s.desktop } }
+  local current = desktop and s.desktop or s.own -- the theme this picker changes, as it is now
+  local items = desktop and {} or { { name = "", label = "Follow the desktop", note = s.desktop } }
   local selected = 1
   for _, name in ipairs(rice.theme_names()) do
     local th = rice.theme(name)
     if th then
       local notes = {}
-      if name == s.desktop then
+      if name == s.desktop and not desktop then
         notes[#notes + 1] = "desktop"
       end
       if th.variant == "light" then
         notes[#notes + 1] = "light"
       end
       items[#items + 1] = { name = name, label = name, note = table.concat(notes, " · ") }
-      if name == s.own then
+      if name == current then
         selected = #items
       end
     end
@@ -62,20 +64,20 @@ function M.open()
   local chosen = false
 
   local picker = pickers.new({}, {
-    prompt_title = "Themes",
-    results_title = "Enter: Neovim · Alt + A: whole desktop",
+    prompt_title = desktop and "Desktop theme" or "Neovim theme",
+    results_title = desktop and ":Themes for Neovim only" or ":Themes! for the desktop",
     default_selection_index = selected,
     sorting_strategy = "ascending",
     finder = finders.new_table({
       results = items,
       entry_maker = function(it)
-        local current = it.name == s.own
+        local is_current = it.name == current
         return {
           value = it,
           ordinal = it.label,
           display = function()
             return display({
-              { current and "\u{25CF}" or " ", "HyPickCurrent" }, -- a dot: the current choice
+              { is_current and "\u{F09DE}" or " ", "HyPickCurrent" }, -- a dot: the current choice
               it.label,
               { it.note, "TelescopeResultsComment" },
             })
@@ -93,7 +95,7 @@ function M.open()
         theme.preview(entry.value.name ~= "" and entry.value.name or s.desktop)
       end,
     }),
-    attach_mappings = function(prompt_bufnr, map)
+    attach_mappings = function(prompt_bufnr)
       local function pick(fn)
         return function()
           local entry = action_state.get_selected_entry()
@@ -106,15 +108,7 @@ function M.open()
           end
         end
       end
-      actions.select_default:replace(pick(theme.choose))
-      -- the picker's second button: the whole desktop's theme
-      map({ "i", "n" }, "<A-a>", pick(function(name)
-        if name == "" then
-          theme.choose("")
-        else
-          theme.choose_desktop(name)
-        end
-      end))
+      actions.select_default:replace(pick(desktop and theme.choose_desktop or theme.choose))
       -- closed without choosing: back to the saved theme
       vim.api.nvim_create_autocmd("BufWipeout", {
         buffer = prompt_bufnr,

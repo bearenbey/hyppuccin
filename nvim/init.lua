@@ -1,7 +1,8 @@
 -- hyppuccin Neovim. Colours come from the desktop's theme (rice.toml + themes/),
 -- and follow it when it changes. The keys are all Neovim's own (DESIGN.md → Stock
 -- keys only); hyppuccin's parts open with commands (:Dashboard, :Themes, :Note …),
--- and :Cheatsheet lists the keys worth knowing and the commands.
+-- which have no key until you give one (Settings → Shortcuts → Neovim), and
+-- :Cheatsheet lists the keys worth knowing and the commands.
 
 require("hyppuccin.options")
 
@@ -43,4 +44,5 @@ vim.cmd.colorscheme("hyppuccin")
 require("hyppuccin.theme").watch()
 require("hyppuccin.statusline").setup()
 require("hyppuccin.autocmds")
+require("hyppuccin.shortcuts").setup()
 require("hyppuccin.lsp").setup()

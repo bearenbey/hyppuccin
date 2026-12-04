@@ -15,7 +15,7 @@ from ui import choice, clear, dropdown, group, in_place, message, number_slider,
 XKB_LIST = Path("/usr/share/X11/xkb/rules/base.lst")
 LAYOUT_SWITCHES = [("grp:alt_shift_toggle", "Alt + Shift"), ("grp:ctrl_shift_toggle", "Ctrl + Shift"),
                    ("grp:caps_toggle", "Caps Lock"), ("grp:toggle", "Right Alt"),
-                   ("grp:shifts_toggle", "Both Shift keys"), ("", "No shortcut (only the bar/Settings)")]
+                   ("grp:shifts_toggle", "Both Shift keys"), ("", "No shortcut")]
 CAPS_MODES = [("", "Caps Lock"), ("caps:escape", "Escape"), ("ctrl:nocaps", "Another Ctrl"), ("caps:none", "Nothing")]
 ICON_DIRS = (DATA_HOME / "icons", HOME / ".icons", Path("/usr/share/icons"))   # first one wins
 # the cursor preview: arrow, link, text, busy, move (each by its usual names)
@@ -101,7 +101,7 @@ def cursor_preview(theme_dir):
             pic = Gtk.Picture.new_for_paintable(tex)
             pic.set_can_shrink(False)
             pics.append(pic)
-    return hbox(*pics, spacing=S) if pics else label("no preview: a hyprcursor-only theme", "muted")
+    return hbox(*pics, spacing=S) if pics else label("No preview: a hyprcursor-only theme", "muted")
 
 
 def cursor_group(i):
@@ -115,7 +115,7 @@ def cursor_group(i):
 
     def show(name):
         clear(preview)
-        preview.append(cursor_preview(themes[name][1]) if name in themes else label("not installed", "muted"))
+        preview.append(cursor_preview(themes[name][1]) if name in themes else label("Not installed", "muted"))
 
     def pick(name):
         if name != state["theme"]:
@@ -164,7 +164,7 @@ def layouts_group(i):
         rows = []
         for n, code in enumerate(ls):
             rows.append(row(
-                names.get(code, code), ("default · " if n == 0 else "") + code,
+                names.get(code, code), ("Default · " if n == 0 else "") + code,
                 button("\U000F0737", lambda c=code: set_layouts([c] + [x for x in ls if x != c]),
                        tooltip="Make it the default") if n > 0 else None,
                 button("\U000F0156", lambda c=code: remove(c), tooltip="Remove") if len(ls) > 1 else None,
@@ -191,11 +191,11 @@ def input_page(_win):
 
     test = Gtk.Entry(placeholder_text="Type here to try the keyboard", hexpand=True)
     keyboard = group("Keyboard",
-                     row("Caps Lock key works as", None, choice("input", "caps", CAPS_MODES, i.get("caps", ""))),
-                     row("Delay before a held key repeats", "ms",
+                     row("Caps Lock key", None, choice("input", "caps", CAPS_MODES, i.get("caps", ""))),
+                     row("Repeat delay", "Milliseconds before a held key repeats",
                          spin("input", "repeat_delay", i.get("repeat_delay", 600), 150, 1500, 50)),
-                     row("Repeat speed", "keys per second", spin("input", "repeat_rate", i.get("repeat_rate", 25), 5, 80)),
-                     row("Num Lock on at login", None, toggle("input", "numlock", i.get("numlock", False))),
+                     row("Repeat speed", "Keys per second", spin("input", "repeat_rate", i.get("repeat_rate", 25), 5, 80)),
+                     row("Num Lock", "Turned on at login", toggle("input", "numlock", i.get("numlock", False))),
                      row("Try it", None, test))
 
     mouse = group("All mice",

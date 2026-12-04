@@ -6,15 +6,17 @@ rice.toml (the lead file) names the theme and holds shared settings. Every
 the file next to it (waybar/theme.css.tmpl → waybar/theme.css). App configs
 import those modules and never contain colours or shared sizes themselves.
 
-    rice apply              render all modules, then reload running apps
+    rice apply [--verbose]  render all modules, then reload running apps (--verbose lists each file)
     rice theme              list themes (* = active)
     rice theme NAME         switch to themes/NAME.toml and apply
-    rice set SECTION.KEY V  set a string in rice.toml (locked, atomic; e.g. wallpaper.path)
+    rice set SECTION.KEY V  set one value in rice.toml, keeping its type (locked, atomic; e.g. wallpaper.path)
     rice wallpaper [IMAGE]  set the wallpaper (picker without IMAGE)
-    rice check              find hardcoded colours and sizes (DESIGN.md) outside themes/ and modules
-    rice doctor             check + run every bar script, lint drawers, scripts and config paths
-    rice greeter            print the sudo command that installs greetd/config.toml
+    rice check              find hardcoded colours and sizes (DESIGN.md) outside themes/ and
+                            modules, themes missing colours and shortcut problems (exit status 1)
     rice plymouth           redraw the boot splash and print its sudo install commands
+
+Checking the whole desktop and installing the login screen: `hyppuccin doctor`,
+`hyppuccin greeter`.
 
 Templates use {{ … }} (Jinja2). In a template:
     {{ c.accent }}          #89b4fa
@@ -30,16 +32,12 @@ Templates use {{ … }} (Jinja2). In a template:
     {{ glyph("F033E") }}     an icon by its code, for files that can't take escapes (DESIGN.md → Icons)
     <% for … %> … <% endfor %>   statements, if ever needed
 """
-import ast
 import contextlib
-import getpass
 import html
 import json
 import os
 import pwd
 import re
-import select
-import signal
 import subprocess
 import sys
 import tomllib
@@ -152,8 +150,9 @@ PLAIN_SECTIONS = ("shape", "layout", "tiling", "glass", "bar", "weather", "idle"
 
 
 def type_steps(size):
-    """The five text sizes (DESIGN.md → Type), in px, from rice.toml font.size."""
-    size = int(size)
+    """The five text sizes (DESIGN.md → Type), in px, from rice.toml font.size (times
+    [accessibility] text_scale)."""
+    size = round(size)
     return NS(small=size - 1, body=size, large=size + 2, title=round(size * 1.5), display=size * 2)
 
 
@@ -272,14 +271,15 @@ def context():
         "light": variant == "light",
         **{section: NS(lead[section]) for section in PLAIN_SECTIONS},
         "font": NS({**lead["font"], "bold": 700}),
-        "type": type_steps(lead["font"]["size"]),          # type.small … type.display (px)
+        # type.small … type.display (px): font.size, times the accessibility text size
+        "type": type_steps(lead["font"]["size"] * float(lead["accessibility"]["text_scale"])),
         "space": NS(lead["space"]),   # space.xxs … space.xl (px)
         "size": NS(lead["size"]),     # size.control, .row … (px)
         # one duration for every hover and state change; none with reduce_motion
         "motion": NS({**lead["motion"], **({"duration": 0} if lead["accessibility"]["reduce_motion"] else {})}),
         # rice.toml [shortcuts.*], in each app's own words (a key that isn't one is left out, and said)
         "shortcuts": NS(hypr=shortcuts.hypr_table(lead), kitty=shortcuts.kitty_lines(lead),
-                        tmux=shortcuts.tmux_lines(lead)),
+                        tmux=shortcuts.tmux_lines(lead), nvim=shortcuts.nvim_lines(lead)),
         "input": input_ctx(lead),
         "a11y": NS(lead["accessibility"]),
         "user": user_ctx(),
@@ -376,7 +376,7 @@ def reload(changed, ctx):
 
     done = []
     # only the module hyprland.lua reads; hyprlock/hyprpaper/hypridle have their own
-    # reloads below (a full reload resets zoom, focus mode and runtime state)
+    # reloads below (a full reload resets focus mode and other runtime state)
     if touched("hypr/theme.lua"):
         run("hyprctl", "reload")
         done.append("Hyprland")
@@ -408,6 +408,8 @@ def reload(changed, ctx):
     tmux_conf = os.path.expanduser("~/.config/tmux/tmux.conf")
     if touched("tmux/") and run("tmux", "source-file", tmux_conf, quiet=True):   # quiet: no server, nothing to reload
         done.append("tmux")
+    if touched("nvim/"):   # the keys you gave its commands: an open Neovim watches keys.lua
+        done.append("Neovim")
     if touched("plymouth/") and run(str(ROOT / "plymouth/build.py")):
         print("Boot splash redrawn; `rice plymouth` prints the commands that install it")
     if done:
@@ -616,7 +618,7 @@ def sync_a11y(a):
 
 # ── Commands ─────────────────────────────────────────────────────────────
 
-def cmd_apply():
+def cmd_apply(verbose=False):
     # One at a time (Settings, setwall and a terminal may overlap): a second apply waits,
     # then renders the newer rice.toml, so no output is left from the older one.
     with leadfile.locked(leadfile.APPLY_LOCK):
@@ -634,7 +636,9 @@ def cmd_apply():
         if not changed:
             print(f"Everything is up to date ({ctx['theme']}).")
             return
-        for c in changed:
+        n = len(changed)
+        print(f"Drew {n} file{'s' * (n != 1)} in {ctx['theme']}")
+        for c in changed if verbose else []:
             print(f"  wrote {c}")
         reload(changed, ctx)
 
@@ -690,16 +694,6 @@ def cmd_set(args):
 
 def cmd_wallpaper(args):
     os.execv(str(ROOT / "hypr/scripts/setwall.sh"), ["setwall", *args])
-
-
-def greeter_hint():
-    """/etc/greetd needs root, so only print the command. The autologin user is
-    filled in, so the file in the project needn't match this machine's user."""
-    user = getpass.getuser()
-    print("Login screen (needs sudo):")
-    print(f"  sed 's/^user = .*/user = \"{user}\"/' {ROOT / 'greetd/config.toml'} | sudo tee /etc/greetd/config.toml >/dev/null")
-    print("greetd reads it only when it starts (a logout reuses the old config): reboot, or")
-    print("  sudo systemctl restart greetd   (ends the running session)")
 
 
 def plymouth_hint():
@@ -839,208 +833,11 @@ def check_sizes(generated):
     return problems
 
 
-# ── rice doctor ──────────────────────────────────────────────────────────
-
-def strip_jsonc(text):
-    """JSONC → JSON: drop // and /* */ comments outside strings, and trailing commas."""
-    out, i, n, in_str = [], 0, len(text), False
-    while i < n:
-        ch = text[i]
-        if in_str:
-            out.append(ch)
-            if ch == "\\":
-                out.append(text[i + 1:i + 2])
-                i += 1
-            elif ch == '"':
-                in_str = False
-        elif ch == '"':
-            in_str = True
-            out.append(ch)
-        elif text.startswith("//", i):
-            i = text.find("\n", i)
-            i = n if i < 0 else i
-            continue
-        elif text.startswith("/*", i):
-            end = text.find("*/", i + 2)
-            i = n if end < 0 else end + 2   # unterminated: the rest is comment
-            continue
-        else:
-            out.append(ch)
-        i += 1
-    return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
-
-
-def first_line(cmd, timeout=10):
-    """First stdout line of a shell command, which is then stopped with everything it
-    started: None if nothing came within `timeout` s, a RuntimeError if it failed silently."""
-    with subprocess.Popen(["sh", "-c", f"exec {cmd}"], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                          text=True, start_new_session=True) as p:
-        try:
-            ready, _, _ = select.select([p.stdout], [], [], timeout)
-            line = p.stdout.readline() if ready else None
-        finally:
-            # it runs in its own session: this also stops whatever it started
-            with contextlib.suppress(ProcessLookupError):
-                os.killpg(p.pid, signal.SIGTERM)
-        if line == "" and p.wait():   # stdout closed without a line, and it failed
-            err = p.stderr.read().strip().splitlines()
-            return RuntimeError(err[-1] if err else f"exit {p.returncode}")
-        return line
-
-
-def doctor_hypr():
-    out = subprocess.run(["hyprctl", "configerrors"], capture_output=True, text=True,
-                         timeout=10).stdout.strip()
-    if out and out != "no errors":
-        print("  " + out.replace("\n", "\n  "))
-        return 1
-    return 0
-
-
-def doctor_bar():
-    """Run every custom module's exec once and check it prints a Waybar JSON update."""
-    problems = 0
-    try:
-        conf = json.loads(strip_jsonc((ROOT / "waybar/config.jsonc").read_text()))
-    except (OSError, ValueError) as e:
-        print(f"  waybar/config.jsonc: doesn't parse: {e}")
-        return 1
-    mods = conf[0] if isinstance(conf, list) else conf
-    checked = 0
-    for name, m in sorted(mods.items()):
-        if not (isinstance(m, dict) and "exec" in m and name.startswith("custom/")):
-            continue
-        checked += 1
-        cmd = os.path.expanduser(m["exec"])
-        if name == "custom/bard":   # the bar daemon: naming a watcher makes it a test run,
-            cmd += " workspaces"    # which leaves the running bard's pid file alone
-        res = first_line(cmd)
-        if isinstance(res, Exception):
-            print(f"  {name}: failed: {res}")
-            problems += 1
-        elif res is None:
-            print(f"  {name}: no output within 10 s")
-            problems += 1
-        elif m.get("return-type") == "json":
-            try:
-                update = json.loads(res)
-                if not isinstance(update, dict) or "text" not in update:
-                    raise ValueError("no \"text\"")
-            except ValueError as e:
-                print(f"  {name}: bad JSON ({e}): {res.strip()[:80]}")
-                problems += 1
-    print(f"  ran {checked} module scripts")
-    return problems
-
-
-def doctor_drawers():
-    """Without opening anything: every name a drawer takes from panel.py or a module
-    script (`from panel import x`, `import wifi as N` … N.x) must exist there."""
-    scripts = ROOT / "waybar/scripts"
-    defined = {}
-
-    def names(mod):
-        if mod not in defined:
-            path = scripts / f"{mod}.py"
-            if not path.exists():
-                return None
-            tree = ast.parse(path.read_text())
-            got = defined[mod] = {"__file__"}   # registered first: star imports may loop back
-            for node in ast.walk(tree):
-                if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
-                    got.add(node.name)
-                elif isinstance(node, (ast.Assign, ast.AnnAssign)):
-                    for t in (node.targets if isinstance(node, ast.Assign) else [node.target]):
-                        for e in ast.walk(t):
-                            if isinstance(e, ast.Name):
-                                got.add(e.id)
-                elif isinstance(node, (ast.Import, ast.ImportFrom)):
-                    for a in node.names:
-                        if a.name == "*" and isinstance(node, ast.ImportFrom):
-                            got |= names(node.module) or set()
-                        else:
-                            got.add((a.asname or a.name).split(".")[0])
-        return defined[mod]
-
-    problems = 0
-    for path in sorted(scripts.glob("*.py")):
-        try:
-            tree = ast.parse(path.read_text(), str(path))
-        except SyntaxError as e:
-            print(f"  waybar/scripts/{path.name}:{e.lineno}: syntax error: {e.msg}")
-            problems += 1
-            continue
-        aliases = {}
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom) and node.module and names(node.module) is not None:
-                for a in node.names:
-                    if a.name != "*" and a.name not in names(node.module):
-                        print(f"  waybar/scripts/{path.name}:{node.lineno}: {node.module} has no {a.name}")
-                        problems += 1
-            elif isinstance(node, ast.Import):
-                for a in node.names:
-                    if names(a.name) is not None:
-                        aliases[a.asname or a.name] = a.name
-        for node in ast.walk(tree):
-            if (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
-                    and node.value.id in aliases and node.attr not in names(aliases[node.value.id])):
-                print(f"  waybar/scripts/{path.name}:{node.lineno}: "
-                      f"{aliases[node.value.id]} has no {node.attr}")
-                problems += 1
-    return problems
-
-
-def doctor_scripts():
-    """bash -n every shell script; every ~/.config path the configs mention must exist."""
-    problems = 0
-    for path in sorted(p for p in project_files() if p.name.endswith(".sh")):
-        r = subprocess.run(["bash", "-n", str(path)], capture_output=True, text=True)
-        if r.returncode:
-            print(f"  {rel(path)}: {r.stderr.strip().splitlines()[-1]}")
-            problems += 1
-        if not os.access(path, os.X_OK) and path.read_text().startswith("#!"):   # sourced files may skip it
-            print(f"  {rel(path)}: not executable")
-            problems += 1
-    refs = re.compile(r"~/\.config/[\w./-]+")
-    config_home = Path.home() / ".config"
-    for p in [ROOT / "hypr/hyprland.lua", ROOT / "hypr/hypridle.conf", ROOT / "waybar/config.jsonc",
-              ROOT / "swaync/config.json", *(ROOT / "rofi").rglob("*.rasi"), *(ROOT / "rofi/scripts").iterdir(),
-              *(ROOT / "hypr/scripts").glob("*.sh"), *(ROOT / "waybar/scripts").glob("*.py")]:
-        try:
-            text = p.read_text()
-        except (OSError, UnicodeDecodeError):
-            continue
-        for ref in sorted(set(refs.findall(text))):
-            target = config_home / ref[len("~/.config/"):].rstrip(".")
-            if not target.exists():
-                print(f"  {rel(p)}: {ref} doesn't exist")
-                problems += 1
-    return problems
-
-
-def cmd_doctor():
-    total = 0
-    steps = [("Theme and hardcoded colours", cmd_check)]
-    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        steps.append(("Hyprland config", doctor_hypr))
-    steps += [("Bar modules (each script run once)", doctor_bar),
-              ("Drawers (names they use from panel.py and module scripts)", doctor_drawers),
-              ("Shell scripts and ~/.config paths", doctor_scripts)]
-    for title, fn in steps:
-        print(f"{title}:")
-        n = fn()
-        if not n:
-            print("  ok")
-        total += n
-    print("All good." if not total else f"{total} problem(s).")
-    return 1 if total else 0
-
-
 def main():
     args = sys.argv[1:]
     cmd = args[0] if args else "help"
-    if cmd == "apply":
-        cmd_apply()
+    if cmd == "apply" and args[1:] in ([], ["-v"], ["--verbose"]):
+        cmd_apply(verbose=len(args) > 1)
     elif cmd == "theme":
         cmd_theme(args[1:])
     elif cmd == "set":
@@ -1049,14 +846,13 @@ def main():
         cmd_wallpaper(args[1:])
     elif cmd == "check":
         sys.exit(cmd_check())
-    elif cmd == "doctor":
-        sys.exit(cmd_doctor())
-    elif cmd == "greeter":
-        greeter_hint()
     elif cmd == "plymouth":
         plymouth_hint()
-    else:
+    elif cmd in ("help", "-h", "--help"):
         print(__doc__.strip())
+    else:
+        print(__doc__.strip(), file=sys.stderr)
+        sys.exit(2)
 
 
 if __name__ == "__main__":

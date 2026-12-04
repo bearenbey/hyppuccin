@@ -1,6 +1,7 @@
 -- The cheatsheet (:Cheatsheet): Neovim's own keys worth knowing, and the commands
 -- that open hyppuccin's parts and the plugins, as cards grouped by what they do.
--- The keys are all Neovim's (DESIGN.md → Stock keys only). q or Esc closes it, /
+-- The keys are all Neovim's (DESIGN.md → Stock keys only); a command you gave a
+-- key (Settings → Shortcuts → Neovim) shows that key. q or Esc closes it, /
 -- searches it like any buffer.
 local M = {}
 
@@ -12,7 +13,8 @@ local ORDER = { "Commands", "Notes", "Finding", "Edit", "Search", "Code", "Windo
 -- { group, keys or command, what it does }
 local ENTRIES = {
   { "Commands", ":Dashboard", "Start screen" },
-  { "Commands", ":Themes", "Pick a theme" },
+  { "Commands", ":Themes", "Neovim theme" },
+  { "Commands", ":Themes!", "Desktop theme" },
   { "Commands", ":Cheatsheet", "This cheatsheet" },
   { "Notes", ":Note", "New note" },
   { "Notes", ":Today", "Today's note" },
@@ -31,13 +33,17 @@ local ENTRIES = {
   { "Edit", "gcc", "Comment line" },
   { "Edit", "gc", "Comment selection / motion" },
   { "Edit", "u", "Undo" },
-  { "Edit", "C-r", "Redo" },
+  { "Edit", "Ctrl + R", "Redo" },
   { "Edit", ".", "Repeat last change" },
-  { "Edit", "C-n / C-p", "Move in the completion menu" },
-  { "Edit", "C-y", "Take the completion" },
+  { "Edit", '"+y', "Copy to the desktop clipboard" },
+  { "Edit", '"+p', "Paste from the desktop clipboard" },
+  { "Edit", "Ctrl + N", "Next completion" },
+  { "Edit", "Ctrl + P", "Previous completion" },
+  { "Edit", "Ctrl + Y", "Take the completion" },
   { "Search", "*", "Search this word" },
   { "Search", "n / N", "Next / previous match" },
-  { "Search", "C-o / C-i", "Jump back / forward" },
+  { "Search", "Ctrl + O", "Jump back" },
+  { "Search", "Ctrl + I", "Jump forward" },
   { "Code", "K", "Hover documentation" },
   { "Code", "grn", "Rename symbol" },
   { "Code", "gra", "Code action" },
@@ -45,15 +51,15 @@ local ENTRIES = {
   { "Code", "gri", "Implementations" },
   { "Code", "gO", "Symbols in file" },
   { "Code", "]d / [d", "Next / previous diagnostic" },
-  { "Code", "C-w d", "Diagnostic under the cursor" },
-  { "Window", "C-w v", "Split side by side" },
-  { "Window", "C-w s", "Split stacked" },
-  { "Window", "C-w h/j/k/l", "Focus a split" },
-  { "Window", "C-w q", "Close window" },
+  { "Code", "Ctrl + W d", "Diagnostic under the cursor" },
+  { "Window", "Ctrl + W v", "Split side by side" },
+  { "Window", "Ctrl + W s", "Split stacked" },
+  { "Window", "Ctrl + W h/j/k/l", "Focus a split" },
+  { "Window", "Ctrl + W q", "Close window" },
   { "Buffer", "]b / [b", "Next / previous buffer" },
   { "General", "gx", "Open web link" },
   { "General", "gf", "Open file under the cursor" },
-  { "General", "C-\\ C-n", "Leave terminal mode" },
+  { "General", "Ctrl + \\ Ctrl + N", "Leave terminal mode" },
   { "Plugins", ":Mason", "Language servers" },
   { "Plugins", ":Lazy", "Plugin manager" },
 }
@@ -61,9 +67,11 @@ local ENTRIES = {
 -- { group = { {keys, desc}, … } }
 local function collect()
   local groups = {}
+  local given = require("hyppuccin.shortcuts").given
   for _, e in ipairs(ENTRIES) do
     groups[e[1]] = groups[e[1]] or {}
-    table.insert(groups[e[1]], { e[2], e[3] })
+    local key = e[2]:sub(1, 1) == ":" and given[e[2]:sub(2)] or e[2]
+    table.insert(groups[e[1]], { key, e[3] })
   end
   return groups
 end

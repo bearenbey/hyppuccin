@@ -8,12 +8,14 @@ import gi
 from panel import GLib, Gtk, label
 
 from core import HOME, account, applier, in_popup, read_text
-from ui import group, page, pill, row, value
+from ui import group, in_place, message, page, pill, reuse, row, value
 
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GdkPixbuf, Gio  # noqa: E402
 
 FACE_PX = 256   # ~/.face is saved this size (square)
+# a removed picture's Undo line: made once, it outlives the page's rebuilds (changed())
+removed = {"row": None, "say": None}
 
 
 def save_face(src, face):
@@ -24,8 +26,13 @@ def save_face(src, face):
     side = min(w, h)
     square = pix.new_subpixbuf((w - side) // 2, (h - side) // 2, side, side)
     _ok, png = square.scale_simple(FACE_PX, FACE_PX, GdkPixbuf.InterpType.HYPER).save_to_bufferv("png", [], [])
+    write_face(face, bytes(png))
+
+
+def write_face(face, data):
+    """data as face, replaced in one step."""
     tmp = face.with_name(".face.tmp")
-    tmp.write_bytes(bytes(png))
+    tmp.write_bytes(data)
     tmp.chmod(0o644)   # other apps (a greeter, a lock screen) may read it
     tmp.replace(face)
 
@@ -52,6 +59,11 @@ def user_page(win):
     login = pw.pw_name
     groups = sorted({grp.getgrgid(g).gr_name for g in {pw.pw_gid, *os.getgroups()}})
     greetd = read_text("/etc/greetd/config.toml")
+
+    if not removed["row"]:
+        line, removed["say"] = message(xalign=0)
+        removed["row"] = in_place(line)
+    say = removed["say"]
 
     def changed():
         applier.soon()   # the lock screen shows the name and picture
@@ -87,6 +99,7 @@ def user_page(win):
                 path = d.open_finish(result).get_path()
             except GLib.Error:   # cancelled
                 return
+            say("")   # a removed picture's Undo goes with the new one
             try:
                 save_face(path, face)
             except (GLib.Error, OSError) as e:
@@ -96,8 +109,19 @@ def user_page(win):
         dialog.open(win, None, picked)
 
     def remove_picture():
-        face.unlink(missing_ok=True)
+        """Remove ~/.face; Undo puts the same picture back."""
+        try:
+            was = face.read_bytes()
+            face.unlink()
+        except OSError as e:
+            applier.show(f"Not removed: {e}", "bad")
+            return
         changed()
+        say("\U000F012C  Removed your picture.", undo=lambda: put_back(was))
+
+    def put_back(was):
+        write_face(face, was)
+        changed()   # the picture shows again
 
     if not greetd:
         signin = None
@@ -110,10 +134,10 @@ def user_page(win):
         "User", "Your account on this computer.",
         group("", hero),
         group("Name and picture",
-              row("Full name", "On the lock screen and in apps; asks for your password",
-                  name, pill("Save", save_name)),
+              row("Full name", "On the lock screen and in apps; Enter saves it, with your password", name),
               row("Picture", f"A square from the middle of any image, saved as {face}",
-                  pill("Choose…", choose_picture), pill("Remove", remove_picture) if face.is_file() else None)),
+                  pill("Choose…", choose_picture), pill("Remove", remove_picture) if face.is_file() else None),
+              reuse(removed["row"])),
         group("Account",
               row("Login name", None, value(login)),
               row("Administrator", "Members of wheel can use sudo", value("Yes" if "wheel" in groups else "No")),

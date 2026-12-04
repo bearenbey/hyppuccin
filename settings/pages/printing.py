@@ -6,7 +6,7 @@ from pathlib import Path
 from panel import C, S, Gtk, background, hbox, vbox
 
 from core import in_popup, last_line, later, plural, run
-from ui import WARN, clear, confirm_button, group, link_button, message, page, pill, row
+from ui import WARN, clear, confirm_button, group, link_button, main_action, message, page, pill, row
 
 PRINT_INSTALLED = Path("/usr/bin/lpadmin").exists()
 PRINTER_ICON = "\U000F042A"
@@ -49,7 +49,9 @@ def printing_page(_win):
 
     def acted(r, done_text):
         if r.returncode:
-            say("CUPS said: " + ((r.stderr or r.stdout).strip() or "error"), bad=True)
+            why = ((r.stderr or r.stdout).strip() or "no reason given").rstrip(".")
+            say(f"CUPS couldn't do it: {why}. Check that the printer is on; localhost:631 has the details.",
+                bad=True)
         else:
             say(done_text)
         refresh()
@@ -61,7 +63,7 @@ def printing_page(_win):
         clear(holder)
         if not d["ok"]:
             holder.append(group("Printing service", row(
-                "The printing service isn't running", d["error"],
+                "Printing is off", d["error"],
                 pill("Start it", lambda: in_popup("rice-popup", "Start printing",
                                                   "sudo systemctl enable --now cups.socket avahi-daemon.service")),
                 icon=WARN, icon_color=C["yellow"])))
@@ -85,7 +87,7 @@ def printing_page(_win):
             pill("Cancel all", lambda: act(["cancel", "-a"], "\U000F012C  Queue cleared")) if jobs else None)))
 
     def search():
-        say("Searching the network and USB… (this takes about 15 s)")
+        say("Searching the network and USB… (this takes about 15 s)", tone="muted")
         clear(found)
 
         def work():
@@ -97,17 +99,19 @@ def printing_page(_win):
         # "network dnssd://…" for a printer found; a backend on its own is just "network ipp"
         uris = [ln.split(None, 1)[1] for ln in r.stdout.splitlines() if ln.split(None, 1)[1:] and "://" in ln]
         if r.returncode and not uris:
-            say(f"Search failed: {last_line(r)}", bad=True)
+            say(f"The search failed: {last_line(r)}. Try again, or add the printer by its address.", bad=True)
             return
-        say(f"Found {plural(len(uris), 'printer')}." if uris else
-            "No printers found. Is it on and on the same network? You can also add it by address.")
-        rows = [row(printer_name(u), u, pill("Add", lambda u=u: add(u), on=True), icon=PRINTER_ICON) for u in uris]
+        if uris:
+            say(f"Found {plural(len(uris), 'printer')}.")
+        else:
+            say("No printers found. Is it on and on the same network? You can also add it by address.", tone="yellow")
+        rows = [row(printer_name(u), u, pill("Add", lambda u=u: add(u)), icon=PRINTER_ICON) for u in uris]
         if rows:
             found.append(group("Found", *rows))
 
     def add(uri):
         name = printer_name(uri)
-        say(f"Adding {name}…")
+        say(f"Adding {name}…", tone="muted")
         # IPP Everywhere: driverless, works with nearly every printer made since ~2013
         act(["lpadmin", "-p", name, "-E", "-v", uri, "-m", "everywhere"],
             f"\U000F012C  Added {name}. Apps' print dialogs show it now.")
@@ -117,16 +121,16 @@ def printing_page(_win):
             add(uri)
 
     addr = Gtk.Entry(placeholder_text="ipp://printer.local/ipp/print", hexpand=True)
-    form = hbox(addr, pill("Add", add_typed, on=True), spacing=S)
+    addr.connect("activate", lambda _e: add_typed())   # Enter adds it
+    form = hbox(addr, pill("Add", add_typed), spacing=S)
     form.add_css_class("row")
 
     refresh()
-    return page("Printing", "Printers through CUPS. Modern printers need no driver (IPP Everywhere); apps' print "
-                "dialogs list them as soon as they're added.",
+    return page("Printing", "Printers through CUPS. Modern ones need no driver, and apps list them once added.",
                 holder,
                 group("Add a printer",
-                      row("Search the network and USB", "Printers that announce themselves (most Wi-Fi and USB printers)",
-                          pill("Search", search, on=True), icon="\U000F0349"),
+                      row("Search for printers", "On the network and USB: most printers announce themselves",
+                          main_action("Search", search), icon="\U000F0349"),
                       form,
                       row("Everything else", "Older printers may need a driver (e.g. the gutenprint package); "
                           "CUPS's own pages handle those", link_button("localhost:631", "http://localhost:631"))),

@@ -1,11 +1,13 @@
 """Controls save to rice.toml when touched (DESIGN.md: changes apply at once): a
 switch, a dropdown and a spin button, each read back from the file; a text field
-on Enter (the second clock's time zone and name).
+on Enter (the second clock's time zone and name); the bar's Visible icons, at once.
 argv: TREE. Part of ./test settings."""
 import tomllib
 
 import gtk_common as G
 from gtk_common import Gtk, check, walk
+
+from pages.bar import STATUS
 
 TREE = G.TREE
 
@@ -77,6 +79,16 @@ def steps(win):
     yield 300
     check("None: no second clock, and no name to give", lead()["bar"].get("second_clock") == ""
           and not name.get_sensitive(), lead()["bar"])
+
+    icons = control(win, "Visible icons", Gtk.SpinButton)
+    check("Bar: the Visible icons spin button is there", icons)
+    in_view = [n for n in STATUS if n not in lead()["bar"].get("hidden", [])]
+    n = 2 if icons.get_value() != 2 else 3
+    icons.set_value(n)
+    yield 300
+    check(f"Visible icons applies at once: the first {n} in view, the rest behind ‹",
+          lead()["bar"]["collapsed"] == in_view[n:] and int(icons.get_value()) == n,
+          (lead()["bar"]["collapsed"], icons.get_value()))
 
 
 G.app(steps)

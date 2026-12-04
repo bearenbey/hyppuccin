@@ -27,7 +27,7 @@ def wifi_build(d):
         rows += [row("IP address", None, value(info["ip"])), row("Gateway", None, value(info["gw"]))]
         if info["dns"]:
             rows.append(row("DNS", None, value(info["dns"])))
-        rows.append(row("Speed", None, value(f"⇣ {info['down']}   ⇡ {info['up']}", C["green"])))
+        rows.append(row("Speed", None, value(f"{netpanel.DOWN} {info['down']}   {netpanel.UP} {info['up']}")))
     box.append(group("Connection", *rows))
 
     if d["vpn_profiles"]:
@@ -89,7 +89,7 @@ def bt_build(d):
         rows.append(row(x["name"], sub, act, icon=x["icon"], icon_color=C["teal"] if x["connected"] else None,
                         active=x["connected"]))
     box.append(group("Paired devices", *(rows or [label("No paired devices", "empty")])))
-    box.append(hbox(Gtk.Box(hexpand=True), pill("\U000F0415  Pair a new device…", btpanel.pair), margin_top=S))
+    box.append(hbox(Gtk.Box(hexpand=True), pill("\U000F0415  Pair a device…", btpanel.pair), margin_top=S))
     if (e := errors(d)):
         box.append(e)
     return box

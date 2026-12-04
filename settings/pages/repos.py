@@ -242,13 +242,13 @@ def repo_about(s):
 
 
 def repo_icon(s):
-    """(glyph, colour): Arch's own, Arch's testing ones, or someone else's; muted while off."""
+    """(glyph, colour): Arch's own (teal), Arch's testing ones or someone else's (yellow:
+    worth a look); muted while off."""
     n = s["name"]
     glyph = REPO_ICON if n in REPO_ABOUT and n not in TESTING else TESTING_ICON if n in REPO_ABOUT else OTHER_ICON
     if not s["on"]:
         return glyph, C["muted"]
-    return glyph, (C["teal"] if n in REPO_ABOUT and n not in TESTING else C["yellow"] if n in REPO_ABOUT
-                   else C["magenta"])
+    return glyph, C["teal"] if n in REPO_ABOUT and n not in TESTING else C["yellow"]
 
 
 def repos_build(d, refresh):
@@ -265,7 +265,7 @@ def repos_build(d, refresh):
     m = d["mirrors"]
     first = (urllib.parse.urlparse(m[0]).hostname or m[0]) if m else ""
     return vbox(
-        group(f"On ({len(on)}): pacman looks in this order", *on),
+        group(f"On, in order ({len(on)})", *on),
         group(f"Off ({len(off)})", *(off or [label("Every repository in pacman.conf is on.", "empty")])),
         group("By hand",
               row("Arch mirrors", f"{len(m)}, tried in order from {first}" if m else f"None in {MIRRORLIST}",

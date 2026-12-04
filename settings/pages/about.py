@@ -9,7 +9,7 @@ from panel import S, Gtk, label, vbox
 
 from core import CACHE_HOME, ROOT, account, first_line, lead, plural, read_json, read_text
 from source import REPO, current, short, web  # tools/source.py: hyppuccin's own repository, this copy's
-from ui import group, link_button, row, value
+from ui import group, link_button, page, row, value
 
 NAME = "hyppuccin"
 TAGLINE = "A soft, frosted Hyprland desktop. One rice.toml themes it all."
@@ -147,7 +147,8 @@ def about_page(_win):
     version = read_text(VERSION).strip()
     src = current(ROOT)   # where this copy updates from (hyppuccin source): a fork's, a spin's, or hyppuccin's
     repo = src[1] if src else REPO
-    return vbox(
+    return page(
+        "About", "This desktop, and the system and hardware it runs on.",
         head,
         group("Project",
               row("Desktop", "Updated with hyppuccin update", value(f"{NAME} {version}".strip()), icon="\U000F0176"),

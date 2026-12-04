@@ -1,5 +1,5 @@
 """Undo in every place Settings offers it (DESIGN.md → The kit → Undo): the change is
-made, the line offers Undo, the button or Ctrl+Z puts it back exactly, and a deleted
+made, the line offers Undo, the button or Ctrl + Z puts it back exactly, and a deleted
 row's line takes its place. argv: TREE [--shots DIR]. Part of ./test settings."""
 import hashlib
 import os
@@ -10,12 +10,26 @@ from pathlib import Path
 import gtk_common as G
 from gtk_common import Gdk, Graphene, Gtk, button, buttons, check, lines_shown, walk
 
+import pages.user as user_page
+
 TREE = G.TREE
 SHOTS = Path(sys.argv[sys.argv.index("--shots") + 1]) if "--shots" in sys.argv else None
 STATE, DATA = Path(os.environ["XDG_STATE_HOME"]), Path(os.environ["XDG_DATA_HOME"])
 THEME = TREE / "themes/hyppuccin-test.toml"
 APP = DATA / "applications/rice-custom-hyppuccin-test.desktop"
 DISPLAY = "Test Display T1"
+MOUSE = "Hyppuccin Test Mouse"   # tests/settings.py TEST_MICE: not connected
+FACE = DATA.parent / "face.png"   # tests/settings.py face_png(): the picture the User page shows here
+_account = user_page.account
+
+
+def account():
+    """This user, with the scratch picture as ~/.face: the test never touches yours."""
+    pw, full, _face = _account()
+    return pw, full, FACE
+
+
+user_page.account = account
 
 
 def lead():
@@ -217,6 +231,61 @@ def steps(win):
     check("displays: Ctrl+Z back on the page is handled", ctrl_z(win) is True)
     yield 800
     check("displays: remembered again, the same line", mons.read_text() == before, mons.read_text())
+
+    # ── Bar: Show all ──
+    win.show_page("bar")
+    yield 500
+    before = lead()["bar"]["collapsed"]
+    show_all = button(page(win), "Show all")
+    if check("bar: Show all is there, with icons behind ‹ (else it proves nothing)", show_all and before, before):
+        show_all.emit("clicked")
+        yield 300
+        check("bar: Show all brings every icon into view", lead()["bar"]["collapsed"] == [],
+              lead()["bar"]["collapsed"])
+        check("bar: its line offers Undo", G.undo_offered(page(win)), lines_shown(page(win)))
+        check("bar: Ctrl+Z is handled", ctrl_z(win) is True)
+        yield 300
+        check("bar: the same icons are behind ‹ again", lead()["bar"]["collapsed"] == before,
+              lead()["bar"]["collapsed"])
+        check("bar: Show all works again, the Undo gone", show_all.get_sensitive() and not G.undo_offered(page(win)),
+              lines_shown(page(win)))
+
+    # ── Input devices: forget a mouse that isn't connected ──
+    def mice():
+        return lead()["input"].get("mice", {})
+    win.show_page("input")
+    yield 500
+    was_set = mice().get(MOUSE)
+    r = row_titled(win, MOUSE)
+    if check("mice: the mouse that isn't connected is listed, with its settings", r and was_set):
+        was = neighbours(r)
+        button(r, "Forget").emit("clicked")
+        yield 300
+        check("mice: its settings left rice.toml", MOUSE not in mice(), mice())
+        check("mice: the line takes its place", *in_place_of(win, was))
+        yield from shot(win, "mouse-forgotten", line_label(win))
+        if (u := button(page(win), "Undo")):
+            u.emit("clicked")
+        yield 300
+        check("mice: Undo brings its settings back", mice().get(MOUSE) == was_set, mice().get(MOUSE))
+        check("mice: listed again, the line gone", row_titled(win, MOUSE) and not lines_shown(page(win)))
+
+    # ── User: remove your picture (the scratch one: see account()) ──
+    win.show_page("user")
+    yield 500
+    before = sha(FACE)
+    remove = button(page(win), "Remove")
+    if check("user: the page shows the scratch picture (never your own), with Remove",
+             before and user_page.account()[2] == FACE and remove):
+        remove.emit("clicked")
+        yield 500
+        check("user: the picture is gone", not FACE.exists())
+        check("user: its line offers Undo", G.undo_offered(page(win)), lines_shown(page(win)))
+        check("user: Ctrl+Z is handled", ctrl_z(win) is True)
+        yield 500
+        check("user: the picture is back, the same bytes", sha(FACE) == before)
+        check("user: Remove is offered again, the line gone", button(page(win), "Remove")
+              and not lines_shown(page(win)))
 
     # ── With --shots: a light theme and larger text ──
     if SHOTS:

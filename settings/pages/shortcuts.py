@@ -1,6 +1,7 @@
-"""Shortcuts: a page each for the desktop (Hyprland), kitty and tmux, with every
-shortcut of tools/shortcuts.py at its keys from rice.toml [shortcuts.APP]. A click on a shortcut's keys and the new ones are saved there;
-`rice apply` draws them into the app, which follows at once."""
+"""Shortcuts: a page each for the desktop (Hyprland), kitty, tmux and Neovim, with
+every shortcut of tools/shortcuts.py at its keys from rice.toml [shortcuts.APP]. A
+click on a shortcut's keys and the new ones are saved there; `rice apply` draws them
+into the app, which follows at once."""
 from gi.repository import Gdk
 from panel import S, GLib, Gtk, button, hbox, vbox
 
@@ -17,21 +18,23 @@ MODIFIER_KEYS = {"Super_L", "Super_R", "Shift_L", "Shift_R", "Control_L", "Contr
 GDK_NAMES = {"Return": "Enter", "KP_Enter": "Enter", "space": "Space", "Escape": "Esc", "BackSpace": "Backspace",
              "Prior": "PageUp", "Page_Up": "PageUp", "Next": "PageDown", "Page_Down": "PageDown",
              "ISO_Left_Tab": "Tab", "plus": "Plus"} | {v: k for k, v in sc.SYMBOLS.items() if k != "+"}
-SEQUENCE_WAIT = 1200   # ms: keys in a row (kitty) are saved this long after the last one
+SEQUENCE_WAIT = 1200   # ms: keys in a row (kitty, Neovim) are saved this long after the last one
+SHOWN_ON = {"screen_reader": "a11y", "app_drawer": "launcher"}   # pages whose words name a desktop shortcut's keys
 SUBTITLES = {
     "desktop": "Click a shortcut, then press its new keys.",
     "kitty": "Click a shortcut, then press its new keys; keys in a row are saved a second after the last.",
     "tmux": "The keys you press after the prefix. Click a shortcut, then press its new key.",
+    "nvim": "hyppuccin's commands have no key until you give one: click one, then press its keys.",
 }
 
 
 def key_step(app, win, kv, code, state):
     """A key press → (modifiers, key) as rice.toml names them. On the desktop and in
-    kitty the key is the one on the keyboard (Shift + 1, not !); in tmux it's what it
-    types (Shift + 5 is %)."""
+    kitty the key is the one on the keyboard (Shift + 1, not !); in tmux and Neovim
+    it's what it types (Shift + 5 is %)."""
     mods = tuple(m for m, mask in MOD_MASKS if state & mask)
     char = chr(Gdk.keyval_to_unicode(kv)) if Gdk.keyval_to_unicode(kv) else ""
-    if app == "tmux" and char.isprintable() and char != " ":
+    if app in ("tmux", "nvim") and char.isprintable() and char != " ":
         return tuple(m for m in mods if m != "Shift"), char
     ok, base, *_ = win.get_display().translate_key(code, 0, 0)
     name = Gdk.keyval_name(base if ok and app in ("desktop", "kitty") else kv) or ""
@@ -42,9 +45,8 @@ def key_step(app, win, kv, code, state):
 def shortcuts_page(win, app):
     entries = [s for s in sc.CATALOGUE[app]]
     default = {s.name: sc.as_list(s.keys) for s in entries}
-    st = {"vals": sc.values(lead(), app), "capturing": None, "steps": [], "pending": None, "timer": 0,
-          "wait": 0, "rows": {}}
-    msg, show_msg = message(xalign=0)
+    st = {"vals": sc.values(lead(), app), "capturing": None, "steps": [], "timer": 0, "wait": 0, "rows": {}}
+    msg, say = message(xalign=0)
     search = Gtk.SearchEntry(placeholder_text="Search shortcuts…", hexpand=True)
     search.add_css_class("search")
 
@@ -57,16 +59,15 @@ def shortcuts_page(win, app):
     def is_changed(s):
         return not sc._same_keys(app, st["vals"][s.name], default[s.name])
 
-    def say(text, bad=False, offer=False, undo=None):
-        show_msg(text, bad, undo)
-        fix.set_visible(offer)
-
     def commit(names):
         """Write these shortcuts' keys into rice.toml (in place: comments stay) and
         apply. False, with the reason on the line, when it couldn't be saved."""
         if (err := save_keys(f"shortcuts.{app}", {n: sc.as_value(st["vals"][n]) for n in names})):
             say(err, bad=True)
             return False
+        for n in names:
+            if app == "desktop" and n in SHOWN_ON:
+                win.forget(SHOWN_ON[n])   # drawn again, with the new keys, the next time it's shown
         refresh()
         return True
 
@@ -86,7 +87,7 @@ def shortcuts_page(win, app):
         return commit([s.name])
 
     def put_back(before, names, text):
-        """The Undo of a reset: these shortcuts as they were before it."""
+        """The Undo of a reset or a taken key: these shortcuts as they were before it."""
         def undo():
             st["vals"].update({n: list(before[n]) for n in names})
             return text if commit(names) else None
@@ -113,23 +114,21 @@ def shortcuts_page(win, app):
                     return o, i
         return None
 
-    def take_over():
-        s, i, keys = st["pending"]
-        st["pending"] = None
-        other = owner(keys, s, i)
-        if other:
-            o, oi = other
-            del st["vals"][o.name][oi]
-            if o is s and oi < i:
-                i -= 1
+    def take(s, i, keys, other):
+        """Keys another shortcut has, for s: taken at once (the other one loses them),
+        and Undo gives both their keys back."""
+        o, oi = other
+        names = list(dict.fromkeys([s.name, o.name]))
+        before = {n: list(st["vals"][n]) for n in names}
+        del st["vals"][o.name][oi]
+        if o is s and oi < i:
+            i -= 1
         put(s, i, keys)
-        if commit(list(dict.fromkeys([s.name] + ([other[0].name] if other else [])))):
-            lost = "" if not other or other[0] is s else (
-                f"; {title(other[0])} is off now" if not st["vals"][other[0].name] else f"; {title(other[0])} lost it")
-            say(f"{DONE}  {title(s)}: {shown(keys)}{lost}.")
-
-    fix = pill("Take it", take_over, on=True)
-    fix.set_visible(False)
+        if not commit(names):
+            return
+        lost = "" if o is s else f", taken from “{title(o)}”" + (", which is off now" if not st["vals"][o.name] else "")
+        say(f"{DONE}  {title(s)}: {shown(keys)}{lost}.",
+            undo=put_back(before, names, f"{DONE}  “{title(o)}” has {shown(keys)} again."))
 
     def stop_timers():
         for t in ("timer", "wait"):
@@ -148,7 +147,7 @@ def shortcuts_page(win, app):
         return any(k.split(" + ")[-1] in sc.MOUSE for k in default[s.name] + st["vals"][s.name])
 
     def sequence(s):
-        return app == "kitty"
+        return app in ("kitty", "nvim")
 
     def start_capture(s, i):
         stop_capture()
@@ -156,11 +155,15 @@ def shortcuts_page(win, app):
         win.key_hook = on_key
         submap("rice-capture")
         if is_mouse(s):
-            say("Hold the modifier keys and click (or scroll) on this page. Esc cancels.")
+            say("Hold the modifier keys and click (or scroll) on this page. Esc cancels.", tone="muted")
+        elif app == "nvim":
+            say("Press the new keys, one after another if you like (\\ then n). A key Neovim uses does this "
+                "instead. Esc cancels, Backspace turns it off.", tone="muted")
         elif sequence(s):
-            say("Press the new keys, one after another if you like. Esc cancels, Backspace turns it off.")
+            say("Press the new keys, one after another if you like. Esc cancels, Backspace turns it off.",
+                tone="muted")
         else:
-            say("Press the new key. Esc cancels, Backspace turns it off.")
+            say("Press the new key. Esc cancels, Backspace turns it off.", tone="muted")
         refresh()
 
         def timeout():
@@ -172,15 +175,13 @@ def shortcuts_page(win, app):
         st["timer"] = GLib.timeout_add_seconds(15, timeout)
 
     def finish(keys):
-        """The captured keys: saved, or the shortcut that has them already named."""
+        """The captured keys, saved; keys another shortcut has are taken from it (take)."""
         s, i = st["capturing"]
         stop_capture()
         keys = sc.written(sc.steps_of(app, keys)) if keys else ""
-        other = owner(keys, s, i) if s.name != "prefix" else None
+        other = owner(keys, s, i) if s.name != "prefix" and keys else None
         if other:
-            st["pending"] = (s, i, keys)
-            say(f"{shown(keys)} is already “{title(other[0])}”. Take it (that one loses it), or pick another.",
-                bad=True, offer=True)
+            take(s, i, keys, other)
             return
         if assign(s, i, keys):
             say(f"{DONE}  {title(s)}: {shown(keys) if keys else 'off'}")
@@ -264,9 +265,12 @@ def shortcuts_page(win, app):
             was = ", ".join(map(shown, default[s.name])) or "off"
             widgets.append(button("\U000F0450", lambda s=s: back_to_default(s), tooltip=f"Back to {was}"))
         widgets += [key_pill(s, i, k) for i, k in enumerate(keys or [""])]
-        sub = f"was {', '.join(map(shown, default[s.name])) or 'off'}" if changed else None
+        sub = f"Was {', '.join(map(shown, default[s.name])) or 'off'}" if changed else None
+        if app == "nvim":
+            sub = f":{s.do}"   # the command, as the cheatsheet names it (none has a key of its own)
         r = row(title(s), sub, *widgets, active=changed)
-        r.search_text = f"{s.desc} {s.name} {' '.join(shown(k) for k in keys)} {' '.join(keys)}".lower()
+        r.search_text = (f"{s.desc} {s.name} {':' + s.do if app == 'nvim' else ''} "
+                         f"{' '.join(shown(k) for k in keys)} {' '.join(keys)}").lower()
         return r
 
     holder = vbox()
@@ -302,7 +306,7 @@ def shortcuts_page(win, app):
     search.connect("search-changed", filter_rows)
     refresh()
     content = page(sc.TITLES[app], SUBTITLES[app], hbox(search, pill("Reset all", reset_all), spacing=S),
-                   hbox(msg, fix, spacing=S), holder)
+                   msg, holder)
     click = Gtk.GestureClick(button=0, propagation_phase=Gtk.PropagationPhase.CAPTURE)
     click.connect("pressed", on_click)
     content.add_controller(click)
@@ -323,3 +327,7 @@ def kitty_page(win):
 
 def tmux_page(win):
     return shortcuts_page(win, "tmux")
+
+
+def nvim_page(win):
+    return shortcuts_page(win, "nvim")

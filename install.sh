@@ -61,9 +61,9 @@ done
 : "${USER:=$(id -un)}"   # unset under `env -i` and some su/runuser setups
 
 # ── Packages ────────────────────────────────────────────────────────────
-# Everything the desktop's configs, keybinds and scripts call.
+# Everything the desktop's configs, shortcuts and scripts call.
 
-HYPRLAND=(  # the session, and what its config starts or binds to keys
+HYPRLAND=(  # the session, and what its config starts or binds
     hyprland hypridle hyprlock hyprpaper hyprshot hyprshutdown hyprsunset
     hyprpolkitagent polkit xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
     xdg-user-dirs kitty tmux rofi rofi-calc rofi-emoji swaync qt6ct
@@ -294,7 +294,7 @@ fi
 # ── 2. Links ────────────────────────────────────────────────────────────
 step "Config links"
 link_each "${LINKS[@]}"
-run mkdir -p "$HOME/.local/state/rice"     # state the desktop writes (keybind list, layouts, monitors)
+run mkdir -p "$HOME/.local/state/rice"     # state the desktop writes (layouts, monitors, logs)
 
 # App drawer entries. Exec is an absolute path: ~/.local/bin isn't on the session's
 # PATH, so rofi couldn't find a bare `rice-settings`.
@@ -437,7 +437,7 @@ fi
 
 # ── 5. Wallpaper ────────────────────────────────────────────────────────
 # The hyppuccin wallpapers (wallpapers/, drawn by tools/wallpaper.py) are copied
-# into ~/Pictures/wallpapers so the picker (SUPER+W) offers them; files already
+# into ~/Pictures/wallpapers so the picker (Super + W) offers them; files already
 # there are never overwritten. If the configured wallpaper is missing, use the
 # default one so the lock screen and hyprpaper have an image.
 step "Wallpaper"
@@ -453,7 +453,7 @@ WP=$(toml_get wallpaper path); WP_ABS=${WP/#\~/$HOME}
 if [[ -n $WP && -f $WP_ABS ]]; then
     ok "Your wallpaper: $WP"
 elif [[ -f $ROOT/wallpapers/$DEFAULT_WALL ]]; then
-    wall=\~/Pictures/wallpapers/$DEFAULT_WALL   # rice.toml keeps it as ~/…, like SUPER+W does
+    wall=\~/Pictures/wallpapers/$DEFAULT_WALL   # rice.toml keeps it as ~/…, like Super + W does
     run sed -i -E "/^\[wallpaper\]/,/^\[/ s|^(\s*path\s*=\s*)\"[^\"]*\"|\1\"$wall\"|" "$ROOT/rice.toml"
     warn "${WP:-The wallpaper} wasn't found, so it's now $wall (change it with Super + W)"
 else
@@ -463,12 +463,10 @@ fi
 # ── 6. Render theme modules ─────────────────────────────────────────────
 step "Theme"
 drew() {   # what `rice apply` did, from what it printed (LIVE_OUT); $1 = the theme
-    local n line apps
-    n=$(grep -c '^  wrote ' "$LIVE_OUT" || true)
-    if (( n )); then did "Drew $n file$( (( n == 1 )) || echo s) in $1"; fi
+    local line apps
     while IFS= read -r line; do
         case $line in
-            '  wrote '*|'') ;;
+            '') ;;
             'Everything is up to date'*) ok "Already drawn in $1" ;;
             'Reloaded: '*) local IFS=,; read -ra apps <<<"${line#Reloaded: }"; IFS=$' \t\n'
                            did "Reloaded $(names "${apps[@]# }")" ;;

@@ -2,7 +2,7 @@
 -- like the bar's. Colours follow DESIGN.md: the mode is the current choice (accent
 -- fill), icons are teal, text is subtle, the file in use is bright and bold.
 --
---   Normal  [icon] init.lua ● │ [branch] main │ [todos] 2/5    LSP progress    [errors] 1 │ [server] lua_ls │ [folder] nvim  12:4
+--   Normal  [icon] init.lua [dot] │ [branch] main │ [todos] 2/5    LSP progress    [errors] 1 │ [server] lua_ls │ [folder] nvim  12:4
 local M = {}
 
 -- Material Design glyphs (DESIGN.md → Icons)
@@ -14,12 +14,12 @@ local I = {
   todos = "\u{F0756}",
   server = "\u{F08D6}",
   folder = "\u{F024B}",
-  error = "\u{F015A}",
+  error = "\u{F0159}",
   warn = "\u{F0026}",
   info = "\u{F02FD}",
   hint = "\u{F0336}",
 }
-local MODIFIED = "\u{25CF}" -- a dot: unsaved changes
+local MODIFIED = "\u{F09DE}" -- a dot (md-circle_medium): unsaved changes
 
 local MODES = {
   n = "Normal",

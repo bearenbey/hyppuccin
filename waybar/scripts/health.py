@@ -17,9 +17,8 @@ SIGNAL = 16
 ICON = "\U000F05F6"            # heart pulse
 ICON_WARN = "\U000F0026"       # alert
 
-# Thresholds (warning, critical). This i9 HX runs in the 90s under full load by
-# design (TjMax 100 °C), so the CPU only warns close to throttling.
-CPU_TEMP = (90, 98)
+# Thresholds (warning, critical). The CPU's come from its own sensor (cpu_limits()).
+CPU_LIMIT = 100          # °C where a CPU throttles, when its sensor doesn't say
 GPU_TEMP = (85, 92)
 SSD_TEMP = (70, 80)
 MEM_FREE = (15, 5)       # % of RAM still available
@@ -162,6 +161,18 @@ def _mounts_of(disk):
     return res
 
 
+def cpu_limits(sensor):
+    """(warning, critical) °C for a CPU sensor ("/sys/class/hwmon/hwmon4/temp1"): 10 and
+    2 degrees under the limit where the chip throttles, as it reports it: its critical
+    temperature (tempN_crit), else its maximum (tempN_max), else CPU_LIMIT. Many CPUs
+    run close to that limit under full load by design, so only that close is a warning.
+    A limit under 85 °C isn't where a CPU throttles (k10temp always reports 70) and is
+    skipped."""
+    limit = next((v for v in (_celsius(f"{sensor}_crit"), _celsius(f"{sensor}_max")) if v and 85 <= v <= 130),
+                 CPU_LIMIT)
+    return round(limit) - 10, round(limit) - 2
+
+
 def _cpu_temps(hw):
     """Intel: the package and the hottest core; AMD: the one CPU sensor."""
     out = []
@@ -169,22 +180,24 @@ def _cpu_temps(hw):
         cores = []
         pkg = None
         for lab in glob.glob(f"{d}/temp*_label"):
-            v = _celsius(lab.replace("_label", "_input"))
+            sensor = lab.removesuffix("_label")
+            v = _celsius(f"{sensor}_input")
             if v is None:
                 continue
             if (read(lab) or "").startswith("Package"):
-                pkg = v
+                pkg = (v, sensor)
             else:
-                cores.append(v)
+                cores.append((v, sensor))
         if pkg is not None:
-            out.append(("CPU package", round(pkg), CPU_TEMP, "cpu"))
+            out.append(("CPU package", round(pkg[0]), cpu_limits(pkg[1]), "cpu"))
         if cores:
-            out.append(("Hottest core", round(max(cores)), CPU_TEMP, "cpu"))
+            v, sensor = max(cores)
+            out.append(("Hottest core", round(v), cpu_limits(sensor), "cpu"))
     if not hw.get("coretemp"):
         for d in hw.get("k10temp", []) + hw.get("zenpower", []):
             v = _celsius(f"{d}/temp1_input")
             if v is not None:
-                out.append(("CPU", round(v), CPU_TEMP, "cpu"))
+                out.append(("CPU", round(v), cpu_limits(f"{d}/temp1"), "cpu"))
     return out
 
 

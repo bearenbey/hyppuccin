@@ -36,16 +36,16 @@ def build(d):
     icon = B.icon(v)
     box = vbox(header(icon, "Brightness", s["name"] if s else ""))
     if v is None:
-        why = ("no screen with adjustable brightness: an external one has to answer over DDC/CI"
-               if not s else "monitor not answering over DDC/CI")
-        box.append(hero("--", why, C["muted"]))
+        box.append(hero("--", "no screen with adjustable brightness" if not s else "monitor not answering over DDC/CI",
+                        C["muted"]))
+        box.append(label("Turn on DDC/CI in the screen's own menu, then Look again.", "hint", wrap=True))
         box.append(look_again())
         return box
 
     how = "DDC/CI" if s["kind"] == "ddc" else "backlight"
-    box.append(hero(f"{v}%", "idle-dimmed right now" if d["dimmed"] else f"{s['port']} · {how}", C["yellow"]))
+    box.append(hero(f"{v}%", "idle-dimmed right now" if d["dimmed"] else f"{s['port']} · {how}"))
     box.append(section("Level"))
-    box.append(slider_row(icon, v, lambda x: set_to(s, x), 0, 100, 5, classes=["warm"], icon_color=C["yellow"]))
+    box.append(slider_row(icon, v, lambda x: set_to(s, x), 0, 100, 5, icon_color=C["teal"]))
     box.append(pill_row(*[pill(f"{p}%", lambda p=p: (set_to(s, p), live.refresh(delay=300)), p == v)
                           for p in B.PRESETS], margin_top=S))
 

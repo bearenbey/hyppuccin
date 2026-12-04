@@ -13,7 +13,7 @@ from pathlib import Path
 from panel import C, GLib, Gtk, label, switch, vbox
 
 from core import HOME, applier, in_popup, read_text, run, service, thousands
-from ui import dropdown, embedded, group, needs, page, pill, row
+from ui import dropdown, embedded, group, main_action, needs, page, pill, row
 
 UFW_CONF, UFW_DEFAULTS = Path("/etc/ufw/ufw.conf"), Path("/etc/default/ufw")
 UFW_RULES = (Path("/etc/ufw/user.rules"), Path("/etc/ufw/user6.rules"))
@@ -179,6 +179,7 @@ def allow_port_group(refresh):
             args += ["proto", state["proto"]]
         as_root("Allow a port", ["ufw", *args], refresh)
         port.set_text("")
+    port.connect("activate", lambda _e: allow())   # Enter allows it
     return group("Allow a port",
                  row("Port", "Lets others reach a game, a share or SSH here", port,
                      dropdown(["tcp", "udp", "both"], "tcp", lambda v: state.update(proto=v),
@@ -186,7 +187,7 @@ def allow_port_group(refresh):
                  row("From", "Local network only is safer",
                      dropdown(froms, "any", lambda v: state.update({"from": v}),
                               names=["Anywhere"] + ([f"Your local network ({net})"] if net else []), em=22),
-                     pill("Allow", allow, on=True)))
+                     main_action("Allow", allow)))
 
 
 # ── the antivirus ──

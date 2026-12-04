@@ -11,7 +11,7 @@
 
 <br><br>
 
-<img src="screenshots/desktop.png" alt="hyppuccin desktop: neovim editing rice.toml, rice doctor and the clock drawer" width="100%">
+<img src="screenshots/desktop.png" alt="hyppuccin desktop: neovim editing rice.toml, hyppuccin doctor and the clock drawer" width="100%">
 
 <br>
 
@@ -40,7 +40,7 @@
 
 - 🧊 **Frosted glass.** The bar, drawers, menus, notifications, volume pop-up and kitty are see-through, with Hyprland's blur behind them.
 - 🎨 **Themed from one file.** Change `rice.toml` or switch themes with `rice theme NAME`. Every app follows: Hyprland, Waybar, rofi, swaync, swayosd, kitty, tmux, fish, starship, Neovim, btop, GTK 3/4, Qt, hyprlock and the boot splash.
-- 🧭 **One design language.** [`DESIGN.md`](DESIGN.md) sets the principles, the values (six spacing steps, five text sizes, colours by what they mean, one icon set) and the kit every part is built from. Change `font.size` and every text size follows. `rice check` catches a size or colour typed in by hand.
+- 🧭 **One design language.** [`DESIGN.md`](DESIGN.md) sets the principles, the rules for programs, the values (six spacing steps, five text sizes, colours by what they mean, one icon set) and the kit every part is built from. Change `font.size` and every text size follows. `rice check` catches a size or colour typed in by hand.
 - 📝 **A Neovim that matches.** hyppuccin's own setup (`nvim/`): a dashboard with the mug and your open todos, a statusline, a cheatsheet, and notes and todos in `~/Notes`. It follows the desktop's theme live.
 - 🐟 **fish, starship and tmux in the same look.** fish is the shell, with a starship prompt (time, folder, git, the project's language). tmux gets an island status bar and btop a theme of its own.
 - 🪟 **Three tiling layouts per workspace.** Switch between **dwindle**, **master** and **scrolling** with one click on the bar. Each layout has its own colour.
@@ -49,10 +49,10 @@
 - 🌙 **Themed from power-on.** A Plymouth boot splash with a steaming hyppuccin mug and a rainbow wave of dots.
 - ⚙️ **A settings app.** The tune icon in the bar opens one page each for appearance, a theme maker, the bar, launcher apps, shortcuts, input devices, accessibility, weather, displays, power, night light, sound, Wi-Fi and Bluetooth. Changes are saved to `rice.toml` and applied right away.
 - 🔄 **Updates that keep your settings.** `hyppuccin update` brings in what's new here and merges it with your own changes: every setting you changed stays yours, and your theme is redrawn afterwards.
-- 🩺 **`rice doctor`.** Lints themes, drawers, scripts and config paths in one go.
+- 🩺 **`hyppuccin doctor`.** Lints themes, drawers, scripts and config paths in one go.
 - 🖼️ **The hyppuccin wallpaper in ten themes' colours.** Digital rain over a glowing grid floor, in 4K, drawn by `tools/wallpaper.py`, which can draw it in any theme's colours (`--theme NAME`).
 - 🎀 **100 themes, dark and light.** All four Catppuccin flavours, Tokyo Night, Kanagawa, Rosé Pine and the Nightfox family, plus Dracula, Nord, Gruvbox, Everforest, Solarized, Flexoki, GitHub, Monokai, Ayu, Material, Modus, Iceberg, Doom One, Darcula, Synthwave '84, Cyberdream and more. Light themes switch GTK, Qt and the icon set to light too.
-- ⌨️ **Each app's own keys.** Hyprland's, kitty's, tmux's and Neovim's stock keys do their stock job; hyppuccin adds only three. Settings → Shortcuts changes any key of the desktop, kitty or tmux: click one, press the new keys. Taken combos are caught before they clash.
+- ⌨️ **Each app's own keys.** Hyprland's, kitty's, tmux's and Neovim's stock keys do their stock job; hyppuccin adds only three. Settings → Shortcuts changes any key of the desktop, kitty or tmux, and gives Neovim's commands keys of your own: click one, press the new keys. Taken combos are caught before they clash.
 - 🧪 **A theme maker.** Pick ten colours in Settings, watch a live preview, save. Every other shade is mixed for you, the same way the bundled themes are made.
 - 🪶 **Light on memory.** One bar daemon of about 13 MB follows audio, network, Bluetooth, battery, notifications, media, health and workspaces, where there used to be 15 Python processes. The wallpaper is kept in memory at your screen's size, not at 4K.
 
@@ -211,7 +211,7 @@ Updates come from the repository you installed from. `hyppuccin source` says whi
 
 ## ⌨️ Keybindings
 
-Every key is the app's own: the desktop has the keys of Hyprland's example config (`Super` + `C` closes a window), and kitty, tmux and Neovim keep theirs (Neovim's leader is `\`). hyppuccin adds three. Everything else it brings opens from the bar or the app drawer, and **Settings → Shortcuts** lists it with no key, for anyone who wants one (fullscreen, moving windows, the screenshots…): click a shortcut, press the new keys. `rice.toml` holds them by name (`[shortcuts.desktop]`, `[shortcuts.kitty]`, `[shortcuts.tmux]`). In Neovim, `:Cheatsheet` lists its keys worth knowing and hyppuccin's commands.
+Every key is the app's own: the desktop has the keys of Hyprland's example config (`Super` + `C` closes a window), and kitty, tmux and Neovim keep theirs (Neovim's leader is `\`). hyppuccin adds three. Everything else it brings opens from the bar or the app drawer, and **Settings → Shortcuts** lists it with no key, for anyone who wants one (fullscreen, moving windows, the screenshots…): click a shortcut, press the new keys. Its Neovim page lists hyppuccin's commands and the plugins' (`:Note`, `:Themes`, `:Telescope find_files`…) with no key too. `rice.toml` holds them by name (`[shortcuts.desktop]`, `[shortcuts.kitty]`, `[shortcuts.tmux]`, `[shortcuts.nvim]`). In Neovim, `:Cheatsheet` lists its keys worth knowing and hyppuccin's commands.
 
 <table>
 <tr><td valign="top">
@@ -273,10 +273,10 @@ The tune icon in the bar or **Settings** in the app drawer opens it. The sidebar
 </tr>
 <tr>
 <td><img src="screenshots/settings/bar.png" alt="Settings: Desktop › Bar"></td>
-<td><img src="screenshots/settings/keyboard.png" alt="Settings: Keyboard & mouse › Keyboard"></td>
+<td><img src="screenshots/settings/shortcuts.png" alt="Settings: Shortcuts › Desktop"></td>
 </tr>
 <tr>
-<td><img src="screenshots/settings/input.png" alt="Settings: Keyboard & mouse › Input devices"></td>
+<td><img src="screenshots/settings/input.png" alt="Settings: Input devices"></td>
 <td><img src="screenshots/settings/power.png" alt="Settings: Power"></td>
 </tr>
 <tr>
@@ -292,9 +292,9 @@ The tune icon in the bar or **Settings** in the app drawer opens it. The sidebar
 | 🧩 **Desktop** › Bar | Height, text size, 24-hour clock and seconds, the clock drawer's second clock (any time zone, and its name). Each status icon can **Show**, wait **Behind ‹** (a button that slides them out when clicked) or **Hide** |
 | 🧩 **Desktop** › Launcher | Which installed apps the app drawer shows, plus your own entries for any command. The drawer's order: most used first, A to Z, or your own (arranged with arrows) |
 | 🧩 **Desktop** › Weather | City (checked before it's used) and units, °C/km/h or °F/mph |
-| ⌨️ **Shortcuts** › Desktop, kitty, tmux | Every shortcut of each, by name, at the app's own keys, searchable; hyppuccin's other actions are there with no key. Click one and press the new keys; Esc cancels, Backspace turns it off. A combo that's already taken offers to take it over. In kitty keys can follow one another (`Ctrl` + `Shift` + `P` `F`). Saved in `rice.toml` `[shortcuts.*]` |
+| ⌨️ **Shortcuts** › Desktop, kitty, tmux, Neovim | Every shortcut of each, by name, at the app's own keys, searchable; hyppuccin's other actions are there with no key, and so are its Neovim commands and the plugins'. Click one and press the new keys; Esc cancels, Backspace turns it off. A combo that's already taken offers to take it over. In kitty and Neovim keys can follow one another (`Ctrl` + `Shift` + `P` `F`, `\` `n`). Saved in `rice.toml` `[shortcuts.*]` |
 | 🖱️ **Input devices** | Keyboard layouts (any layout or variant, a shortcut to switch between them), what Caps Lock does, key repeat, Num Lock; pointer speed, acceleration, left-handed, natural scrolling for all mice, and **Your mice**: each mouse you've moved can have its own speed and acceleration (RGB pads, docks and stands that only say they're mice stay out of the way); touchpad tap to click, natural scrolling, ignore while typing, scroll speed; the **cursor theme**, previewed |
-| ♿ **Accessibility** | Text size in apps (80–200 %, on top of the GTK/Qt sizes), cursor size, reduce motion; the Orca screen reader (`Super` + `Alt` + `S` turns it on and off anywhere) and the squeekboard on-screen keyboard (a missing one says which package it needs), started at login when on |
+| ♿ **Accessibility** | Text size (80–200 %: hyppuccin's own text and the GTK/Qt sizes), cursor size, reduce motion; the Orca screen reader (`Super` + `Alt` + `S` turns it on and off anywhere) and the squeekboard on-screen keyboard (a missing one says which package it needs), started at login when on |
 | 🖥️ **Displays** › Screens | What's connected, and why the laptop screen is on or off; a new screen is marked as new. **Detect displays** looks again and wakes every screen. The main display (where workspaces 1–10 open) and whether the laptop screen stays on next to an external one. Resolution, refresh rate, scale and adaptive sync per monitor: they follow that monitor to any port, and revert after 15 s unless you press **Keep**. Screens set up before that aren't plugged in now, with **Forget**. Brightness of the screen in use: an external one over DDC/CI (found by itself), or the laptop backlight; the brightness keys work too, and idle dimming follows the same screen. Plugging a screen in or out also shows a notification with a **Display settings** button |
 | 🖥️ **Displays** › Graphics | Your graphics card, NVIDIA, AMD or Intel (each one on a hybrid laptop): which one runs the desktop; load, video memory, temperature, power and clock while it's awake; driver, VBIOS, PCIe. Hardware video decoding on NVIDIA's driver, NVIDIA Dynamic Boost, and nvtop to watch it live when it's installed. NVIDIA's environment variables are only set when an NVIDIA card runs the desktop |
 | 🖥️ **Displays** › Night light · 🔊 **Sound** · 📶 **Network** › Wi-Fi & VPN, Bluetooth | The same controls as the bar's drawers, as full pages |
@@ -320,7 +320,7 @@ Appearance, Bar and Weather edit `rice.toml` in place (your comments stay) and r
 | 🚀 the apps in the app drawer | Launcher | `rofi/apps.txt` |
 | 🖱️ keyboard layout, mouse, touchpad | Input devices | `rice.toml` `[input]` `[input.mice]` `[input.touchpad]` |
 | ♿ text size, cursor, motion, screen reader | Accessibility | `rice.toml` `[accessibility]` |
-| ⌨️ a shortcut of the desktop, kitty or tmux | Shortcuts | `rice.toml` `[shortcuts.desktop]` `[shortcuts.kitty]` `[shortcuts.tmux]`: `name = "keys"` (`""` = off) |
+| ⌨️ a shortcut of the desktop, kitty, tmux or Neovim | Shortcuts | `rice.toml` `[shortcuts.desktop]` `[shortcuts.kitty]` `[shortcuts.tmux]` `[shortcuts.nvim]`: `name = "keys"` (`""` = off) |
 | ☁️ weather city and units | Weather | `rice.toml` `[weather]` |
 | 🖥️ monitor mode, scale, adaptive sync; main display, laptop screen | Displays | `~/.local/state/rice/monitors` (per monitor); `rice.toml` `[displays]` |
 | 💤 idle timers, suspend | Power | `rice.toml` `[idle]`, `[power]` |
@@ -337,12 +337,12 @@ After editing `rice.toml` or a theme by hand, run `rice apply`. Settings does it
 - ☁️ **Weather city:** Settings → Desktop → Weather (default `London`).
 - 🕰️ **A second clock** in the clock drawer: Settings → Desktop → Bar.
 - 🖥️ **Monitors:** outputs and workspace rules in `hypr/hyprland.lua`.
-- 👤 **Login user:** `greetd/config.toml` says `YOUR_USER`. `install.sh` and `rice greeter` fill in `$USER` for you.
+- 👤 **Login user:** `greetd/config.toml` says `YOUR_USER`. `install.sh` and `hyppuccin greeter` fill in `$USER` for you.
 
 > [!TIP]
 > **New theme?** The quickest way is **Settings → Appearance → Theme maker**. By hand: copy `themes/catppuccin-mocha.toml`, change the values (add `variant = "light"` at the top for a light one), then run `rice theme <new-name>`. To add a published palette, add it to `tools/make-themes.py`, which writes the bundled themes from their official palettes. `rice check` reports a theme that's missing a colour, and any hardcoded colour or size that slipped into an app config.
 
-After editing a bar script, a drawer or a config, run **`rice doctor`**. It:
+After editing a bar script, a drawer or a config, run **`hyppuccin doctor`**. It:
 
 - runs `rice check`
 - asks Hyprland for config errors
@@ -351,7 +351,7 @@ After editing a bar script, a drawer or a config, run **`rice doctor`**. It:
 - runs `bash -n` on the shell scripts
 - checks every `~/.config/…` path the configs mention
 
-Changing hyppuccin itself? Run **`./test`** from the hyppuccin folder. It checks the project in a few seconds: `rice doctor`, every Python file, every template drawn in a dark theme, a light theme and from an empty `rice.toml`, and every Settings page. `./test all` (about 30 s) also runs `hyppuccin update` against a stand-in GitHub and clicks through Settings: Undo, Ctrl+Z, saving. It works on scratch copies, so your settings and the running desktop aren't touched. `./test --help` lists what else it can do. GitHub also runs `./test quick update` on Arch for every push and pull request; the Settings checks need a Hyprland session, so they run only on your desktop.
+Changing hyppuccin itself? Run **`./test`** from the hyppuccin folder. It checks the project in a few seconds: `hyppuccin doctor`, every Python file, every template drawn in a dark theme, a light theme and from an empty `rice.toml`, and every Settings page. `./test all` (about a minute) also runs `hyppuccin update` against a stand-in GitHub and clicks through Settings: Undo, Ctrl+Z, saving. It works on scratch copies, so your settings and the running desktop aren't touched. `./test --help` lists what else it can do. GitHub also runs `./test quick update` on Arch for every push and pull request; the Settings checks need a Hyprland session, so they run only on your desktop.
 
 ## 🍴 Forks and spins
 
@@ -394,13 +394,14 @@ The first update from a new source brings your files to its version, and keeps y
 
 ```
 rice.toml          the lead file: theme, fonts, radius, gaps, border, the design values (spacing, sizes, weight, motion),
-                   tiling, glass, bar, idle, weather, wallpaper, keybinds, input, accessibility, nvim
-DESIGN.md          the design language: principles, values and the kit every piece of UI is built from
+                   tiling, glass, bar, idle, weather, wallpaper, shortcuts, input, accessibility, nvim
+DESIGN.md          the design language: principles, rules for programs, values and the kit every piece of UI is built from
 VERSION            the desktop's version (2.0, 2.1 …), shown in Settings → About; `hyppuccin update` brings the next
 themes/*.toml      colour themes; every theme fills the same colour roles (variant = "light" for light ones)
 rice               the command that applies it all (also on PATH as `rice`)
 hyppuccin          `hyppuccin update`: what's new in this repo, merged with your changes (see Updating);
-                   `hyppuccin source`: where updates come from (see Forks and spins)
+                   `hyppuccin source`: where updates come from (see Forks and spins);
+                   `hyppuccin doctor`: checks the whole desktop; `hyppuccin greeter`: the commands that install the login screen
 settings/          the Settings app (`rice-settings`), a GTK4 front end for the same files
 partials/          pieces shared by several modules (GTK colour definitions …)
 tools/leadfile.py  the one way rice.toml is edited (rice, Settings, setwall): locked, atomic, comments kept;
@@ -505,7 +506,7 @@ There is no greeter: hyprlock is the login screen. `greetd/config.toml` logs you
 
 After a logout, logind treats the new session as a "greeter" session and won't lock it. So everything that locks (idle, closing the lid, the power menu) goes through `hypr/scripts/lock.sh`, which starts hyprlock directly when `loginctl lock-session` is refused, or when it "succeeds" but no hyprlock appears within a second (hypridle down or restarting).
 
-`/etc/greetd` needs root. After editing `greetd/config.toml`, `rice greeter` prints the `sudo` command that installs it, with your user filled in. `install.sh` installs it and adds the quiet-boot kernel options.
+`/etc/greetd` needs root. After editing `greetd/config.toml`, `hyppuccin greeter` prints the `sudo` commands that install it, with your user filled in. `install.sh` installs it and adds the quiet-boot kernel options.
 
 </details>
 

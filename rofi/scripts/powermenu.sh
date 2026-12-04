@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # rofi power menu (Waybar power button).
-# Keys: ←/→ move · Enter select · l (s) e r p shortcuts · Esc close
-# (it has no text field, so ←/→ and the letters have no stock job in it)
-# `powermenu.sh logout` (SUPER+M) goes straight to "Log out?".
+# Keys do what they do everywhere: ←/→ move, Enter picks, Esc closes.
+# (It has no text field, so ←/→ move between the tiles instead of the cursor.)
+# `powermenu.sh logout` (Super + M) goes straight to "Log out?".
 # Suspend only when it's turned on (rice.toml [power], Settings → Power): on some
 # computers the screen stays black after waking.
 
@@ -34,30 +34,28 @@ pick() { # message, more rofi options: the tiles on stdin; prints the chosen one
         -kb-row-left "Left" -kb-row-right "Right" "$@"
 }
 
-# The tiles: glyph, label and the key that picks it
-ITEMS=("${I_LOCK}|Lock|l")
-[[ ${SUSPEND:-0} == 1 ]] && ITEMS+=("${I_SUSPEND}|Suspend|s")
-ITEMS+=("${I_LOGOUT}|Log out|e" "${I_REBOOT}|Reboot|r" "${I_POWER}|Shut down|p")
+# The tiles: glyph and label
+ITEMS=("${I_LOCK}|Lock")
+[[ ${SUSPEND:-0} == 1 ]] && ITEMS+=("${I_SUSPEND}|Suspend")
+ITEMS+=("${I_LOGOUT}|Log out" "${I_REBOOT}|Reboot" "${I_POWER}|Shut down")
 
 menu() { # prints the chosen tile's label
-    local -a keys=()
     local i glyph label choice
-    for i in "${!ITEMS[@]}"; do keys+=( "-kb-select-$((i + 1))" "${ITEMS[$i]##*|}" ); done
-    # 100 px a tile (its own size), space.s between them, space.l padding each side (as powermenu.rasi)
+    # 100 px a tile, space.s between them, space.l padding each side (as powermenu.rasi)
     choice=$(for i in "${!ITEMS[@]}"; do
-                 IFS='|' read -r glyph label _ <<<"${ITEMS[$i]}"
+                 IFS='|' read -r glyph label <<<"${ITEMS[$i]}"
                  (( i )) && printf '|'
                  tile "$glyph" "$label"
-             done | pick "$(uptime -p)" "${keys[@]}" \
-                 -theme-str "window { width: $(( ${#ITEMS[@]} * (100 + SPACE_S) - SPACE_S + 2 * SPACE_L ))px; } listview { columns: ${#ITEMS[@]}; }")
+             done | pick "$(uptime -p)" \
+                 -theme-str "window { width: $(( ${#ITEMS[@]} * (100 + SPACE_S) - SPACE_S + 2 * SPACE_L ))px; } listview { columns: ${#ITEMS[@]}; }")   # own size: the power menu's tiles
     [[ -n $choice ]] || return
-    IFS='|' read -r _ label _ <<<"${ITEMS[$choice]}"
+    IFS='|' read -r _ label <<<"${ITEMS[$choice]}"
     printf '%s' "$label"
 }
 
 confirm() { # label
     { tile "${I_YES}" "$1"; printf '|'; tile "${I_NO}" "Cancel"; } |
-        pick "$1?" -theme-str 'window { width: 280px; } listview { columns: 2; }' -kb-select-1 "y" -kb-select-2 "n"
+        pick "$1?" -theme-str 'window { width: 280px; } listview { columns: 2; }'   # own size: the menu's width
 }
 
 case "${1:-$(menu)}" in

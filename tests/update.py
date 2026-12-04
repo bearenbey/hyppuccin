@@ -311,56 +311,44 @@ def desktop_keys(you):
 def moved_keys(g, base):
     hub = Hub(base)
     you = hub.user()
-    mine = RICE_TOML + '\n[keybinds]\n"SUPER + Q" = "SUPER + X"\n"SUPER + C" = ""\n"SUPER + E" = "SUPER + SHIFT + F"\n'
+    mine = RICE_TOML + ('\n[keybinds]\n# your changes\n"SUPER + Q" = "SUPER + X"\n"SUPER + C" = ""\n'
+                        '"SUPER + Return" = "SUPER + T"\n"XF86AudioPlay" = "SUPER + SHIFT + P"\n'
+                        '"SUPER + L" = "SUPER + ALT + L"\n"SUPER + slash" = "SUPER + B"\n"SUPER + K" = "SUPER + B"\n')
     you.path("rice.toml").write_text(mine)
-    hub.publish("Stock keys stay stock", {"README.md": "keys\n"}, version="2.1")
+    hub.publish("Stock keys only", {"README.md": "keys\n"}, version="2.1")
     r = you.update()
     ran(g, r)
     kb, desk = desktop_keys(you)
-    g.check("a shortcut you changed follows its keys to the new default",
-            desk == {"close_window": "Super + X", "file_manager": "Super + Shift + F"}, desk)
-    g.check("…and lands in [shortcuts.desktop] by name, [keybinds] gone", kb is None, kb)
-    g.check("it says which keys moved, and what to know", "Super + Q → Super + C" in r.stdout
-            and "Super + C closes a window now" in r.stdout and "Every key is the app's own now" in r.stdout,
-            said(r))
-    g.check("a change to Settings' old key (it has none since 2.2) is left out, and said",
-            "Super + I isn't one of the desktop's shortcuts" in r.stdout, said(r))
-    g.check("…also in output.log", "Super + C closes a window now" in you.log(), you.log()[-300:])
+    g.check("each change follows its shortcut by name, whatever its key is now",
+            desk == {"close_window": "Super + X", "settings": "", "terminal": "Super + T",
+                     "play_pause": ["Super + Shift + P", "XF86AudioPause"], "lock": "Super + Alt + L"}, desk)
+    g.check("…in [shortcuts.desktop], and [keybinds] goes, comments and all",
+            kb is None and "your changes" not in you.text("rice.toml"), you.text("rice.toml")[-300:])
+    g.check("it says what each shortcut's key is now", all(s in r.stdout for s in (
+            "Close window: Super + X", "Settings: Off", "Terminal: Super + T", "Lock: Super + Alt + L")), said(r))
+    g.check("a change to a shortcut that's gone is left out, and said by name",
+            "The shortcut list isn't a shortcut any more" in r.stdout
+            and "Super + K wasn't one of the desktop's shortcuts" in r.stdout and "Super + B" not in str(desk), said(r))
+    g.check("…and what to know about 2.1", "Every key is the app's own now" in r.stdout
+            and "Super + C closes a window" in r.stdout, said(r))
+    g.check("…also in output.log", "Every key is the app's own now" in you.log(), you.log()[-300:])
     hub.publish("Later", {"README.md": "later\n"}, version="2.2")
     r = you.update()
     ran(g, r, what="the next update finished")
-    g.check("the next update leaves them where they are",
-            desktop_keys(you) == (None, desk) and "Super + I" not in r.stdout
-            and "Every key is the app's own" not in r.stdout, said(r))
+    g.check("the next update leaves them where they are, and doesn't say it again",
+            desktop_keys(you) == (None, desk) and "Every key is the app's own" not in r.stdout, said(r))
 
 
-def named_keys(g, base):
+def keys_notice(g, base):
     hub = Hub(base)
     you = hub.user()
-    hub.publish("Stock keys stay stock", {"README.md": "keys\n"}, version="2.1")
-    ran(g, you.update(), what="the update to 2.1 finished")
-    mine = you.text("rice.toml") + ('\n[keybinds]\n# your changes\n"SUPER + Q" = "SUPER + T"\n'
-                                    '"SUPER + E" = ""\n"XF86AudioPlay" = "SUPER + SHIFT + P"\n'
-                                    '"SUPER + K" = "SUPER + B"\n')
-    you.path("rice.toml").write_text(mine)
-    shipped = RICE_TOML + ('\n[shortcuts.desktop]\n# every shortcut, by name\n'
-                           'terminal   = "Super + Q"\n'
-                           'play_pause = ["XF86AudioPlay", "XF86AudioPause"]\n')
-    hub.publish("Every shortcut by name", {"rice.toml": shipped}, version="2.2")
+    you.path("rice.toml").write_text(RICE_TOML + "\n[keybinds]\n# your changes to Hyprland's shortcuts\n")
+    hub.publish("Stock keys only", {"README.md": "keys\n"}, version="2.1")
     r = you.update()
     ran(g, r)
-    kb, desk = desktop_keys(you)
-    g.check("each change in [keybinds] moves to its shortcut's name, in its place among the keys",
-            desk.get("terminal") == "Super + T" and desk.get("play_pause") == ["Super + Shift + P", "XF86AudioPause"]
-            and desk.get("file_manager") == "", desk)
-    g.check("[keybinds] goes, comments and all", kb is None and "your changes" not in you.text("rice.toml"),
-            you.text("rice.toml")[-300:])
-    g.check("…the section's own comments stay, its lines change in place",
-            "# every shortcut, by name\nterminal   = \"Super + T\"" in you.text("rice.toml"), you.text("rice.toml")[-300:])
-    g.check("it says what moved", "[shortcuts.desktop]" in r.stdout and "Super + Q → Super + T" in r.stdout
-            and "Super + E → Off" in r.stdout, said(r))
-    g.check("a change to a shortcut that isn't there any more is left out, and said",
-            "Super + K isn't one of the desktop's shortcuts" in r.stdout and "Super + B" not in str(desk), said(r))
+    g.check("someone who changed no key is told about 2.1 too", "Every key is the app's own now" in r.stdout, said(r))
+    g.check("…and nothing is said to have moved", "[shortcuts.desktop]" not in r.stdout
+            and desktop_keys(you)[0] is None, said(r))
 
 
 def redrawn(g, base):
@@ -387,7 +375,7 @@ def own_commits(g, base):
     before, head = you.files(), you.head()
     r = you.update()
     ran(g, r, 1, "refuses (exit 1)")
-    g.check("says why and what to do", "of your own" in r.stdout + r.stderr and "pull --rebase" in r.stdout, said(r))
+    g.check("says why and what to do, on stderr", "of your own" in r.stderr and "pull --rebase" in r.stderr, said(r))
     g.check("changes nothing", you.files() == before and you.head() == head)
 
 
@@ -628,9 +616,9 @@ def own_commits_moved(g, base):
     r = you.update()
     ran(g, r, 1, "the update refuses (exit 1)")
     g.check("lists only your commit", "My change" in r.stdout and "Official fix" not in r.stdout
-            and "1 commit of your own" in r.stdout, said(r))
+            and "1 commit of your own" in r.stderr, said(r))
     g.check("changes nothing", you.files() == before and you.head() == head)
-    fix = next((ln.split(" rebase ", 1)[1] for ln in r.stdout.splitlines() if " rebase " in ln), "")
+    fix = next((ln.split(" rebase ", 1)[1] for ln in r.stderr.splitlines() if " rebase " in ln), "")
     g.check("says how to keep it", fix.startswith("--autostash --onto"), said(r))
     if fix:
         git(you.root, "rebase", "-q", *fix.split())
@@ -722,8 +710,8 @@ SCENARIOS = [
     ("Where you both changed something, yours stays", conflicts),
     ("rofi/apps.txt keeps both new apps", union),
     ("rice.toml: your settings stay, new defaults arrive", settings),
-    ("Shortcuts you changed follow their moved default keys", moved_keys),
-    ("Shortcuts you changed move to their names in [shortcuts.desktop]", named_keys),
+    ("Shortcuts you changed move to their names in [shortcuts.desktop]", moved_keys),
+    ("What to know about 2.1 reaches everyone", keys_notice),
     ("Theme files are redrawn, not merged", redrawn),
     ("Commits of your own: it refuses", own_commits),
     ("History rewritten on GitHub", rewritten),

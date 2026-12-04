@@ -63,14 +63,13 @@ def build(d):
                      bt(m, "disconnect" if c else "connect", m,
                         msg="disconnecting…" if c else "connecting…"))
         rows.append(item(x["icon"], x["name"], sub, right, active=x["connected"], on_click=click,
-                         tooltip=("Disconnect" if x["connected"] else "Connect") if click else None,
                          icon_color=None if x["connected"] else C["muted"]))
     box.append(item_list(rows, "No paired devices"))
     if not on and d["devices"]:
         box.append(label("Turn Bluetooth on to connect.", "muted", margin_top=S))
     if d["error"]:
         box.append(label(d["error"], "note", wrap=True))
-    box.append(footer(right=[button("\U000F0415  Pair a new device…", pair)]))
+    box.append(footer(right=[button("\U000F0415  Pair a device…", pair)]))
     return box
 
 

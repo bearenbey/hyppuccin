@@ -4,7 +4,7 @@ import shutil
 
 from panel import sh, switch
 
-from core import ROOT, lead, run, save
+from core import ROOT, lead, run, save, shortcut_keys
 from ui import dropdown, group, needs, page, row, toggle
 
 
@@ -21,7 +21,7 @@ def a11y_page(_win):
         return dropdown(options, cur, lambda v: save("accessibility", key, v), names=[fmt(o) for o in options])
 
     seeing = group("Seeing",
-                   row("Text size in apps", "Scales the GTK and Qt sizes set in Appearance → Fonts",
+                   row("Text size", "Scales hyppuccin's own text and the text of GTK and Qt apps",
                        pick("text_scale", [0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0], 1.0,
                             lambda s: f"{round(s * 100)} %")),
                    row("Cursor size", None, pick("cursor_size", [18, 24, 32, 48, 64], 18, lambda s: f"{s} px")),
@@ -41,7 +41,9 @@ def a11y_page(_win):
         return row(title, sub, switch(a.get(key, False) or running(exe), flip))
 
     reader_toggle = [str(ROOT / "hypr/scripts/a11y.sh"), "reader"]
-    reader = tool("screen_reader", "Screen reader", "Orca reads the screen aloud. Super + Alt + S turns it on or off.",
+    key = shortcut_keys("screen_reader")   # as set in Settings → Shortcuts; none: no sentence about it
+    reader = tool("screen_reader", "Screen reader",
+                  "Orca reads the screen aloud." + (f" {key} turns it on or off." if key else ""),
                   "orca", "orca", reader_toggle, reader_toggle)
     osk = tool("keyboard", "On-screen keyboard", "Opens in text fields.", "squeekboard", "squeekboard",
                ["squeekboard"], ["pkill", "-x", "squeekboard"])

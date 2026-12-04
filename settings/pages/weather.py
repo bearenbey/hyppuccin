@@ -1,5 +1,7 @@
 """Weather: the bar's city (checked with wttr.in first) and units (rice.toml [weather])."""
+import contextlib
 import json
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -20,7 +22,7 @@ def weather_page(_win):
         city = entry.get_text().strip()
         if not city:
             return
-        say(f"Looking up {city}…")
+        say(f"Looking up {city}…", tone="muted")
 
         def work():
             try:
@@ -31,12 +33,22 @@ def weather_page(_win):
                 cur, area = data["current_condition"][0], data["nearest_area"][0]
                 where = ", ".join(x[0]["value"] for x in (area["areaName"], area["region"], area["country"])
                                   if x and x[0]["value"])
-                # prime the bar's cache for the new city, so it shows at once
+                said = f"\U000F012C  {where} · {W.temp(cur, 'temp_')} {cur['weatherDesc'][0]['value'].strip()}"
+            except urllib.error.HTTPError as e:
+                later(done, city, None, f"wttr.in doesn't know {city}. Check the spelling, or try a town nearby."
+                      if e.code == 404 else "Couldn't reach wttr.in. Try again in a minute.")
+                return
+            except OSError:   # no network, a timeout
+                later(done, city, None, "Couldn't reach wttr.in. Try again in a minute.")
+                return
+            except Exception as e:   # an answer without the weather in it (bad JSON, a missing field)
+                later(done, city, None, f"wttr.in's answer for {city} had no weather in it ({str(e)[:40]}). "
+                                        "Try again in a minute.")
+                return
+            # prime the bar's cache for the new city, so it shows at once (else the bar fetches it)
+            with contextlib.suppress(OSError):
                 W.write_atomic(W.cache_path(city), json.dumps(data))
-                later(done, city, f"\U000F012C  {where} · {W.temp(cur, 'temp_')} "
-                                  f"{cur['weatherDesc'][0]['value'].strip()}", None)
-            except Exception as e:
-                later(done, city, None, str(e))
+            later(done, city, said, None)
         background(work)
 
     def done(city, ok, err):
@@ -44,14 +56,13 @@ def weather_page(_win):
             say(ok)
             save("weather", "city", city)
         else:
-            say(f"Couldn't find {city} ({err[:60]}); kept {lead()['weather']['city']}", bad=True)
+            say(f"{err} The bar keeps {lead()['weather']['city']}.", bad=True)
 
     entry.connect("activate", lookup)
     return page(
         "Weather", "The bar's weather and its forecast drawer (wttr.in, rice.toml [weather]).",
         group("Location",
-              row("City", "Press Enter or Save; it's checked before it's used", entry,
-                  pill("Save", lookup, on=True)),
+              row("City", "Press Enter: it's checked with wttr.in, then saved", entry),
               vbox(found, margin_start=M, margin_end=M, margin_bottom=S)),
         group("Units",
               row("Units", None, dropdown(["metric", "imperial"], w["units"],

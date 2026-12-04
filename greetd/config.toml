@@ -15,7 +15,7 @@ vt = 7
 # and Hyprland keeps exiting, fix it from tty2.
 #
 # YOUR_USER is filled in when this is installed (install.sh, or the command
-# `rice greeter` prints): don't copy this file to /etc/greetd by hand.
+# `hyppuccin greeter` prints): don't copy this file to /etc/greetd by hand.
 [initial_session]
 command = "env RICE_AUTOLOGIN=1 RICE_LOCKED_CMD=1 start-hyprland -- --locked-cmd 'hyprlock --grace 0 --immediate-render --no-fade-in'"
 user = "YOUR_USER"

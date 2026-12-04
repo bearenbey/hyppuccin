@@ -11,6 +11,7 @@ from pathlib import Path
 import gi
 import leadfile  # tools/leadfile.py: locked, atomic, comment-keeping rice.toml edits
 import panel
+import shortcuts as sc  # tools/shortcuts.py: every shortcut, its keys and how people read them
 from panel import GLib, background, sh
 
 try:
@@ -39,6 +40,12 @@ def lead():
 
 def theme_names():
     return sorted(p.stem for p in THEMES.glob("*.toml"))
+
+
+def shortcut_keys(name, app="desktop"):
+    """A shortcut's keys now, from rice.toml [shortcuts.APP], as people read them
+    ("Super + Alt + S"; more than one joined by "or"); "" when it has none."""
+    return " or ".join(sc.shown(app, k) for k in sc.values(lead(), app).get(name, []))
 
 
 def account():
@@ -170,7 +177,7 @@ class Applier:
             self.again = False
             self._start()
         elif r.returncode:
-            self.show("rice apply failed: " + last_line(r), "bad")
+            self.show(f"Saved, not applied: {last_line(r)}. Run rice apply in a terminal to see why.", "bad")
         else:
             self.show("Applied " + time.strftime("%H:%M:%S"))
 

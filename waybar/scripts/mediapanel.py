@@ -167,9 +167,11 @@ def build(d):
     if (bar := seek_bar(s, playing)):
         box.append(bar)
 
-    prev = button(media.PREV, lambda: ctl("previous"), "flat", "big", "icon")
-    play = button(media.PAUSE if playing else media.PLAY, lambda: ctl("play-pause"), "flat", "big", "primary", "icon")
-    nxt = button(media.NEXT, lambda: ctl("next"), "flat", "big", "icon")
+    # glyphs alone, so each is named in its tooltip (as on the bar: media.py)
+    prev = button(media.PREV, lambda: ctl("previous"), "flat", "big", "icon", tooltip="Previous")
+    play = button(media.PAUSE if playing else media.PLAY, lambda: ctl("play-pause"), "flat", "big", "primary", "icon",
+                  tooltip="Pause" if playing else "Play")
+    nxt = button(media.NEXT, lambda: ctl("next"), "flat", "big", "icon", tooltip="Next")
     box.append(hbox(prev, play, nxt, spacing=L, halign=Gtk.Align.CENTER, margin_top=XS))
 
     try:

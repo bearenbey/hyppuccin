@@ -1,5 +1,5 @@
 #!/bin/sh
-# Lock the screen (lid, power menu, bar button, notifications, hypridle).
+# Lock the screen (lid, power menu, hypridle, or a key given in Settings → Shortcuts).
 #
 # Prefer logind, so everything listening for "lock" hears it (hypridle's lock_cmd
 # then starts hyprlock). But `loginctl lock-session` succeeds even when nobody
