@@ -1,5 +1,7 @@
 #!/bin/bash
-# a11y — accessibility toggles for the keybinds (SUPER+ALT+S / SUPER+ALT+K).
+# a11y — accessibility toggles for the keybinds (Super + Alt + S / Super + Alt + K).
+# Orca says "Screen reader on" itself, and its speech stopping says it's off, so
+# only a missing program gets a notification (DESIGN.md → Be quiet by default).
 #
 #   a11y.sh reader     screen reader (Orca) on / off, for this session
 #   a11y.sh keyboard   on-screen keyboard (squeekboard): show / hide
@@ -19,12 +21,10 @@ case ${1:-} in
         if pgrep -x orca >/dev/null; then
             pkill -x orca
             gsettings set org.gnome.desktop.a11y.applications screen-reader-enabled false
-            notify-send -a Accessibility "Screen reader off"
         else
             gsettings set org.gnome.desktop.interface toolkit-accessibility true
             gsettings set org.gnome.desktop.a11y.applications screen-reader-enabled true
             setsid -f orca --replace >/dev/null 2>&1
-            notify-send -a Accessibility "Screen reader on" "Orca. SUPER+ALT+S turns it off"
         fi ;;
     keyboard)
         need squeekboard squeekboard

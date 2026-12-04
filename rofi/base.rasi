@@ -88,7 +88,7 @@ element alternate.normal { background-color: transparent; }
 element normal.active,
 element alternate.active { text-color: @teal; }
 element normal.urgent,
-element alternate.urgent { text-color: @accent; }
+element alternate.urgent { text-color: @yellow; }   /* a window asking for attention (Alt + Tab) */
 
 element selected.normal,
 element selected.active,

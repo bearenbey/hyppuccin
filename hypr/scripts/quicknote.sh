@@ -1,9 +1,10 @@
 #!/bin/bash
-# quicknote — jot something down without leaving what you're doing (SUPER+SHIFT+N).
+# quicknote — jot something down without leaving what you're doing (Super + Shift + N).
 # Opens a small floating nvim in insert mode; when you quit (:wq, or ZZ), the
 # text is appended to quicknotes.md in the notes folder (rice.toml [nvim] notes,
 # ~/Notes by default; the file Space n q opens in Neovim) under a date/time
-# heading. Quitting with nothing written (or :q!) saves nothing.
+# heading. Quitting with nothing written (or :q!) saves nothing. Saving is what you
+# asked for, so only a note that couldn't be saved gets a notification.
 set -euo pipefail
 root=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
 # rice.toml read like `rice` reads it (a missing setting at its default); "" means ~/Notes, as in Neovim
@@ -23,8 +24,11 @@ kitty --class quicknote --title "Quick note" \
     nvim -c 'setlocal wrap linebreak spell' -c 'startinsert' "$tmp" || true
 
 if grep -q '[^[:space:]]' "$tmp"; then
-    [ -s "$NOTES" ] || printf '# Quick notes\n' > "$NOTES"
-    { printf '\n## %s\n\n' "$(date '+%Y-%m-%d %a %H:%M')"; cat "$tmp"; } >> "$NOTES"
-    first=$(grep -m1 '[^[:space:]]' "$tmp")
-    notify-send -a quicknote -i accessories-text-editor "Note saved" "${first:0:60}" 2>/dev/null || true
+    if ! { [ -s "$NOTES" ] || printf '# Quick notes\n' > "$NOTES"; } ||
+       ! { printf '\n## %s\n\n' "$(date '+%Y-%m-%d %a %H:%M')"; cat "$tmp"; } >> "$NOTES"; then
+        cp "$tmp" "${XDG_RUNTIME_DIR:-/tmp}/quicknote-unsaved.md" 2>/dev/null
+        notify-send -a quicknote -u critical -i dialog-error "Couldn't save the note" \
+            "${NOTES/#"$HOME"/\~} can't be written to. Your text is in ${XDG_RUNTIME_DIR:-/tmp}/quicknote-unsaved.md" 2>/dev/null || true
+        exit 1
+    fi
 fi

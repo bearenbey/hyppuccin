@@ -7,19 +7,23 @@
   Python             every Python file in the project compiles
   Defaults           every setting in rice.toml has a default of its type, so a
                      deleted one is at hyppuccin's value (tools/leadfile.py DEFAULTS)
-  Templates          every *.tmpl drawn in a dark and a light theme and from an empty
-                     rice.toml (every setting at its default), in a scratch copy, and
-                     each result read back as what it is (JSON, TOML, Lua …)
+  Templates          every *.tmpl drawn in a dark and a light theme, from an empty
+                     rice.toml (every setting at its default) and with reduce motion, in
+                     a scratch copy, and each result read back as what it is (JSON, TOML,
+                     Lua …)
   Settings pages     every page builds and its live views load, in a scratch copy
                      with its own state, in a window that's never shown; again from
                      an empty rice.toml
   install.sh         --dry-run --no-packages in a scratch copy with a home of its own,
                      sudo and the session's tools stood in: it runs to the end, changes
                      nothing, never calls sudo, and sums up the config links
-  SUPER+E            hypr/scripts/files.py with stand-in apps: it opens the file manager
+  Super + E          hypr/scripts/files.py with stand-in apps: it opens the file manager
                      that's installed (never kitty, which also opens folders), a terminal
                      one in kitty, your default for folders first, and with none a
-                     notification"""
+                     notification
+  Pop-up quiet       tools/term.sh's on_screen with a stand-in hyprctl: a pop-up's
+                     window counts as on screen only on a workspace that's shown, so
+                     its notification goes out only when it isn't"""
 import hashlib
 import importlib.machinery
 import importlib.util
@@ -192,12 +196,12 @@ def templates(g, ctx):
     other = next(n for n in rice.theme_names() if rice.theme_variant(n) == want)
     tmpls = sorted(rice.templates())
     full = lead.read_text()
-    for theme in (current, other, None):
-        if theme:
-            leadfile.write_atomic(lead, leadfile.with_key(full, None, "theme", theme))
-        else:   # every setting at its default
-            leadfile.write_atomic(lead, "")
-        how = f"in {theme}" if theme else "from an empty rice.toml"
+    reduced = leadfile.with_key(full, "accessibility", "reduce_motion", True)
+    for how, text in ((f"in {current}", leadfile.with_key(full, None, "theme", current)),
+                      (f"in {other}", leadfile.with_key(full, None, "theme", other)),
+                      ("from an empty rice.toml", ""),   # every setting at its default
+                      ("with reduce motion", reduced)):  # motion.duration 0: the still versions
+        leadfile.write_atomic(lead, text)
         try:
             rice.render_all(rice.context())
         except (SystemExit, Exception) as e:   # rice reports a template error by exiting
@@ -315,7 +319,32 @@ def file_manager(g, ctx):
     g.summary = "opens the file manager that's installed, or says there's none"
 
 
+def on_screen(g, ctx):
+    bins = ctx.base / "on_screen/bin"
+    bins.mkdir(parents=True)
+    # two monitors: workspace 1 on one, workspace 4 and the special workspace -98 on the other
+    monitors = [{"activeWorkspace": {"id": 1}, "specialWorkspace": {"id": 0}},
+                {"activeWorkspace": {"id": 4}, "specialWorkspace": {"id": -98}}]
+    clients = [{"pid": pid, "workspace": {"id": ws}} for pid, ws in ((111, 1), (222, 9), (333, -98), (444, 4))]
+    (bins / "hyprctl").write_text(f"#!/bin/sh\ncase \"$2\" in\n  monitors) echo '{json.dumps(monitors)}' ;;\n"
+                                  f"  clients) echo '{json.dumps(clients)}' ;;\nesac\n")
+    (bins / "hyprctl").chmod(0o755)
+    cases = [("on the workspace that's shown", "111", True),
+             ("on a monitor's open special workspace", "333", True),
+             ("on the other monitor's workspace", "444", True),
+             ("not on a workspace that's hidden", "222", False),
+             ("not when its window is gone", "555", False),
+             ("not outside kitty", "", False)]
+    for what, pid, want in cases:
+        env = {"PATH": f"{bins}:/usr/bin", "HOME": str(ctx.base), "LANG": "C.UTF-8", "KITTY_PID": pid}
+        r = subprocess.run(["bash", "-c", f". {ROOT / 'tools/term.sh'}; on_screen"], env=env,
+                           capture_output=True, text=True, timeout=10)
+        g.check(f"on screen {what}" if want else what, (r.returncode == 0) == want,
+                f"exit {r.returncode} {r.stderr.strip()[-300:]}")
+    g.summary = "a pop-up's notification goes out only when its window isn't on screen"
+
+
 GROUPS = [("rice doctor", doctor), ("Python", python), ("Defaults", defaults), ("Templates", templates),
           ("Settings pages", pages),
           ("Settings pages, from an empty rice.toml", lambda g, ctx: pages(g, ctx, empty=True)),
-          ("install.sh", install), ("SUPER+E", file_manager)]
+          ("install.sh", install), ("Super + E", file_manager), ("Pop-up quiet", on_screen)]

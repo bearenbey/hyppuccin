@@ -435,9 +435,9 @@ if [[ -n $WP && -f $WP_ABS ]]; then
 elif [[ -f $ROOT/wallpapers/$DEFAULT_WALL ]]; then
     wall=\~/Pictures/wallpapers/$DEFAULT_WALL   # rice.toml keeps it as ~/…, like SUPER+W does
     run sed -i -E "/^\[wallpaper\]/,/^\[/ s|^(\s*path\s*=\s*)\"[^\"]*\"|\1\"$wall\"|" "$ROOT/rice.toml"
-    warn "${WP:-The wallpaper} wasn't found, so it's now $wall (change it with SUPER+W)"
+    warn "${WP:-The wallpaper} wasn't found, so it's now $wall (change it with Super + W)"
 else
-    warn "${WP:-The wallpaper} wasn't found and the project has none, so the background stays plain. Pick one with SUPER+W."
+    warn "${WP:-The wallpaper} wasn't found and the project has none, so the background stays plain. Pick one with Super + W."
 fi
 
 # ── 6. Render theme modules ─────────────────────────────────────────────

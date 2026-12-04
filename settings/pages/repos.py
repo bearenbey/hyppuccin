@@ -27,12 +27,12 @@ REPO_ICON, TESTING_ICON, OTHER_ICON = "\U000F03D7", "\U000F0096", "\U000F059F"
 ALWAYS_ON = ("core", "extra")   # Arch can't update without these: no switch
 TESTING = ("core-testing", "extra-testing", "multilib-testing")
 REPO_ABOUT = {
-    "core": "Arch's base system: the kernel, pacman, systemd and what it takes to boot",
+    "core": "Arch's base system: the kernel, pacman, systemd",
     "extra": "Arch's other packages: desktops, apps and tools",
     "multilib": "32-bit libraries, for Steam and other 32-bit programs",
-    "core-testing": "core's updates before they're released: things can break",
-    "extra-testing": "extra's updates before they're released: things can break",
-    "multilib-testing": "multilib's updates before they're released: things can break",
+    "core-testing": "core's updates before release: can break",
+    "extra-testing": "extra's updates before release: can break",
+    "multilib-testing": "multilib's updates before release: can break",
     "gnome-unstable": "GNOME versions that aren't released yet. Things can break",
     "kde-unstable": "KDE versions that aren't released yet. Things can break",
 }
@@ -202,7 +202,7 @@ def repo_change(d, name, on, refresh):
     words = " and ".join(x for x in (turned_on and "on " + ", ".join(turned_on),
                                      turned_off and "off " + ", ".join(turned_off)) if x)
     notes = change_notes(secs, turned_on, turned_off)
-    done = "Done." + (f" {', '.join(turned_on)}: the package list arrives with your next update (SUPER U)."
+    done = "Done." + (f" {', '.join(turned_on)}: the package list arrives with your next update (Super + U)."
                       if turned_on else "")
     q = shlex.quote
     target = q(str(PACMAN_CONF))
@@ -232,11 +232,11 @@ def edit_as_root(path, refresh):
 def repo_about(s):
     n = s["name"]
     text = REPO_ABOUT.get(n) or repo_source(s)
-    if n in TESTING:
-        text += " · on and off together with the other testing ones"
+    if n in TESTING and not s["on"]:   # once on, all three are in the On group
+        text += " · turns on with the other testing ones"
     if s["on"]:
         c = s["counts"]
-        text += (" · package list not downloaded yet: run the updates (SUPER U)" if c is None else
+        text += (" · package list not downloaded yet: run the updates (Super + U)" if c is None else
                  f" · {thousands(c[0])} packages, {thousands(len(c[1]))} installed")
     return text
 
@@ -263,13 +263,12 @@ def repos_build(d, refresh):
            for n in d["elsewhere"]]
     off = [line(s) for s in d["repos"] if not s["on"]]
     m = d["mirrors"]
-    first = [urllib.parse.urlparse(u).hostname or u for u in m[:2]]
+    first = (urllib.parse.urlparse(m[0]).hostname or m[0]) if m else ""
     return vbox(
         group(f"On ({len(on)}): pacman looks in this order", *on),
         group(f"Off ({len(off)})", *(off or [label("Every repository in pacman.conf is on.", "empty")])),
         group("By hand",
-              row("Arch mirrors", (f"{len(m)} in {MIRRORLIST}, tried from the top: {', '.join(first)}"
-                                   + ("…" if len(m) > 2 else "")) if m else f"None in {MIRRORLIST}",
+              row("Arch mirrors", f"{len(m)}, tried in order from {first}" if m else f"None in {MIRRORLIST}",
                   pill("Edit", lambda: edit_as_root(MIRRORLIST, refresh)),
                   icon="\U000F048D", icon_color=C["teal"] if m else C["red"]),
               row("pacman.conf", "Add a repository someone gave you, or change anything else by hand",
@@ -278,5 +277,5 @@ def repos_build(d, refresh):
 
 def repos_page(_win):
     rp = embedded(repos_get, lambda d: repos_build(d, lambda: rp.refresh(force=True)), 5000)
-    return page("Repositories", "Where pacman gets packages from. A change shows you what changes in "
-                "/etc/pacman.conf, then asks for your password in a terminal window.", rp)
+    return page("Repositories", "Where pacman gets packages from. A change shows what it does, then asks "
+                "for your password.", rp)

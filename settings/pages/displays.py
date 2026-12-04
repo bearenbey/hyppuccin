@@ -111,7 +111,7 @@ def displays_overview(d):
             how = "Built in" if m["kind"] == LAPTOP else m["kind"]
             sub = f"{how} · {m['name']} · {w}×{h} at {m['hz']:g} Hz · scale {m['scale']:g}"
             if m["key"] not in saved:
-                sub += " · new: on its own preferred settings, pick yours below"
+                sub += " · new, on its own settings"
         rows.append(row(display_title(m), sub, icon=SCREEN_ICON if m["kind"] != LAPTOP else LAPTOP_ICON,
                         icon_color=None if m["disabled"] else C["teal"], active=not m["disabled"]))
     rows.append(row("Detect displays", "Plugged one in or out and something looks wrong? This looks again "
@@ -207,8 +207,8 @@ def displays_build(d):
 def displays_page(_win):
     line, say = message(xalign=0)
     forgot.update(row=in_place(line), say=say, at=None)
-    return page("Displays", "What's connected, and each screen's mode, scale and adaptive sync: changes apply at "
-                f"once and revert after {REVERT_S} s unless you keep them. Kept ones follow that monitor to any port.",
+    return page("Displays", f"Changes apply at once and go back after {REVERT_S} s unless you keep them, for that "
+                "monitor on any port.",
                 embedded(displays_get, displays_build, 3000))
 
 

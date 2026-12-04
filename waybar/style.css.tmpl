@@ -237,18 +237,26 @@ window#waybar {
 #custom-bat.charging,
 #custom-bat.plugged        { color: @green; }
 #custom-bat.warning        { color: @yellow; }
+/* critical battery blinks: the one thing that may (DESIGN.md → Be considerate).
+   With reduce motion (motion.duration 0) it doesn't move: it stays filled red */
+<%- if motion.duration %>
 #custom-bat.critical {
   color: @red;
   animation: blink 1s ease-in-out infinite alternate;
 }
-/* critical battery blinks: the one thing that may (DESIGN.md → Be considerate) */
 @keyframes blink {
   to { color: @crust; background: @red; }
 }
+<%- else %>
+#custom-bat.critical {
+  color: @crust;
+  background: @red;
+}
+<%- endif %>
 
 #custom-notif.icon,
 #custom-notif.text         { color: @subtle; }
-#custom-notif.notification { color: @accent; }
+#custom-notif.notification { color: @teal; }    /* information: they're waiting */
 #custom-notif.text.none    { color: @muted; }
 #custom-notif.dnd-none,
 #custom-notif.dnd-notification { color: @muted; }
@@ -292,16 +300,18 @@ window#waybar.waybar-islands {
 #custom-power {
   background-color: @glass_bar;
   border: 1px solid @outline;
-  transition: background-color {{ motion.duration }}s ease;
+  transition: background-color {{ motion.duration }}s ease, color {{ motion.duration }}s ease;
 }
 #image.launcher:hover,
 #custom-power:hover {
   background-color: @hover;
 }
+/* a plain button like Settings' (#custom-control): neither a choice nor the main action */
 #custom-power {
   font-size: {{ type.large }}px;
-  color: @accent;
+  color: @subtle;
 }
+#custom-power:hover { color: @bright; }
 
 /* ── Tooltips & menus ───────────────────────────────── */
 tooltip {

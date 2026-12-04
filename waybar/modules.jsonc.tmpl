@@ -28,7 +28,7 @@
   ("audio", {"return-type": "json", "interval": "once", "signal": 17, "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle", "on-scroll-up": "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+", "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-", "tooltip": false, "on-click": "~/.config/waybar/scripts/audiopanel.py", "on-click-middle": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"}),
   ("net", {"return-type": "json", "interval": "once", "signal": 18, "tooltip": false, "on-click": "~/.config/waybar/scripts/netpanel.py", "on-click-middle": "kitty -e nmtui"}),
   ("bt", {"return-type": "json", "interval": "once", "signal": 19, "on-click-right": "if bluetoothctl show | grep -q 'Powered: yes'; then bluetoothctl power off; else bluetoothctl power on; fi", "tooltip": false, "on-click": "~/.config/waybar/scripts/btpanel.py", "on-click-middle": "kitty -e bluetoothctl"}),
-  ("notif", {"return-type": "json", "interval": "once", "signal": 21, "on-click": "swaync-client -t -sw", "on-click-right": "swaync-client -d -sw"}),
+  ("notif", {"return-type": "json", "interval": "once", "signal": 21, "tooltip": false, "on-click": "swaync-client -t -sw", "on-click-right": "swaync-client -d -sw"}),
 ] %>
 <#- Each item's group: the icon always shows, the text slides out on hover #>
 <%- set DRAWER = {"transition-duration": (motion.duration * 1000) | round | int, "children-class": "drawer-child"} %>   <#- the one duration (DESIGN.md → Motion) #>

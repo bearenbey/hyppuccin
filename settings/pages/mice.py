@@ -188,8 +188,7 @@ def mice_group(i):
                 box.append(r)
         if others:
             box.append(disclosure(f"Other pointer devices ({len(others)})",
-                                  "They say they're mice but haven't moved the pointer: RGB mouse pads, docks, "
-                                  "stands, keyboards' extra keys. Move a mouse and it moves up.",
+                                  "They say they're mice but haven't moved the pointer: move one and it moves up",
                                   [r for model in others for r in rows(model)]))
 
     def moved(model):

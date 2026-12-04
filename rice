@@ -780,6 +780,8 @@ FONT_RE = re.compile(r"font-size:\s*\d")                              # font-siz
 KW_RE = re.compile(r"(?<![:\w])(?:spacing|margin_(?:top|bottom|start|end)|pixel_size|(?:default_|content_)?(?:width|height))=([1-9]\d*)\b"
                    r"|\bset_(?:spacing|margin_\w+|pixel_size)\(([1-9]\d*)\)"
                    r"|\bset_size_request\(([1-9]\d*)\s*[,)]")
+# a text size typed into Pango markup (size='4000', size="x-large", letter_spacing="2400")
+PANGO_RE = re.compile(r"""\b(?:size|font_size|letter_spacing)=(["'])(?:\d+(?:pt|px)?|x{0,2}-?(?:small|large)|medium|smaller|larger)\1""")
 # a size or a duration typed into a Waybar or swaync config ("size": 18, "transition-time": 300)
 JSON_RE = re.compile(r'"[\w-]*(?:width|height|size|spacing|margin|padding|gap|radius|duration|transition-time)[\w-]*"'
                      r"\s*:\s*-?[1-9]\d*\b")
@@ -820,6 +822,7 @@ def check_sizes(generated):
             found += [m[0] for m in FONT_RE.finditer(code)]
             if py:
                 found += [m[0] for m in KW_RE.finditer(code)]
+                found += [m[0] for m in PANGO_RE.finditer(code)]
             if js:
                 found += [m[0] for m in JSON_RE.finditer(code)]
             for f in found:

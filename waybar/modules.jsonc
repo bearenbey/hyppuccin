@@ -402,6 +402,7 @@
     "return-type": "json",
     "interval": "once",
     "signal": 21,
+    "tooltip": false,
     "on-click": "swaync-client -t -sw",
     "on-click-right": "swaync-client -d -sw",
     "exec": "cat $XDG_RUNTIME_DIR/rice-bar/notif-icon.json 2>/dev/null"
@@ -410,6 +411,7 @@
     "return-type": "json",
     "interval": "once",
     "signal": 21,
+    "tooltip": false,
     "on-click": "swaync-client -t -sw",
     "on-click-right": "swaync-client -d -sw",
     "exec": "cat $XDG_RUNTIME_DIR/rice-bar/notif-text.json 2>/dev/null"

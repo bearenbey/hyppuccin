@@ -58,7 +58,7 @@ def main():
     if app is None:
         subprocess.run(["notify-send", "-a", "File manager", "-i", "system-file-manager",
                         "No file manager installed",
-                        "Install the one you like, then SUPER+E opens it. For example: sudo pacman -S dolphin"])
+                        "Install the one you like, then Super + E opens it. For example: sudo pacman -S dolphin"])
         return
     if cmd := terminal_command(app):
         subprocess.Popen(cmd, start_new_session=True)

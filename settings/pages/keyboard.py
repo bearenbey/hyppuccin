@@ -4,7 +4,7 @@ from gi.repository import Gdk
 from panel import S, GLib, Gtk, button, hbox, vbox
 
 from core import STATE_HOME, lead, read_json, save_section, submap
-from keynames import key_name
+from keynames import keys_name
 from ui import clear, group, message, page, pill, row, value
 
 BINDS_JSON = STATE_HOME / "rice/keybinds.json"
@@ -28,9 +28,7 @@ def combo_pretty(keys):
         return "Off"
     parts = [p.strip() for p in keys.split(" + ")] if " + " in keys else [keys]
     *mods, key = parts
-    key = key_name(key)
-    return " + ".join([MOD_ALIAS.get(m.upper(), m.upper()).title() if m.upper() != "SUPER" else "Super"
-                       for m in mods] + [key])
+    return keys_name([MOD_ALIAS.get(m.upper(), m.upper()) for m in mods], key)
 
 
 def bind_name(b):
@@ -41,8 +39,7 @@ def bind_name(b):
 def keyboard_page(win):
     binds = read_json(BINDS_JSON)
     if binds is None:
-        return page("Keyboard", "No list of shortcuts yet: reload Hyprland (it writes "
-                    f"{BINDS_JSON}) and open this page again.")
+        return page("Keyboard", "No list of shortcuts yet: reload Hyprland, then open this page again.")
     st = {"custom": dict(lead().get("keybinds", {})), "capturing": None, "rows": {}, "pending": None, "timer": 0}
     msg, show_msg = message(xalign=0)
     search = Gtk.SearchEntry(placeholder_text="Search shortcuts…", hexpand=True)
@@ -170,9 +167,7 @@ def keyboard_page(win):
         elif st["capturing"] is b:
             widgets.append(pill("Press keys…", stop_capture, on=True))
         else:
-            k = pill(combo_pretty(now), lambda b=b: start_capture(b))
-            k.set_tooltip_text("Click, then press the new shortcut")
-            widgets.append(k)
+            widgets.append(pill(combo_pretty(now), lambda b=b: start_capture(b)))   # how: the page's subtitle
         sub = f"was {combo_pretty(b['default'])}" if changed else ("mouse / switch, fixed" if b["fixed"] else None)
         r = row(text or cat, sub, *widgets, active=changed)
         r.search_text = f"{b['desc']} {combo_pretty(now)} {now}".lower()
@@ -209,7 +204,7 @@ def keyboard_page(win):
 
     search.connect("search-changed", filter_rows)
     refresh()
-    return page("Keyboard", "Hyprland's shortcuts. Click one and press the new keys; changes are saved in "
-                "rice.toml [keybinds] and apply right away. SUPER+/ shows the active ones.",
+    return page("Keyboard", "Click a shortcut, then press its new keys (rice.toml [keybinds]). Super + / shows "
+                "them all.",
                 hbox(search, pill("Reset all", reset_all), spacing=S),
                 hbox(msg, fix, spacing=S), holder)

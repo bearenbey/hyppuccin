@@ -4,7 +4,8 @@ Each group gets a scratch copy of the project with its own state, a stand-in `ri
 and a few things to work on (two changed shortcuts, a second keyboard layout, a
 theme made in Settings, a launcher entry made in Settings, a remembered display).
 A Settings window opens nearly invisible and floating, and the clicks are real
-button clicks; Ctrl+Z goes through the window's key handler. Needs Hyprland."""
+button clicks; Ctrl+Z goes through the window's key handler. Each page is also shown
+at the window's first size, where every subtitle must fit on one line. Needs Hyprland."""
 import json
 import tomllib
 from pathlib import Path
@@ -69,8 +70,15 @@ def keys(g, ctx):
         gtk_script(g, "gtk_keys.py", tree, env, log=ctx.log)
 
 
+def words(g, ctx):
+    tree, env = ready(g, ctx)
+    if tree:
+        gtk_script(g, "gtk_words.py", tree, env, log=ctx.log)
+
+
 GROUPS = [
     ("Undo, in each place it's offered", undo),
     ("Changes save to rice.toml", saving),
     ("Real key presses: typing, Ctrl+Z", keys),
+    ("Subtitles fit on one line", words),
 ]

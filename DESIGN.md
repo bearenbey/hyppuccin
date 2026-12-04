@@ -7,11 +7,14 @@ overrules the rest, and who changes hyppuccin. After that: the principles, the
 values, and the kit of pieces built from them.
 
 **The rule:** build new things from what's on this page. If a piece is missing,
-add it here and to the kit first, then use it. If a rule gets in the way, change
-the rule and everything that follows it. No one-off exceptions.
+add it here and to the kit first, then use it. If a rule gets in the way, only
+the owner changes it, for a reason that holds for everyone who uses hyppuccin
+(won't-do #2), and everything that follows it changes with it. An exception
+exists only in [Exceptions](#exceptions), with its reason.
 
-> Agreed on 2026-12-01. The values live in `rice.toml`, the pieces in the kit,
-> and `rice check` catches a colour or a size typed in by hand.
+> Agreed on 2026-12-01. The values live in `rice.toml` and the pieces in the
+> kit. `rice check` catches most colours and sizes typed in by hand; the rest
+> takes a read against this page.
 
 
 ## What hyppuccin won't do
@@ -131,9 +134,10 @@ hyppuccin's words, with what each one means here. Thank you, GNOME design team.
   Settings never installs anything.
 - **Offer Undo instead of a question.** Anything that can be undone happens at once
   and offers Undo: the status line says what happened, with Undo after it, and
-  Ctrl+Z does the same. Confirmation is only for what can't be undone: log out,
-  reboot, shut down, remove a printer, sign out. Those use the confirm pill, which
-  needs a second click within 3 s.
+  Ctrl + Z does the same. Confirmation is only for what can't be undone: log out,
+  reboot, shut down, remove a printer. In Settings those use the confirm pill,
+  which needs a second click within 3 s; the power menu asks again, with Yes and
+  Cancel.
 - **Be quiet by default.** Show the result where the person is already
   looking: the status line under the control, or the icon in the bar. Send a
   notification only when they aren't looking: a job that finished in the
@@ -145,8 +149,12 @@ hyppuccin's words, with what each one means here. Thank you, GNOME design team.
 
 `rice.toml` holds every shared value, and `rice apply` writes it into every app.
 App configs and kit code use these values by name. A colour or size typed into
-one place won't follow a theme or a setting, so it's a bug: `rice check` reports
-both.
+one place won't follow a theme or a setting, so it's a bug. `rice check` reports
+a typed colour in any file. It reports a typed size in the files that draw
+hyppuccin's own UI: the CSS and configs of the bar, the notifications and the
+volume pop-up, the rofi themes, and the Python of the bar's scripts, the drawers
+and Settings, Pango markup included. A number inside a drawing or in a
+template's maths it can't see, so those take a read.
 
 ### Colour
 
@@ -166,7 +174,7 @@ theme stays readable.
 | `green` | good: connected, charging, done |
 | `yellow` | attention: warnings, stale data, a mode that changes the screen is on (night light, keep awake) |
 | `red` | error, critical, disconnected (`red_hi`: error text, `red_dark`: destructive buttons, `critical_bg`: a critical notification) |
-| `magenta` | tiling layout colour and the hyppuccin gradient only |
+| `magenta` | tiling layout colour, the hyppuccin gradient and the mug's heart (the brand mark) only |
 | `crust` | text on an accent fill |
 | `field` | text fields |
 | `base` | surfaces (as glass) |
@@ -221,7 +229,8 @@ Settings use `TYPE` and the classes `text-small` … `text-display`.
 titles, values and the chosen item. There's no italic.
 
 **Captions** name a section or group. They are `small`, bold, `teal`, UPPERCASE,
-2px letter spacing. Captions are the only text in capitals.
+2px letter spacing. They're the only text in capitals, apart from the two in
+[Words](#words).
 
 ### Space and size
 
@@ -262,9 +271,10 @@ Some sizes are worked out from these, never typed:
 
 Widths that hold text, such as a column of values, are in em. Glyph icons
 follow the type steps. The bar's height (`bar.height`) and the window gaps
-(`layout`) are settings of their own. Everything that floats sits a window gap
+(`layout`) are settings of their own. What hangs from the bar sits a window gap
 (`gaps_out`) from the screen's edge and below the bar: the drawers, the
-notifications and the notification centre.
+notifications and the notification centre. The menus and the terminal pop-ups
+open in the middle of the screen, and the volume pop-up near its bottom.
 
 ### Shape, lines and glass
 
@@ -294,13 +304,14 @@ notifications and the notification centre.
 - Window and workspace animations are Hyprland's own (`hypr/hyprland.lua`).
 - `accessibility.reduce_motion` turns them all off (the duration becomes 0).
 - Nothing moves without a reason. A critical battery blinks; that's the only loop.
+  With reduce motion it doesn't blink: it stays filled red.
 
 ### Icons
 
 - **Glyphs** come from one set: Material Design in Symbols Nerd Font (U+F0000 and up), so
   they share one drawing style. Never type the character itself. Write it as an escape:
   - Python: `"\U000F0026"`
-  - JSON: `"󰀦"`
+  - JSON: `"\udb80\udc26"`
   - shell: `I_WARN=$'\U000F0026'` at the top of the script
   - Lua (Neovim): `"\u{F0026}"`
   - tmux and TOML (starship): `"\U000F0026"`
@@ -325,8 +336,12 @@ notifications and the notification centre.
 
 ### Words
 
-- Sentence case everywhere. Captions are the only capitals.
+- Sentence case everywhere. Captions are the only capitals, apart from the
+  won't-do list's NOT and a key's letter.
+- Keys are written as on the keyboard, joined with +: Super + Shift + Q.
 - Labels: one to three words, no full stop. A subtitle fits on one line.
+- A tooltip names a button that shows only a glyph, or gives a button's key
+  (Undo: Ctrl + Z). Nothing else has one.
 - Say what happened and what to do: "Couldn't reach wttr.in. Try again in a
   minute."
 - Describe what hyppuccin does in plain words. No comparisons with other
@@ -359,7 +374,7 @@ like its twin in the drawers.
 | Main action | the one main action of a view | class `primary` | `accent` fill, `crust` glyph |
 | Pill | a choice or an action | `panel.pill`, `panel.pill_row` | `control` high, `header` fill, 1px edge; chosen = accent |
 | Confirm pill | an action that can't be undone | `ui.confirm_button` | pill + second click within 3 s |
-| Undo | putting back what was just changed or deleted | `say(text, undo=…)` of `ui.message`; `ui.in_place` | a status line with a flat `small` Undo after the text; Ctrl+Z does the same while it's on screen. A deleted row turns into it, in its place, with Undo on the right where the row's buttons were. It stays until the next change there |
+| Undo | putting back what was just changed or deleted | `say(text, undo=…)` of `ui.message`; `ui.in_place` | a status line with a flat `small` Undo after the text; Ctrl + Z does the same while it's on screen. A deleted row turns into it, in its place, with Undo on the right where the row's buttons were. It stays until the next change there |
 | Slider row | a level you set | `panel.slider_row`, `ui.volume_slider` | glyph, `track` with `accent` fill, `mono` value |
 | Switch | on or off | `panel.switch`, `ui.toggle` | `accent` when on |
 | Meter | a level you read | `panel.meter` | `track`, `accent` or a status colour |
@@ -407,10 +422,11 @@ because it's downloaded and run on its own.
 - the result: a bold line with a green check and a `muted` note (the version, how
   long it took), then where the log is
 
-Quiet text is `muted`, never ANSI dim, which some terminals don't show. Every
-line, and the programs' full output, also goes to a log:
-`~/.local/state/rice/install-<date>.log`, `…/rice/update-<date>/output.log` and
-`/var/log/hyppuccin-install.log`. Colours come from the generated
+Quiet text is `muted`, never ANSI dim, which some terminals don't show. The
+installers and the updater also write every line, and the programs' full output,
+to a log: `~/.local/state/rice/install-<date>.log`,
+`…/rice/update-<date>/output.log` and `/var/log/hyppuccin-install.log`. A
+pop-up shows its result in its window and keeps no log. Colours come from the generated
 `hypr/scripts/theme.sh` where the terminal shows them, plain ANSI colours
 elsewhere (`muted` is bright black) and none in a log. Icons fall back to plain
 marks (`==>`, `ok`, `!`, `error:`) on the Linux console.
@@ -443,11 +459,10 @@ comes from the design values or is in em.
 Only these places may differ, and each has its reason:
 
 - **Own sizes:** a menu's width (each rofi menu has its own), an app window's
-  first size, a dialog's size (the password dialog), the notification centre's
-  height, a picture (cover art, notification images, the About logo, your user
-  picture, wallpaper, theme and cursor previews) and the power menu's tiles.
-  Each line carries the words `own size`, which is how `rice check` lets it
-  through.
+  first size, a dialog's size (the password dialog), a picture (cover art,
+  notification images, the About logo, your user picture, wallpaper, theme and
+  cursor previews) and the power menu's tiles. Each line carries the words
+  `own size`, which is how `rice check` lets it through.
 - **Lock screen:** it's seen from further away, so it has its own sizes (the
   128px clock, the 360 × 54 password field). Its colours, radius and fonts still
   come from the shared values.
@@ -522,4 +537,5 @@ information are teal, and values are `bright`.
 
 ## Where hyppuccin doesn't follow this yet
 
-Checked on 2026-12-04: nothing known.
+Checked on 2026-12-04, this page read section by section against the desktop and
+the website: nothing known.

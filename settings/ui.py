@@ -92,13 +92,16 @@ def group(title, *rows):
     return vbox(label(title.upper(), "caption", "gcap") if title else None, g)
 
 
-def row(title, sub=None, *widgets, icon=None, icon_color=None, active=False, hero=False):
+def row(title, sub=None, *widgets, icon=None, icon_color=None, active=False, hero=False, cut=False):
     """One line of a group: [icon] title / sub ........ widgets (None ones skipped).
-    hero: the big first row of a group (a card, a connection, the battery …)."""
+    hero: the big first row of a group (a card, a connection, the battery …).
+    A subtitle fits on one line (DESIGN.md → Words). Ours are written to; cut: it's
+    someone else's text (an app's description), kept to one line and cut with …"""
     t = label(title, "rtitle", ellipsize=Pango.EllipsizeMode.END)
     if active:
         t.add_css_class("ractive")
-    text = vbox(t, label(sub, "rsub", wrap=True) if sub else None, hexpand=True, valign=Gtk.Align.CENTER)
+    s = (label(sub, "rsub", ellipsize=Pango.EllipsizeMode.END) if cut else label(sub, "rsub", wrap=True)) if sub else None
+    text = vbox(t, s, hexpand=True, valign=Gtk.Align.CENTER)
     if isinstance(icon, Gtk.Widget):
         leading = icon
     elif icon:
@@ -158,7 +161,7 @@ def message(**kw):
                 say(text)
         return True
 
-    back = button("Undo", run_undo, "flat", "text-small", tooltip="Ctrl+Z")
+    back = button("Undo", run_undo, "flat", "text-small", tooltip="Ctrl + Z")
     line.append(back)
 
     def say(text, bad=False, undo=None):

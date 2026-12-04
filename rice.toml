@@ -21,7 +21,7 @@ theme = "catppuccin-mocha"
 
 [font]
 ui   = "Ubuntu Nerd Font"            # bar, menus, notifications, dialogs, login
-mono = "UbuntuMono Nerd Font Mono"   # terminal, tooltips, cheatsheet
+mono = "UbuntuMono Nerd Font Mono"   # terminal, numbers that change
 size = 13                            # px, text in the bar and its drawers
 gtk_size = 16                        # px, text in GTK apps (16 px = 12 pt)
 qt_size  = 16                        # px, text in Qt/KDE apps (restart them to see it)

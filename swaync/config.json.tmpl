@@ -1,8 +1,9 @@
 <# swaync's config, rendered into config.json by `rice apply` (JSON has no comments, so
    they live here). The margins are Hyprland's gaps_out, so the notification centre
    floats like the bar and the drawers, and like a drawer, notifications and the
-   centre are size.drawer wide; the centre's height is its own (DESIGN.md →
-   Exceptions). Glyphs are written as JSON escapes (DESIGN.md → Icons). #>
+   centre are size.drawer wide. The centre fits the screen: from below the bar to a
+   window gap above the bottom edge (DESIGN.md → Space and size). Glyphs are written
+   as JSON escapes (DESIGN.md → Icons). #>
 {
   "$schema": "/etc/xdg/swaync/configSchema.json",
   "ignore-gtk-theme": true,
@@ -24,10 +25,9 @@
   "timeout": 8,
   "timeout-low": 4,
   "timeout-critical": 0,
-  "fit-to-screen": false,
+  "fit-to-screen": true,
   "relative-timestamps": true,
   "control-center-width": {{ size.drawer }},
-  "control-center-height": 640,   <#- own size: the notification centre's height #>
   "notification-window-width": {{ size.drawer }},
   "keyboard-shortcuts": true,
   "notification-grouping": true,

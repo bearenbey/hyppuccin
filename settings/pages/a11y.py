@@ -27,7 +27,7 @@ def a11y_page(_win):
                    row("Cursor size", None, pick("cursor_size", [18, 24, 32, 48, 64], 18, lambda s: f"{s} px")),
                    row("Reduce motion", "No window or workspace animations; apps are asked to cut theirs too",
                        toggle("accessibility", "reduce_motion", a.get("reduce_motion", False))),
-                   row("Zoom", "SUPER+ALT+= zooms in around the pointer, SUPER+ALT+- out, SUPER+ALT+0 off. Step:",
+                   row("Zoom", "Super + Alt + = or - zooms at the pointer, Super + Alt + 0 ends it. Step:",
                        pick("zoom_step", [0.25, 0.5, 1.0], 0.5, lambda s: f"{s:g}×")))
 
     def tool(key, title, sub, exe, pkg, start, stop):
@@ -43,12 +43,10 @@ def a11y_page(_win):
         return row(title, sub, switch(a.get(key, False) or running(exe), flip))
 
     reader_toggle = [str(ROOT / "hypr/scripts/a11y.sh"), "reader"]
-    reader = tool("screen_reader", "Screen reader", "Orca reads windows, menus and text aloud. SUPER+ALT+S "
-                  "turns it on or off for now; this switch also starts it at login.", "orca", "orca",
+    reader = tool("screen_reader", "Screen reader", "Orca reads the screen aloud. Super + Alt + S turns it on or off for now.", "orca", "orca",
                   reader_toggle, reader_toggle)
-    osk = tool("keyboard", "On-screen keyboard", "squeekboard pops up when you type in a text field; "
-               "SUPER+ALT+K shows or hides it.", "squeekboard", "squeekboard",
+    osk = tool("keyboard", "On-screen keyboard", "Opens in text fields. Super + Alt + K shows or hides it.", "squeekboard", "squeekboard",
                ["squeekboard"], ["pkill", "-x", "squeekboard"])
-    return page("Accessibility", "Bigger text and cursor, zoom, less motion, a screen reader and an on-screen "
-                "keyboard. Saved in rice.toml [accessibility].",
+    return page("Accessibility", "Text size, zoom, less motion, a screen reader and an on-screen keyboard "
+                "(rice.toml [accessibility]).",
                 seeing, group("Screen reader", reader), group("On-screen keyboard", osk))

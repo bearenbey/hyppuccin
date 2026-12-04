@@ -110,7 +110,7 @@ def user_page(win):
         "User", "Your account on this computer.",
         group("", hero),
         group("Name and picture",
-              row("Full name", "On the lock screen and in apps. Saving asks for your password (sudo)",
+              row("Full name", "On the lock screen and in apps; asks for your password",
                   name, pill("Save", save_name)),
               row("Picture", f"A square from the middle of any image, saved as {face}",
                   pill("Choose…", choose_picture), pill("Remove", remove_picture) if face.is_file() else None)),

@@ -188,8 +188,7 @@ def launcher_page(_win):
                 if a["kind"] == "custom" else None,
                 pill("Remove", lambda: toggle_app(app_id, False)) if a["shown"]
                 else pill("Add", lambda: toggle_app(app_id, True)),
-                icon=app_icon(a["icon"]), active=a["shown"])
-        r.set_tooltip_text(sub)
+                icon=app_icon(a["icon"]), active=a["shown"], cut=bool(a["comment"]))   # the app's own words
         r.search_text = f"{a['name']} {app_id} {a['comment']}".lower()
         return r
 
@@ -273,6 +272,5 @@ def launcher_page(_win):
     form.add_css_class("row")
     search.connect("search-changed", filter_rows)
     rebuild()
-    return page("Launcher", "Which apps the app grid (SUPER+Space) shows. Installed apps are kept in "
-                "rofi/apps.txt; apps you install later stay hidden until you add them here.",
+    return page("Launcher", "The apps in the app grid (Super + Space). Apps you install later show once added here.",
                 group("Add your own", form), holder)

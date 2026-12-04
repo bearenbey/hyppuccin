@@ -13,7 +13,7 @@ from pages.mice import SPEED_SUB, accel_switch, mice_group, speed_slider
 from ui import choice, clear, dropdown, group, in_place, message, number_slider, page, reuse, row, spin, toggle
 
 XKB_LIST = Path("/usr/share/X11/xkb/rules/base.lst")
-LAYOUT_SWITCHES = [("grp:alt_shift_toggle", "Alt+Shift"), ("grp:ctrl_shift_toggle", "Ctrl+Shift"),
+LAYOUT_SWITCHES = [("grp:alt_shift_toggle", "Alt + Shift"), ("grp:ctrl_shift_toggle", "Ctrl + Shift"),
                    ("grp:caps_toggle", "Caps Lock"), ("grp:toggle", "Right Alt"),
                    ("grp:shifts_toggle", "Both Shift keys"), ("", "No shortcut (only the bar/Settings)")]
 CAPS_MODES = [("", "Caps Lock"), ("caps:escape", "Escape"), ("ctrl:nocaps", "Another Ctrl"), ("caps:none", "Nothing")]
@@ -125,7 +125,7 @@ def cursor_group(i):
     show(state["theme"])
     shown = [themes[n][0] if n in themes else n for n in names]
     shown = [f"{s} ({n})" if shown.count(s) > 1 else s for s, n in zip(shown, names, strict=True)]   # two "Adwaita"s
-    return group("Cursor", row("Theme", "GTK4 apps follow at once, others when restarted. The size is in Accessibility",
+    return group("Cursor", row("Theme", "Some apps follow on restart",
                                preview, dropdown(names, state["theme"], pick, names=shown, search=True, em=15)))
 
 
@@ -223,6 +223,5 @@ def input_page(_win):
                           number_slider("input.touchpad", "scroll_factor", tp.get("scroll_factor", 1.0), 0.2, 3, 0.1,
                                         10, lambda v: f"{v:.1f}×")))
 
-    return page("Input devices", "Keyboard layouts and keys, mice and touchpad. Saved in rice.toml [input]; "
-                "Hyprland reloads, so changes work right away.",
+    return page("Input devices", "Keyboard layouts and keys, mice and touchpad (rice.toml [input]).",
                 layouts, keyboard, mouse, mice, cursor, touch)

@@ -11,6 +11,8 @@ set -euo pipefail
 WALLDIR="$HOME/Pictures/wallpapers"
 RICE=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)   # this project (setwall may be a symlink)
 
+# a problem also goes in a notification (the picker has no terminal); a new wallpaper
+# shows itself, so it gets none (DESIGN.md → Be quiet by default)
 say() { echo "setwall: $*"; command -v notify-send >/dev/null && notify-send -a setwall "Wallpaper" "$*" || true; }
 
 # ── Pick the image ──
@@ -58,4 +60,4 @@ short="${img/#"$HOME"/\~}"   # write ~/… into the configs, like they already u
 "$RICE/rice" set wallpaper.path "$short" || { say "Couldn't save the wallpaper to rice.toml"; exit 1; }
 "$RICE/rice" apply >/dev/null
 
-say "$(basename "$img") set"
+echo "setwall: $(basename "$img") set"

@@ -2,7 +2,8 @@
 # sysupdate — update the system in a floating kitty (SUPER+U, or click the
 # Waybar updates icon). Shows what's pending, asks, runs `paru -Syu` (repos +
 # AUR; sudo prompts normally here because this is a real terminal), then
-# refreshes the Waybar count and says whether a reboot is needed.
+# refreshes the Waybar count and says whether a reboot is needed. A notification
+# says it too, if the window is no longer on screen by then.
 here=$(dirname "$(readlink -f "$0")")
 
 # paru asks for the sudo password: only ever on a terminal you can see. A key
@@ -44,9 +45,9 @@ if paru -Syu; then
     # the running kernel's modules disappear when the kernel package is upgraded
     if [ ! -d "/usr/lib/modules/$(uname -r)" ]; then
         warn "Reboot to use the new kernel"
-        notify-send -a sysupdate -i system-reboot "System update" "Done — reboot to use the new kernel" 2>/dev/null
+        on_screen || notify-send -a sysupdate -i system-reboot "System update" "Done — reboot to use the new kernel" 2>/dev/null
     else
-        notify-send -a sysupdate -i system-software-update "System update" "Done — system is up to date" 2>/dev/null
+        on_screen || notify-send -a sysupdate -i system-software-update "System update" "Done — system is up to date" 2>/dev/null
     fi
     last "Up to date"
 else

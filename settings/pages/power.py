@@ -108,8 +108,7 @@ def power_page(win):
         embedded(power_get, power_build, 3000),
         group("When idle", *timers),
         group("Suspend",
-              row("Suspend", "Off unless you turn it on: on some computers (often with NVIDIA, or a dock) "
-                  "the screen stays black after waking", switch(on, allow), icon="\U000F0904"),
+              row("Suspend", "Some computers wake to a black screen (often with NVIDIA or a dock)", switch(on, allow), icon="\U000F0904"),
               row("Closing the lid", "Only locks while another screen is connected" if on else None,
                   value("Suspends" if on else "Locks the screen")),
               row("Sleep key", None, value("Suspends" if on else "Does nothing"))),

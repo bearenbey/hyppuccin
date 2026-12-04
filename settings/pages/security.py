@@ -180,10 +180,10 @@ def allow_port_group(refresh):
         as_root("Allow a port", ["ufw", *args], refresh)
         port.set_text("")
     return group("Allow a port",
-                 row("Port", "Lets others reach something running here (a game, a share, SSH)", port,
+                 row("Port", "Lets others reach a game, a share or SSH here", port,
                      dropdown(["tcp", "udp", "both"], "tcp", lambda v: state.update(proto=v),
                               names=["TCP", "UDP", "TCP and UDP"], em=10)),
-                 row("From", "Your local network only is safer for anything private",
+                 row("From", "Local network only is safer",
                      dropdown(froms, "any", lambda v: state.update({"from": v}),
                               names=["Anywhere"] + ([f"Your local network ({net})"] if net else []), em=22),
                      pill("Allow", allow, on=True)))

@@ -47,7 +47,7 @@
 - 🗂️ **Click-to-open drawers.** Wi-Fi, Bluetooth, audio, media, battery, brightness, night light, weather, clock, updates and system health, all built in GTK4.
 - 🔒 **A hyppuccin lock screen that doubles as the login screen.** The steaming mug over a clock in mauve, pink and teal, with a gradient-bordered password field. greetd autologins into it, so you only ever type your password once.
 - 🌙 **Themed from power-on.** A Plymouth boot splash with a steaming hyppuccin mug and a rainbow wave of dots.
-- ⚙️ **A settings app.** `SUPER` `C` opens one page each for appearance, a theme maker, the bar, launcher apps, keyboard shortcuts, input devices, accessibility, weather, displays, power, night light, sound, Wi-Fi and Bluetooth. Changes are saved to `rice.toml` and applied right away.
+- ⚙️ **A settings app.** `Super` + `C` opens one page each for appearance, a theme maker, the bar, launcher apps, keyboard shortcuts, input devices, accessibility, weather, displays, power, night light, sound, Wi-Fi and Bluetooth. Changes are saved to `rice.toml` and applied right away.
 - 🔄 **Updates that keep your settings.** `hyppuccin update` brings in what's new here and merges it with your own changes: every setting you changed stays yours, and your theme is redrawn afterwards.
 - 🩺 **`rice doctor`.** Lints themes, drawers, scripts and config paths in one go.
 - 🖼️ **The hyppuccin wallpaper in ten themes' colours.** Digital rain over a glowing grid floor, in 4K, drawn by `tools/wallpaper.py`, which can draw it in any theme's colours (`--theme NAME`).
@@ -98,7 +98,7 @@ Switch in **Settings → Appearance** or with `rice theme NAME` (`rice theme` li
 
 ## 🖼️ Wallpapers
 
-The hyppuccin wallpaper, digital rain over a glowing grid floor, ships in `wallpapers/` in ten themes' colours, in 4K. `install.sh` copies them into `~/Pictures/wallpapers`, so `SUPER` `W` offers them right away. The default is the Catppuccin Mocha one.
+The hyppuccin wallpaper, digital rain over a glowing grid floor, ships in `wallpapers/` in ten themes' colours, in 4K. `install.sh` copies them into `~/Pictures/wallpapers`, so `Super` + `W` offers them right away. The default is the Catppuccin Mocha one.
 
 <table>
 <tr>
@@ -211,69 +211,69 @@ Updates come from the repository you installed from. `hyppuccin source` says whi
 
 ## ⌨️ Keybindings
 
-`SUPER` + `/` opens a searchable cheatsheet of every binding. These are the defaults: change any of them in **Settings → Keyboard & mouse**.
+`Super` + `/` opens a searchable cheatsheet of every binding. These are the defaults: change any of them in **Settings → Keyboard & mouse**.
 
 <table>
 <tr><td valign="top">
 
 | 🚀 Apps & session | |
 |---|---|
-| `SUPER` `Return` | Terminal (kitty) |
-| `SUPER` `Space` | App drawer |
-| `SUPER` `E` | File manager (the one you install) |
-| `SUPER` `N` | Notification centre |
-| `SUPER` `Z` | Focus mode |
-| `SUPER` `L` | Lock |
-| `SUPER` `Esc` | Power menu |
-| `SUPER` `C` | Settings |
+| `Super` + `Enter` | Terminal (kitty) |
+| `Super` + `Space` | App drawer |
+| `Super` + `E` | File manager (the one you install) |
+| `Super` + `N` | Notification centre |
+| `Super` + `Z` | Focus mode |
+| `Super` + `L` | Lock |
+| `Super` + `Esc` | Power menu |
+| `Super` + `C` | Settings |
 
 | 🧰 Tools | |
 |---|---|
-| `SUPER` `Shift` `V` | Clipboard history |
-| `SUPER` `.` | Emoji picker |
-| `SUPER` `=` | Calculator |
-| `SUPER` `W` | Wallpaper picker |
-| `SUPER` `Shift` `N` | Quick note |
-| `SUPER` `D` | VPN + DNS leak check |
-| `SUPER` `U` | Update system |
+| `Super` + `Shift` + `V` | Clipboard history |
+| `Super` + `.` | Emoji picker |
+| `Super` + `=` | Calculator |
+| `Super` + `W` | Wallpaper picker |
+| `Super` + `Shift` + `N` | Quick note |
+| `Super` + `D` | VPN + DNS leak check |
+| `Super` + `U` | Update system |
 
 | ♿ Accessibility | |
 |---|---|
-| `SUPER` `Alt` `=` / `-` | Zoom in / out around the pointer |
-| `SUPER` `Alt` `0` | Zoom off |
-| `SUPER` `Alt` `S` | Screen reader on / off |
-| `SUPER` `Alt` `K` | On-screen keyboard |
+| `Super` + `Alt` + `=` / `-` | Zoom in / out around the pointer |
+| `Super` + `Alt` + `0` | Zoom off |
+| `Super` + `Alt` + `S` | Screen reader on / off |
+| `Super` + `Alt` + `K` | On-screen keyboard |
 
 </td><td valign="top">
 
 | 🪟 Windows & workspaces | |
 |---|---|
-| `SUPER` `Q` | Close window |
-| `SUPER` `F` | Fullscreen |
-| `SUPER` `V` | Float / tile |
-| `SUPER` `T` | Next tiling layout |
-| `SUPER` `J` | Layout's main move |
-| `SUPER` `←↑↓→` | Focus |
-| `SUPER` `Shift` `←↑↓→` | Move window |
-| `SUPER` `Ctrl` `←↑↓→` | Resize |
-| `SUPER` `1`–`0` | Go to workspace |
-| `SUPER` `Tab` | Next workspace |
-| `SUPER` `S` | Scratchpad |
-| `Alt` `Tab` | Window switcher |
+| `Super` + `Q` | Close window |
+| `Super` + `F` | Fullscreen |
+| `Super` + `V` | Float / tile |
+| `Super` + `T` | Next tiling layout |
+| `Super` + `J` | Layout's main move |
+| `Super` + `←↑↓→` | Focus |
+| `Super` + `Shift` + `←↑↓→` | Move window |
+| `Super` + `Ctrl` + `←↑↓→` | Resize |
+| `Super` + `1`–`0` | Go to workspace |
+| `Super` + `Tab` | Next workspace |
+| `Super` + `S` | Scratchpad |
+| `Alt` + `Tab` | Window switcher |
 
 | 📸 Screenshots | |
 |---|---|
 | `Print` | Region |
-| `Shift` `Print` | Window |
-| `Ctrl` `Print` | Whole monitor |
-| `SUPER` `Print` | Region, annotate |
+| `Shift` + `Print` | Window |
+| `Ctrl` + `Print` | Whole monitor |
+| `Super` + `Print` | Region, annotate |
 
 </td></tr>
 </table>
 
 ## ⚙️ Settings
 
-`SUPER` `C`, the tune icon in the bar or **Settings** in the app drawer opens it. The sidebar has a tab per area; a tab with more than one page switches between them with the pills at the top, and remembers the one you used last.
+`Super` + `C`, the tune icon in the bar or **Settings** in the app drawer opens it. The sidebar has a tab per area; a tab with more than one page switches between them with the pills at the top, and remembers the one you used last.
 
 <table>
 <tr>
@@ -324,7 +324,7 @@ Appearance, Bar and Weather edit `rice.toml` in place (your comments stay) and r
 | 🔤 fonts and app text size, corner radius, gaps, border | Appearance | `rice.toml` `[font]` `[shape]` `[layout]` |
 | 📐 spacing, control sizes, text weight, motion | — | `rice.toml` `[space]` `[size]` `[motion]` `font.weight` (see [`DESIGN.md`](DESIGN.md)) |
 | 🧊 how see-through or blurred things are | Appearance | `rice.toml` `[glass]` |
-| 🖼️ the wallpaper | Appearance | `SUPER` `W` or `rice wallpaper` (a picker), `rice wallpaper FILE` |
+| 🖼️ the wallpaper | Appearance | `Super` + `W` or `rice wallpaper` (a picker), `rice wallpaper FILE` |
 | 📊 bar height, clock, which icons show | Bar | `rice.toml` `[bar]` |
 | 🚀 the apps in the app drawer | Launcher | `rofi/apps.txt` |
 | 🖱️ keyboard layout, mouse, touchpad | Input devices | `rice.toml` `[input]` `[input.mice]` `[input.touchpad]` |
@@ -444,7 +444,7 @@ Some files are generated whole, because they are nothing but theme settings. To 
 - `hypr/hypridle.conf` (timers from `rice.toml` `[idle]`)
 - `gtk-3.0/gtk.css` and `gtk-4.0/gtk.css`
 - `qt6ct/colors/rice.conf`
-- `satty/config.toml` (screenshot annotation, `SUPER` `Print`)
+- `satty/config.toml` (screenshot annotation, `Super` + `Print`)
 - `starship/starship.toml` (the prompt) and `btop/themes/rice.theme`
 
 The stylesheets of what hyppuccin draws itself are templates too, because every size in them comes from `rice.toml`'s design values: `waybar/style.css`, the rofi menus that size things (`base`, `launcher`, `powermenu`, `cheatsheet`, `wallpaper`), `swaync/style.css` and `swaync/config.json`, and `swayosd/style.css`.
@@ -477,14 +477,14 @@ Each workspace has its own tiling layout. All three are built into Hyprland:
 | To… | Do |
 |---|---|
 | go to a workspace | click its number in the bar |
-| switch the current workspace to the next layout | click its (highlighted) number, or `SUPER` `T` |
-| do the layout's main move | `SUPER` `J`. Dwindle swaps the split direction, master swaps the focused window with the master, scrolling cycles the column width (⅓ → ½ → ⅔ → full). |
+| switch the current workspace to the next layout | click its (highlighted) number, or `Super` + `T` |
+| do the layout's main move | `Super` + `J`. Dwindle swaps the split direction, master swaps the focused window with the master, scrolling cycles the column width (⅓ → ½ → ⅔ → full). |
 
 The active workspace's button is filled with its layout's colour. Another workspace's number shows its colour only when it isn't on the default layout. As shipped: dwindle uses `accent`, master `magenta` and scrolling `green` (blue, mauve and green in Catppuccin Mocha).
 
 `rice.toml` `[tiling]` sets the default layout, and `[tiling.colors]` sets each layout's colour role. The order of that table is the cycle order. Your picks are saved as `<workspace> <layout>` lines in `~/.local/state/rice/workspace-layouts`, which `hypr/hyprland.lua` reads into its workspace rules, so they survive reloads and logins. Delete the file to put every workspace back on the default.
 
-**How the bar does it:** the bar daemon `waybar/scripts/bard.py` (the invisible `custom/bard` module) follows Hyprland's event socket and writes each button's state to `$XDG_RUNTIME_DIR/rice-ws/<n>.json`. The buttons (`custom/ws#1` … `#10`, `#special`) `cat` their file when signalled (`RTMIN+13`), so ten buttons need no process of their own. The same daemon runs the health, audio, network, Bluetooth, battery, notification and now-playing watchers, one thread each, and writes `$XDG_RUNTIME_DIR/rice-bar/<name>-icon|text.json`, which those modules `cat` on signals 16–22. Keep-awake, night light, brightness and updates have no event stream, so bard re-reads them on a timer and at once when something changes them (their `bar_signal` pokes bard with SIGUSR1). Items you hide in `[bar] hidden` get no watcher, a failing watcher is retried with a growing pause and logged once, and every follower process dies with bard (`setpriv --pdeathsig`). The workspace buttons, all icon/text halves and their drawer groups are generated from one table in `waybar/modules.jsonc.tmpl`. `bard.py audio net` runs only some watchers for testing; `audio.py text` and friends print their state once. Workspaces 1–5 always show; 6–10 show only while they exist. The layout colours are generated in `waybar/theme.css.tmpl`. The `SUPER` `J` moves are the `layout_action` table in `hypr/hyprland.lua`, next to the `master` and `scrolling` settings.
+**How the bar does it:** the bar daemon `waybar/scripts/bard.py` (the invisible `custom/bard` module) follows Hyprland's event socket and writes each button's state to `$XDG_RUNTIME_DIR/rice-ws/<n>.json`. The buttons (`custom/ws#1` … `#10`, `#special`) `cat` their file when signalled (`RTMIN+13`), so ten buttons need no process of their own. The same daemon runs the health, audio, network, Bluetooth, battery, notification and now-playing watchers, one thread each, and writes `$XDG_RUNTIME_DIR/rice-bar/<name>-icon|text.json`, which those modules `cat` on signals 16–22. Keep-awake, night light, brightness and updates have no event stream, so bard re-reads them on a timer and at once when something changes them (their `bar_signal` pokes bard with SIGUSR1). Items you hide in `[bar] hidden` get no watcher, a failing watcher is retried with a growing pause and logged once, and every follower process dies with bard (`setpriv --pdeathsig`). The workspace buttons, all icon/text halves and their drawer groups are generated from one table in `waybar/modules.jsonc.tmpl`. `bard.py audio net` runs only some watchers for testing; `audio.py text` and friends print their state once. Workspaces 1–5 always show; 6–10 show only while they exist. The layout colours are generated in `waybar/theme.css.tmpl`. The `Super` + `J` moves are the `layout_action` table in `hypr/hyprland.lua`, next to the `master` and `scrolling` settings.
 
 </details>
 
@@ -512,7 +512,7 @@ There is no greeter: hyprlock is the login screen. `greetd/config.toml` logs you
 > [!IMPORTANT]
 > The session starts before the password is typed, so this relies on **disk encryption**. If a broken config keeps Hyprland exiting, fix it from tty2.
 
-After a logout, logind treats the new session as a "greeter" session and won't lock it. So everything that locks (`SUPER` `L`, idle, closing the lid, the power menu) goes through `hypr/scripts/lock.sh`, which starts hyprlock directly when `loginctl lock-session` is refused, or when it "succeeds" but no hyprlock appears within a second (hypridle down or restarting).
+After a logout, logind treats the new session as a "greeter" session and won't lock it. So everything that locks (`Super` + `L`, idle, closing the lid, the power menu) goes through `hypr/scripts/lock.sh`, which starts hyprlock directly when `loginctl lock-session` is refused, or when it "succeeds" but no hyprlock appears within a second (hypridle down or restarting).
 
 `/etc/greetd` needs root. After editing `greetd/config.toml`, `rice greeter` prints the `sudo` command that installs it, with your user filled in. `install.sh` installs it and adds the quiet-boot kernel options.
 

@@ -25,6 +25,9 @@
 #                       the log, and a terminal shows its latest line meanwhile
 #   last TEXT [NOTE]    the result, at the end
 #   took                how long the script has run ("2 min 41 s")
+#   on_screen           true while this terminal's window is on screen (on a shown
+#                       workspace, not locked). A notification is for when it isn't:
+#                       `on_screen || notify-send …` (DESIGN.md → Be quiet by default)
 #
 # LOG (a file) gets every line in plain text, and everything the programs print.
 # The script removes LIVE_OUT when it ends.
@@ -117,6 +120,14 @@ took() {
     else echo "$((s / 3600)) h $((s % 3600 / 60)) min"; fi
 }
 tilde() { printf '%s' "${1/#"$HOME"/\~}"; }
+on_screen() {
+    [[ -n ${KITTY_PID:-} ]] && ! pidof -q hyprlock || return 1
+    local shown
+    shown=$(hyprctl -j monitors 2>/dev/null | jq -c '[.[] | .activeWorkspace.id, .specialWorkspace.id]') || return 1
+    hyprctl -j clients 2>/dev/null |
+        jq -e --argjson pid "$KITTY_PID" --argjson shown "$shown" \
+            'any(.[]; .pid == $pid and (.workspace.id as $w | any($shown[]; . == $w)))' >/dev/null
+}
 
 run() {   # run CMD…, or with DRY=1 show it (quoted where needed, so it can be pasted)
     if (( ! DRY )); then "$@"; return; fi

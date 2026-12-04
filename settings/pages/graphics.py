@@ -63,8 +63,7 @@ def graphics_options(d):
     rows = []
     if d["nvidia_vaapi"]:
         rows.append(row("Hardware video decoding",
-                        "Apps decode video on the GPU (VA-API through libva-nvidia-driver). Turn it off if videos "
-                        "stutter or show glitches; it applies to apps started after the next login",
+                        "Apps decode video on the GPU. If videos stutter, turn it off and log in again",
                         switch(d["video_decoding"], lambda on: save("graphics", "video_decoding", on))))
     else:
         rows.append(row("Hardware video decoding", "VA-API: Mesa does it for AMD and Intel by itself",
@@ -74,16 +73,14 @@ def graphics_options(d):
             verb = "enable" if on else "disable"
             in_popup("rice-popup", "Dynamic Boost", f"sudo systemctl {verb} --now nvidia-powerd",
                      on_done=lambda: live_refresh(force=True))
-        rows.append(row("Dynamic Boost", "Lets the GPU use power the CPU isn't using, on laptops that support it "
-                        "(nvidia-powerd). Asks for your password", switch(d["powerd"], boost)))
+        rows.append(row("Dynamic Boost", "Lets the GPU use power the CPU isn't using (nvidia-powerd). Asks for your password", switch(d["powerd"], boost)))
     if shutil.which("nvtop"):
         rows.append(row("Watch it live", "Load, memory, temperature and the apps using it (nvtop)",
                         pill("Open", lambda: in_terminal("nvtop"))))
     env = (["__GLX_VENDOR_LIBRARY_NAME=nvidia"] + (["LIBVA_DRIVER_NAME=nvidia", "NVD_BACKEND=direct"]
                                                     if d["video_decoding"] else [])
            if any(c["desktop"] and c["driver"] == "nvidia" for c in d["cards"]) else [])
-    rows.append(row("Set for apps", (" · ".join(env) if env else "Nothing: Mesa finds its own way")
-                    + "  (hyprland.lua, for the card that runs the desktop)"))
+    rows.append(row("Set for apps", " · ".join(env) if env else "Nothing: Mesa finds its own way"))   # by hyprland.lua
     return group("Options", *rows)
 
 

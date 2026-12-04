@@ -57,7 +57,7 @@ def bar_page(_win):
                 (btn.add_css_class if mode(name) == m else btn.remove_css_class)("on")
         vis = [n for n in STATUS if mode(n) == "show"]
         more = [n for n in STATUS if mode(n) == "collapsed"]
-        summary.set_label(f"{len(vis)} always visible" + (f", {len(more)} behind ‹ (click it to show them)"
+        summary.set_label(f"{len(vis)} always visible" + (f", {len(more)} behind ‹"
                                                           if more else ", nothing collapsed"))
 
     def segmented(name):

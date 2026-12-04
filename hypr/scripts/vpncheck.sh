@@ -1,7 +1,8 @@
 #!/bin/bash
 # vpncheck — is the VPN up, does traffic go through it, and does DNS leak?
 #
-#   vpncheck.sh            print the report (and send a notification)
+#   vpncheck.sh            print the report (and a notification if its window
+#                          isn't on screen when it's done)
 #   vpncheck.sh --popup    same, then wait for a key (used by the SUPER+D bind,
 #                          which runs it in a floating kitty window)
 #
@@ -28,7 +29,7 @@ finish() {
     if   (( problems )); then urg=critical; nicon=security-low; msg="Not safe: $problems problem(s)"
     elif (( warnings )); then urg=normal; nicon=security-medium; msg="Protected, $warnings warning(s)"
     else urg=low; nicon=security-high; msg="Protected — VPN up, no DNS leak"; fi
-    notify-send -a vpncheck -u "$urg" -i "$nicon" "VPN check" "$msg${exit_line:+\n$exit_line}" 2>/dev/null || true
+    on_screen || notify-send -a vpncheck -u "$urg" -i "$nicon" "VPN check" "$msg${exit_line:+\n$exit_line}" 2>/dev/null || true
     if (( problems )); then
         echo >&2
         die "Not safe: $problems problem(s). The red lines above say what's wrong."   # exits 1
