@@ -132,6 +132,11 @@ def tree(rev):
     return out
 
 
+def removed_between(old, new):
+    """The paths git sees taken out between two commits (renames as delete + add)."""
+    return {p for p in git("diff", "--name-only", "-z", "--no-renames", "--diff-filter=D", old, new).split("\0") if p}
+
+
 def blobs(oids):
     """{blob id: content}, read with one `git cat-file --batch`."""
     oids = sorted(set(oids))
@@ -363,8 +368,8 @@ def keep_copies(old):
     """A link in ~/.config or ~/.local/share to a file (or folder) this update took
     out of the project becomes a copy of it as it was, so the app, and a config of
     yours that includes the file, keep working. becomes_copies() predicts it."""
-    removed = git("diff", "--name-only", "-z", "--no-renames", "--diff-filter=D", old, "HEAD").split("\0")
-    before = {p: e for p, e in tree(old).items() if p in removed} if any(removed) else {}
+    removed = removed_between(old, "HEAD")
+    before = {p: e for p, e in tree(old).items() if p in removed} if removed else {}
     for link, rel in project_links() if before else ():
         if (ROOT / rel).exists():
             continue
@@ -474,8 +479,8 @@ def report(steps, backup, dry):
 
 def news(head, target, by_subject):
     """The commits you're getting, newest first: ["hash subject", …]. by_subject: when
-    target isn't simply ahead (a rewritten history, another source), the ones whose
-    author time + subject you don't have."""
+    target isn't simply ahead (a rewritten history, another source), the ones you
+    don't have under any id (unique_commits)."""
     if by_subject:
         return unique_commits([target, f"^{head}"], head, stop=True)
     return git("log", "--format=%h %s", f"{head}..{target}").splitlines()
@@ -567,7 +572,7 @@ def cmd_update(args):
     unknown = [a for a in args if a not in ("--dry-run", "--check")]
     if unknown:
         die(f"Unknown option {unknown[0]}. See hyppuccin help.")
-    branch, remote, merge = check_checkout()
+    _, remote, merge = check_checkout()
     lock = hold_lock()
 
     where = source.short(git("config", "--get", f"remote.{remote}.url", check=False).strip() or remote)
@@ -590,8 +595,8 @@ def cmd_update(args):
     rewritten, lost = False, 0
     if diverged:
         # Not a plain fast-forward: you made commits of your own, hyppuccin's history
-        # was rewritten (same author time + subject, new ids), or updates come from
-        # somewhere new that doesn't have everything this clone has.
+        # was rewritten (same author times, new ids: see unique_commits), or updates
+        # come from somewhere new that doesn't have everything this clone has.
         before = [f"^{MOVED_TIP}"] if moved and git_ok("rev-parse", "-q", "--verify", MOVED_TIP) else []
         own = unique_commits([head, f"^{target}", *before], target)
         if own:
@@ -630,8 +635,7 @@ def cmd_update(args):
     if dry:
         term.step("Files")
         report(steps, backup, dry=True)
-        removed = git("diff", "--name-only", "-z", "--no-renames", "--diff-filter=D", head, target).split("\0")
-        for link in becomes_copies(steps, {p for p in removed if p}):   # what keep_copies() does in the second half
+        for link in becomes_copies(steps, removed_between(head, target)):   # what keep_copies() does in the second half
             did(f"{home(link)} would become your own copy {MUTED}(hyppuccin removes it){R}")
         print()
         term.note("Dry run: nothing was changed")

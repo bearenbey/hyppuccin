@@ -93,6 +93,7 @@ end
 
 local CARD_W = 40
 local GAP = 3
+local BLANK = string.rep(" ", CARD_W) -- an empty card row
 
 local function render(buf, win, origin)
   local width = vim.api.nvim_win_get_width(win)
@@ -109,7 +110,7 @@ local function render(buf, win, origin)
     -- the card's caption (DESIGN.md → Type: teal, bold, the only capitals)
     local title = name:upper()
     local head = title .. string.rep(" ", CARD_W - vim.fn.strdisplaywidth(title))
-    local rows = { { text = head, marks = { { 0, #title, "HyCheatGroup" } } }, { text = string.rep(" ", CARD_W), marks = {} } }
+    local rows = { { text = head, marks = { { 0, #title, "HyCheatGroup" } } }, { text = BLANK, marks = {} } }
     for _, it in ipairs(items) do
       local key, desc = it[1], it[2]
       local room = CARD_W - vim.fn.strdisplaywidth(key) - 3
@@ -125,7 +126,7 @@ local function render(buf, win, origin)
         marks = { { 0, #desc, "HyCheatDesc" }, { d0, d1, "HyCheatDots" }, { d1 + 1, #text, "HyCheatKey" } },
       }
     end
-    rows[#rows + 1] = { text = string.rep(" ", CARD_W), marks = {} }
+    rows[#rows + 1] = { text = BLANK, marks = {} }
     cards[#cards + 1] = rows
   end
 
@@ -147,7 +148,6 @@ local function render(buf, win, origin)
   end
   local total = math.max(unpack(heights))
   local margin = string.rep(" ", math.max(2, math.floor((width - ncol * CARD_W - (ncol - 1) * GAP) / 2)))
-  local blank = string.rep(" ", CARD_W)
 
   local lines, marks = {}, {}
   local glyph, title = "\u{F030C}", "Cheatsheet" -- keyboard (Material Design)
@@ -166,7 +166,7 @@ local function render(buf, win, origin)
     local parts, off = { margin }, #margin
     for c = 1, ncol do
       local row = cols[c][r]
-      local text = row and row.text or blank
+      local text = row and row.text or BLANK
       if row then
         for _, m in ipairs(row.marks) do
           marks[#marks + 1] = { #lines, off + m[1], off + m[2], m[3] }

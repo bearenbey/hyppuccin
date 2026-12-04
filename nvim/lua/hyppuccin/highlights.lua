@@ -4,6 +4,7 @@
 -- every theme works the same way.
 local M = {}
 
+-- c: the theme's colours by role; o.transparent: no background of our own; o.mix: theme.mix
 function M.groups(c, o)
   local mix = o.mix
   local NONE = "NONE"
@@ -11,11 +12,11 @@ function M.groups(c, o)
   local side = o.transparent and NONE or c.sidebar -- file tree
   local float = o.transparent and NONE or c.base
   local bar = o.transparent and NONE or c.crust -- statusline
-  local tint = function(hue, t)
+  local function tint(hue, t)
     return mix(c.base, hue, t or 0.16)
   end
 
-  local g = {
+  return {
     -- ── Editor ──────────────────────────────────────────────────────────
     Normal = { fg = c.fg, bg = bg },
     NormalNC = { link = "Normal" },
@@ -42,7 +43,7 @@ function M.groups(c, o)
     SignColumn = { fg = c.overlay },
     FoldColumn = { fg = c.overlay },
     Folded = { fg = c.subtle, bg = c.header },
-    EndOfBuffer = { fg = bg == NONE and c.base or bg },
+    EndOfBuffer = { fg = c.base },
     NonText = { fg = c.surface },
     Whitespace = { fg = c.surface },
     SpecialKey = { fg = c.overlay },
@@ -484,7 +485,6 @@ function M.groups(c, o)
     HyNoteTodoFile = { link = "HyDashTodoFile" },
     HyPickCurrent = { fg = c.accent },
   }
-  return g
 end
 
 return M

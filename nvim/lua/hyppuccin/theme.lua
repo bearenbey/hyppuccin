@@ -6,8 +6,10 @@
 local rice = require("hyppuccin.rice")
 
 local M = {
-  current = nil,   -- the theme shown now: { name, variant, colors }
+  current = nil, -- the theme shown now: { name, variant, colors }
   previewing = nil, -- the theme picker's highlighted theme while it's open
+  shown = nil, -- the shown theme's fingerprint: refresh() restyles when it changes
+  watchers = nil, -- the folder watchers, once watch() has started them
 }
 
 -- ── Colour maths ─────────────────────────────────────────────────────────
@@ -58,9 +60,10 @@ function M.load()
     vim.cmd("hi clear")
     return
   end
+  local light = th.variant == "light"
   -- 'background' reloads the active colour scheme when it changes: set it first
   vim.g.colors_name = nil
-  local bg = th.variant == "light" and "light" or "dark"
+  local bg = light and "light" or "dark"
   if vim.o.background ~= bg then
     vim.o.background = bg
   end
@@ -70,15 +73,11 @@ function M.load()
   end
   vim.g.colors_name = "hyppuccin"
 
-  local groups = require("hyppuccin.highlights").groups(th.colors, {
-    transparent = transparent,
-    light = th.variant == "light",
-    mix = M.mix,
-  })
+  local groups = require("hyppuccin.highlights").groups(th.colors, { transparent = transparent, mix = M.mix })
   for name, spec in pairs(groups) do
     vim.api.nvim_set_hl(0, name, spec)
   end
-  M.terminal_colors(th.colors, th.variant == "light")
+  M.terminal_colors(th.colors, light)
   M.current = th
   M.shown = fingerprint(th, transparent)
 end

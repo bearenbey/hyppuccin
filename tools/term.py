@@ -1,6 +1,6 @@
 """tools/term.py — hyppuccin's look in a terminal (DESIGN.md → Terminal output), for
-Python: `hyppuccin` imports it. tools/term.sh is the same for bash, and lists the
-pieces; arch-install.sh keeps a copy of that one.
+Python: `hyppuccin` and ./test import it. tools/term.sh is the same for bash, and
+lists the pieces; arch-install.sh keeps a copy of that one.
 
 LOG (a Path, or None) gets every line in plain text, and everything the programs
 live() runs print. VERBOSE lists what's already in place and shows the programs'

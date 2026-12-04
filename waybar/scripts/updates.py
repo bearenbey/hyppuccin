@@ -1,8 +1,8 @@
 #!/usr/bin/env -S python3 -B
 """Waybar pending-updates module (pacman repos + AUR).
 
-  updates.py icon|text   -> JSON for Waybar (reads the cache; the icon module
-                            also re-checks when the cache is older than 30 min)
+  updates.py icon|text   -> JSON for Waybar (reads the cache; one older than
+                            30 min starts a check in the background)
   updates.py check       -> check now, write the cache, refresh Waybar
 
 Repo updates come from `checkupdates` (pacman-contrib: syncs a private copy of

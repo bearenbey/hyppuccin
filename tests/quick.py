@@ -4,7 +4,7 @@
                      theme complete, Hyprland's config errors, each bar script run
                      once, the drawers' names, shell scripts, ~/.config paths;
                      outside Hyprland (GitHub's tests) not the bar scripts or paths
-  Python            every Python file in the project compiles
+  Python             every Python file in the project compiles
   Defaults           every setting in rice.toml has a default of its type, so a
                      deleted one is at hyppuccin's value (tools/leadfile.py DEFAULTS)
   Templates          every *.tmpl drawn in a dark and a light theme and from an empty
@@ -57,7 +57,7 @@ def doctor(g, _ctx):
             left_out += 1
         else:
             g.check(section, False, line.strip())
-    last = (r.stderr or r.stdout).strip().splitlines()[-1:] or ""
+    last = ((r.stderr or r.stdout).strip().splitlines() or [""])[-1]   # its last line, for a failure's detail
     if live:
         g.summary = "colours and sizes, themes, Hyprland config, " + \
                     (f"{ran[1]} bar scripts" if ran else "bar scripts") + ", drawers, shell scripts"
@@ -303,7 +303,7 @@ def file_manager(g, ctx):
         env = {"PATH": f"{bins}:/usr/bin", "HOME": str(home), "LANG": "C.UTF-8",
                "XDG_DATA_HOME": str(empty), "XDG_DATA_DIRS": str(case / "share"),
                "XDG_CONFIG_HOME": str(config), "XDG_CONFIG_DIRS": str(empty)}
-        r = subprocess.run([sys.executable, str(ROOT / "hypr/scripts/files.py")], env=env,
+        r = subprocess.run([sys.executable, "-B", str(ROOT / "hypr/scripts/files.py")], env=env,
                            capture_output=True, text=True, timeout=30)
         for _ in range(60):   # an app starts in the background
             if calls.exists() and calls.read_text().strip():

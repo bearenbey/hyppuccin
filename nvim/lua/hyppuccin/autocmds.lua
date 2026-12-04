@@ -1,5 +1,5 @@
 local group = vim.api.nvim_create_augroup("hyppuccin", {})
-local au = function(event, opts)
+local function au(event, opts)
   opts.group = group
   vim.api.nvim_create_autocmd(event, opts)
 end

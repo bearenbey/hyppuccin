@@ -251,8 +251,8 @@ if (( ! DRY )); then
 fi
 
 # ── 1. Packages ─────────────────────────────────────────────────────────
+step "Packages"
 if (( PACKAGES )); then
-    step "Packages"
     # pipewire-pulse replaces pulseaudio (and pipewire-jack jack2): --noconfirm alone
     # answers "no" to "remove the conflicting package?" and the whole install stops.
     conflicts=$(pacman -Qq pulseaudio pulseaudio-bluetooth jack2 2>/dev/null || true)
@@ -288,7 +288,6 @@ if (( PACKAGES )); then
         did "Installed paru, for AUR updates"
     fi
 else
-    step "Packages"
     ok "Skipped (--no-packages)"
 fi
 
@@ -349,13 +348,13 @@ gtk-hint-font-metrics=true
 gtk-application-prefer-dark-theme=1
 gtk-icon-theme-name=$ICONS" "$GTK_SYNCED"
 
-qfont() { echo "$1,$2,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"; }
 # btop: in the theme (btop/themes/rice.theme), on kitty's frosted background.
 # btop writes the rest of its settings into this file itself.
 write_once "$CONFIG/btop/btop.conf" 'color_theme = "rice"
 theme_background = false
 truecolor = true'
 
+qfont() { echo "$1,$2,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"; }   # a Qt font: family, point size
 write_once "$CONFIG/qt6ct/qt6ct.conf" "[Appearance]
 color_scheme_path=$CONFIG/qt6ct/colors/rice.conf
 custom_palette=true
@@ -430,9 +429,9 @@ WP=$(toml_get wallpaper path); WP_ABS=${WP/#\~/$HOME}
 if [[ -n $WP && -f $WP_ABS ]]; then
     ok "Your wallpaper: $WP"
 elif [[ -f $ROOT/wallpapers/$DEFAULT_WALL ]]; then
-    new=\~/Pictures/wallpapers/$DEFAULT_WALL   # rice.toml keeps it as ~/…, like SUPER+W does
-    run sed -i -E "/^\[wallpaper\]/,/^\[/ s|^(\s*path\s*=\s*)\"[^\"]*\"|\1\"$new\"|" "$ROOT/rice.toml"
-    warn "${WP:-The wallpaper} wasn't found, so it's now $new (change it with SUPER+W)"
+    wall=\~/Pictures/wallpapers/$DEFAULT_WALL   # rice.toml keeps it as ~/…, like SUPER+W does
+    run sed -i -E "/^\[wallpaper\]/,/^\[/ s|^(\s*path\s*=\s*)\"[^\"]*\"|\1\"$wall\"|" "$ROOT/rice.toml"
+    warn "${WP:-The wallpaper} wasn't found, so it's now $wall (change it with SUPER+W)"
 else
     warn "${WP:-The wallpaper} wasn't found and the project has none, so the background stays plain. Pick one with SUPER+W."
 fi

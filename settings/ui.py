@@ -1,9 +1,8 @@
 """The Settings app's widget kit and stylesheet, built on the drawers' kit (panel):
 pages, groups and rows, and the controls that save to rice.toml."""
-import panel
 from gi.repository import Pango
-from panel import (C, FONT_UI, GLASS, GLASS_BLUR, RADIUS, SIZE, TYPE, WEIGHT, XXS, XS, S, M, L, XL, GLib, Gtk, Live,
-                   button, colored, glass, hbox, label, sh, slider, slider_row, switch, vbox)
+from panel import (C, FONT_MONO, GLASS, RADIUS, SIZE, TYPE, XXS, XS, S, M, L, XL, GLib, Gtk, Live,
+                   button, colored, glass, hbox, label, pill, sh, slider, slider_row, switch, vbox)
 
 from core import save
 
@@ -74,7 +73,7 @@ expander-widget.more > box > box > .row {{ border-top: 1px solid {C['border']}; 
 .about-head {{ margin: {S}px 0 {XS}px 0; }}
 .about-tag {{ color: {C['subtle']}; }}
 .row .link {{ color: {C['accent']}; }}
-.swatch-hex {{ font-family: "{panel.FONT_MONO}"; min-width: 6em; }}
+.swatch-hex {{ font-family: "{FONT_MONO}"; min-width: 6em; }}
 .preview {{ border: 1px solid {C['border']}; border-radius: {RADIUS}px; }}
 .warn {{ color: {C['yellow']}; font-size: {ty['small']}px; }}
 button.pill.danger {{ background: {C['red_dark']}; border-color: {C['red_dark']}; color: {C['crust']}; font-weight: 700; }}
@@ -230,10 +229,6 @@ def disclosure(title, sub, rows):
 
 # ── controls ────────────────────────────────────────────
 
-def pill(text, cb, on=False, sensitive=True):
-    return button(text, cb, "pill", *(["on"] if on else []), sensitive=sensitive)
-
-
 def confirm_button(text, action):
     """A pill that needs a second click within 3 s. action: an argv list to run, or a
     function to call."""
@@ -349,8 +344,8 @@ def fraction(section, key, value, lo, hi):
 # ── live views ──────────────────────────────────────────
 
 def embedded(get, build, interval=2000):
-    """A drawer's view (get/build from a *panel.py) as part of a page; its callbacks
-    reach it through panel.live while the page is shown."""
+    """A live view as part of a page: a drawer's (get/build from a *panel.py) or the
+    page's own. Its callbacks reach it through panel.live while the page is shown."""
     return Live(get, build, interval, first_sync=False)   # no freeze while nmcli & co. answer
 
 

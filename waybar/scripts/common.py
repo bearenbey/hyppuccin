@@ -1,8 +1,8 @@
 """Shared helpers for the Waybar module scripts.
 
 Bar modules print one JSON line per update ({"text", "class"}). Only the
-notifications module still shows a tooltip; every other module opens a drawer
-(*panel.py) on click instead, so they emit no tooltip.
+notifications module and the media control buttons show a tooltip; the other
+modules open a drawer (*panel.py) on click instead, so they emit none.
 """
 import contextlib
 import json

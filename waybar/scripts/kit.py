@@ -1,11 +1,11 @@
 """The kit's stylesheet and the design values (DESIGN.md), without side effects:
-the drawers (through panel.py) and Settings style
-themselves from here, so every piece looks the same wherever it's used.
+the drawers (through panel.py) and Settings style themselves from here, so every
+piece looks the same wherever it's used.
 
     from kit import C, TYPE, SPACE, SIZE, XXS, XS, S, M, L, XL, glass, base_css
 """
-from theme import COLORS as C, FONT_UI, FONT_MONO, FONT_SIZE, RADIUS, GAPS_OUT, GLASS, GLASS_BLUR, OUTLINE  # noqa: F401
-from theme import WEIGHT, TYPE, SPACE, SIZE, MOTION  # noqa: F401  (the design values)
+from theme import COLORS as C, FONT_UI, FONT_MONO, RADIUS, GLASS, GLASS_BLUR, OUTLINE
+from theme import WEIGHT, TYPE, SPACE, SIZE, MOTION  # the design values
 
 # The spacing steps by name (rice.toml [space], DESIGN.md): every padding, margin
 # and gap in a drawer or in Settings is one of these.
@@ -86,7 +86,6 @@ button.pill {{
 button.pill:hover {{ background: {C['hover']}; border-color: {C['border_hi']}; color: {C['bright']}; }}
 button.pill.on {{ background: {C['accent']}; border-color: {C['accent']}; color: {C['crust']}; font-weight: 700; }}
 button.pill.on:hover {{ background: {C['accent_hi']}; border-color: {C['accent_hi']}; color: {C['crust']}; }}
-/* a big glyph button (a player's controls); .primary: the view's main action */
 /* a text field (DESIGN.md → The kit): field fill, 1px edge, accent edge on focus */
 entry, spinbutton {{ background: {C['field']}; border: 1px solid {C['border']}; border-radius: {RADIUS}px;
                     color: {C['fg']}; box-shadow: none; min-height: {z['control']}px; }}
@@ -94,6 +93,7 @@ entry {{ padding: 0 {M}px; }}
 entry:focus-within, spinbutton:focus-within {{ border-color: {C['accent']}; }}
 spinbutton button {{ background: none; border: none; box-shadow: none; color: {C['subtle']}; }}
 spinbutton button:hover {{ color: {C['bright']}; background: {C['hover']}; }}
+/* a big glyph button (a player's controls); .primary: the view's main action */
 button.flat.big {{ font-size: {ty['title']}px; min-width: {z['row']}px; min-height: {z['row']}px; }}
 button.primary {{ background: {C['accent']}; color: {C['crust']}; }}
 button.primary:hover {{ background: {C['accent_hi']}; color: {C['crust']}; }}

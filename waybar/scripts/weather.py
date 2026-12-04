@@ -78,8 +78,7 @@ def icon_for(code, night=False):
 
 
 def deg(t):
-    t = int(t)
-    return f"{0 if t == 0 else t}°"
+    return f"{int(t)}°"   # int("-0") is 0: never "-0°"
 
 
 # wttr.in gives every temperature twice: temp_C/temp_F, FeelsLikeC/F, maxtempC/F, tempC/F …

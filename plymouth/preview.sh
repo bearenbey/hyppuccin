@@ -12,7 +12,8 @@ set -euo pipefail
 (( EUID == 0 )) || { echo "run with: sudo -E $0" >&2; exit 1; }
 [[ -n ${DISPLAY:-} ]] || { echo "DISPLAY is not set: run with sudo -E from the desktop" >&2; exit 1; }
 
-src=$(cd "$(dirname "$0")/rice" && pwd)
+here=$(cd "$(dirname "$0")" && pwd)
+src=$here/rice
 mode=${1:-boot}
 
 install -d /usr/share/plymouth/themes/rice
@@ -24,7 +25,6 @@ export GDK_BACKEND=x11
 unset WAYLAND_DISPLAY
 # XWayland only lets its own user in: allow root until the preview ends
 # (like `xhost +si:localuser:root`, without needing xorg-xhost).
-here=$(cd "$(dirname "$0")" && pwd)
 xallow() { sudo -u "${SUDO_USER:?run with sudo}" env DISPLAY="$DISPLAY" python3 -I "$here/xallow.py" "$1" root; }
 xallow add
 cleanup() {

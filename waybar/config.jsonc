@@ -49,9 +49,10 @@
   // signal 13. 1-5 always show, 6-10 only while they exist.
   //
   // bard = the bar daemon (scripts/bard.py): one process follows workspaces, health,
-  // audio, network, bluetooth, battery, notifications and media, and writes each
-  // module's state to $XDG_RUNTIME_DIR/rice-bar/<name>-icon|text.json; those
-  // modules just `cat` their file on their signal (16-22).
+  // audio, network, bluetooth, battery, notifications and media, polls keep awake,
+  // night light, brightness and updates, and writes each module's state to
+  // $XDG_RUNTIME_DIR/rice-bar/<name>-icon|text.json; those modules just `cat` their
+  // file on their signal.
   "custom/bard": {
     "exec": "~/.config/waybar/scripts/bard.py",
     "return-type": "json",

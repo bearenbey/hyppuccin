@@ -80,10 +80,6 @@ def cores(threads):
     return area
 
 
-def column(*widgets):
-    return vbox(*widgets)
-
-
 def processor(d):
     cpu, psi = d["cpu"], d["psi"]["cpu"]
     l1, l5, l15 = d["load"]
@@ -165,8 +161,8 @@ def build(d):
     if d["issues"]:
         box.append(item_list([item(H.ICON_WARN, text, icon_color=C[H.ROLE[level]]) for level, text in d["issues"]]))
 
-    left = column(*processor(d), *memory(d), *graphics(d["gpu"]))
-    right = column(*temperatures(d), *disks(d), *busiest(d))
+    left = vbox(*processor(d), *memory(d), *graphics(d["gpu"]))
+    right = vbox(*temperatures(d), *disks(d), *busiest(d))
     box.append(hbox(left, right, spacing=XL, homogeneous=True))
 
     box.append(section("Services"))

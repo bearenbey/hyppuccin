@@ -7,7 +7,7 @@
 <% for name, value in c.items() %>    {{ ("%s:" | format(name | replace("_", "-"))).ljust(13) }}{{ value }};
 <% endfor %>
     glass:       {{ c.base }}{{ "%02x" | format((glass.opacity * 255) | round | int) }};   /* rice.toml [glass] */
-    outline:     rgba({{ c.border.rgb }}, {{ shape.border_opacity if shape.border_opacity is defined else 1 }});   /* outer outline: rice.toml shape.border_opacity */
+    outline:     rgba({{ c.border.rgb }}, {{ shape.border_opacity }});   /* outer outline: rice.toml shape.border_opacity */
     radius:      {{ shape.radius }}px;
     font:        "{{ font.ui }} {{ wname }} {{ type.large }}px";   /* menu text: type.large (DESIGN.md) */
     font-label:  "{{ font.ui }} {{ wname }} {{ type.body }}px";    /* labels under icons */

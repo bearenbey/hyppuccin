@@ -3,7 +3,7 @@
 
   rice-settings [PAGE]    open (or raise) it on PAGE, or on a tab's first page:
                           appearance thememaker bar launcher weather keyboard input a11y displays graphics
-                          nightlight sound wifi bluetooth power security repos printing ai user about
+                          nightlight sound wifi bluetooth power security repos printing user about
                           (tabs: desktop network system)
 
 Most pages edit rice.toml (comments and layout kept) and run `rice apply` a

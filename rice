@@ -55,7 +55,7 @@ LEAD = ROOT / "rice.toml"
 THEMES = ROOT / "themes"
 sys.dont_write_bytecode = True   # -I doesn't imply -B: no __pycache__ in the project
 sys.path.insert(0, str(ROOT / "tools"))
-import leadfile  # noqa: E402  (locked, atomic rice.toml edits; shared with Settings and setwall)
+import leadfile  # noqa: E402  (locked, atomic rice.toml edits; shared with Settings and `hyppuccin`)
 STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "rice"
 CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "rice"
 SKIP_DIRS = {".git", "__pycache__", "node_modules"}
@@ -167,13 +167,12 @@ def hypr_device_names(name):
 def input_ctx(lead):
     """[input] (+ [input.touchpad], [input.mice]) with defaults, plus Hyprland's kb_*
     strings: layouts = ["us", "tr:f"] → kb_layout "us,tr", kb_variant ",f"."""
-    raw = dict(lead["input"])
-    tp = raw.pop("touchpad")
+    i = dict(lead["input"])
+    tp = i.pop("touchpad")
     # mice with their own speed/acceleration: one Hyprland device rule per name
     mice = [NS(model=model, sensitivity=float(m.get("sensitivity", 0.0)), accel=m.get("accel", "adaptive"),
                devices=[d for n in m.get("names", []) for d in hypr_device_names(n)])
-            for model, m in raw.pop("mice", {}).items()]
-    i = raw
+            for model, m in i.pop("mice", {}).items()]
     pairs = [(*layout.split(":", 1), "")[:2] for layout in (i["layouts"] or ["us"])]
     i["kb_layout"] = ",".join(layout for layout, _ in pairs)
     i["kb_variant"] = ",".join(variant for _, variant in pairs)
@@ -260,7 +259,7 @@ def screen_wallpaper(path):
 
 
 def context():
-    lead = leadfile.with_defaults(load(LEAD))   # a setting rice.toml lacks is at hyppuccin's default
+    lead = leadfile.settings(LEAD)   # a setting rice.toml lacks is at hyppuccin's default
     name = lead["theme"]
     colors = load_theme(name)   # first: exits with a clear message if the theme is missing
     variant = theme_variant(name)
@@ -481,9 +480,10 @@ def sync_fonts(font, a11y):
     """[font] ui/mono + gtk_size/qt_size → the files and settings GTK and Qt apps read
     their font from. GTK: gsettings font-name/monospace-font-name and gtk-font-name in
     both settings.ini (GTK applies the accessibility text scale itself). Qt: qt6ct.conf
-    (what QT_QPA_PLATFORMTHEME=qt6ct apps use) and kdeglobals (KDE apps); Qt ignores
-    GNOME's text scale, so it is multiplied in here. Only the family and size are
-    touched; the apps own the rest of those files. Returns True when something changed."""
+    (what QT_QPA_PLATFORMTHEME=qt6ct apps use; qt5ct.conf too, where there is one)
+    and kdeglobals (KDE apps); Qt ignores GNOME's text scale, so it is multiplied in
+    here. Only the family and size are touched; the apps own the rest of those files.
+    Returns True when something changed."""
     ui, mono = font["ui"], font["mono"].removesuffix(" Mono")   # toolkits want the family, not the " Mono" variant
     gtk_px, qt_px, scale = float(font["gtk_size"]), float(font["qt_size"]), float(a11y.text_scale)
     gtk, qt = pt(gtk_px), pt(qt_px * scale)
@@ -605,11 +605,9 @@ def sync_a11y(a):
             if key == "cursor-size":
                 theme = have[INTERFACE].get("cursor-theme", "'default'").strip("'") or "default"
                 run("hyprctl", "setcursor", theme, val)
-    try:
+    with contextlib.suppress(OSError):
         STATE.mkdir(parents=True, exist_ok=True)
         leadfile.write_atomic(applied_file, json.dumps(applied))
-    except OSError:
-        pass
     return changed
 
 
@@ -678,7 +676,7 @@ def cmd_set(args):
     if len(args) != 2 or "." not in args[0]:
         sys.exit("usage: rice set SECTION.KEY VALUE")
     section, key = args[0].rsplit(".", 1)
-    table = leadfile.with_defaults(load(LEAD))   # a deleted key keeps its default's type
+    table = leadfile.settings(LEAD)   # a deleted key keeps its default's type
     for part in section.split("."):
         table = table.get(part, {}) if isinstance(table, dict) else {}
     try:
@@ -765,8 +763,7 @@ def cmd_check():
         if keys != allkeys:
             print(f"  themes/{n}.toml is missing: {', '.join(sorted(allkeys - keys))}")
             problems += 1
-    sizes = check_sizes()
-    problems += sizes
+    problems += check_sizes(generated)
     print("  no hardcoded colours or sizes; themes complete" if not problems else f"  {problems} problem(s)")
     return 1 if problems else 0
 
@@ -785,12 +782,12 @@ KW_RE = re.compile(r"(?<![:\w])(?:spacing|margin_(?:top|bottom|start|end)|pixel_
 LINES = {"0", "1", "2"}   # px that are lines and marks, not sizes (DESIGN.md → Shape, lines and glass)
 
 
-def check_sizes():
+def check_sizes(generated):
     """Sizes typed into a file that draws hyppuccin's UI instead of coming from
-    rice.toml. A line saying "own size" is a listed exception (a menu's width, a
-    picture), see DESIGN.md → Exceptions."""
+    rice.toml (`generated`: the files templates draw, left out). A line saying
+    "own size" is a listed exception (a menu's width, a picture), see DESIGN.md →
+    Exceptions."""
     problems = 0
-    generated = {t.with_suffix("") for t in templates()}
     files = sorted({f for pattern in SIZED for f in ROOT.glob(pattern) if f.is_file() and f not in generated})
     for p in files:
         try:
@@ -803,15 +800,15 @@ def check_sizes():
             if "own size" in line:
                 continue
             code = re.sub(r"\{\{.*?\}\}", "", line)           # template values
-            if not py:                                          # CSS comments, also over several lines
+            if py:                                              # Python comments
+                code = code.split("  #")[0] if not code.lstrip().startswith("#") else ""
+            else:                                               # CSS comments, also over several lines
                 if in_comment:
                     end = code.find("*/")
                     code, in_comment = ("", True) if end < 0 else (code[end + 2:], False)
                 code = re.sub(r"/\*.*?\*/", "", code)
                 if "/*" in code:
                     code, in_comment = code[:code.index("/*")], True
-            if py:
-                code = code.split("  #")[0] if not code.lstrip().startswith("#") else ""
             found = [m[1] for m in PX_RE.finditer(code) if m[1] not in LINES]
             found += [m[0] for m in FONT_RE.finditer(code)]
             if py:

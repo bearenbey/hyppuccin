@@ -66,9 +66,10 @@ def read_json(path, default=None):
 
 
 def run(*cmd, timeout=15, **kw):
-    """Run a command to the end with its output captured and no terminal (see
-    detach_console in rice-settings). A missing program or a timeout comes back as a failed result
-    with the reason in stderr, so callers only ever look at the result."""
+    """Run a command to the end with its output captured and no terminal (stdin is
+    /dev/null: see detach_console in rice-settings). A missing program or a timeout
+    comes back as a failed result with the reason in stderr, so callers only ever
+    look at the result."""
     try:
         return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
                               stdin=subprocess.DEVNULL, **kw)

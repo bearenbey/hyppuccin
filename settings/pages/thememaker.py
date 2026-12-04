@@ -209,7 +209,7 @@ def theme_maker_page(win):
     delete_btn.set_visible(TK.user_made(st["from"]) and st["from"] != L["theme"])
     pick = hbox(delete_btn, dropdown(theme_names(), st["from"], start_from, search=True, width=WIDE), spacing=S)
     name.connect("changed", lambda _e: update())
-    colour_rows = [color_row(k, t, sub) for k, t, sub in TK.SEEDS]
+    color_rows = [color_row(k, t, sub) for k, t, sub in TK.SEEDS]
     update()
     return page(
         "Theme maker", "Pick ten colours; every other shade (borders, hovers, faint text, terminal "
@@ -221,7 +221,7 @@ def theme_maker_page(win):
         line,
         group("Preview", vbox(area, warn, spacing=S, margin_top=S, margin_bottom=S,
                               margin_start=M, margin_end=M)),
-        group("Colours", *colour_rows),
+        group("Colours", *color_rows),
         vbox(hbox(pill("Save", lambda: save_theme(False)),
                   pill("Save and use", lambda: save_theme(True), on=True), spacing=S),
              status, spacing=S, margin_top=M),

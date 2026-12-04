@@ -40,10 +40,8 @@ window#waybar {
 
 /* ── Left: workspaces ───────────────────────────────── */
 #left {
-  margin-left: 4px;
   padding: 0 4px;
 }
-
 
 /* workspace buttons (custom/ws#N, workspaces.py). Their layout colours
    (active fill, number of a non-default layout) are generated in theme.css. */

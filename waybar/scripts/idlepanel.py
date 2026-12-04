@@ -1,6 +1,6 @@
 #!/usr/bin/env -S python3 -B
-"""Keep-awake drawer: hold off the idle timers (dim, lock, screen off)
-for a while or until turned off. Opened by clicking the bar's keep-awake module."""
+"""Keep-awake drawer: hold off the idle timers (dim, lock, screen off) for a while or
+until turned off. Opened by clicking the bar's keep-awake module; run again (or Esc) to close."""
 import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
 from panel import (live, run_live, header, section, switch, hero, kv, vbox, pill, pill_row,
                    bar_signal, label, C, S)

@@ -5,7 +5,7 @@
 # style: swayosd finds ~/.config/swayosd/style.css on its own
 # just above the bottom edge, centred
 top_margin = 0.88
-# same ceiling as the volume keys had with wpctl -l 1
+# the volume keys stop at 100%, like scrolling on the bar's volume
 max_volume = 100
 show_percentage = true
 duration = 1200

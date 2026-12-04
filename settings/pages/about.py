@@ -154,7 +154,7 @@ def about_page(_win):
               row("Source code", "Dotfiles, install script and this app",
                   link_button(short(repo), web(repo)) if web(repo) else value(short(repo)), icon="\U000F02A4"),
               row("Theme", None, value(lead()["theme"]), icon="\U000F03D8"),
-              row("License", None, value("MIT"), icon="\U000F0219")),
+              row("Licence", None, value("MIT"), icon="\U000F0219")),
         group("Developer",
               row(DEVELOPER, None, link_button(EMAIL, f"mailto:{EMAIL}"), icon="\U000F0004")),
         group("System",

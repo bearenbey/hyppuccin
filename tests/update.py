@@ -10,6 +10,7 @@ nothing reaches the desktop or the internet."""
 import os
 import shutil
 import subprocess
+import tomllib
 from pathlib import Path
 
 import source
@@ -286,7 +287,6 @@ def settings(g, base):
     hub.publish("New defaults", {"rice.toml": new})
     r = you.update()
     ran(g, r)
-    import tomllib
     s = tomllib.loads(you.text("rice.toml"))
     g.check("a value you changed stays", s["font"]["size"] == 15, s["font"])
     g.check("…also where the default moved, and it says so", s["font"]["weight"] == 600

@@ -76,7 +76,7 @@ tooltip, menu, menuitem {
 #image.launcher { padding: 0 5px; }
 #custom-power { min-width: 28px; padding: 0; }
 
-/* weather is the right half of the clock island */
+/* weather is the right half of the clock section, square where it joins the clock */
 #custom-weather {
   border-radius: 0 4px 4px 0;
 }

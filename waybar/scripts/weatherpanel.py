@@ -6,7 +6,7 @@ Shows current conditions, today's details, the next hours and a 3-day forecast.
 Opens instantly from the cache; refreshes in the background if it's stale.
 """
 import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
-from panel import (C, XXS, XS, S, M, L, GLib, Gtk, label, colored, card, hbox, vbox, button, footer, background, bar_signal,
+from panel import (XXS, XS, S, M, L, GLib, Gtk, label, colored, card, hbox, vbox, button, footer, background, bar_signal,
                    in_terminal, run)
 
 import contextlib

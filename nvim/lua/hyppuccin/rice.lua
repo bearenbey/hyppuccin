@@ -84,6 +84,7 @@ end
 
 -- What rice.toml says for Neovim:
 --   desktop      the desktop's theme (top-level `theme`)
+--   own          [nvim] theme as written: "" follows the desktop
 --   theme        the theme Neovim shows: [nvim] theme, or the desktop's when that is ""
 --   transparent  [nvim] transparent: let kitty's frosted glass show through
 --   notes        [nvim] notes: the notes folder

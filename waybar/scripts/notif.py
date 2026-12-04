@@ -3,7 +3,7 @@
 prints it once.
 
 Follows `swaync-client -swb` and re-publishes each update with a tooltip (the only
-bar module that has one), so the count and do-not-disturb state change instantly.
+status item that has one), so the count and do-not-disturb state change instantly.
 """
 import json
 import sys
@@ -73,12 +73,12 @@ def view(state):
         icon, text = BELL, "None"
         head = hero("All clear", TEAL, "no notifications")
 
-    L = [section(icon, "Notifications"), gap(), head, gap(),
-         kv("Do not disturb", "on" if dnd else "off", YELLOW if dnd else FG)]
+    tip = [section(icon, "Notifications"), gap(), head, gap(),
+           kv("Do not disturb", "on" if dnd else "off", YELLOW if dnd else FG)]
     if inhibited:
-        L.append(kv("Popups", "held by an app", MUTED))
-    L += [gap(), hints(("click", "panel"), ("right", "turn off DND" if dnd else "do not disturb"))]
-    return icon, text, alt, L
+        tip.append(kv("Popups", "held by an app", MUTED))
+    tip += [gap(), hints(("click", "panel"), ("right", "turn off DND" if dnd else "do not disturb"))]
+    return icon, text, alt, tip
 
 
 def updates():

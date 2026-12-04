@@ -229,7 +229,7 @@ hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 ---- LOOK AND FEEL ----
 -----------------------
 
--- Refer to https://wiki.hypr.land/configuring/core/config-options/
+-- See https://wiki.hypr.land/configuring/core/config-options/
 hl.config({
     general = {
         gaps_in  = theme.gaps_in,
@@ -508,7 +508,7 @@ bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }), "Workspace
 bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special("magic"),         "Workspaces|Show / hide scratchpad")
 bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }), "Workspaces|Move window to scratchpad")
 
--- Tools (rofi menus); results are copied to the clipboard
+-- Tools (rofi menus): clipboard history, emoji and calculator copy what you pick
 bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd("cliphist list | rofi -dmenu -display-columns 2 -theme ~/.config/rofi/clipboard.rasi | cliphist decode | wl-copy"), "Tools|Clipboard history")
 bind(mainMod .. " + period", hl.dsp.exec_cmd("rofi -modi emoji -show emoji -emoji-mode copy -theme ~/.config/rofi/emoji.rasi"), "Tools|Emoji picker")
 bind(mainMod .. " + equal",  hl.dsp.exec_cmd("rofi -modi calc -show calc -no-show-match -no-sort -calc-command \"echo -n '{result}' | wl-copy\" -theme ~/.config/rofi/calc.rasi"), "Tools|Calculator")
@@ -542,7 +542,7 @@ bind(mainMod .. " + ALT + K", hl.dsp.exec_cmd(scripts .. "a11y.sh keyboard"), "A
 bind(mainMod .. " + N",      hl.dsp.exec_cmd("swaync-client -t -sw"),              "Session|Notification center")
 bind(mainMod .. " + C",      hl.dsp.exec_cmd("~/.local/bin/rice-settings"),        "Session|Settings")
 bind(mainMod .. " + Z",      hl.dsp.exec_cmd(scripts .. "focus.sh"),               "Session|Focus mode (no bar, gaps, notifications)")
-bind(mainMod .. " + L",      hl.dsp.exec_cmd(scripts .. "lock.sh"),                 "Session|Lock screen")
+bind(mainMod .. " + L",      hl.dsp.exec_cmd(scripts .. "lock.sh"),                "Session|Lock screen")
 bind(mainMod .. " + ESCAPE", hl.dsp.exec_cmd("~/.config/rofi/scripts/powermenu.sh"), "Session|Power menu (log out, reboot…)")
 
 -- Screenshots (hyprshot): saved to ~/Pictures/Screenshots and copied to clipboard

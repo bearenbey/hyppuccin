@@ -82,8 +82,9 @@ def power_build(d):
 
 
 def power_page(win):
-    idle = lead()["idle"]
-    suspend = {"suspend": False, "suspend_after": 0, **lead().get("power", {})}   # [power] may be missing
+    L = lead()
+    idle = L["idle"]
+    suspend = {"suspend": False, "suspend_after": 0, **L.get("power", {})}   # [power] may be missing
     on = bool(suspend["suspend"])   # as the templates read it
 
     def minutes(key):

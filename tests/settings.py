@@ -10,6 +10,7 @@ import tomllib
 from pathlib import Path
 
 import leadfile
+import themekit
 from lib import gtk_script, has_display, in_hyprland, own_dirs, scratch_tree
 
 KEYBINDS = [   # what hyprland.lua writes for Settings → Keyboard, in miniature
@@ -40,7 +41,6 @@ def ready(g, ctx):
     (state / "keybinds.json").write_text(json.dumps(KEYBINDS))
     (state / "monitors").write_text(f"{TEST_DISPLAY}\t1920x1080@60.00\t1\t0\n"   # forgotten, then back
                                     "desc:Test Display T2\t2560x1440@144.00\t1.25\t0\n")  # its neighbour
-    import themekit
     current = tomllib.loads(lead.read_text())["theme"]
     (tree / "themes" / f"{TEST_THEME}.toml").write_text(
         themekit.MADE_MARK + "\n" + (tree / "themes" / f"{current}.toml").read_text())

@@ -11,11 +11,11 @@ import urllib.parse
 import urllib.request
 
 from common import CACHE_DIR, cmd_out, remove
-import media as M
+import media  # not "as M" like the other drawers: M is the spacing step from panel
 
 ART_DIR = os.path.join(CACHE_DIR, "waybar-media-art")
 ART_KEEP = 40   # downloaded covers kept; older ones are deleted
-FIELDS = M.FIELDS + ["mpris:artUrl"]
+FIELDS = media.FIELDS + ["mpris:artUrl"]
 chosen = [None]   # player picked in the list (else media.py's choice)
 _cover = {}       # the cover on show, decoded once: {(path, mtime): texture}
 _fetching = set()  # cover URLs being downloaded
@@ -62,8 +62,8 @@ def art_file(url):
 
 def get():
     players = cmd_out("playerctl", "-l").split()
-    p = chosen[0] if chosen[0] in players else M.player()
-    s = M.state(p, FIELDS) if p else None
+    p = chosen[0] if chosen[0] in players else media.player()
+    s = media.state(p, FIELDS) if p else None
     if not s:
         return {"players": players, "s": None}
     s["art"] = art_file(s["mpris:artUrl"]) if s["mpris:artUrl"] else None
@@ -75,7 +75,7 @@ def ctl(*args):
     s = live.data.get("s") if isinstance(live.data, dict) else None   # no data yet: nothing to control
     if s:
         sh("playerctl", "-p", s["player"], *args)
-        bar_signal(M.SIGNAL)
+        bar_signal(media.SIGNAL)
         live.refresh(delay=200)
 
 
@@ -142,7 +142,7 @@ def players(d, s):
     for p in d["players"]:
         st = s["statuses"].get(p, "")
         short = p.split(".")[0]
-        rows.append(item(M.ICONS.get(short, M.ICONS["default"]), short.capitalize(), st.lower(),
+        rows.append(item(media.ICONS.get(short, media.ICONS["default"]), short.capitalize(), st.lower(),
                          active=p == s["player"],
                          on_click=lambda p=p: (chosen.__setitem__(0, p), live.refresh(delay=10))))
     return item_list(rows)
@@ -151,11 +151,11 @@ def players(d, s):
 def build(d):
     s = d["s"]
     if not s:
-        return vbox(header(M.ICONS["default"], "Media"),
+        return vbox(header(media.ICONS["default"], "Media"),
                     label("Nothing playing", "empty", xalign=0.5, margin_top=S, margin_bottom=S))
     name = s["playerName"].lower()
     playing = s["status"] == "Playing"
-    box = vbox(header(M.ICONS.get(name, M.ICONS["default"]), s["playerName"].capitalize() or "Media",
+    box = vbox(header(media.ICONS.get(name, media.ICONS["default"]), s["playerName"].capitalize() or "Media",
                       "playing" if playing else s["status"].lower()))
 
     titles = vbox(label(s["title"] or "Unknown title", "text-large", "bold", "bright", wrap=True, lines=2, ellipsize=3,
@@ -167,9 +167,9 @@ def build(d):
     if (bar := seek_bar(s, playing)):
         box.append(bar)
 
-    prev = button(M.PREV, lambda: ctl("previous"), "flat", "big", "icon")
-    play = button(M.PAUSE if playing else M.PLAY, lambda: ctl("play-pause"), "flat", "big", "primary", "icon")
-    nxt = button(M.NEXT, lambda: ctl("next"), "flat", "big", "icon")
+    prev = button(media.PREV, lambda: ctl("previous"), "flat", "big", "icon")
+    play = button(media.PAUSE if playing else media.PLAY, lambda: ctl("play-pause"), "flat", "big", "primary", "icon")
+    nxt = button(media.NEXT, lambda: ctl("next"), "flat", "big", "icon")
     box.append(hbox(prev, play, nxt, spacing=L, halign=Gtk.Align.CENTER, margin_top=XS))
 
     try:

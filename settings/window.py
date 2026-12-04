@@ -4,13 +4,14 @@ import traceback
 from collections import namedtuple
 
 import panel
-from gi.repository import Gdk, GLib
+from gi.repository import Gdk
 from panel import TYPE, XXS, S, Gtk, Live, hbox, label, sh, vbox
 
-from core import applier, submap
+from core import applier, later, submap
 from pages import (a11y, about, appearance, bar, displays, graphics, input_devices, keyboard, launcher,
                    network, power, printing, repos, security, sound, thememaker, user, weather)
 from ui import clear, css, page, pill, undo
+
 
 def _ctrl_z(keyval, state):
     """Ctrl+Z alone (not with Shift, Alt or Super)."""
@@ -140,7 +141,7 @@ class Window(Gtk.ApplicationWindow):
             # a text field takes every Ctrl+Z, even with none of its typing left to
             # undo: when its text is the same after its turn, the Undo on screen runs
             was = field.get_text()
-            GLib.idle_add(lambda: bool(field.get_text() == was and self._undo()) and False)
+            later(lambda: field.get_text() == was and self._undo())
         return False
 
     def _on_key(self, _c, keyval, _code, state):

@@ -25,7 +25,7 @@ from common import RUNTIME_DIR, arg, bar_signal, cmd_out, emit, read, remove, wr
 
 STEP = 5
 PRESETS = (25, 50, 75, 100)
-DIM_LEVEL = 10            # brightness while idle-dimmed (hypridle, rice.toml [idle] dim)
+DIM_LEVEL = 10            # brightness while idle-dimmed (hypridle, after rice.toml [idle] dim minutes)
 SIGNAL = 11
 MAX_AGE = 300             # re-read from the screen at most every 5 min (picks up OSD changes)
 

@@ -1,4 +1,4 @@
-"""Safe edits of rice.toml (and atomic file writes), shared by `rice`, Settings and setwall.
+"""Safe edits of rice.toml (and atomic file writes), shared by `rice`, Settings and `hyppuccin`.
 
   settings(path)                        rice.toml read, every missing setting at its default
   with_defaults(table)                  the same for a table already read (DEFAULTS)
@@ -6,6 +6,7 @@
   set_section(path, section, entries)   replace a section's key lines ([keybinds])
   key_values(text)                      {(section, key): value} of every key line
   with_key(text, …) / without_key(text, section, key)   the same edits on text (`hyppuccin update`)
+  toml_value(v) / toml_key(k)           a value / a key as TOML writes it
   write_atomic(path, text)              write via a temp file + rename (never half-written)
   locked(lock=LOCK)                     exclusive lock: rice.toml edits, or APPLY_LOCK for `rice apply`
 
@@ -227,7 +228,7 @@ def with_key(text, section, key, value):
             raise KeyError(f"[{section}] not found")
         last_end = hdr.end()
     # a new line right after the section's last entry (or its header)
-    ins = len(text) if last_end is None or last_end < 0 else last_end
+    ins = len(text) if last_end < 0 else last_end
     return text[:ins] + "\n" + line + text[ins:]
 
 

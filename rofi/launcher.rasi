@@ -13,11 +13,6 @@ mainbox {
 }
 
 /* ── Search pill ────────────────────────────────────── */
-inputbar {
-    padding:          8px 12px;
-    spacing:          8px;
-}
-icon-search { size: 20px; }
 entry {
     placeholder:       "Search apps…";
     placeholder-color: @subtle;

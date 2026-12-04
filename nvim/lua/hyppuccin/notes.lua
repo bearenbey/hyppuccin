@@ -14,8 +14,7 @@ function M.dir()
 end
 
 local function slug(title)
-  local s = vim.trim(title):lower():gsub("[/\\:*?\"<>|]", ""):gsub("%s+", "-")
-  return s
+  return (vim.trim(title):lower():gsub("[/\\:*?\"<>|]", ""):gsub("%s+", "-"))
 end
 
 local function open(path, lnum)
@@ -88,8 +87,8 @@ function M.todos(limit)
   local files = {}
   for name, kind in vim.fs.dir(dir, {
     depth = 8,
-    skip = function(d)
-      return not d:match("^%.") -- .git, .obsidian …
+    skip = function(d) -- d is relative to the notes folder: sub/.git too
+      return not vim.fs.basename(d):match("^%.") -- .git, .obsidian …
     end,
   }) do
     if kind == "file" and name:match("%.md$") then
@@ -168,7 +167,7 @@ local function toggle_line(buf, lnum)
   local pre, state, post = line:match("^(%s*[-*+] %[)(.)(%].*)$")
   local new
   if pre then
-    new = pre .. ((state == " ") and "x" or (state == "-") and "x" or " ") .. post
+    new = pre .. ((state == " " or state == "-") and "x" or " ") .. post
   else
     local indent, marker, rest = line:match("^(%s*)([-*+]) (.*)$")
     if marker then

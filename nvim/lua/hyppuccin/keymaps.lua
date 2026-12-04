@@ -11,7 +11,7 @@ local function telescope(picker, args)
     require("telescope.builtin")[picker](args or {})
   end
 end
-local notes = function(fn, ...)
+local function notes(fn, ...)
   local args = { ... }
   return function()
     require("hyppuccin.notes")[fn](unpack(args))

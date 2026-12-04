@@ -18,7 +18,7 @@ KEYS = {"left": "←", "right": "→", "up": "↑", "down": "↓", "Return": "En
         "XF86AudioNext": "Next key", "XF86AudioPrev": "Prev key",
         "XF86AudioPlay": "Play key", "XF86AudioPause": "Pause key"}
 
-rows, seen, ws = [], set(), {}
+rows, seen, folded = [], set(), set()
 for b in json.load(sys.stdin):
     if not b.get("has_description"):
         continue
@@ -30,8 +30,8 @@ for b in json.load(sys.stdin):
     # fold "workspace 1…10" binds into one row each
     if cat == "Workspaces" and text.split()[-1].isdigit() and "workspace" in text:
         label = text.rsplit(" ", 1)[0]
-        if label not in ws:
-            ws[label] = len(rows)
+        if label not in folded:
+            folded.add(label)
             rows.append((cat, " + ".join(mods + ["1…0"]), label + " 1–10"))
         continue
     combo = " + ".join(mods + [key])

@@ -25,7 +25,7 @@ CSS = f"""
 
 
 def fmt_offset(tz):
-    """'+2h' / '−1h30' relative to local time, or 'local'."""
+    """'+2h' / '−1h30' relative to local time, 'same time', or 'local' (tz None)."""
     if tz is None:
         return "local"
     local = datetime.now().astimezone().utcoffset()
