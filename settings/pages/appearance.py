@@ -32,7 +32,7 @@ def appearance_page(win):
             font_sample(sample, family)
             save("font", key, family)
         return row(title, sub, sample, dropdown(families if cur in families else [cur, *families], cur, pick,
-                                                search=True, width=240))
+                                                search=True, em=18))
 
     def pick_theme(name):
         if name != L["theme"]:
@@ -43,7 +43,7 @@ def appearance_page(win):
         "Appearance", "Colours, fonts, shapes and glass for the whole desktop (rice.toml).",
         group("Theme",
               row("Colour theme", "Every app, the bar, menus, lock and login screen",
-                  dropdown(theme_names(), L["theme"], pick_theme, search=True, width=220)),
+                  dropdown(theme_names(), L["theme"], pick_theme, search=True, em=17)),
               row("Make your own", "Theme maker: pick ten colours, preview, save",
                   pill("Open…", lambda: win.show_page("thememaker"))),
               row("Wallpaper", None, wp_label, pill("Choose…", lambda: sh(str(RICE), "wallpaper")))),

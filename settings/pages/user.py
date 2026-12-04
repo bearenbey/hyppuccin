@@ -30,7 +30,7 @@ def save_face(src, face):
     tmp.replace(face)
 
 
-def avatar(face, name, size=72):
+def avatar(face, name, size=72):   # own size: a picture
     """The picture as a circle, or the name's initials without one."""
     if face.is_file():
         inner = Gtk.Picture.new_for_filename(str(face))
@@ -63,8 +63,11 @@ def user_page(win):
         new = " ".join(name.get_text().split())
         if new == full:
             return
-        if any(ch in new for ch in ":,\\") or len(new) > 64:   # /etc/passwd's separators
+        if any(ch in new for ch in ":,\\"):   # /etc/passwd's separators
             applier.show("A name can't have : , or \\ in it", "bad")
+            return
+        if len(new) > 64:
+            applier.show("A name can be at most 64 characters long", "bad")
             return
         in_popup("rice-popup", "Your name", f"sudo usermod -c {shlex.quote(new)} {shlex.quote(login)}",
                  on_done=changed)

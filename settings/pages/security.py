@@ -140,15 +140,15 @@ def firewall_build(d, refresh):
             row("Incoming connections", "Others connecting to this computer",
                 dropdown(list(pick), d["incoming"], changed(d["incoming"], "Incoming connections",
                                                             "default", None, "incoming"),
-                         names=list(pick.values()), width=240)),
+                         names=list(pick.values()), em=18)),
             row("Outgoing connections", "This computer connecting out",
                 dropdown(list(pick), d["outgoing"], changed(d["outgoing"], "Outgoing connections",
                                                             "default", None, "outgoing"),
-                         names=list(pick.values()), width=240)),
+                         names=list(pick.values()), em=18)),
             row("Logging", "Blocked connections in the system log (journalctl -k)",
                 dropdown(["off", "low", "medium", "high", "full"], d["logging"],
                          changed(d["logging"], "Firewall logging", "logging", None),
-                         names=["Off", "Low", "Medium", "High", "Full"], width=240))]
+                         names=["Off", "Low", "Medium", "High", "Full"], em=18))]
     rules = []
     for r in d["rules"]:
         title, sub = ufw_rule_text(r)
@@ -182,10 +182,10 @@ def allow_port_group(refresh):
     return group("Allow a port",
                  row("Port", "Lets others reach something running here (a game, a share, SSH)", port,
                      dropdown(["tcp", "udp", "both"], "tcp", lambda v: state.update(proto=v),
-                              names=["TCP", "UDP", "TCP and UDP"], width=130)),
+                              names=["TCP", "UDP", "TCP and UDP"], em=10)),
                  row("From", "Your local network only is safer for anything private",
                      dropdown(froms, "any", lambda v: state.update({"from": v}),
-                              names=["Anywhere"] + ([f"Your local network ({net})"] if net else []), width=290),
+                              names=["Anywhere"] + ([f"Your local network ({net})"] if net else []), em=22),
                      pill("Allow", allow, on=True)))
 
 

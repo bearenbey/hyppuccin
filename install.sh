@@ -406,7 +406,11 @@ if [[ -f $HOME/.local/share/icons/$ICONS/index.theme ]]; then
     ok "$ICONS already built"
 elif [[ -d /usr/share/icons/Papirus-Dark ]]; then
     if (( DRY )); then run "$ROOT/tools/icon-folders.sh"
-    else built=$("$ROOT/tools/icon-folders.sh"); did "$built"; fi   # its one line, in this look
+    else
+        built=$("$ROOT/tools/icon-folders.sh") ||
+            die "tools/icon-folders.sh couldn't build the icon theme. Fix what it says above, then run install.sh again."
+        did "$built"   # its one line, in this look
+    fi
 else
     warn "papirus-icon-theme isn't installed. Install it, then run tools/icon-folders.sh."
 fi

@@ -3,7 +3,7 @@
 Opened by clicking the bar's health item; run again (or Esc) to close."""
 import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
 from panel import (run_live, header, section, hero, kv, vbox, hbox, meter, pill, item,
-                   item_list, footer, popup, Gtk, C, SIZE, XS, XL)
+                   item_list, footer, popup, Gtk, C, SIZE, XXS, XS, XL)
 
 import time
 import health as H
@@ -59,13 +59,13 @@ def _rgb(hexcol):
 
 def cores(threads):
     """One thin vertical bar per CPU thread (drawn, so 32 of them fit in a column)."""
-    area = Gtk.DrawingArea(content_height=28, hexpand=True)
+    area = Gtk.DrawingArea(content_height=SIZE["control"], hexpand=True)
     area.add_css_class("cores")
     trough = _rgb(C["border"])
 
     def draw(_a, cr, w, h):
         n = len(threads) or 1
-        gap = 3
+        gap = XXS   # between the bars, like rows of a list
         bw = max(1.0, (w - gap * (n - 1)) / n)
         for i, u in enumerate(threads):
             x = i * (bw + gap)

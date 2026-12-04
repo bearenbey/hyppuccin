@@ -31,6 +31,6 @@
   ("notif", {"return-type": "json", "interval": "once", "signal": 21, "on-click": "swaync-client -t -sw", "on-click-right": "swaync-client -d -sw"}),
 ] %>
 <#- Each item's group: the icon always shows, the text slides out on hover #>
-<%- set DRAWER = {"transition-duration": 300, "children-class": "drawer-child"} %>
+<%- set DRAWER = {"transition-duration": (motion.duration * 1000) | round | int, "children-class": "drawer-child"} %>   <#- the one duration (DESIGN.md → Motion) #>
 <%- for name, conf in PAIRS %><% for half in ["icon", "text"] %><% set _ = out.update({"custom/" ~ name ~ "#" ~ half: merge(conf, {"exec": "cat $XDG_RUNTIME_DIR/rice-bar/" ~ name ~ "-" ~ half ~ ".json 2>/dev/null"})}) %><% endfor %><% set _ = out.update({"group/" ~ name: {"orientation": "horizontal", "drawer": DRAWER, "modules": ["custom/" ~ name ~ "#icon", "custom/" ~ name ~ "#text"]}}) %><% endfor %>
 {{ out | json }}

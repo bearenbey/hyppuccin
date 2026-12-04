@@ -15,7 +15,8 @@ What each tier checks is at the top of tests/quick.py, tests/update.py and
 tests/settings.py. Tests work on scratch copies of the project, with their own
 state and a stand-in `rice`, so they don't change your settings or reach the running
 desktop; `rice doctor` (in quick) only reads them. Everything it prints goes to
-~/.local/state/rice/test-<date>.log. Exit status: 0 when every check passed.
+~/.local/state/rice/test-<date>.log (it keeps the last five). Exit status: 0 when every
+check passed.
 """
 import importlib
 import os
@@ -87,6 +88,8 @@ def main():
     tiers = list(TIERS) if "all" in rest else [t for t in TIERS if t in rest] or ["quick"]
 
     STATE.mkdir(parents=True, exist_ok=True)
+    for old in sorted(STATE.glob("test-*.log"))[:-4]:   # the last five, with this one (like install.sh)
+        old.unlink(missing_ok=True)
     term.LOG = STATE / f"test-{datetime.now():%Y%m%d-%H%M%S}.log"
     term.STEPS = len(tiers) if len(tiers) > 1 else None
     term.title("hyppuccin tests", f"{term.listed(tiers)} · {term.home(ROOT)}")

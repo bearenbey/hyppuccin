@@ -98,8 +98,12 @@ map("x", "K", ":move '<-2<cr>gv=gv", "Edit: Move selection up")
 map("n", "<leader>fm", function() vim.lsp.buf.format({ async = true }) end, "Code: Format file")
 map("n", "<leader>ds", telescope("diagnostics"), "Code: All diagnostics")
 map("n", "<leader>dl", function() vim.diagnostic.open_float({ border = "rounded" }) end, "Code: Line diagnostics")
-map("n", "]d", function() vim.diagnostic.jump({ count = 1, float = { border = "rounded" } }) end, "Code: Next diagnostic")
-map("n", "[d", function() vim.diagnostic.jump({ count = -1, float = { border = "rounded" } }) end,
+-- after a jump, the diagnostic under the cursor in a float (what `float = …` did before Neovim 0.14 dropped it)
+local function show_diagnostic(_, bufnr)
+  vim.diagnostic.open_float({ bufnr = bufnr, scope = "cursor", focus = false, border = "rounded" })
+end
+map("n", "]d", function() vim.diagnostic.jump({ count = 1, on_jump = show_diagnostic }) end, "Code: Next diagnostic")
+map("n", "[d", function() vim.diagnostic.jump({ count = -1, on_jump = show_diagnostic }) end,
   "Code: Previous diagnostic")
 
 -- Plugins

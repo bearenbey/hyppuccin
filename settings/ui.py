@@ -269,15 +269,16 @@ def link_button(text, url):
     return b
 
 
-def dropdown(options, current, on_pick, names=None, search=False, width=None):
-    """names: what to show for each option (default: the options themselves)."""
+def dropdown(options, current, on_pick, names=None, search=False, em=None):
+    """names: what to show for each option (default: the options themselves). em: its
+    width in em, since it holds text (DESIGN.md → Space and size); else its own."""
     options = list(options)
     dd = Gtk.DropDown(model=Gtk.StringList.new(list(names or options)))
     if search:
         dd.set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
         dd.set_enable_search(True)
-    if width:
-        dd.set_size_request(width, -1)
+    if em:
+        dd.set_size_request(round(em * TYPE["body"]), -1)
     if current in options:
         dd.set_selected(options.index(current))
     dd.connect("notify::selected", lambda w, _p: on_pick(options[w.get_selected()]))

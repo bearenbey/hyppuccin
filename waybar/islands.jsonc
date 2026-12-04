@@ -9,5 +9,7 @@
   // beside the main bar.
   "margin-top": -30,
   "margin-left": 10,
-  "margin-right": 10
+  "margin-right": 10,
+  // the mug is as big as the bar's glyphs (the power button's too)
+  "image#launcher": { "size": 15 }
 }

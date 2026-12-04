@@ -50,7 +50,7 @@ row     = 32    # least height of list rows and Settings rows
 track   = 6     # sliders, meters and progress bars
 icon    = 24    # app icons in lists
 icon_lg = 48    # app icons in tiles and notifications
-drawer  = 360   # width of a bar drawer
+drawer  = 360   # width of a bar drawer, a notification and the notification centre
 
 [motion]
 duration = 0.25   # s, every hover and state change (accessibility.reduce_motion: 0)

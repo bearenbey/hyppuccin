@@ -1,10 +1,20 @@
 #!/bin/bash
 # quicknote — jot something down without leaving what you're doing (SUPER+SHIFT+N).
 # Opens a small floating nvim in insert mode; when you quit (:wq, or ZZ), the
-# text is appended to ~/Notes/quicknotes.md under a date/time heading. Quitting
-# with nothing written (or :q!) saves nothing.
+# text is appended to quicknotes.md in the notes folder (rice.toml [nvim] notes,
+# ~/Notes by default; the file Space n q opens in Neovim) under a date/time
+# heading. Quitting with nothing written (or :q!) saves nothing.
 set -euo pipefail
-NOTES="${QUICKNOTE_FILE:-$HOME/Notes/quicknotes.md}"
+root=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
+# rice.toml read like `rice` reads it (a missing setting at its default); "" means ~/Notes, as in Neovim
+notes_dir=$(python3 -I -B -c '
+import os, sys
+sys.path.insert(0, sys.argv[1] + "/tools")
+import leadfile
+d = leadfile.settings(sys.argv[1] + "/rice.toml")["nvim"]["notes"]
+print(os.path.expanduser(os.path.expandvars(d if isinstance(d, str) and d else "~/Notes")))
+' "$root" 2>/dev/null) || notes_dir=$HOME/Notes
+NOTES="${QUICKNOTE_FILE:-$notes_dir/quicknotes.md}"
 mkdir -p "$(dirname "$NOTES")"
 tmp=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/quicknote.XXXXXX.md")
 trap 'rm -f "$tmp"' EXIT

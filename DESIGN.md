@@ -250,7 +250,7 @@ Two insets cover nearly everything that holds text. **Inset** is `s × m`
 | `track` | 6 | sliders, meters and progress bars |
 | `icon` | 24 | app icons in lists; the glyph column of a row |
 | `icon_lg` | 48 | app icons in tiles and notifications |
-| `drawer` | 360 | a drawer's width; a wide drawer (health) is two drawers wide |
+| `drawer` | 360 | a drawer's width, and a notification's and the notification centre's; a wide drawer (health) is two drawers wide |
 
 Some sizes are worked out from these, never typed:
 
@@ -258,6 +258,7 @@ Some sizes are worked out from these, never typed:
 - Every slider in Settings and the volume pop-up is 20 em wide, so they line up.
 - The Settings sidebar is 16 em.
 - The bar's buttons stand `xxs` in from its edges, so they're `bar.height − 2 − 2 × xxs` high. A workspace button is as wide as it's high, and the active one half as wide again.
+- The end islands (the launcher, the power button) are squares as high as the bar, `xs` from it. The launcher's mug is a glyph-sized picture (`type.large`), like the power button's glyph.
 
 Widths that hold text, such as a column of values, are in em. Glyph icons
 follow the type steps. The bar's height (`bar.height`) and the window gaps
@@ -364,7 +365,7 @@ like its twin in the drawers.
 | Meter | a level you read | `panel.meter` | `track`, `accent` or a status colour |
 | Text field | typing | `entry`, `spinbutton`, rofi `inputbar` | `control` high, `m` side inset, `field`, 1px `border`, `accent` border on focus |
 | List row (GtkListBox) | a row you pick with the keyboard | `row` with class `item` | like an item; hover, and keyboard selection as in [States](#states) |
-| Dropdown | one of many | `ui.dropdown`, `ui.choice` | like a pill |
+| Dropdown | one of many | `ui.dropdown`, `ui.choice` | like a pill; a set width is in em (`em=`) |
 | Disclosure | rows shown on request | `ui.disclosure` | a row with a chevron |
 | Status line | how something went | `ui.message`, `.note`, `.hint` | `small`; `green`, `red`, `yellow` or `muted`; hidden while it says nothing |
 | Empty state | nothing to show | `panel.item_list`, `.empty` | `muted`, centred |
@@ -442,9 +443,11 @@ comes from the design values or is in em.
 Only these places may differ, and each has its reason:
 
 - **Own sizes:** a menu's width (each rofi menu has its own), an app window's
-  first size, a dialog's size (the password dialog), a picture (cover art, the
-  About logo, wallpaper previews) and the power menu's tiles. Each
-  line carries the words `own size`, which is how `rice check` lets it through.
+  first size, a dialog's size (the password dialog), the notification centre's
+  height, a picture (cover art, notification images, the About logo, your user
+  picture, wallpaper, theme and cursor previews) and the power menu's tiles.
+  Each line carries the words `own size`, which is how `rice check` lets it
+  through.
 - **Lock screen:** it's seen from further away, so it has its own sizes (the
   128px clock, the 360 × 54 password field). Its colours, radius and fonts still
   come from the shared values.
@@ -519,4 +522,4 @@ information are teal, and values are `bright`.
 
 ## Where hyppuccin doesn't follow this yet
 
-Checked on 2026-12-02: nothing known.
+Checked on 2026-12-04: nothing known.

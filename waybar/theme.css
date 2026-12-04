@@ -72,8 +72,8 @@ tooltip, menu, menuitem {
 }
 
 /* the end islands (launcher, power button; config.jsonc's second bar) are squares
-   as high as the bar: the mug is 18 px (config.jsonc "size"), the rest is padding */
-#image.launcher { padding: 0 5px; }
+   as high as the bar: the mug is type.large (islands.jsonc), the rest is padding */
+#image.launcher { padding: 0 7px 0 6px; }
 #custom-power { min-width: 28px; padding: 0; }
 
 /* weather is the right half of the clock section, square where it joins the clock */

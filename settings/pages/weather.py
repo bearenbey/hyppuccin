@@ -56,7 +56,7 @@ def weather_page(_win):
         group("Units",
               row("Units", None, dropdown(["metric", "imperial"], w["units"],
                                           lambda u: save("weather", "units", u),
-                                          names=["Metric (°C, km/h)", "Imperial (°F, mph)"], width=200))),
+                                          names=["Metric (°C, km/h)", "Imperial (°F, mph)"], em=15))),
         group(None, row("Forecast", "Next hours and three days",
                         pill("Open forecast", lambda: sh(str(ROOT / "waybar/scripts/weatherpanel.py"))),
                         pill("Refresh now", lambda: sh(str(ROOT / "waybar/scripts/weather.py"), "--refresh")))),

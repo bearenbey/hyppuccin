@@ -218,7 +218,7 @@ def launcher_page(_win):
                "name": "A to Z by name", "custom": "In your order: move them with the arrows"}[sort]
         holder.append(group("Order", row("Order in the drawer", how,
                                          dropdown(list(LAUNCHER_SORTS), sort, set_sort,
-                                                  names=list(LAUNCHER_SORTS.values()), width=200))))
+                                                  names=list(LAUNCHER_SORTS.values()), em=15))))
         rows = [app_row(k, apps[k], arrows(n)) for n, k in enumerate(shown)]
         rows += [row(k, "In apps.txt but not installed", pill("Remove", lambda k=k: change(set_listed, k, False)),
                      icon=WARN, icon_color=C["yellow"]) for k in missing]

@@ -2,14 +2,17 @@
 // {{ generated }}
 // The settings that come from rice.toml: margins (= Hyprland gaps_out, so the
 // bar floats like a tiled window), [bar] height / hidden items / clock format,
-// and Pango colours in the clock formats. Settings → Bar edits [bar].
+// Pango colours in the clock formats, the drawers' slide (motion.duration) and
+// the tray's icon size and spacing (design values). Settings → Bar edits [bar].
 // Clicking the clock opens scripts/clockpanel.py (time zones + calendar).
 <%- set hide = bar.hidden %>
 <%- set status = ["health", "upd", "idle", "night", "bright", "audio", "net", "bt", "bat", "notif"] | reject("in", hide) | list %>
 <%- set more = status | select("in", bar.collapsed) | list %>
 <%- set pinned = status | reject("in", bar.collapsed) | list %>
-<#- a square end island (the launcher, the power button) and the 5 px gap to it #>
-<%- set island = bar.height + 5 %>
+<#- a square end island (the launcher, the power button) and the gap to it (xs) #>
+<%- set island = bar.height + space.xs %>
+<#- drawers slide over the one duration (DESIGN.md → Motion; 0 with reduce_motion) #>
+<%- set slide = (motion.duration * 1000) | round | int %>
 <%- set hm = "%H:%M" if bar.clock_24h else "%I:%M" %><% set sec = ":%S" if bar.clock_seconds else "" %>
 {
   "height": {{ bar.height }},
@@ -24,17 +27,27 @@
   // left) when it's clicked; clicking it again tucks them away.
   "group/more": {
     "orientation": "horizontal",
-    "drawer": { "click-to-reveal": true, "transition-duration": 300, "children-class": "drawer-child",
+    "drawer": { "click-to-reveal": true, "transition-duration": {{ slide }}, "children-class": "drawer-child",
                 "transition-left-to-right": false },
     "modules": ["custom/more"<% for g in more %>, "group/{{ g }}"<% endfor %>]
   },
   "custom/more": { "format": "\udb80\udd41", "tooltip": false },
+  "group/media": {
+    "orientation": "horizontal",
+    "drawer": { "transition-duration": {{ slide }}, "children-class": "drawer-child" },
+    "modules": ["custom/media", "custom/media#prev", "custom/media#play", "custom/media#next"]
+  },
+  "group/clock": {
+    "orientation": "horizontal",
+    "drawer": { "transition-duration": {{ slide }}, "children-class": "drawer-child" },
+    "modules": ["clock#time", "clock#date"]
+  },
   "group/time": {
     "orientation": "horizontal",
     "modules": ["group/clock"<% if "weather" not in hide %>, "custom/weather"<% endif %>]
   },
   // the launcher and the power button are islands of their own (config.jsonc's
-  // second bar): the main bar starts and ends a square island + 5 px further in
+  // second bar): the main bar starts and ends a square island + space.xs further in
   "margin-top": {{ layout.gaps_out }},
   "margin-left": {{ layout.gaps_out + island }},
   "margin-right": {{ layout.gaps_out + island }},
@@ -49,5 +62,10 @@
     "interval": 60,
     "tooltip": false,
     "on-click": "~/.config/waybar/scripts/clockpanel.py"
+  },
+  // the tray's icons are as big as the bar's glyphs, a related-things gap apart
+  "tray": {
+    "icon-size": {{ type.large }},
+    "spacing": {{ space.s }}
   }
 }

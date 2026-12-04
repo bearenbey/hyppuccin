@@ -136,7 +136,7 @@
   "group/idle": {
     "orientation": "horizontal",
     "drawer": {
-      "transition-duration": 300,
+      "transition-duration": 250,
       "children-class": "drawer-child"
     },
     "modules": [
@@ -171,7 +171,7 @@
   "group/night": {
     "orientation": "horizontal",
     "drawer": {
-      "transition-duration": 300,
+      "transition-duration": 250,
       "children-class": "drawer-child"
     },
     "modules": [
@@ -200,7 +200,7 @@
   "group/health": {
     "orientation": "horizontal",
     "drawer": {
-      "transition-duration": 300,
+      "transition-duration": 250,
       "children-class": "drawer-child"
     },
     "modules": [
@@ -231,7 +231,7 @@
   "group/upd": {
     "orientation": "horizontal",
     "drawer": {
-      "transition-duration": 300,
+      "transition-duration": 250,
       "children-class": "drawer-child"
     },
     "modules": [
@@ -258,7 +258,7 @@
   "group/bat": {
     "orientation": "horizontal",
     "drawer": {
-      "transition-duration": 300,
+      "transition-duration": 250,
       "children-class": "drawer-child"
     },
     "modules": [
@@ -295,7 +295,7 @@
   "group/bright": {
     "orientation": "horizontal",
     "drawer": {
-      "transition-duration": 300,
+      "transition-duration": 250,
       "children-class": "drawer-child"
     },
     "modules": [
@@ -330,7 +330,7 @@
   "group/audio": {
     "orientation": "horizontal",
     "drawer": {
-      "transition-duration": 300,
+      "transition-duration": 250,
       "children-class": "drawer-child"
     },
     "modules": [
@@ -359,7 +359,7 @@
   "group/net": {
     "orientation": "horizontal",
     "drawer": {
-      "transition-duration": 300,
+      "transition-duration": 250,
       "children-class": "drawer-child"
     },
     "modules": [
@@ -390,7 +390,7 @@
   "group/bt": {
     "orientation": "horizontal",
     "drawer": {
-      "transition-duration": 300,
+      "transition-duration": 250,
       "children-class": "drawer-child"
     },
     "modules": [
@@ -417,7 +417,7 @@
   "group/notif": {
     "orientation": "horizontal",
     "drawer": {
-      "transition-duration": 300,
+      "transition-duration": 250,
       "children-class": "drawer-child"
     },
     "modules": [

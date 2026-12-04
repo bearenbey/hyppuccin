@@ -1,9 +1,12 @@
 # shellcheck shell=bash disable=SC2034
 # tools/term.sh — hyppuccin's look in a terminal (DESIGN.md → Terminal output), for
-# bash: install.sh sources it. tools/term.py is the same for Python; arch-install.sh
-# keeps a copy, because it's downloaded and run on its own.
+# bash: install.sh and the pop-up scripts in hypr/scripts source it. tools/term.py is
+# the same for Python; arch-install.sh keeps a copy, because it's downloaded and run
+# on its own.
 #
-#   title TEXT [NOTE]   once, at the top; NOTE in muted (the version, the folder)
+#   title TEXT [NOTE] [ICON]
+#                       once, at the top; NOTE in muted (the version, the folder);
+#                       ICON instead of hyppuccin's ("" for none)
 #   step TEXT           a step, counted (3/8) when STEPS is set
 #   did TEXT            done just now
 #   each TEXT           done just now, one of many of a kind: in the log (VERBOSE=1
@@ -69,7 +72,8 @@ _same() {   # the line that counts what was already in place
 }
 
 title() {
-    printf '%s%s%s%s%s%s\n' "$C_accent" "${I_HYPPUCCIN:+$I_HYPPUCCIN  }" "$B" "$1" "$R" "${2:+  $C_muted$2$R}"
+    local icon=${3-$I_HYPPUCCIN}
+    printf '%s%s%s%s%s%s\n' "$C_accent" "${icon:+$icon  }" "$B" "$1" "$R" "${2:+  $C_muted$2$R}"
     _log "$1${2:+  ($2)}"
 }
 step() {

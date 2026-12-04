@@ -128,7 +128,7 @@ def displays_overview(d):
     setup.append(row("Main display", "Workspaces 1–10 open on it whenever it's connected",
                     dropdown(["", *keys], disp.get("main", ""), lambda k: save("displays", "main", k),
                              names=["Any screen", *(names.get(k) or k.removeprefix("desc:") for k in keys)],
-                             width=240)))
+                             em=18)))
     return vbox(group("Connected", *rows), group("Setup", *setup))
 
 
@@ -173,10 +173,10 @@ def monitor_group(m):
     return group(f"{display_title(m)} · {m['name']}",
                  row("Resolution", None, dropdown(list(by_res), cur,
                                                   lambda r: r != cur and change_monitor(m, mode=max(by_res[r])[1]),
-                                                  width=200)),
+                                                  em=15)),
                  row("Refresh rate", None, dropdown([md for _, md in rates], m["mode"],
                                                     lambda md: change_monitor(m, mode=md),
-                                                    names=[f"{z:.2f} Hz" for z, _ in rates], width=200)),
+                                                    names=[f"{z:.2f} Hz" for z, _ in rates], em=15)),
                  row("Scale", "Text and windows bigger on the same pixels", scales),
                  row("Adaptive sync (VRR)", "Lets games drive the refresh rate",
                      switch(m["vrr"], lambda on: change_monitor(m, vrr=on))))

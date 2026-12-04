@@ -9,7 +9,7 @@ from gi.repository import Gdk
 from panel import FONT_UI, RADIUS, S, M, Gtk, hbox, label, vbox
 
 from core import THEMES, applier, lead, switch_theme, theme_names
-from ui import WIDE, dropdown, group, message, page, pill, row, value
+from ui import dropdown, group, message, page, pill, row, value
 
 
 def theme_colors(name):
@@ -98,7 +98,7 @@ def theme_maker_page(win):
     status = label("", "rsub", wrap=True)
     warn = label("", "warn", wrap=True)
     kind = value("")
-    area = Gtk.DrawingArea(content_height=250, hexpand=True)
+    area = Gtk.DrawingArea(content_height=250, hexpand=True)   # own size: a picture (the theme on a small desktop)
     area.add_css_class("preview")
     area.set_draw_func(lambda _a, cr, w, h: draw_preview(TK.derive(st["seeds"]), cr, w, h, FONT_UI))
     name = Gtk.Entry(placeholder_text="My theme", width_chars=22)
@@ -182,7 +182,7 @@ def theme_maker_page(win):
     def show_from(theme):
         """The theme list again (a theme was deleted or put back), starting from theme."""
         pick.remove(pick.get_last_child())
-        pick.append(dropdown(theme_names(), theme, start_from, search=True, width=WIDE))
+        pick.append(dropdown(theme_names(), theme, start_from, search=True, em=20))
         win.forget("appearance")   # its theme list
         start_from(theme)
 
@@ -207,7 +207,7 @@ def theme_maker_page(win):
 
     delete_btn = pill("Delete this theme", delete_theme)
     delete_btn.set_visible(TK.user_made(st["from"]) and st["from"] != L["theme"])
-    pick = hbox(delete_btn, dropdown(theme_names(), st["from"], start_from, search=True, width=WIDE), spacing=S)
+    pick = hbox(delete_btn, dropdown(theme_names(), st["from"], start_from, search=True, em=20), spacing=S)
     name.connect("changed", lambda _e: update())
     color_rows = [color_row(k, t, sub) for k, t, sub in TK.SEEDS]
     update()

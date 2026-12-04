@@ -539,7 +539,7 @@ bind(mainMod .. " + ALT + S", hl.dsp.exec_cmd(scripts .. "a11y.sh reader"),   "A
 bind(mainMod .. " + ALT + K", hl.dsp.exec_cmd(scripts .. "a11y.sh keyboard"), "Accessibility|On-screen keyboard: show / hide")
 
 -- Session
-bind(mainMod .. " + N",      hl.dsp.exec_cmd("swaync-client -t -sw"),              "Session|Notification center")
+bind(mainMod .. " + N",      hl.dsp.exec_cmd("swaync-client -t -sw"),              "Session|Notification centre")
 bind(mainMod .. " + C",      hl.dsp.exec_cmd("~/.local/bin/rice-settings"),        "Session|Settings")
 bind(mainMod .. " + Z",      hl.dsp.exec_cmd(scripts .. "focus.sh"),               "Session|Focus mode (no bar, gaps, notifications)")
 bind(mainMod .. " + L",      hl.dsp.exec_cmd(scripts .. "lock.sh"),                "Session|Lock screen")

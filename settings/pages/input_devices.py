@@ -71,7 +71,7 @@ def cursor_themes():
     return out
 
 
-def xcursor_image(path, size=32):
+def xcursor_image(path, size=32):   # own size: a picture (the cursor as its file draws it)
     """The frame nearest `size` px of an Xcursor file as a texture, or None. The format:
     "Xcur", header size, version, a table of (type, nominal size, offset); an image chunk
     is a 36-byte header (width, height at 16 and 20) and then premultiplied ARGB pixels."""
@@ -126,7 +126,7 @@ def cursor_group(i):
     shown = [themes[n][0] if n in themes else n for n in names]
     shown = [f"{s} ({n})" if shown.count(s) > 1 else s for s, n in zip(shown, names, strict=True)]   # two "Adwaita"s
     return group("Cursor", row("Theme", "GTK4 apps follow at once, others when restarted. The size is in Accessibility",
-                               preview, dropdown(names, state["theme"], pick, names=shown, search=True, width=200)))
+                               preview, dropdown(names, state["theme"], pick, names=shown, search=True, em=15)))
 
 
 # ── the page ──
@@ -177,7 +177,7 @@ def layouts_group(i):
         switch_row.set_visible(len(ls) > 1)
 
     add_dd = dropdown(["", *(c for c, _ in known)], "", add_layout, names=["Choose…"] + [f"{d}  ({c})" for c, d in known],
-                      search=True, width=300)
+                      search=True, em=23)
     switch_row = row("Switch layouts with", None,
                      choice("input", "switch", LAYOUT_SWITCHES, i.get("switch", "grp:alt_shift_toggle")))
     draw_layouts()

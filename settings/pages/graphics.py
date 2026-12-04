@@ -27,7 +27,9 @@ def graphics_get():
     for c in cards:
         c["info"], c["now"] = G.details(c), G.stats(c)
     nvidia = any(c["driver"] == "nvidia" for c in cards)
-    return {"cards": cards, "nvidia": nvidia,
+    nvidia_vaapi = nvidia and NVIDIA_VAAPI.exists()   # then decoding is a switch, and vainfo isn't needed
+    return {"cards": cards, "nvidia": nvidia, "nvidia_vaapi": nvidia_vaapi,
+            "vaapi_driver": None if nvidia_vaapi else vaapi_driver(),   # here, off the main thread
             "video_decoding": lead().get("graphics", {}).get("video_decoding", True),
             "powerd": unit_active("nvidia-powerd") if nvidia and POWERD.exists() else None}
 
@@ -59,15 +61,14 @@ def graphics_options(d):
     """What can be set for these cards: video decoding, Dynamic Boost, watching it live
     (with nvtop, when it's installed)."""
     rows = []
-    driver = vaapi_driver()
-    if d["nvidia"] and NVIDIA_VAAPI.exists():
+    if d["nvidia_vaapi"]:
         rows.append(row("Hardware video decoding",
                         "Apps decode video on the GPU (VA-API through libva-nvidia-driver). Turn it off if videos "
                         "stutter or show glitches; it applies to apps started after the next login",
                         switch(d["video_decoding"], lambda on: save("graphics", "video_decoding", on))))
     else:
         rows.append(row("Hardware video decoding", "VA-API: Mesa does it for AMD and Intel by itself",
-                        value(driver or "no VA-API driver found")))
+                        value(d["vaapi_driver"] or "no VA-API driver found")))
     if d["powerd"] is not None:
         def boost(on):
             verb = "enable" if on else "disable"

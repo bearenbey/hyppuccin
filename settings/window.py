@@ -5,7 +5,7 @@ from collections import namedtuple
 
 import panel
 from gi.repository import Gdk
-from panel import TYPE, XXS, S, Gtk, Live, hbox, label, sh, vbox
+from panel import MOTION, TYPE, XXS, S, Gtk, Live, hbox, label, sh, vbox
 
 from core import applier, later, submap
 from pages import (a11y, about, appearance, bar, displays, graphics, input_devices, keyboard, launcher,
@@ -93,7 +93,7 @@ def find_live(w):
 
 class Window(Gtk.ApplicationWindow):
     def __init__(self, app, style):
-        super().__init__(application=app, title="Settings", default_width=1000, default_height=700)
+        super().__init__(application=app, title="Settings", default_width=1000, default_height=700)   # own size: the window's first
         self.style = style   # the app's CssProvider: restyle() swaps its stylesheet
         self.set_decorated(False)   # Hyprland draws the border; no CSD title bar
         status = label("", "status", wrap=True)
@@ -112,8 +112,9 @@ class Window(Gtk.ApplicationWindow):
         side.append(Gtk.Box(vexpand=True))
         side.append(status)
 
-        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=120,
-                               hexpand=True, vexpand=True)
+        # pages fade over the one duration (DESIGN.md → Motion; 0 with reduce_motion)
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE,
+                               transition_duration=round(MOTION * 1000), hexpand=True, vexpand=True)
         self.built, self.lives = {}, {}
         self.subnav = hbox(spacing=0)   # the pills of a tab with more than one page
         self.subnav.add_css_class("subnav")

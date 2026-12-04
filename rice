@@ -604,7 +604,7 @@ def sync_a11y(a):
             changed = True
             if key == "cursor-size":
                 theme = have[INTERFACE].get("cursor-theme", "'default'").strip("'") or "default"
-                run("hyprctl", "setcursor", theme, val)
+                run("hyprctl", "setcursor", theme, val, quiet=True)   # quiet: not in a Hyprland session
     with contextlib.suppress(OSError):
         STATE.mkdir(parents=True, exist_ok=True)
         leadfile.write_atomic(applied_file, json.dumps(applied))
@@ -773,12 +773,16 @@ def cmd_check():
 # draw it; the lock screen, the boot splash and other people's apps are exceptions.
 SIZED = ("waybar/style.css.tmpl", "waybar/theme.css.tmpl", "swaync/style.css.tmpl", "swaync/theme.css.tmpl",
          "swayosd/style.css.tmpl", "swayosd/theme.css.tmpl", "partials/*", "rofi/*.rasi", "rofi/*.rasi.tmpl",
-         "waybar/scripts/*.py", "settings/*.py", "settings/pages/*.py", "settings/rice-settings")
+         "waybar/scripts/*.py", "settings/*.py", "settings/pages/*.py", "settings/rice-settings",
+         "waybar/config.jsonc", "waybar/*.jsonc.tmpl", "swaync/config.json.tmpl")   # the configs: sizes as keys
 PX_RE = re.compile(r"(?<![\w.{-])(\d+(?:\.\d+)?)px")                 # 12px (not {{ x }}px or {X}px)
 FONT_RE = re.compile(r"font-size:\s*\d")                              # font-size: 1.3rem
-KW_RE = re.compile(r"(?<![:\w])(?:spacing|margin_(?:top|bottom|start|end)|pixel_size)=([1-9]\d*)\b"
+KW_RE = re.compile(r"(?<![:\w])(?:spacing|margin_(?:top|bottom|start|end)|pixel_size|(?:default_|content_)?(?:width|height))=([1-9]\d*)\b"
                    r"|\bset_(?:spacing|margin_\w+|pixel_size)\(([1-9]\d*)\)"
                    r"|\bset_size_request\(([1-9]\d*)\s*[,)]")
+# a size or a duration typed into a Waybar or swaync config ("size": 18, "transition-time": 300)
+JSON_RE = re.compile(r'"[\w-]*(?:width|height|size|spacing|margin|padding|gap|radius|duration|transition-time)[\w-]*"'
+                     r"\s*:\s*-?[1-9]\d*\b")
 LINES = {"0", "1", "2"}   # px that are lines and marks, not sizes (DESIGN.md → Shape, lines and glass)
 
 
@@ -795,11 +799,14 @@ def check_sizes(generated):
         except (UnicodeDecodeError, OSError):
             continue
         py = p.suffix == ".py" or (bool(lines) and lines[0].startswith("#!") and "python" in lines[0])
+        js = p.name.endswith((".jsonc", ".json.tmpl", ".jsonc.tmpl"))
         in_comment = False
         for n, line in enumerate(lines, 1):
             if "own size" in line:
                 continue
             code = re.sub(r"\{\{.*?\}\}", "", line)           # template values
+            if js:                                              # template tags and // comments
+                code = re.sub(r"(^|\s)//.*", r"\1", re.sub(r"<#.*?#>|<%.*?%>", "", code))
             if py:                                              # Python comments
                 code = code.split("  #")[0] if not code.lstrip().startswith("#") else ""
             else:                                               # CSS comments, also over several lines
@@ -813,6 +820,8 @@ def check_sizes(generated):
             found += [m[0] for m in FONT_RE.finditer(code)]
             if py:
                 found += [m[0] for m in KW_RE.finditer(code)]
+            if js:
+                found += [m[0] for m in JSON_RE.finditer(code)]
             for f in found:
                 print(f"  {rel(p)}:{n}: {f}{'px' if f[0].isdigit() else ''} (use a value from rice.toml, DESIGN.md)")
                 problems += 1
