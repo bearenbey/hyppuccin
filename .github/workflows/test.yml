@@ -19,9 +19,10 @@ jobs:
     timeout-minutes: 15
     steps:
       # python-jinja for rice; lua (luac) and fish so the templates' Lua and fish are parsed too;
-      # python-gobject for SUPER+E's hypr/scripts/files.py (Gio finds the file manager)
+      # python-gobject for Super + E's hypr/scripts/files.py (Gio finds the file manager);
+      # jq for tools/term.sh's on_screen (the pop-ups' notifications), as on the desktop
       - name: Install what the tests use
-        run: pacman -Syu --noconfirm --needed git python python-jinja python-gobject lua fish
+        run: pacman -Syu --noconfirm --needed git python python-jinja python-gobject lua fish jq
 
       - uses: actions/checkout@v5
 
