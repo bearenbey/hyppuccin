@@ -71,15 +71,15 @@ M.power = {
 M.a11y = {
     cursor_size   = {{ a11y.cursor_size }},
     reduce_motion = {{ b(a11y.reduce_motion) }},
-    zoom_step     = {{ a11y.zoom_step }},
     screen_reader = {{ b(a11y.screen_reader) }},
     keyboard      = {{ b(a11y.keyboard) }},
 }
 
--- Your shortcuts (rice.toml [keybinds], Settings → Keyboard): default keys → new keys, "" = off
-M.keybinds = {
-<% for old, new in keybinds.items() %>    [{{ old | lua }}] = {{ new | lua }},
-<% endfor %>}
+-- The shortcuts (rice.toml [shortcuts.desktop], Settings → Shortcuts):
+-- name = { what it does, its keys as hl.bind takes them }. hyprland.lua binds them by name.
+M.shortcuts = {
+{{ shortcuts.hypr }}
+}
 
 M.colors = {
 <% for name, value in c.items() %>    {{ "%-12s" | format(name) }}= "{{ value.hex }}",

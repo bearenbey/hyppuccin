@@ -56,6 +56,7 @@ THEMES = ROOT / "themes"
 sys.dont_write_bytecode = True   # -I doesn't imply -B: no __pycache__ in the project
 sys.path.insert(0, str(ROOT / "tools"))
 import leadfile  # noqa: E402  (locked, atomic rice.toml edits; shared with Settings and `hyppuccin`)
+import shortcuts  # noqa: E402  (every shortcut: rice.toml [shortcuts.*] → each app's keys)
 STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "rice"
 CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "rice"
 SKIP_DIRS = {".git", "__pycache__", "node_modules"}
@@ -276,7 +277,9 @@ def context():
         "size": NS(lead["size"]),     # size.control, .row … (px)
         # one duration for every hover and state change; none with reduce_motion
         "motion": NS({**lead["motion"], **({"duration": 0} if lead["accessibility"]["reduce_motion"] else {})}),
-        "keybinds": lead.get("keybinds", {}),    # default keys → your keys ("" = off)
+        # rice.toml [shortcuts.*], in each app's own words (a key that isn't one is left out, and said)
+        "shortcuts": NS(hypr=shortcuts.hypr_table(lead), kitty=shortcuts.kitty_lines(lead),
+                        tmux=shortcuts.tmux_lines(lead)),
         "input": input_ctx(lead),
         "a11y": NS(lead["accessibility"]),
         "user": user_ctx(),
@@ -580,7 +583,7 @@ def sync_a11y(a):
             (apps, "screen-reader-enabled", "true" if a.screen_reader else "false"),
             (apps, "screen-keyboard-enabled", "true" if a.keyboard else "false")]
     # Only push values that changed in rice.toml since the last apply, so a toggle made
-    # in the session (SUPER+ALT+S turning Orca on) isn't undone by an unrelated apply.
+    # in the session (Super + Alt + S turning Orca on) isn't undone by an unrelated apply.
     applied_file = STATE / "a11y-applied.json"
     try:
         applied = json.loads(applied_file.read_text())
@@ -764,7 +767,12 @@ def cmd_check():
             print(f"  themes/{n}.toml is missing: {', '.join(sorted(allkeys - keys))}")
             problems += 1
     problems += check_sizes(generated)
-    print("  no hardcoded colours or sizes; themes complete" if not problems else f"  {problems} problem(s)")
+    # rice.toml [shortcuts.*]: names hyppuccin has, keys that are keys, none shared
+    for p in shortcuts.problems(leadfile.settings(LEAD)):
+        print(f"  rice.toml {p}")
+        problems += 1
+    print("  no hardcoded colours or sizes; themes complete; shortcuts fine" if not problems
+          else f"  {problems} problem(s)")
     return 1 if problems else 0
 
 

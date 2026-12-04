@@ -3,7 +3,9 @@
   settings(path)                        rice.toml read, every missing setting at its default
   with_defaults(table)                  the same for a table already read (DEFAULTS)
   set_key(path, section, key, value)    change one value, keeping comments and alignment
-  set_section(path, section, entries)   replace a section's key lines ([keybinds])
+  set_keys(path, section, entries)      the same for several values at once ([shortcuts.desktop])
+  set_section(path, section, entries)   replace a section's key lines ([input.mice])
+  drop_section(path, section)           take a section out, its comments too
   key_values(text)                      {(section, key): value} of every key line
   with_key(text, …) / without_key(text, section, key)   the same edits on text (`hyppuccin update`)
   toml_value(v) / toml_key(k)           a value / a key as TOML writes it
@@ -19,10 +21,18 @@ import fcntl
 import json
 import os
 import re
+import sys
 import tempfile
 import tomllib
 from contextlib import contextmanager, suppress
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    import shortcuts  # tools/shortcuts.py: every shortcut and its default keys
+    SHORTCUTS = shortcuts.defaults()
+except ImportError:   # this file restored on its own (the manual: installed before `hyppuccin update`)
+    SHORTCUTS = {}
 
 _RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir())
 LOCK = _RUNTIME / f"rice-toml-{os.getuid()}.lock"          # read-modify-write of rice.toml
@@ -32,7 +42,7 @@ HEADER_RE = re.compile(r"\s*\[\s*([^\]\[]+?)\s*\]\s*(#.*)?$")
 
 # hyppuccin's value for every setting: the rice.toml it ships. A setting missing from
 # rice.toml (deleted by hand, or a deletion `hyppuccin update` kept) is at its value
-# here. Tables of your own ([keybinds], [input.mice]) have none. Keep it in step with
+# here. Tables of your own ([input.mice]) have none. Keep it in step with
 # the shipped rice.toml: ./test checks that every setting there has one here.
 DEFAULTS = {
     "theme": "catppuccin-mocha",
@@ -45,7 +55,8 @@ DEFAULTS = {
     "layout": {"gaps_in": 5, "gaps_out": 10, "border_size": 1},
     "tiling": {"default": "dwindle", "colors": {"dwindle": "accent", "master": "magenta", "scrolling": "green"}},
     "glass": {"opacity": 0.7, "notifications": 0.95, "bar": 0.9, "blur_size": 12, "blur_passes": 3},
-    "bar": {"height": 30, "clock_24h": True, "clock_seconds": True, "hidden": [],
+    "bar": {"height": 30, "clock_24h": True, "clock_seconds": True, "second_clock": "", "second_clock_name": "",
+            "hidden": [],
             "collapsed": ["idle", "night", "bright", "audio", "net", "bt", "bat"]},
     "idle": {"dim": 5, "lock": 10, "screen_off": 15},
     "power": {"suspend": False, "suspend_after": 0},
@@ -59,9 +70,10 @@ DEFAULTS = {
               "left_handed": False, "natural_scroll": False, "cursor_theme": "Adwaita",
               "touchpad": {"natural_scroll": False, "tap_to_click": True, "disable_while_typing": True,
                            "scroll_factor": 1.0}},
-    "accessibility": {"text_scale": 1.0, "cursor_size": 18, "reduce_motion": False, "zoom_step": 0.5,
+    "accessibility": {"text_scale": 1.0, "cursor_size": 18, "reduce_motion": False,
                       "screen_reader": False, "keyboard": False},
     "nvim": {"theme": "", "transparent": True, "notes": "~/Notes"},
+    "shortcuts": SHORTCUTS,   # every shortcut's default keys, by app and name
 }
 
 
@@ -251,6 +263,38 @@ def set_key(path, section, key, value):
             text = with_key(path.read_text(), section, key, value)
         except KeyError:
             raise KeyError(f"[{section}] not in {path.name}") from None
+        tomllib.loads(text)
+        write_atomic(path, text)
+
+
+def set_keys(path, section, entries):
+    """Change several values of one section in place, in one write (see with_key)."""
+    path = Path(path)
+    with locked():
+        text = path.read_text()
+        try:
+            for key, value in entries.items():
+                text = with_key(text, section, key, value)
+        except KeyError:
+            raise KeyError(f"[{section}] not in {path.name}") from None
+        tomllib.loads(text)
+        write_atomic(path, text)
+
+
+def drop_section(path, section):
+    """Take [section] out of the file: its header, keys and comments, up to the next
+    section. Nothing happens if it isn't there."""
+    path = Path(path)
+    with locked():
+        lines = path.read_text().splitlines(keepends=True)
+        start = next((i for i, line in enumerate(lines)
+                      if (m := HEADER_RE.match(line)) and m.group(1).strip() == section), None)
+        if start is None:
+            return
+        end = next((i for i in range(start + 1, len(lines)) if HEADER_RE.match(lines[i])), len(lines))
+        while start > 0 and not lines[start - 1].strip():   # the blank lines before it go too
+            start -= 1
+        text = "".join(lines[:start] + (["\n"] if start and end < len(lines) else []) + lines[end:])
         tomllib.loads(text)
         write_atomic(path, text)
 

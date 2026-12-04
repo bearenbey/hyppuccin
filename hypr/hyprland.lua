@@ -26,8 +26,7 @@ local home  = os.getenv("HOME")
 local theme = dofile(home .. "/.config/hypr/theme.lua")
 
 -- What the desktop saves for itself (Settings, Waybar) lives in
--- ~/.local/state/rice: monitor modes and workspace layouts are read below,
--- keybinds.json is written for Settings → Keyboard.
+-- ~/.local/state/rice: monitor modes and workspace layouts are read below.
 local state_dir = (os.getenv("XDG_STATE_HOME") or (home .. "/.local/state")) .. "/rice"
 local function state_lines(name)   -- a state file's lines; none until it's first saved
     local lines, f = {}, io.open(state_dir .. "/" .. name, "r")
@@ -165,7 +164,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("systemctl --user start swaync")
     hl.exec_cmd("systemctl --user start hyprpolkitagent")
     hl.exec_cmd("swayosd-server")   -- volume pop-up (swayosd/, media keys below)
-    -- Clipboard history (SUPER+SHIFT+V): wiped at every login and capped at 100
+    -- Clipboard history (pick.sh clipboard, in the app drawer): wiped at every login and capped at 100
     -- items, so copied passwords don't pile up on disk across reboots.
     hl.exec_cmd("cliphist wipe; wl-paste --type text --watch cliphist -max-items 100 store")
     hl.exec_cmd("sleep 1; wl-paste --type image --watch cliphist -max-items 100 store")
@@ -193,8 +192,8 @@ do
     end
 end
 
--- cursor: the theme from rice.toml [input] cursor_theme (Settings → Keyboard & mouse →
--- Input devices), the size from [accessibility] cursor_size (Settings → Accessibility)
+-- cursor: the theme from rice.toml [input] cursor_theme (Settings → Input devices),
+-- the size from [accessibility] cursor_size (Settings → Accessibility)
 local cursor_theme = theme.input.cursor_theme or "Adwaita"
 local cursor_size  = tostring(theme.a11y.cursor_size)
 hl.env("XCURSOR_THEME", cursor_theme)
@@ -414,199 +413,137 @@ end
 ---- KEYBINDINGS ----
 ---------------------
 
-local mainMod = "SUPER"
 local scripts = "~/.config/hypr/scripts/"
 local waybar_scripts = "~/.config/waybar/scripts/"
 
--- Every bind carries a description "Category|What it does": SUPER+/ shows them
--- all (scripts/keybinds.sh reads them live from `hyprctl binds`).
--- The keys written below are the defaults; Settings → Keyboard saves your changes
--- in rice.toml [keybinds] (default keys → new keys, "" = off), which reach this
--- file as theme.keybinds.
-local custom_keys = theme.keybinds or {}
-local bind_list = {}   -- every bind, for Settings → Keyboard (written out below)
-local function bind(keys, action, desc, opts)
-    local new = custom_keys[keys]
-    bind_list[#bind_list + 1] = {
-        default = keys,
-        desc    = desc,
-        -- mouse drags and switches (the lid) can't be given other keys
-        fixed   = (opts ~= nil and opts.mouse == true) or keys:find("^switch:") ~= nil,
-    }
-    if new == "" then return end
-    opts = opts or {}
-    opts.description = desc
-    hl.bind(new or keys, action, opts)
+-- Every shortcut has a name. Its keys and description come from theme.lua:
+-- rice.toml [shortcuts.desktop] holds the keys (Settings → Shortcuts),
+-- tools/shortcuts.py every name with its default keys and description
+-- ("Category|What it does", as `hyprctl binds` shows it).
+local shortcuts = theme.shortcuts or {}
+local function bind(name, action, opts)
+    local s = shortcuts[name]
+    if not s then return end   -- a name this theme.lua doesn't have yet: `rice apply` draws it
+    for _, keys in ipairs(s.keys) do   -- none: the shortcut is off
+        local o = { description = s.desc }
+        for k, v in pairs(opts or {}) do o[k] = v end
+        hl.bind(keys, action, o)
+    end
 end
 
 -- See https://wiki.hypr.land/configuring/core/binds/
+-- Stock keys only (DESIGN.md): the keys of Hyprland's example config
+-- (/usr/share/hypr/hyprland.lua), doing their job there, and three of hyppuccin's:
+-- the wallpaper picker, the VPN check and the screen reader. hyppuccin's other
+-- actions are bound here with no key (""): Settings → Shortcuts gives them one.
 
 -- Apps
-bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal),    "Apps|Terminal")
-bind(mainMod .. " + space",  hl.dsp.exec_cmd(menu),        "Apps|App drawer")
-bind(mainMod .. " + E",      hl.dsp.exec_cmd(fileManager), "Apps|File manager")
+bind("terminal",     hl.dsp.exec_cmd(terminal))
+bind("app_drawer",   hl.dsp.exec_cmd(menu))
+bind("file_manager", hl.dsp.exec_cmd(fileManager))
 
 -- Windows
-bind(mainMod .. " + Q", hl.dsp.window.close(),                   "Windows|Close window")
-bind(mainMod .. " + F", hl.dsp.window.fullscreen(),              "Windows|Fullscreen")
-bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }), "Windows|Float / tile")
-bind(mainMod .. " + P", hl.dsp.window.pseudo(),                  "Windows|Pseudo-tile")
-bind(mainMod .. " + T", hl.dsp.exec_cmd(waybar_scripts .. "workspaces.py next"), "Windows|Next tiling layout (dwindle → master → scrolling)")
-
--- SUPER+J: the main move of the workspace's layout
-local layout_action = {
-    dwindle   = "togglesplit",       -- swap the split direction
-    master    = "swapwithmaster",    -- swap the focused window with the master
-    scrolling = "colresize +conf",   -- next column width (scrolling.explicit_column_widths)
-}
-bind(mainMod .. " + J", function()
-    local ws  = hl.get_active_workspace()
-    local msg = ws and layout_action[ws.tiled_layout]
-    if msg then hl.dispatch(hl.dsp.layout(msg)) end
-end, "Windows|Layout action: swap split / swap with master / column width")
-bind("ALT + Tab", hl.dsp.exec_cmd("rofi -show window"), "Windows|Window switcher")
-
--- Move focus with mainMod + arrow keys
-bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }),  "Windows|Focus left")
-bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }), "Windows|Focus right")
-bind(mainMod .. " + up",    hl.dsp.focus({ direction = "up" }),    "Windows|Focus up")
-bind(mainMod .. " + down",  hl.dsp.focus({ direction = "down" }),  "Windows|Focus down")
-
--- Move windows with mainMod + SHIFT + arrow keys
-bind(mainMod .. " + SHIFT + left",  hl.dsp.window.move({ direction = "left" }),  "Windows|Move window left")
-bind(mainMod .. " + SHIFT + right", hl.dsp.window.move({ direction = "right" }), "Windows|Move window right")
-bind(mainMod .. " + SHIFT + up",    hl.dsp.window.move({ direction = "up" }),    "Windows|Move window up")
-bind(mainMod .. " + SHIFT + down",  hl.dsp.window.move({ direction = "down" }),  "Windows|Move window down")
-
--- Resize windows with mainMod + CTRL + arrow keys (hold to repeat)
-bind(mainMod .. " + CTRL + left",  hl.dsp.window.resize({ x = -40, y = 0,   relative = true }), "Windows|Narrower", { repeating = true })
-bind(mainMod .. " + CTRL + right", hl.dsp.window.resize({ x = 40,  y = 0,   relative = true }), "Windows|Wider",    { repeating = true })
-bind(mainMod .. " + CTRL + up",    hl.dsp.window.resize({ x = 0,   y = -40, relative = true }), "Windows|Shorter",  { repeating = true })
-bind(mainMod .. " + CTRL + down",  hl.dsp.window.resize({ x = 0,   y = 40,  relative = true }), "Windows|Taller",   { repeating = true })
-
--- Move/resize windows with mainMod + LMB/RMB and dragging
-bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   "Windows|Drag to move",   { mouse = true })
-bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), "Windows|Drag to resize", { mouse = true })
-
--- Workspaces: mainMod + [0-9] to switch, + SHIFT to move the window there
-for i = 1, 10 do
-    local key = i % 10 -- 10 maps to key 0
-    bind(mainMod .. " + " .. key,         hl.dsp.focus({ workspace = i }),       "Workspaces|Go to workspace " .. i)
-    bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }), "Workspaces|Move window to workspace " .. i)
+bind("close_window", hl.dsp.window.close())
+bind("float",        hl.dsp.window.float({ action = "toggle" }))
+bind("pseudo_tile",  hl.dsp.window.pseudo())
+bind("toggle_split", hl.dsp.layout("togglesplit"))   -- dwindle only
+for _, dir in ipairs({ "left", "right", "up", "down" }) do
+    bind("focus_" .. dir, hl.dsp.focus({ direction = dir }))
 end
 
--- Cycle workspaces in a loop with mainMod + Tab: 1 → 2 → … → 5 (or the highest
--- one with windows) → 1; SHIFT goes back
-bind(mainMod .. " + Tab",         hl.dsp.exec_cmd(scripts .. "workspace-cycle.sh next"), "Workspaces|Next workspace (loops)")
-bind(mainMod .. " + SHIFT + Tab", hl.dsp.exec_cmd(scripts .. "workspace-cycle.sh prev"), "Workspaces|Previous workspace (loops)")
+-- move and resize with Super + left / right mouse button, dragging
+bind("drag_move",   hl.dsp.window.drag(),   { mouse = true })
+bind("drag_resize", hl.dsp.window.resize(), { mouse = true })
 
--- Scroll through existing workspaces with mainMod + scroll
-bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }), "Workspaces|Next workspace with windows")
-bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }), "Workspaces|Previous workspace with windows")
+-- No key unless you give one (Settings → Shortcuts → Desktop → Windows)
+bind("fullscreen",      hl.dsp.window.fullscreen())
+bind("window_switcher", hl.dsp.exec_cmd("rofi -show window"))
+for _, dir in ipairs({ "left", "right", "up", "down" }) do
+    bind("move_window_" .. dir, hl.dsp.window.move({ direction = dir }))
+end
+bind("narrower", hl.dsp.window.resize({ x = -40, y = 0,   relative = true }), { repeating = true })
+bind("wider",    hl.dsp.window.resize({ x = 40,  y = 0,   relative = true }), { repeating = true })
+bind("shorter",  hl.dsp.window.resize({ x = 0,   y = -40, relative = true }), { repeating = true })
+bind("taller",   hl.dsp.window.resize({ x = 0,   y = 40,  relative = true }), { repeating = true })
+
+-- Workspaces: Super + [0-9] to switch, + Shift to move the window there
+for i = 1, 10 do
+    bind("workspace_" .. i,         hl.dsp.focus({ workspace = i }))
+    bind("move_to_workspace_" .. i, hl.dsp.window.move({ workspace = i }))
+end
+
+-- Scroll through the workspaces with windows (Super + scroll)
+bind("scroll_next_workspace",     hl.dsp.focus({ workspace = "e+1" }))
+bind("scroll_previous_workspace", hl.dsp.focus({ workspace = "e-1" }))
 
 -- Special workspace (scratchpad)
-bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special("magic"),         "Workspaces|Show / hide scratchpad")
-bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }), "Workspaces|Move window to scratchpad")
+bind("scratchpad",         hl.dsp.workspace.toggle_special("magic"))
+bind("move_to_scratchpad", hl.dsp.window.move({ workspace = "special:magic" }))
 
--- Tools (rofi menus): clipboard history, emoji and calculator copy what you pick
-bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd("cliphist list | rofi -dmenu -display-columns 2 -theme ~/.config/rofi/clipboard.rasi | cliphist decode | wl-copy"), "Tools|Clipboard history")
-bind(mainMod .. " + period", hl.dsp.exec_cmd("rofi -modi emoji -show emoji -emoji-mode copy -theme ~/.config/rofi/emoji.rasi"), "Tools|Emoji picker")
-bind(mainMod .. " + equal",  hl.dsp.exec_cmd("rofi -modi calc -show calc -no-show-match -no-sort -calc-command \"echo -n '{result}' | wl-copy\" -theme ~/.config/rofi/calc.rasi"), "Tools|Calculator")
-bind(mainMod .. " + W",      hl.dsp.exec_cmd(scripts .. "setwall.sh"), "Tools|Wallpaper picker")
-bind(mainMod .. " + slash",  hl.dsp.exec_cmd(scripts .. "keybinds.sh"), "Tools|This cheatsheet")
+-- hyppuccin's own: the wallpaper picker, and the VPN + DNS leak check in a floating
+-- kitty window (popup.sh, window rule "vpncheck")
+bind("wallpaper", hl.dsp.exec_cmd(scripts .. "setwall.sh"))
+bind("vpn_check", hl.dsp.exec_cmd(scripts .. "popup.sh vpncheck 'VPN check' " .. scripts .. "vpncheck.sh --popup"))
 
--- Quick note: floating editor, appended to ~/Notes/quicknotes.md (window rule "quicknote")
-bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd(scripts .. "quicknote.sh"), "Tools|Quick note")
+-- The tools: in the app drawer (install.sh writes their entries), no key unless you
+-- give one. Screenshots go to ~/Pictures/Screenshots and the clipboard; satty
+-- (satty/config.toml) draws on one. The quick note is a floating Neovim, appended to
+-- quicknotes.md (window rule "quicknote"); focus mode hides the bar, the gaps and
+-- notifications.
+local shot = scripts .. "screenshot.sh "
+bind("screenshot_region", hl.dsp.exec_cmd(shot .. "region"))
+bind("screenshot_window", hl.dsp.exec_cmd(shot .. "window"))
+bind("screenshot_screen", hl.dsp.exec_cmd(shot .. "screen"))
+bind("screenshot_draw",   hl.dsp.exec_cmd(shot .. "draw"))
+bind("clipboard_history", hl.dsp.exec_cmd(scripts .. "pick.sh clipboard"))
+bind("emoji",             hl.dsp.exec_cmd(scripts .. "pick.sh emoji"))
+bind("calculator",        hl.dsp.exec_cmd(scripts .. "pick.sh calculator"))
+bind("quick_note",        hl.dsp.exec_cmd(scripts .. "quicknote.sh"))
+bind("focus_mode",        hl.dsp.exec_cmd(scripts .. "focus.sh"))
 
--- VPN + DNS leak check, in a floating kitty window (popup.sh, window rule "vpncheck")
-bind(mainMod .. " + D", hl.dsp.exec_cmd(scripts .. "popup.sh vpncheck 'VPN check' " .. scripts .. "vpncheck.sh --popup"), "Tools|VPN + DNS leak check")
+-- Accessibility (a11y.sh; Settings → Accessibility). The screen reader keeps its key:
+-- someone who can't see the screen can't reach the switch in Settings without it.
+bind("screen_reader",      hl.dsp.exec_cmd(scripts .. "a11y.sh reader"))
+bind("on_screen_keyboard", hl.dsp.exec_cmd(scripts .. "a11y.sh keyboard"))
 
--- System update (pacman + AUR via paru) in a floating kitty; Waybar shows the count
-bind(mainMod .. " + U", hl.dsp.exec_cmd(scripts .. "popup.sh sysupdate 'System update' " .. scripts .. "sysupdate.sh"), "Tools|Update system")
-
--- Accessibility: zoom around the pointer (step: rice.toml [accessibility] zoom_step)
-local function zoom(dir)
-    return function()
-        local z = hl.get_config("cursor.zoom_factor") or 1
-        z = dir == 0 and 1 or math.max(1, math.min(10, z + dir * theme.a11y.zoom_step))
-        hl.config({ cursor = { zoom_factor = z } })
-    end
-end
-bind(mainMod .. " + ALT + equal", zoom(1),  "Accessibility|Zoom in",  { repeating = true })
-bind(mainMod .. " + ALT + minus", zoom(-1), "Accessibility|Zoom out", { repeating = true })
-bind(mainMod .. " + ALT + 0",     zoom(0),  "Accessibility|Zoom off")
-bind(mainMod .. " + ALT + S", hl.dsp.exec_cmd(scripts .. "a11y.sh reader"),   "Accessibility|Screen reader on / off")
-bind(mainMod .. " + ALT + K", hl.dsp.exec_cmd(scripts .. "a11y.sh keyboard"), "Accessibility|On-screen keyboard: show / hide")
-
--- Session
-bind(mainMod .. " + N",      hl.dsp.exec_cmd("swaync-client -t -sw"),              "Session|Notification centre")
-bind(mainMod .. " + C",      hl.dsp.exec_cmd("~/.local/bin/rice-settings"),        "Session|Settings")
-bind(mainMod .. " + Z",      hl.dsp.exec_cmd(scripts .. "focus.sh"),               "Session|Focus mode (no bar, gaps, notifications)")
-bind(mainMod .. " + L",      hl.dsp.exec_cmd(scripts .. "lock.sh"),                "Session|Lock screen")
-bind(mainMod .. " + ESCAPE", hl.dsp.exec_cmd("~/.config/rofi/scripts/powermenu.sh"), "Session|Power menu (log out, reboot…)")
-
--- Screenshots (hyprshot): saved to ~/Pictures/Screenshots and copied to clipboard
-local shot = "hyprshot -o ~/Pictures/Screenshots "
-bind("Print",         hl.dsp.exec_cmd(shot .. "-m region"),                   "Screenshots|Region")
-bind("SHIFT + Print", hl.dsp.exec_cmd(shot .. "-m window"),                   "Screenshots|Window (click it)")
-bind("CTRL + Print",  hl.dsp.exec_cmd(shot .. "-m active -m output"),         "Screenshots|Whole monitor")
-bind("ALT + Print",   hl.dsp.exec_cmd("hyprshot -m region --clipboard-only"), "Screenshots|Region, clipboard only")
--- satty (satty/config.toml): draw on it, Enter copies + saves, Esc discards
-bind(mainMod .. " + Print", hl.dsp.exec_cmd("hyprshot -m region --raw | satty --filename -"), "Screenshots|Region, annotate")
+-- the example config's exit key; logging out can't be undone, so it asks first (DESIGN.md)
+bind("log_out", hl.dsp.exec_cmd("~/.config/rofi/scripts/powermenu.sh logout"))
 
 -- Volume and media keys
 -- swayosd-client changes the value and shows the pop-up (swayosd/style.css);
 -- the ceiling is max_volume in swayosd/config.toml
 local osd = "swayosd-client --monitor \"$(hyprctl activeworkspace -j | jq -r .monitor)\" "
-bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(osd .. "--output-volume raise"),       "Media|Volume up",   { locked = true, repeating = true })
-bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(osd .. "--output-volume lower"),       "Media|Volume down", { locked = true, repeating = true })
-bind("XF86AudioMute",        hl.dsp.exec_cmd(osd .. "--output-volume mute-toggle"), "Media|Mute",        { locked = true })
-bind("XF86AudioMicMute",     hl.dsp.exec_cmd(osd .. "--input-volume mute-toggle"),  "Media|Mute mic",    { locked = true })
-bind("XF86AudioNext",  hl.dsp.exec_cmd("playerctl next"),       "Media|Next track",   { locked = true })
-bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), "Media|Play / pause", { locked = true })
-bind("XF86AudioPlay",  hl.dsp.exec_cmd("playerctl play-pause"), "Media|Play / pause", { locked = true })
-bind("XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   "Media|Previous track", { locked = true })
+bind("volume_up",      hl.dsp.exec_cmd(osd .. "--output-volume raise"),       { locked = true, repeating = true })
+bind("volume_down",    hl.dsp.exec_cmd(osd .. "--output-volume lower"),       { locked = true, repeating = true })
+bind("mute",           hl.dsp.exec_cmd(osd .. "--output-volume mute-toggle"), { locked = true })
+bind("mute_mic",       hl.dsp.exec_cmd(osd .. "--input-volume mute-toggle"),  { locked = true })
+bind("next_track",     hl.dsp.exec_cmd("playerctl next"),       { locked = true })
+bind("play_pause",     hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
+bind("previous_track", hl.dsp.exec_cmd("playerctl previous"),   { locked = true })
 
 -- Brightness of the screen in use (waybar/scripts/brightness.py: an external one over
 -- DDC/CI, or the laptop backlight)
 local brightness = waybar_scripts .. "brightness.py "
-bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd(brightness .. "up"),   "Media|Brightness up",   { locked = true, repeating = true })
-bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(brightness .. "down"), "Media|Brightness down", { locked = true, repeating = true })
+bind("brightness_up",   hl.dsp.exec_cmd(brightness .. "up"),   { locked = true, repeating = true })
+bind("brightness_down", hl.dsp.exec_cmd(brightness .. "down"), { locked = true, repeating = true })
 
 -- Lid and sleep key: logind leaves both to Hyprland (logind/rice.conf). Suspend is a
 -- setting, off unless turned on (rice.toml [power], Settings → Power), because on some
 -- computers (often with NVIDIA, or a dock) the screen stays black after waking. Off,
 -- closing the lid locks (lock.sh, which also works after a logout) and the sleep key
 -- does nothing. On, both suspend, hypridle locking first; the lid only locks while
--- another screen is connected (lid.sh).
+-- another screen is connected (lid.sh). They're Power's, not shortcuts, so they have no name.
 local suspend = (theme.power or {}).suspend == true
 if suspend then
-    bind("switch:on:Lid Switch", hl.dsp.exec_cmd(scripts .. "lid.sh suspend"), "System|Lid closed: suspend", { locked = true })
-    bind("XF86Sleep", hl.dsp.exec_cmd("systemctl suspend"), "System|Suspend", { locked = true })
+    hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd(scripts .. "lid.sh suspend"), { locked = true, description = "System|Lid closed: suspend" })
+    hl.bind("XF86Sleep", hl.dsp.exec_cmd("systemctl suspend"), { locked = true, description = "System|Suspend" })
 else
-    bind("switch:on:Lid Switch", hl.dsp.exec_cmd(scripts .. "lock.sh"), "System|Lid closed: lock", { locked = true })
+    hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd(scripts .. "lock.sh"), { locked = true, description = "System|Lid closed: lock" })
 end
 
--- Settings → Keyboard: the list of binds with their default keys
--- (~/.local/state/rice/keybinds.json, rewritten on every config load; written
--- to a temporary file and renamed, so Settings never reads half a list) …
-do
-    local function q(s) return '"' .. (tostring(s):gsub('[\\"]', '\\%0')) .. '"' end
-    local out = {}
-    for _, b in ipairs(bind_list) do
-        out[#out + 1] = string.format('{"default": %s, "desc": %s, "fixed": %s}', q(b.default), q(b.desc), tostring(b.fixed))
-    end
-    local path = state_dir .. "/keybinds.json"
-    local f = io.open(path .. ".tmp", "w")
-    if f then
-        f:write("[\n" .. table.concat(out, ",\n") .. "\n]\n")
-        f:close()
-        os.rename(path .. ".tmp", path)
-    end
-end
--- … and an empty submap it switches to while you press a new shortcut, so the
--- keys reach the Settings window instead of running their binds.
--- (A submap needs at least one bind to exist.)
+-- Settings → Shortcuts switches to this empty submap while you press a
+-- new shortcut, so the keys reach the Settings window instead of running their
+-- binds. (A submap needs at least one bind to exist.)
 -- SUPER+CTRL+ALT+Escape leaves it by hand, should Settings ever die mid-capture.
 hl.define_submap("rice-capture", function()
     hl.bind("SUPER + CTRL + ALT + Escape", hl.dsp.submap("reset"))
@@ -681,11 +618,11 @@ for _, w in ipairs({
     -- rule name              class                    size
     { "float-portal-pickers", "^(xdg-desktop-portal-gtk|hyprpolkitagent)$" },
     { "vpncheck",             "^vpncheck$",            "760 560" },    -- VPN check (SUPER+D)
-    -- screenshot annotation (SUPER+Print): its toolbars float over the image,
+    -- screenshot annotation: its toolbars float over the image,
     -- so small regions get room around them
     { "satty",                "^com.gabm.satty$",      min_size = "1000 600" },
-    { "quicknote",            "^quicknote$",           "720 420" },    -- quick note (SUPER+SHIFT+N)
-    { "sysupdate",            "^sysupdate$",           "980 640" },    -- system update (SUPER+U, Waybar)
+    { "quicknote",            "^quicknote$",           "720 420" },    -- quick note
+    { "sysupdate",            "^sysupdate$",           "980 640" },    -- system update (Waybar)
     { "rice-popup",           "^rice-popup$",          "900 560" },    -- Settings' sudo commands, passwd, virus scan
     { "rice-settings",        "^rice\\.settings$",     "1000 700" },   -- the Settings app
     { "health-popups",        "^(sysmon|healthlog)$",  "1200 760" },   -- health drawer: btop, errors, failed services

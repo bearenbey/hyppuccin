@@ -1,6 +1,7 @@
--- Language servers: install them with Mason (Space p m); every installed server
+-- Language servers: install them with Mason (:Mason); every installed server
 -- starts on its own (mason-lspconfig). lua_ls and marksman (Markdown: links
--- between notes, headings) are installed on first start.
+-- between notes, headings) are installed on first start. Their keys are Neovim's
+-- own: K, grn, gra, grr, gri, grt, gO, Ctrl + S in insert mode, ]d and [d.
 local M = {}
 
 function M.setup()
@@ -31,38 +32,6 @@ function M.setup()
         telemetry = { enable = false },
       },
     },
-  })
-
-  vim.api.nvim_create_autocmd("LspAttach", {
-    group = vim.api.nvim_create_augroup("hyppuccin.lsp", {}),
-    callback = function(ev)
-      local function map(mode, lhs, rhs, desc)
-        vim.keymap.set(mode, lhs, rhs, { buffer = ev.buf, desc = desc, silent = true })
-      end
-      local function telescope(picker)
-        return function()
-          require("telescope.builtin")[picker]()
-        end
-      end
-      map("n", "gd", telescope("lsp_definitions"), "Code: Go to definition")
-      map("n", "gD", vim.lsp.buf.declaration, "Code: Go to declaration")
-      map("n", "grr", telescope("lsp_references"), "Code: References")
-      map("n", "gri", telescope("lsp_implementations"), "Code: Implementations")
-      map("n", "grt", telescope("lsp_type_definitions"), "Code: Type definition")
-      map("n", "gO", telescope("lsp_document_symbols"), "Code: Symbols in file")
-      map("n", "<leader>ws", telescope("lsp_dynamic_workspace_symbols"), "Code: Symbols in project")
-      map("n", "<leader>ra", vim.lsp.buf.rename, "Code: Rename symbol")
-      map({ "n", "x" }, "<leader>ca", vim.lsp.buf.code_action, "Code: Code action")
-      map("n", "K", function()
-        vim.lsp.buf.hover({ border = "rounded" })
-      end, "Code: Hover documentation")
-      map("i", "<C-s>", function()
-        vim.lsp.buf.signature_help({ border = "rounded" })
-      end, "Code: Signature help")
-      map("n", "<leader>ti", function()
-        vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = ev.buf }), { bufnr = ev.buf })
-      end, "Look: Toggle inlay hints")
-    end,
   })
 end
 

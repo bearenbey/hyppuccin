@@ -8,7 +8,7 @@
 Repo updates come from `checkupdates` (pacman-contrib: syncs a private copy of
 the database, so no root and no partial-upgrade risk); AUR updates from
 `paru -Qua`. The module hides itself when there's nothing to update.
-Click opens updatespanel.py; middle-click runs the update (like SUPER+U).
+Click opens updatespanel.py; middle-click runs the update.
 """
 import fcntl
 import json

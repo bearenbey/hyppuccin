@@ -7,7 +7,7 @@
                              this (run()); the command is for testing.
   workspaces.py click N   -> another workspace: go there. The active one: move it to
                              the next layout in rice.toml [tiling.colors] and save it.
-  workspaces.py next      -> move the active workspace to its next layout (SUPER+T)
+  workspaces.py next      -> move the active workspace to its next layout
   workspaces.py special   -> show / hide the scratchpad (special:magic)
 
 Each button (custom/ws#N) just `cat`s its file on signal 13, so ten buttons cost one

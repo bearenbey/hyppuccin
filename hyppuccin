@@ -503,6 +503,100 @@ def version(rev="HEAD"):
     return git("show", f"{rev}:VERSION", check=False).strip()
 
 
+# Shortcuts whose default keys moved (version, {old default: new default}, what to
+# know). Before 2.2, Settings → Keyboard saved a change under the shortcut's default
+# keys (rice.toml [keybinds]), so the change follows its shortcut to the new keys;
+# keybinds_to_shortcuts() then moves it to [shortcuts.desktop]. Since 2.2 every
+# shortcut is written out by name, and the rice.toml merge keeps yours.
+MOVED_KEYS = [
+    ("2.1", {"SUPER + Q": "SUPER + C", "SUPER + C": "SUPER + I"},   # DESIGN.md → Stock keys only
+     "Super + C closes a window now, as in Hyprland's example config, and Super + Q opens a terminal."),
+]
+
+
+def number(v):
+    """A VERSION to compare: 1.83 < 2.0 < 2.05 < 2.1. None yet ("") is 0."""
+    try:
+        return float(v)
+    except ValueError:
+        return 0.0
+
+
+def keys_shown(keys):
+    """"SUPER + SHIFT + Q" as DESIGN.md writes keys: "Super + Shift + Q"."""
+    return " + ".join(k.capitalize() if len(k) > 1 else k for k in keys.split(" + "))
+
+
+def move_keybinds(old):
+    """The key moves between version(old) and this one: your [keybinds] changes follow
+    their shortcuts, and what to know is said."""
+    was, now = number(version(old)), number(version())
+    crossed = [(moves, about) for v, moves, about in MOVED_KEYS if was < number(v) <= now]
+    if not crossed:
+        return
+    lead = ROOT / LEAD
+    try:
+        mine = tomllib.loads(lead.read_text()).get("keybinds") or {}
+    except (OSError, ValueError):
+        mine = {}
+    keys, moved = dict(mine), []
+    for moves, _ in crossed:
+        stay = {k: v for k, v in keys.items() if k not in moves}
+        go = {moves[k]: v for k, v in keys.items() if k in moves}
+        moved += [(k, moves[k]) for k in keys if k in moves]
+        keys = {**stay, **go}   # all at once: one shortcut's old keys can be another's new ones
+    if moved:
+        leadfile.set_section(lead, "keybinds", {k: v for k, v in keys.items() if v != k})
+        did("Your changed shortcuts moved with their default keys")
+        for a, b in moved:
+            term.info(f"{keys_shown(a)} → {keys_shown(b)}")
+    for _, about in crossed:
+        warn(about)
+
+
+def keybinds_to_shortcuts():
+    """Before 2.2, rice.toml [keybinds] held your changes to the desktop's shortcuts
+    under their default keys ("SUPER + Q" = "SUPER + X"). Now [shortcuts.desktop] holds
+    every shortcut by name: each change moves there, and [keybinds] goes."""
+    import shortcuts   # tools/shortcuts.py, from this hyppuccin
+    lead = ROOT / LEAD
+    try:
+        mine = tomllib.loads(lead.read_text()).get("keybinds")
+    except (OSError, ValueError):
+        return
+    if mine is None:
+        return
+    where = {shortcuts.normal("desktop", k): (s.name, i)
+             for s in shortcuts.DESKTOP for i, k in enumerate(shortcuts.as_list(s.keys))}
+    new, said, left = {}, [], []
+    for old, keys in mine.items():
+        try:
+            name, i = where[shortcuts.from_hypr(old)]
+            keys = shortcuts.from_hypr(keys) if keys else ""
+        except (KeyError, ValueError):
+            left.append(old)
+            continue
+        new.setdefault(name, dict(enumerate(shortcuts.as_list(shortcuts.BY_NAME["desktop"][name].keys))))[i] = keys
+        said.append(f"{shortcuts.shown('desktop', shortcuts.from_hypr(old))} → {shortcuts.shown('desktop', keys)}")
+    if new:
+        values = {name: shortcuts.as_value(k for _, k in sorted(keys.items()) if k) for name, keys in new.items()}
+        try:
+            leadfile.set_keys(lead, "shortcuts.desktop", values)
+        except KeyError:
+            leadfile.set_section(lead, "shortcuts.desktop", values)
+    leadfile.drop_section(lead, "keybinds")
+    if new:
+        did("Your changed shortcuts are in rice.toml [shortcuts.desktop] now, by name")
+        for line in said:
+            term.info(line)
+    for old in left:
+        warn(f"{keys_shown(old)} isn't one of the desktop's shortcuts any more, so your change to it was left out")
+    warn("Every key is the app's own now: Hyprland's example config, kitty's, tmux's and Neovim's. "
+         "hyppuccin keeps three: the wallpaper picker (Super + W), the VPN check (Super + D) and the "
+         "screen reader (Super + Alt + S). Its tools (screenshots, clipboard history, emoji…) are in the "
+         "app drawer, and Settings → Shortcuts gives anything a key.")
+
+
 def theme():
     try:
         return tomllib.loads((ROOT / LEAD).read_text()).get("theme") or "your theme"
@@ -685,6 +779,8 @@ def finish(old):
         term.STEPS, term._count["step"] = 2, 1
     term.step("Theme")
     keep_copies(old)
+    move_keybinds(old)   # before rice apply, which draws them into Hyprland's theme.lua
+    keybinds_to_shortcuts()
     code, out = term.live([ROOT / "rice", "apply"])
     applied = code == 0
     done = drew(out) if applied else []

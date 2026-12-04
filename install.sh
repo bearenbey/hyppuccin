@@ -69,10 +69,10 @@ HYPRLAND=(  # the session, and what its config starts or binds to keys
     xdg-user-dirs kitty tmux rofi rofi-calc rofi-emoji swaync qt6ct
     cliphist wl-clipboard libnotify desktop-file-utils
     ffmpeg      # wallpaper picker thumbnails (setwall)
-    neovim      # the editor (nvim/, hyppuccin's own setup) and quick note (SUPER+SHIFT+N)
+    neovim      # the editor (nvim/, hyppuccin's own setup) and quick notes
     ripgrep fd tree-sitter-cli unzip   # Neovim: search in files, find files, syntax parsers, Mason
     swayosd     # volume pop-up on the media keys
-    satty       # screenshot annotation (SUPER+Print)
+    satty       # screenshot annotation
     btop        # the system monitor the health drawer opens
 )
 BAR=(       # Waybar, its modules and the click drawers
@@ -272,7 +272,7 @@ if (( PACKAGES )); then
         ok "$(( ${#PKGS[@]} - ${#new[@]} )) already installed, and the system is up to date"
     fi
 
-    # paru: SUPER+U and the bar's updates module use it for AUR updates
+    # paru: the bar's updates module uses it for AUR updates
     if ! command -v paru >/dev/null; then
         if (( DRY )); then
             run git clone --depth 1 https://aur.archlinux.org/paru-bin.git
@@ -296,20 +296,40 @@ step "Config links"
 link_each "${LINKS[@]}"
 run mkdir -p "$HOME/.local/state/rice"     # state the desktop writes (keybind list, layouts, monitors)
 
-# Launcher entries. Exec is an absolute path: ~/.local/bin isn't on the session's
+# App drawer entries. Exec is an absolute path: ~/.local/bin isn't on the session's
 # PATH, so rofi couldn't find a bare `rice-settings`.
-desktop_entry() {   # desktop_entry <id> <name> <comment> <command> <icon> <categories> <window class>
+desktop_entry() {   # desktop_entry <id> <name> <comment> <command> <icon> <categories> [<window class>]
     write_file "$HOME/.local/share/applications/$1.desktop" "[Desktop Entry]
 Type=Application
 Name=$2
 Comment=$3
-Exec=$HOME/.local/bin/$4
+Exec=$4
 Icon=$5
-Categories=$6
-StartupWMClass=$7"
+Categories=$6${7:+
+StartupWMClass=$7}"
 }
 desktop_entry rice-settings Settings "Appearance, bar, weather, displays, night light, sound, Wi-Fi and Bluetooth" \
-    rice-settings preferences-system "Settings;" rice.settings
+    "$HOME/.local/bin/rice-settings" preferences-system "Settings;" rice.settings
+# hyppuccin's tools (hypr/scripts): no keys of their own (DESIGN.md → Stock keys only),
+# so they open from here; Settings → Shortcuts gives them keys
+tools="$HOME/.config/hypr/scripts"
+desktop_entry hyppuccin-screenshot-region "Region screenshot" "Drag over it; saved to Pictures/Screenshots and copied" \
+    "$tools/screenshot.sh region" accessories-screenshot "Utility;"
+desktop_entry hyppuccin-screenshot-window "Window screenshot" "Click it; saved to Pictures/Screenshots and copied" \
+    "$tools/screenshot.sh window" accessories-screenshot "Utility;"
+desktop_entry hyppuccin-screenshot-screen "Full screenshot" "The screen in use; saved to Pictures/Screenshots and copied" \
+    "$tools/screenshot.sh screen" accessories-screenshot "Utility;"
+desktop_entry hyppuccin-screenshot-draw "Draw on screenshot" "Drag over a region, then draw on it; Enter saves and copies" \
+    "$tools/screenshot.sh draw" accessories-screenshot "Utility;"
+desktop_entry hyppuccin-clipboard "Clipboard history" "What you copied since you logged in; pick one to copy it again" \
+    "$tools/pick.sh clipboard" diodon "Utility;"
+desktop_entry hyppuccin-emoji Emoji "Pick one to copy it" "$tools/pick.sh emoji" face-smile-big "Utility;"
+desktop_entry hyppuccin-calculator Calculator "Type a sum; Enter copies the result" \
+    "$tools/pick.sh calculator" accessories-calculator "Utility;"
+desktop_entry hyppuccin-quick-note "Quick note" "Jot something down; it goes in quicknotes.md in your notes" \
+    "$tools/quicknote.sh" accessories-notes "Utility;" quicknote
+desktop_entry hyppuccin-focus-mode "Focus mode" "Hides the bar, the gaps and notifications; again brings them back" \
+    "$tools/focus.sh" weather-clear-night "Utility;"
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) warn "~/.local/bin isn't on your PATH. Add it so rice and hyppuccin work in a terminal." ;; esac
 
 # ── 3. Toolkit settings (files apps rewrite themselves, so written, not linked) ──

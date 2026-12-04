@@ -176,8 +176,12 @@ def build(d):
         'systemctl --failed; systemctl --user --failed; read -r -p "Enter to close" _'))] if d["failed"] else []
     box.append(footer(
         pill("btop", lambda: popup("sysmon", "System monitor", "btop")),
-        pill("Errors this boot", lambda: popup("healthlog", "Errors this boot",
-                                               "journalctl", "-b", "-p", "3", "--no-hostname", "-e")),
+        # journalctl's own pager (less -F) quits when the log fits on one screen, and with
+        # no errors it doesn't page at all: either way the pop-up closed before it showed.
+        # Piped, less stays open, at the end, until q.
+        pill("Errors this boot", lambda: popup(
+            "healthlog", "Errors this boot", "bash", "-c",
+            "SYSTEMD_COLORS=1 journalctl -b -p 3 --no-hostname --no-pager | less -RSXMK~ +G")),
         right=failed))
     return box
 

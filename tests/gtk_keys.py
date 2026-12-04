@@ -15,7 +15,12 @@ seen = []   # keys this window received
 
 
 def keybinds():
-    return tomllib.loads((TREE / "rice.toml").read_text()).get("keybinds", {})
+    """The desktop's two shortcuts the test changed (tests/settings.py CUSTOM)."""
+    d = tomllib.loads((TREE / "rice.toml").read_text())["shortcuts"]["desktop"]
+    return d["terminal"], d["file_manager"]
+
+
+DEFAULT = ("Super + Q", "Super + E")
 
 
 def hypr(*args):
@@ -38,13 +43,13 @@ def steps(win):
     spy = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
     spy.connect("key-pressed", lambda _c, kv, _code, _st: seen.append(kv) and False)
     win.add_controller(spy)
-    win.show_page("keyboard")
+    win.show_page("shortcuts")
     yield 600
     page = win.stack.get_visible_child()
     reset = next(w for w in walk(page) if isinstance(w, Gtk.Button) and w.get_label() == "Reset all")
     search = next(w for w in walk(page) if isinstance(w, Gtk.SearchEntry))
     before = keybinds()
-    if not check("there are changed shortcuts to reset (else the rest proves nothing)", before, before):
+    if not check("there are changed shortcuts to reset (else the rest proves nothing)", before != DEFAULT, before):
         return
     reset.emit("clicked")
     yield 300
@@ -61,7 +66,7 @@ def steps(win):
     send("CTRL", "z")
     yield 400
     check("Ctrl+Z in the field undoes the typing", search.get_text() == "", repr(search.get_text()))
-    check("…and leaves the reset alone", not keybinds(), keybinds())
+    check("…and leaves the reset alone", keybinds() == DEFAULT, keybinds())
     send("CTRL", "z")
     yield 500
     check("the next Ctrl+Z, with nothing left to undo in the field, is the page's Undo",

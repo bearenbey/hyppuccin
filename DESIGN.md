@@ -122,6 +122,18 @@ hyppuccin's words, with what each one means here. Thank you, GNOME design team.
   of asking.
 - **Changes apply at once.** Switches, sliders, pills and dropdowns take effect
   when touched. There's no Apply button. Text fields save on Enter.
+- **Stock keys only.** Every app keeps exactly the keys it has out of the box,
+  doing the job they do there, so what people already know keeps working:
+  Hyprland's are those of its example config (Super + C closes a window), Ctrl + B
+  is tmux's prefix, \ is Neovim's leader, and a plugin's own keys count as stock
+  too. hyppuccin adds three shortcuts of its own: the wallpaper picker (Super + W),
+  the VPN check (Super + D) and the screen reader (Super + Alt + S), which someone
+  who can't see the screen needs before anything else. Everything else it brings
+  opens from the bar, its drawers and menus, the app drawer (the tools:
+  screenshots, clipboard history, emoji…), Settings or a command, and is listed in
+  Settings → Shortcuts with no key, for anyone who wants one. Settings → Shortcuts
+  lets people change any key, theirs to choose. When a key's stock job would break
+  a rule on this page, the key asks first: Super + M asks before logging out.
 - **Remember what people chose.** The app drawer can put the apps
   you use most first, each workspace keeps its layout, and each monitor keeps
   its mode wherever it's plugged in. Nothing asks twice.

@@ -23,7 +23,17 @@
                      notification
   Pop-up quiet       tools/term.sh's on_screen with a stand-in hyprctl: a pop-up's
                      window counts as on screen only on a workspace that's shown, so
-                     its notification goes out only when it isn't"""
+                     its notification goes out only when it isn't
+  Shortcuts          tools/shortcuts.py against the rest: rice.toml's [shortcuts.*] are
+                     its defaults, every name is bound in hyprland.lua and nothing else
+                     is, Neovim maps no key of its own, the defaults clash nowhere
+  Stock keys         every default is the app's own key (DESIGN.md → Stock keys only):
+                     Hyprland's example config (but hyppuccin's three), kitty's and
+                     tmux's own maps, read from the apps where they're installed
+  Shortcut keys      the keys read right in each app's words (a moved one frees its old
+                     key), and the drawn keys.conf files load in tmux and kitty
+  App drawer tools   the tools without a key are in the app drawer, their scripts run
+                     the right commands (stand-ins for hyprshot, rofi, cliphist…)"""
 import hashlib
 import importlib.machinery
 import importlib.util
@@ -39,6 +49,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import leadfile
+import shortcuts
 from lib import NOT_COPIED, ROOT, gtk_script, has_display, in_hyprland, own_dirs, scratch_tree
 
 
@@ -102,7 +113,7 @@ def python(g, _ctx):
     g.summary = f"{len(files)} files compile"
 
 
-OWN_TABLES = {("keybinds",), ("input", "mice")}   # tables of your own: no defaults
+OWN_TABLES = {("input", "mice")}   # tables of your own: no defaults
 
 
 def same_kind(a, b):
@@ -344,7 +355,197 @@ def on_screen(g, ctx):
     g.summary = "a pop-up's notification goes out only when its window isn't on screen"
 
 
+def drawer_tools(g, ctx):
+    """hyppuccin's tools have no keys (DESIGN.md → Stock keys only): install.sh puts each
+    in the app drawer, under its name in Settings → Shortcuts, and the scripts run the
+    right commands (hyprshot, satty, rofi, cliphist and wl-copy stood in for)."""
+    import shlex
+    lines = (ROOT / "install.sh").read_text().replace("\\\n", " ").splitlines()
+    entries = [shlex.split(ln)[1:] for ln in lines if ln.startswith("desktop_entry hyppuccin-")]
+    named = {e[1]: e[3].replace("$tools/", "") for e in entries}
+    tools = [s.desc.split("|")[1] for s in shortcuts.DESKTOP
+             if s.desc.startswith("Tools|") and s.name not in ("wallpaper", "vpn_check")]
+    g.check("every tool without a key is in the app drawer, by the same name", sorted(named) == sorted(tools),
+            {"drawer": sorted(named), "Settings": sorted(tools)})
+    scripts = {cmd.split()[0] for cmd in named.values()}
+    g.check("…and its script is there to run", all(os.access(ROOT / "hypr/scripts" / s, os.X_OK) for s in scripts),
+            [s for s in scripts if not os.access(ROOT / "hypr/scripts" / s, os.X_OK)])
+    long = [n for n in named if len(n) > 18]
+    g.check("…with a name the drawer shows whole (18 characters)", not long, long)
+
+    bins, calls, copied = ctx.base / "drawer/bin", ctx.base / "drawer/calls", ctx.base / "drawer/copied"
+    home = ctx.base / "drawer/home"
+    bins.mkdir(parents=True)
+    log = f'echo "$(basename "$0") $*" >> {calls}\n'
+    stubs = {"hyprshot": log, "satty": log + "cat >/dev/null\n",
+             "rofi": log + 'case $PICK in esc) exit 1 ;; *) printf "%s\\n" "$PICK" ;; esac\n',
+             "cliphist": log + 'case $1 in list) printf "7\\tthe text\\n" ;; decode) cut -f2- ;; esac\n',
+             "wl-copy": log + f"cat > {copied}\n"}
+    for name, body in stubs.items():
+        (bins / name).write_text("#!/bin/bash\n" + body)
+        (bins / name).chmod(0o755)
+
+    def run(cmd, pick=""):
+        for f in (calls, copied):
+            f.unlink(missing_ok=True)
+        env = {"PATH": f"{bins}:/usr/bin", "HOME": str(home), "PICK": pick}
+        r = subprocess.run(["bash", str(ROOT / "hypr/scripts" / cmd.split()[0]), *cmd.split()[1:]], env=env,
+                           capture_output=True, text=True, timeout=10)
+        return r, (calls.read_text().strip().splitlines() if calls.exists() else [])
+
+    shots = f"-o {home}/Pictures/Screenshots "
+    for cmd, want in [("screenshot.sh region", ["hyprshot " + shots + "-m region"]),
+                      ("screenshot.sh window", ["hyprshot " + shots + "-m window"]),
+                      ("screenshot.sh screen", ["hyprshot " + shots + "-m active -m output"]),
+                      ("screenshot.sh draw", ["hyprshot -m region --raw", "satty --filename -"])]:
+        r, ran = run(cmd)
+        g.check(f"{cmd}: {want[-1].split(' -m ', 1)[-1] if len(want) == 1 else 'satty draws on a region'}",
+                r.returncode == 0 and sorted(ran) == sorted(want), f"exit {r.returncode}, ran {ran}")
+    for cmd, mode in [("pick.sh emoji", "-modi emoji"), ("pick.sh calculator", "-modi calc")]:
+        r, ran = run(cmd)
+        g.check(f"{cmd}: rofi's {mode.split()[1]} menu", r.returncode == 0 and ran[:1] and ran[0].startswith(f"rofi {mode}"),
+                f"exit {r.returncode}, ran {ran}")
+    r, ran = run("pick.sh clipboard", "7\tthe text")
+    g.check("pick.sh clipboard: what you pick is copied again",
+            r.returncode == 0 and copied.exists() and copied.read_text() == "the text\n", f"exit {r.returncode}, ran {ran}")
+    r, ran = run("pick.sh clipboard", "esc")
+    g.check("…and Esc leaves the clipboard as it is", r.returncode == 0 and not copied.exists(), f"ran {ran}")
+    r, _ = run("screenshot.sh")
+    g.check("a script asked for nothing says how to use it", r.returncode == 2 and "usage" in r.stderr, r.stderr)
+    g.summary = f"{len(named)} tools in the app drawer, their scripts run the right commands"
+
+
+def shortcut_names(g, _ctx):
+    """The names in tools/shortcuts.py are the ones hyprland.lua binds, and rice.toml's."""
+    shipped = tomllib.loads((ROOT / "rice.toml").read_text()).get("shortcuts", {})
+    g.check("rice.toml has [shortcuts.*] for the desktop, kitty and tmux only",
+            set(shipped) == set(shortcuts.APPS), sorted(shipped))
+    for app in shortcuts.APPS:
+        want = shortcuts.defaults()[app]
+        g.check(f"rice.toml [shortcuts.{app}] has every shortcut at its default", shipped.get(app) == want,
+                {k: (shipped.get(app, {}).get(k), v) for k, v in want.items() if shipped.get(app, {}).get(k) != v}
+                | {k: "not in tools/shortcuts.py" for k in shipped.get(app, {}) if k not in want})
+    g.check("the defaults clash nowhere and are all keys", not shortcuts.problems({"shortcuts": shipped}),
+            shortcuts.problems({"shortcuts": shipped}))
+    lua = (ROOT / "hypr/hyprland.lua").read_text()
+    bound = set(re.findall(r'(?<![.\w])bind\("(\w+)"(?! \.\.)', lua))   # not hl.bind, not a loop's prefix
+    loops = re.findall(r'(?<![.\w])bind\("(\w+_)" \.\.', lua)
+    names = {s.name for s in shortcuts.DESKTOP}
+    # a loop's names: its prefix and a direction or a number (focus_mode isn't focus_'s)
+    looped = {n for n in names if any(re.fullmatch(re.escape(p) + r"(left|right|up|down|\d+)", n) for p in loops)}
+    g.check("hyprland.lua binds every desktop shortcut by name", names <= bound | looped,
+            sorted(names - bound - looped))
+    g.check("…and no name tools/shortcuts.py doesn't have", bound <= names, sorted(bound - names))
+    nvim = "".join(p.read_text() for p in (ROOT / "nvim").rglob("*.lua"))
+    maps = re.findall(r"keymap\.set\(\s*([^,]+),\s*\"([^\"]+)\"[^\n]*", nvim)
+    own = [m for m in maps if "buffer = buf" not in m[1] and "prompt" not in m[1]]
+    g.check("Neovim maps no key of its own (its dashboard, cheatsheet and pickers' keys are theirs)",
+            all("buffer" in line for line in re.findall(r"keymap\.set\([^\n]*", nvim)),
+            [line for line in re.findall(r"keymap\.set\([^\n]*", nvim) if "buffer" not in line])
+    g.summary = f"{sum(len(e) for e in shortcuts.CATALOGUE.values())} shortcuts, bound by name in step with rice.toml"
+
+
+def stock_keys(g, _ctx):
+    """Every default is the app's own key for its own job (DESIGN.md → Stock keys only):
+    Hyprland's example config, kitty's and tmux's defaults, read from the apps."""
+    example = Path("/usr/share/hypr/hyprland.lua")
+    if example.is_file():
+        text = example.read_text()
+        keys = {m.upper() for m in re.findall(r'mainMod \.\. " \+ ([^"]+)"', text)}
+        keys = {"SUPER + " + k for k in keys} | {k.upper() for k in re.findall(r'hl\.bind\("(XF86\w+)"', text)}
+        if re.search(r'mainMod \.\. " \+ " \.\. key', text):   # the workspace loop: 1 … 9, 0
+            keys |= {f"SUPER + {i}" for i in range(10)} | {f"SUPER + SHIFT + {i}" for i in range(10)}
+        ours = {"wallpaper", "vpn_check", "screen_reader"}   # hyppuccin's three (DESIGN.md)
+        off = [(s.name, k) for s in shortcuts.DESKTOP if s.name not in ours
+               for k in shortcuts.as_list(s.keys) if shortcuts.hypr(k).upper() not in keys]
+        g.check("every desktop default is a key of Hyprland's example config (but hyppuccin's three)", not off, off)
+        taken = [s.name for s in shortcuts.DESKTOP if s.name in ours
+                 and any(shortcuts.hypr(k).upper() in keys for k in shortcuts.as_list(s.keys))]
+        g.check("…and hyppuccin's three are on keys it leaves free", not taken, taken)
+    if shutil.which("kitty"):
+        # kitty +runpy exec()s this: names reach the lambda as defaults
+        code = ("import sys, json; from kitty.config import load_config\n"
+                "maps = lambda *a, lc=load_config: sorted(repr((str(k), sorted({str((d.rest, d.definition)) for d in v})))"
+                " for k, v in lc(*a).keyboard_modes[''].keymap.items())\n"
+                "print(json.dumps(maps() == maps(sys.argv[-1])))")
+        conf = ROOT / "tests" / ".kitty-stock.conf"
+        conf.write_text("".join(f"map {shortcuts.kitty(s.keys)} {s.do}\n" for s in shortcuts.KITTY))
+        try:
+            r = subprocess.run(["kitty", "+runpy", code, str(conf)], capture_output=True, text=True, timeout=20)
+        finally:
+            conf.unlink()
+        g.check("every kitty default is kitty's own map (mapped again, nothing changes)",
+                r.stdout.strip() == "true", (r.stdout + r.stderr).strip()[-300:])
+    if shutil.which("tmux"):
+        sock = f"rice-stock-{os.getpid()}"
+        r = subprocess.run(["tmux", "-L", sock, "-f", "/dev/null", "start-server", ";", "list-keys"],
+                           capture_output=True, text=True, timeout=10)
+        subprocess.run(["tmux", "-L", sock, "kill-server"], capture_output=True)
+        stock = {}
+        for line in r.stdout.splitlines():
+            w = line.split()
+            i = w.index("-T")
+            parts = line.split(None, i + 3)
+            key = parts[i + 2]
+            key = key[1:] if key.startswith("\\") else key[1:-1] if len(key) > 2 and key[0] == key[-1] in "'\"" else key
+            stock[(parts[i + 1], key)] = ("-r" in w[1:i], parts[-1].strip())
+        off = []
+        for s in shortcuts.TMUX[1:]:
+            opts, cmd = shortcuts._tmux_split(s.do)
+            if stock.get((shortcuts._table(opts), shortcuts.tmux(s.keys))) != ("-r" in opts, cmd):
+                off.append(s.name)
+        g.check("every tmux default is tmux's own bind", stock and not off, off)
+    g.summary = "every default is the app's own key, read from the apps"
+
+
+def shortcut_keys(g, _ctx):
+    """Keys in each app's words, and the drawn files in tmux and kitty themselves."""
+    for app, keys, want in (("desktop", "Super + Shift + Left", "SUPER + SHIFT + left"),
+                            ("desktop", "super+.", "SUPER + period"), ("kitty", "Ctrl + Shift + A M", "ctrl+shift+a>m"),
+                            ("kitty", "Ctrl + Shift + ]", "ctrl+shift+]"),
+                            ("tmux", "Ctrl + B", "C-b"), ("tmux", "Shift + r", "R"), ("tmux", "Ctrl + Left", "C-Left")):
+        got = {"desktop": shortcuts.hypr, "kitty": shortcuts.kitty, "tmux": shortcuts.tmux}[app](keys)
+        g.check(f"{app}: {keys} → {want}", got == want, got)
+    g.check("Hyprland's keys read back (rice.toml [keybinds] before 2.2)",
+            shortcuts.from_hypr("SUPER + SHIFT + left") == "Super + Shift + Left"
+            and shortcuts.from_hypr("SUPER + Return") == "Super + Enter")
+    g.check("at their defaults, kitty and tmux get nothing of ours",
+            shortcuts.kitty_lines({}) == "" and shortcuts.tmux_lines({}) == "set -g prefix C-b\nbind C-b send-prefix",
+            (shortcuts.kitty_lines({}), shortcuts.tmux_lines({})))
+    lead = {"shortcuts": {"tmux": {"new_window": "t", "next_window": "N"}, "kitty": {"copy": "Ctrl + C"},
+                          "desktop": {"close_window": "Super + Hyper + Q"}}}
+    tm = shortcuts.tmux_lines(lead, warn=lambda _t: None).splitlines()
+    g.check("tmux: a moved key is bound, its default key unbound",
+            "unbind c" in tm and "unbind n" in tm and "bind N next-window" in tm and "bind t new-window" in tm, tm)
+    km = shortcuts.kitty_lines(lead, warn=lambda _t: None).splitlines()
+    g.check("kitty: a moved key is mapped; its default key reaches the program again",
+            "map ctrl+shift+c" in km and any(m.split()[:2] == ["map", "ctrl+c"] for m in km)
+            and not any("paste_from_clipboard" in m for m in km), km)
+    said = []
+    hy = shortcuts.hypr_table(lead, warn=said.append)
+    g.check("a key that isn't one is left out, and said", "close_window = { desc = \"Windows|Close window\", keys = {  } }"
+            in hy and said and "Hyper" in said[0], said)
+    if shutil.which("tmux"):
+        sock = f"rice-test-{os.getpid()}"
+        r = subprocess.run(["tmux", "-L", sock, "-f", "/dev/null", "start-server", ";", "source-file",
+                            str(ROOT / "tmux/keys.conf"), ";", "list-keys", "-T", "prefix", "C-b"],
+                           capture_output=True, text=True, timeout=10)
+        subprocess.run(["tmux", "-L", sock, "kill-server"], capture_output=True)
+        g.check("tmux/keys.conf loads in tmux", r.returncode == 0 and "send-prefix" in r.stdout,
+                (r.stdout + r.stderr).strip()[-300:])
+    if shutil.which("kitty"):
+        code = ("import sys; from kitty.config import load_config; "
+                "o = load_config(sys.argv[-1]); print(len(o.keyboard_modes[''].keymap))")
+        r = subprocess.run(["kitty", "+runpy", code, str(ROOT / "kitty/kitty.conf")],
+                           capture_output=True, text=True, timeout=20)
+        g.check("kitty.conf (with keys.conf) loads in kitty, without complaints", r.returncode == 0 and not r.stderr.strip(),
+                (r.stdout + r.stderr).strip()[-300:])
+    g.summary = "keys in each app's words; the drawn files load in tmux and kitty"
+
+
 GROUPS = [("rice doctor", doctor), ("Python", python), ("Defaults", defaults), ("Templates", templates),
           ("Settings pages", pages),
           ("Settings pages, from an empty rice.toml", lambda g, ctx: pages(g, ctx, empty=True)),
-          ("install.sh", install), ("Super + E", file_manager), ("Pop-up quiet", on_screen)]
+          ("install.sh", install), ("Super + E", file_manager), ("Pop-up quiet", on_screen),
+          ("Shortcuts", shortcut_names), ("Stock keys", stock_keys), ("Shortcut keys", shortcut_keys),
+          ("App drawer tools", drawer_tools)]

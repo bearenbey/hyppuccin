@@ -88,6 +88,8 @@ blur_passes   = 3      # more passes = smoother, stronger blur
 height        = 30      # px
 clock_24h     = true    # false: 03:05 PM
 clock_seconds = true
+second_clock      = ""   # the clock drawer's second clock: a time zone ("Asia/Tokyo"), "" for none
+second_clock_name = ""   # what it's called there ("" = the time zone's city)
 hidden        = []      # items to hide: media, weather, health, upd, idle, night, bright, audio, net, bt, bat, notif, tray
 collapsed     = ["idle", "night", "bright", "audio", "net", "bt", "bat"]      # status items kept behind the ‹ button (click it to show them): health … notif
 
@@ -113,7 +115,7 @@ units = "metric"   # metric (°C, km/h) or imperial (°F, mph)
 path = "~/Pictures/wallpapers/hyppuccin-hacker-clean-catppuccin-mocha-4k.png"
 
 [launcher]
-# Settings → Launcher: the order of the app drawer (SUPER+Space). Which apps it
+# Settings → Launcher: the order of the app drawer. Which apps it
 # shows is rofi/apps.txt.
 sort  = "used"   # used: most used first (rofi remembers) · name: A to Z · custom: the order below
 order = []       # app IDs (the .desktop file names) for sort = "custom"; the rest follow A to Z
@@ -161,18 +163,220 @@ scroll_factor        = 1.0               # scroll speed
 text_scale    = 1.0     # scales app text on top of [font] gtk_size / qt_size (0.9 = 90 %, 1.25 = 125 % …)
 cursor_size   = 18      # px
 reduce_motion = false   # no window/workspace animations, and apps told to cut theirs
-zoom_step     = 0.5     # SUPER+ALT+= / - zoom around the pointer by this much (SUPER+ALT+0 resets)
-screen_reader = false   # Orca, started at login (SUPER+ALT+S toggles it now)
-keyboard      = false   # on-screen keyboard (squeekboard), shows when you type in a text field (SUPER+ALT+K)
+screen_reader = false   # Orca, started at login (Super + Alt + S turns it on or off now)
+keyboard      = false   # on-screen keyboard (squeekboard), shows when you type in a text field
 
 [nvim]
 # Neovim (~/.config/nvim → nvim/). It takes its colours from the theme above and
-# follows it live; Space t h in Neovim picks another one for Neovim only.
+# follows it live; :Themes in Neovim picks another one for Neovim only.
 theme       = ""          # "" = the desktop's theme, or a name from themes/ for Neovim only
 transparent = true        # kitty's frosted glass shows through (with the desktop's theme)
-notes       = "~/Notes"   # notes and todos (Space n …); quick notes (SUPER+SHIFT+N) go here too
+notes       = "~/Notes"   # notes and todos (:Note, :Today, :Todos); quick notes go here too
 
-[keybinds]
-# Your changes to Hyprland's shortcuts; Settings → Keyboard writes this section.
-# "default keys" = "your keys" ("" turns the shortcut off). The defaults and the
-# full list live in hypr/hyprland.lua; SUPER+/ shows what's active.
+[shortcuts]
+# The shortcuts of the desktop, kitty and tmux, by name, at their keys: each app's
+# own (Hyprland's are those of its example config), and on the desktop three of
+# hyppuccin's: the wallpaper picker, the VPN check and the screen reader. Settings
+# → Shortcuts changes them here, and `rice apply` draws them into each app. Keys
+# are written as you read them: "Super + Shift + Q"; keys pressed one after another
+# with a space between them ("Ctrl + Shift + A M"); a list for more than one key;
+# "" turns a shortcut off. In tmux a letter is what it types (R is Shift + r). What
+# each one does, and every key name: tools/shortcuts.py. Neovim keeps all its own
+# keys.
+
+[shortcuts.desktop]
+# Hyprland's shortcuts; hypr/hyprland.lua binds them by name. "": no key, for
+# anyone who wants to give one (the tools are in the app drawer too).
+# Apps
+terminal     = "Super + Q"
+app_drawer   = "Super + R"
+file_manager = "Super + E"
+# Windows
+close_window      = "Super + C"
+float             = "Super + V"
+pseudo_tile       = "Super + P"
+toggle_split      = "Super + J"
+focus_left        = "Super + Left"
+focus_right       = "Super + Right"
+focus_up          = "Super + Up"
+focus_down        = "Super + Down"
+drag_move         = "Super + LeftButton"
+drag_resize       = "Super + RightButton"
+fullscreen        = ""
+window_switcher   = ""
+move_window_left  = ""
+move_window_right = ""
+move_window_up    = ""
+move_window_down  = ""
+narrower          = ""
+wider             = ""
+shorter           = ""
+taller            = ""
+# Workspaces
+workspace_1               = "Super + 1"
+workspace_2               = "Super + 2"
+workspace_3               = "Super + 3"
+workspace_4               = "Super + 4"
+workspace_5               = "Super + 5"
+workspace_6               = "Super + 6"
+workspace_7               = "Super + 7"
+workspace_8               = "Super + 8"
+workspace_9               = "Super + 9"
+workspace_10              = "Super + 0"
+move_to_workspace_1       = "Super + Shift + 1"
+move_to_workspace_2       = "Super + Shift + 2"
+move_to_workspace_3       = "Super + Shift + 3"
+move_to_workspace_4       = "Super + Shift + 4"
+move_to_workspace_5       = "Super + Shift + 5"
+move_to_workspace_6       = "Super + Shift + 6"
+move_to_workspace_7       = "Super + Shift + 7"
+move_to_workspace_8       = "Super + Shift + 8"
+move_to_workspace_9       = "Super + Shift + 9"
+move_to_workspace_10      = "Super + Shift + 0"
+scroll_next_workspace     = "Super + ScrollDown"
+scroll_previous_workspace = "Super + ScrollUp"
+scratchpad                = "Super + S"
+move_to_scratchpad        = "Super + Shift + S"
+# Tools
+wallpaper         = "Super + W"
+vpn_check         = "Super + D"
+screenshot_region = ""
+screenshot_window = ""
+screenshot_screen = ""
+screenshot_draw   = ""
+clipboard_history = ""
+emoji             = ""
+calculator        = ""
+quick_note        = ""
+focus_mode        = ""
+# Accessibility
+screen_reader      = "Super + Alt + S"
+on_screen_keyboard = ""
+# Session
+log_out = "Super + M"
+# Media
+volume_up       = "XF86AudioRaiseVolume"
+volume_down     = "XF86AudioLowerVolume"
+mute            = "XF86AudioMute"
+mute_mic        = "XF86AudioMicMute"
+play_pause      = ["XF86AudioPlay", "XF86AudioPause"]
+next_track      = "XF86AudioNext"
+previous_track  = "XF86AudioPrev"
+brightness_up   = "XF86MonBrightnessUp"
+brightness_down = "XF86MonBrightnessDown"
+
+[shortcuts.kitty]
+# kitty's own keys; a moved one is drawn into kitty/keys.conf.
+# Clipboard
+copy  = "Ctrl + Shift + C"
+paste = "Ctrl + Shift + V"
+# Splits
+new_split           = "Ctrl + Shift + Enter"
+close_split         = "Ctrl + Shift + W"
+next_split          = "Ctrl + Shift + ]"
+previous_split      = "Ctrl + Shift + ["
+move_split_forward  = "Ctrl + Shift + F"
+move_split_backward = "Ctrl + Shift + B"
+pick_split          = "Ctrl + Shift + F7"
+swap_split          = "Ctrl + Shift + F8"
+resize_split        = "Ctrl + Shift + R"
+next_layout         = "Ctrl + Shift + L"
+# Tabs
+new_tab           = "Ctrl + Shift + T"
+close_tab         = "Ctrl + Shift + Q"
+next_tab          = "Ctrl + Shift + Right"
+previous_tab      = "Ctrl + Shift + Left"
+move_tab_forward  = "Ctrl + Shift + ."
+move_tab_backward = "Ctrl + Shift + ,"
+rename_tab        = "Ctrl + Shift + Alt + T"
+# Windows
+new_os_window = "Ctrl + Shift + N"
+fullscreen    = "Ctrl + Shift + F11"
+# Text
+font_bigger     = "Ctrl + Shift + ="
+font_smaller    = "Ctrl + Shift + -"
+font_reset      = "Ctrl + Shift + Backspace"
+opacity_more    = "Ctrl + Shift + A M"
+opacity_less    = "Ctrl + Shift + A L"
+opacity_full    = "Ctrl + Shift + A 1"
+opacity_default = "Ctrl + Shift + A D"
+# Scrolling
+scroll_line_up    = "Ctrl + Shift + Up"
+scroll_line_down  = "Ctrl + Shift + Down"
+scroll_page_up    = "Ctrl + Shift + PageUp"
+scroll_page_down  = "Ctrl + Shift + PageDown"
+scroll_top        = "Ctrl + Shift + Home"
+scroll_bottom     = "Ctrl + Shift + End"
+previous_prompt   = "Ctrl + Shift + Z"
+next_prompt       = "Ctrl + Shift + X"
+search_scrollback = "Ctrl + Shift + /"
+scrollback        = "Ctrl + Shift + H"
+last_output       = "Ctrl + Shift + G"
+# Hints
+open_url  = "Ctrl + Shift + E"
+pick_path = "Ctrl + Shift + P F"
+pick_hash = "Ctrl + Shift + P H"
+pick_line = "Ctrl + Shift + P L"
+# kitty
+command_palette = "Ctrl + Shift + F3"
+reload_config   = "Ctrl + Shift + F5"
+edit_config     = "Ctrl + Shift + F2"
+kitty_shell     = "Ctrl + Shift + Esc"
+unicode_input   = "Ctrl + Shift + U"
+reset_terminal  = "Ctrl + Shift + Delete"
+
+[shortcuts.tmux]
+# tmux's own keys, pressed after the prefix; a moved one is drawn into tmux/keys.conf.
+# Prefix
+prefix = "Ctrl + B"
+# Panes
+split_side    = "%"
+split_stacked = "\""
+pane_left     = "Left"
+pane_right    = "Right"
+pane_up       = "Up"
+pane_down     = "Down"
+next_pane     = "o"
+last_pane     = ";"
+zoom          = "z"
+kill_pane     = "x"
+swap_up       = "{"
+swap_down     = "}"
+break_pane    = "!"
+pane_numbers  = "q"
+resize_left   = "Ctrl + Left"
+resize_right  = "Ctrl + Right"
+resize_up     = "Ctrl + Up"
+resize_down   = "Ctrl + Down"
+next_layout   = "Space"
+# Windows
+new_window      = "c"
+next_window     = "n"
+previous_window = "p"
+last_window     = "l"
+window_0        = "0"
+window_1        = "1"
+window_2        = "2"
+window_3        = "3"
+window_4        = "4"
+window_5        = "5"
+window_6        = "6"
+window_7        = "7"
+window_8        = "8"
+window_9        = "9"
+rename_window   = ","
+kill_window     = "&"
+pick_window     = "w"
+find_window     = "f"
+# Sessions
+detach           = "d"
+pick_session     = "s"
+rename_session   = "$"
+next_session     = ")"
+previous_session = "("
+# Copy and paste
+copy_mode = "["
+paste     = "]"
+# tmux
+command_prompt = ":"
+list_keys      = "?"

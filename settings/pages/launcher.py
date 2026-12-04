@@ -169,7 +169,7 @@ def launcher_page(_win):
     def set_sort(sort):
         no_undo()
         save("launcher", "sort", sort)
-        apps_filter().write_order()   # the next SUPER+Space already has it
+        apps_filter().write_order()   # the drawer has it the next time it opens
         later(rebuild, ms=150)
 
     def move(ids, n, step):
@@ -272,5 +272,5 @@ def launcher_page(_win):
     form.add_css_class("row")
     search.connect("search-changed", filter_rows)
     rebuild()
-    return page("Launcher", "The apps in the app grid (Super + Space). Apps you install later show once added here.",
+    return page("Launcher", "The apps in the app grid (Super + R). Apps you install later show once added here.",
                 group("Add your own", form), holder)

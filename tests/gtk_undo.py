@@ -99,32 +99,34 @@ def shot(win, name, near=None):
 
 
 def steps(win):
-    # ── Keyboard: a shortcut back to its default; Reset all ──
-    win.show_page("keyboard")
+    # ── Shortcuts: a shortcut back to its default; Reset all ──
+    def desk():
+        d = lead()["shortcuts"]["desktop"]
+        return d["terminal"], d["file_manager"]
+    mine = (["Super + T", "Super + Q"], "Super + Shift + F")
+    win.show_page("shortcuts")
     yield 500
     check("keyboard: a changed shortcut has its back-to-default button",
-          (b := button(page(win), tooltip="Back to Super + Enter")))
+          (b := button(page(win), tooltip="Back to Super + Q")))
     b.emit("clicked")
     yield 300
-    kb = lead().get("keybinds", {})
-    check("keyboard: back to default, in rice.toml", "SUPER + Return" not in kb and "SUPER + E" in kb, kb)
+    check("keyboard: back to default, in rice.toml", desk() == ("Super + Q", mine[1]), desk())
     check("keyboard: its line offers Undo", lines_shown(page(win))[:1] and lines_shown(page(win))[0][1],
           lines_shown(page(win)))
     check("keyboard: Ctrl+Z is handled", ctrl_z(win) is True)
     yield 300
-    check("keyboard: Ctrl+Z put it back", lead().get("keybinds") == {"SUPER + Return": "SUPER + T",
-                                                                     "SUPER + E": "SUPER + SHIFT + F"},
-          lead().get("keybinds"))
+    check("keyboard: Ctrl+Z put it back", desk() == mine, desk())
     check("keyboard: no Undo after undoing", not any(u for _, u in lines_shown(page(win))))
     check("keyboard: Ctrl+Z with nothing to undo does nothing", ctrl_z(win) is False)
     button(page(win), "Reset all").emit("clicked")
     yield 300
-    check("keyboard: Reset all empties [keybinds]", not lead().get("keybinds"), lead().get("keybinds"))
+    check("keyboard: Reset all puts every shortcut at its default",
+          desk() == ("Super + Q", "Super + E"), desk())
     yield from shot(win, "keyboard-reset")
     check("keyboard: Undo is there", (u := button(page(win), "Undo")))
     u.emit("clicked")
     yield 300
-    check("keyboard: Undo put every shortcut back", len(lead().get("keybinds", {})) == 2, lead().get("keybinds"))
+    check("keyboard: Undo put every shortcut back", desk() == mine, desk())
     button(page(win), "Reset all").emit("clicked")
     yield 200
     button(page(win), "Reset all").emit("clicked")
@@ -205,7 +207,7 @@ def steps(win):
     check("displays: forgotten", DISPLAY not in mons.read_text())
     check("displays: the line takes its place", *in_place_of(win, was))
     yield from shot(win, "display-forgotten", line_label(win))
-    win.show_page("keyboard")   # the pages cross-fade: Displays is still on screen
+    win.show_page("shortcuts")   # the pages cross-fade: Displays is still on screen
     check("displays: Ctrl+Z right after going to another page does nothing",
           ctrl_z(win) is False and DISPLAY not in mons.read_text())
     yield 500

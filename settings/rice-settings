@@ -1,5 +1,5 @@
 #!/usr/bin/env -S python3 -B
-"""rice-settings: the desktop's settings app (bar button next to the tray, SUPER+C).
+"""rice-settings: the desktop's settings app (the bar's button next to the tray).
 
   rice-settings [PAGE]    open (or raise) it on PAGE, or on a tab's first page:
                           appearance thememaker bar launcher weather keyboard input a11y displays graphics

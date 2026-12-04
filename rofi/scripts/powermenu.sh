@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# rofi power menu (SUPER+Escape, Waybar power button).
+# rofi power menu (Waybar power button).
 # Keys: ←/→ move · Enter select · l (s) e r p shortcuts · Esc close
+# (it has no text field, so ←/→ and the letters have no stock job in it)
+# `powermenu.sh logout` (SUPER+M) goes straight to "Log out?".
 # Suspend only when it's turned on (rice.toml [power], Settings → Power): on some
 # computers the screen stays black after waking.
 
@@ -58,10 +60,10 @@ confirm() { # label
         pick "$1?" -theme-str 'window { width: 280px; } listview { columns: 2; }' -kb-select-1 "y" -kb-select-2 "n"
 }
 
-case "$(menu)" in
+case "${1:-$(menu)}" in
     Lock)        ~/.config/hypr/scripts/lock.sh ;;
     Suspend)     systemctl suspend ;;   # hypridle locks first
-    "Log out")   [ "$(confirm 'Log out')"   = 0 ] && { hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'; } ;;
+    logout|"Log out") [ "$(confirm 'Log out')"   = 0 ] && { hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'; } ;;
     Reboot)      [ "$(confirm 'Reboot')"    = 0 ] && systemctl reboot ;;
     "Shut down") [ "$(confirm 'Shut down')" = 0 ] && systemctl poweroff ;;
 esac

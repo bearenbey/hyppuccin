@@ -1,5 +1,5 @@
 #!/bin/bash
-# focus — toggle focus mode (Super + Z): hide Waybar, remove gaps and rounding,
+# focus — toggle focus mode (the app drawer): hide Waybar, remove gaps and rounding,
 # silence notifications. Toggling again puts everything back the way it was
 # (including Do Not Disturb, if it was already on before). The screen changing is
 # what says it worked, so there's no notification (DESIGN.md → Be quiet by default).

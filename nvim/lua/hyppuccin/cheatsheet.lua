@@ -1,76 +1,69 @@
--- The cheatsheet (Space c h): every shortcut, as cards grouped by what they do.
--- It is built from the keymaps themselves: a mapping whose description reads
--- "Group: What it does" shows up under Group, so new ones appear on their own.
--- q or Esc closes it, / searches it like any buffer.
+-- The cheatsheet (:Cheatsheet): Neovim's own keys worth knowing, and the commands
+-- that open hyppuccin's parts and the plugins, as cards grouped by what they do.
+-- The keys are all Neovim's (DESIGN.md → Stock keys only). q or Esc closes it, /
+-- searches it like any buffer.
 local M = {}
 
 local ns = vim.api.nvim_create_namespace("hyppuccin.cheatsheet")
 
 -- card order; groups not listed follow A to Z
-local ORDER = { "General", "Files", "Search", "Notes", "Code", "Buffer", "Window", "Edit", "Look", "Plugins" }
+local ORDER = { "Commands", "Notes", "Finding", "Edit", "Search", "Code", "Window", "Buffer", "General", "Plugins" }
 
--- built-in keys worth knowing that have no mapping of their own to read
-local BUILTIN = {
+-- { group, keys or command, what it does }
+local ENTRIES = {
+  { "Commands", ":Dashboard", "Start screen" },
+  { "Commands", ":Themes", "Pick a theme" },
+  { "Commands", ":Cheatsheet", "This cheatsheet" },
+  { "Notes", ":Note", "New note" },
+  { "Notes", ":Today", "Today's note" },
+  { "Notes", ":Yesterday", "Yesterday's note" },
+  { "Notes", ":Todos", "Open todos" },
+  { "Notes", ":TodoList", "Todo list" },
+  { "Notes", ":FindNote", "Find a note" },
+  { "Notes", ":SearchNotes", "Search notes" },
+  { "Notes", ":QuickNotes", "Quick notes" },
+  { "Finding", ":Telescope find_files", "Find file" },
+  { "Finding", ":Telescope oldfiles", "Recent files" },
+  { "Finding", ":Telescope live_grep", "Find word" },
+  { "Finding", ":Telescope buffers", "Open buffers" },
+  { "Finding", ":Telescope help_tags", "Help pages" },
+  { "Finding", ":NvimTreeToggle", "File tree" },
   { "Edit", "gcc", "Comment line" },
   { "Edit", "gc", "Comment selection / motion" },
   { "Edit", "u", "Undo" },
   { "Edit", "C-r", "Redo" },
   { "Edit", ".", "Repeat last change" },
+  { "Edit", "C-n / C-p", "Move in the completion menu" },
+  { "Edit", "C-y", "Take the completion" },
   { "Search", "*", "Search this word" },
   { "Search", "n / N", "Next / previous match" },
+  { "Search", "C-o / C-i", "Jump back / forward" },
+  { "Code", "K", "Hover documentation" },
   { "Code", "grn", "Rename symbol" },
   { "Code", "gra", "Code action" },
-  { "Notes", "gx", "Open link" },
+  { "Code", "grr", "References" },
+  { "Code", "gri", "Implementations" },
+  { "Code", "gO", "Symbols in file" },
+  { "Code", "]d / [d", "Next / previous diagnostic" },
+  { "Code", "C-w d", "Diagnostic under the cursor" },
+  { "Window", "C-w v", "Split side by side" },
+  { "Window", "C-w s", "Split stacked" },
+  { "Window", "C-w h/j/k/l", "Focus a split" },
+  { "Window", "C-w q", "Close window" },
+  { "Buffer", "]b / [b", "Next / previous buffer" },
+  { "General", "gx", "Open web link" },
+  { "General", "gf", "Open file under the cursor" },
+  { "General", "C-\\ C-n", "Leave terminal mode" },
+  { "Plugins", ":Mason", "Language servers" },
+  { "Plugins", ":Lazy", "Plugin manager" },
 }
 
-local function pretty(lhs)
-  local leader = vim.g.mapleader or "\\"
-  local s = lhs
-  if s:sub(1, #leader) == leader then
-    s = "Spc " .. s:sub(#leader + 1)
-  end
-  s = s:gsub("^<[Ss]pace>", "Spc "):gsub("<[Ll]eader>", "Spc ")
-  local names = { lt = "<", Space = "Spc", CR = "Enter", BS = "Backspace" }
-  s = s:gsub("<([^>]+)>", function(k)
-    if names[k] then
-      return names[k]
-    end
-    local mod, key = k:match("^([CMASDcmasd])%-(.+)$")
-    if mod then
-      mod = ({ c = "C", m = "A", a = "A", s = "S", d = "D" })[mod:lower()]
-      return mod .. "-" .. (#key == 1 and key:lower() or key)
-    end
-    return k
-  end)
-  return vim.trim(s)
-end
-
--- { group = { {key, desc}, … } }
-local function collect(origin)
-  local groups, seen = {}, {}
-  local function add(group, key, desc)
-    local id = group .. "\0" .. key .. "\0" .. desc
-    if seen[id] then
-      return
-    end
-    seen[id] = true
-    groups[group] = groups[group] or {}
-    table.insert(groups[group], { key, desc })
-  end
-  for _, mode in ipairs({ "n", "x", "i", "t" }) do
-    local maps = vim.api.nvim_get_keymap(mode)
-    if origin and vim.api.nvim_buf_is_valid(origin) then
-      vim.list_extend(maps, vim.api.nvim_buf_get_keymap(origin, mode))
-    end
-    for _, m in ipairs(maps) do
-      local group, desc = (m.desc or ""):match("^(%u[%w ]-): (.+)$")
-      if group and #group <= 16 then
-        add(group, pretty(m.lhs), desc)
-      end
-    end
-  end
-  for _, b in ipairs(BUILTIN) do
-    add(b[1], b[2], b[3])
+-- { group = { {keys, desc}, … } }
+local function collect()
+  local groups = {}
+  for _, e in ipairs(ENTRIES) do
+    groups[e[1]] = groups[e[1]] or {}
+    table.insert(groups[e[1]], { e[2], e[3] })
   end
   return groups
 end
@@ -97,7 +90,7 @@ local BLANK = string.rep(" ", CARD_W) -- an empty card row
 
 local function render(buf, win, origin)
   local width = vim.api.nvim_win_get_width(win)
-  local groups = collect(origin)
+  local groups = collect()
   local names = card_order(groups)
 
   -- cards: list of rows { text = "…", marks = { {from, to, group} } }

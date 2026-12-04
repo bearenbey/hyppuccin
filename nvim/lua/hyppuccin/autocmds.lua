@@ -43,7 +43,7 @@ au("FileType", {
 au("FileType", {
   pattern = "markdown",
   callback = function(ev)
-    require("hyppuccin.notes").attach(ev.buf)
+    require("hyppuccin.notes").attach()
   end,
 })
 
@@ -95,11 +95,23 @@ au("VimResized", {
   end,
 })
 
--- the commands behind the shortcuts
+-- hyppuccin's parts open with commands: the keys are all Neovim's own (DESIGN.md →
+-- Stock keys only). The cheatsheet lists them, by their descriptions.
 local cmd = vim.api.nvim_create_user_command
+local function notes(fn, ...)
+  local args = { ... }
+  return function()
+    require("hyppuccin.notes")[fn](unpack(args))
+  end
+end
 cmd("Dashboard", function() require("hyppuccin.dashboard").open() end, { desc = "Start screen" })
-cmd("Cheatsheet", function() require("hyppuccin.cheatsheet").open() end, { desc = "Every shortcut" })
+cmd("Cheatsheet", function() require("hyppuccin.cheatsheet").open() end, { desc = "Keys and commands" })
 cmd("Themes", function() require("hyppuccin.themepicker").open() end, { desc = "Pick a theme" })
 cmd("Note", function(a) require("hyppuccin.notes").new(a.args) end, { nargs = "?", desc = "New note" })
-cmd("Today", function() require("hyppuccin.notes").daily() end, { desc = "Today's note" })
-cmd("Todos", function() require("hyppuccin.notes").pick_todos() end, { desc = "Open todos" })
+cmd("Today", notes("daily"), { desc = "Today's note" })
+cmd("Yesterday", notes("daily", -1), { desc = "Yesterday's note" })
+cmd("Todos", notes("pick_todos"), { desc = "Open todos" })
+cmd("TodoList", notes("todo_list"), { desc = "Todo list" })
+cmd("FindNote", notes("find"), { desc = "Find a note" })
+cmd("SearchNotes", notes("grep"), { desc = "Search notes" })
+cmd("QuickNotes", notes("quick"), { desc = "Quick notes" })

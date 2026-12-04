@@ -5,7 +5,7 @@ change is a whole new pacman.conf: pacman-conf has to read it and find exactly t
 repositories meant, then a floating kitty shows it as a diff, waits for Enter, and
 sudo puts it in place, but only if pacman.conf didn't change in the meantime.
 Nothing is installed or downloaded here: a repository turned on gets its package
-list with the next update (SUPER U), never with a lone `pacman -Sy`."""
+list with the next update (the bar's updates), never with a lone `pacman -Sy`."""
 import os
 import re
 import shlex
@@ -202,7 +202,7 @@ def repo_change(d, name, on, refresh):
     words = " and ".join(x for x in (turned_on and "on " + ", ".join(turned_on),
                                      turned_off and "off " + ", ".join(turned_off)) if x)
     notes = change_notes(secs, turned_on, turned_off)
-    done = "Done." + (f" {', '.join(turned_on)}: the package list arrives with your next update (Super + U)."
+    done = "Done." + (f" {', '.join(turned_on)}: the package list arrives with your next update from the bar."
                       if turned_on else "")
     q = shlex.quote
     target = q(str(PACMAN_CONF))
@@ -236,7 +236,7 @@ def repo_about(s):
         text += " · turns on with the other testing ones"
     if s["on"]:
         c = s["counts"]
-        text += (" · package list not downloaded yet: run the updates (Super + U)" if c is None else
+        text += (" · package list not downloaded yet: run the updates from the bar" if c is None else
                  f" · {thousands(c[0])} packages, {thousands(len(c[1]))} installed")
     return text
 

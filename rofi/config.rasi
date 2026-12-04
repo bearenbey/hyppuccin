@@ -21,11 +21,7 @@ configuration {
     me-accept-entry:      "MousePrimary";
     scroll-method:        0;
     disable-history:      false;
-
-    kb-mode-next:         "Tab";
-    kb-mode-previous:     "ISO_Left_Tab";
-    kb-element-next:      "";
-    kb-element-prev:      "";
+    /* keys: rofi's own (Tab moves down the list, Ctrl+Tab switches mode) */
 }
 
 @theme "~/.config/rofi/base.rasi"

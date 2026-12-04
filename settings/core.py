@@ -201,6 +201,20 @@ def save(section, key, value):
     applier.soon()
 
 
+def save_keys(section, entries):
+    """Change several values of one rice.toml section in place (comments stay), in one
+    write, then apply soon. Returns why it wasn't saved, or "" when it was."""
+    try:
+        try:
+            leadfile.set_keys(LEAD, section, entries)
+        except KeyError:   # a section an older rice.toml doesn't have yet
+            leadfile.set_section(LEAD, section, entries)
+    except Exception as e:
+        return f"Not saved: {e}"
+    applier.soon()
+    return ""
+
+
 def save_section(section, entries):
     """Rewrite the key lines of a rice.toml section (its comments stay), apply soon.
     Returns why it wasn't saved, or "" when it was."""

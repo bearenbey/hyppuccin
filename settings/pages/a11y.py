@@ -1,4 +1,4 @@
-"""Accessibility: text and cursor size, reduce motion, zoom, the screen reader and the
+"""Accessibility: text and cursor size, reduce motion, the screen reader and the
 on-screen keyboard (rice.toml [accessibility], hypr/scripts/a11y.sh)."""
 import shutil
 
@@ -26,9 +26,7 @@ def a11y_page(_win):
                             lambda s: f"{round(s * 100)} %")),
                    row("Cursor size", None, pick("cursor_size", [18, 24, 32, 48, 64], 18, lambda s: f"{s} px")),
                    row("Reduce motion", "No window or workspace animations; apps are asked to cut theirs too",
-                       toggle("accessibility", "reduce_motion", a.get("reduce_motion", False))),
-                   row("Zoom", "Super + Alt + = or - zooms at the pointer, Super + Alt + 0 ends it. Step:",
-                       pick("zoom_step", [0.25, 0.5, 1.0], 0.5, lambda s: f"{s:g}×")))
+                       toggle("accessibility", "reduce_motion", a.get("reduce_motion", False))))
 
     def tool(key, title, sub, exe, pkg, start, stop):
         """A switch that turns it on now and at login (start/stop: argv); without the
@@ -43,10 +41,10 @@ def a11y_page(_win):
         return row(title, sub, switch(a.get(key, False) or running(exe), flip))
 
     reader_toggle = [str(ROOT / "hypr/scripts/a11y.sh"), "reader"]
-    reader = tool("screen_reader", "Screen reader", "Orca reads the screen aloud. Super + Alt + S turns it on or off for now.", "orca", "orca",
-                  reader_toggle, reader_toggle)
-    osk = tool("keyboard", "On-screen keyboard", "Opens in text fields. Super + Alt + K shows or hides it.", "squeekboard", "squeekboard",
+    reader = tool("screen_reader", "Screen reader", "Orca reads the screen aloud. Super + Alt + S turns it on or off.",
+                  "orca", "orca", reader_toggle, reader_toggle)
+    osk = tool("keyboard", "On-screen keyboard", "Opens in text fields.", "squeekboard", "squeekboard",
                ["squeekboard"], ["pkill", "-x", "squeekboard"])
-    return page("Accessibility", "Text size, zoom, less motion, a screen reader and an on-screen keyboard "
+    return page("Accessibility", "Text size, less motion, a screen reader and an on-screen keyboard "
                 "(rice.toml [accessibility]).",
                 seeing, group("Screen reader", reader), group("On-screen keyboard", osk))

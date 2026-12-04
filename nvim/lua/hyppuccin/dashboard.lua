@@ -1,5 +1,5 @@
--- The start screen: the hyppuccin mug, shortcuts, and your open todos.
--- Move with j/k (or the mouse), Enter opens. Space h brings it back.
+-- The start screen: the hyppuccin mug, buttons for its parts, and your open todos.
+-- Move with j/k (or the mouse), Enter opens. :Dashboard brings it back.
 local M = {}
 
 local ns = vim.api.nvim_create_namespace("hyppuccin.dashboard")
@@ -18,18 +18,19 @@ local LOGO = {
   { "  ▀▀██████████▀▀       ", "HyDashMug" },
 }
 
--- { icon, text, keys }: Enter runs the keys, so the dashboard and the shortcuts
--- can't drift apart. Icons are Material Design glyphs (DESIGN.md → Icons).
+-- { icon, text, command }: Enter runs the command, shown on the right so it can be
+-- typed anywhere (the keys are all Neovim's own: DESIGN.md → Stock keys only).
+-- Icons are Material Design glyphs (DESIGN.md → Icons).
 local BUTTONS = {
-  { "\u{F0349}", "Find file", "<leader>ff" },
-  { "\u{F021A}", "Recent files", "<leader>fo" },
-  { "\u{F022D}", "Find word", "<leader>fw" },
-  { "\u{F039E}", "New note", "<leader>nn" },
-  { "\u{F00ED}", "Today's note", "<leader>nd" },
-  { "\u{F0756}", "Todo list", "<leader>nt" },
-  { "\u{F03D8}", "Themes", "<leader>th" },
-  { "\u{F030C}", "Cheatsheet", "<leader>ch" },
-  { "\u{F03D6}", "Language servers", "<leader>pm" },
+  { "\u{F0349}", "Find file", "Telescope find_files" },
+  { "\u{F021A}", "Recent files", "Telescope oldfiles" },
+  { "\u{F022D}", "Find word", "Telescope live_grep" },
+  { "\u{F039E}", "New note", "Note" },
+  { "\u{F00ED}", "Today's note", "Today" },
+  { "\u{F0756}", "Todo list", "TodoList" },
+  { "\u{F03D8}", "Themes", "Themes" },
+  { "\u{F030C}", "Cheatsheet", "Cheatsheet" },
+  { "\u{F03D6}", "Language servers", "Mason" },
 }
 local TODO_OPEN, TODO_STARTED = "\u{F0131}", "\u{F0954}" -- - [ ] and - [-]
 local FAST = "\u{F140B}" -- the startup time in the footer
@@ -40,10 +41,6 @@ local TODOS = 5 -- open todos shown
 
 -- extmark priorities: a row's text < the selection < the row's icon and key
 local TEXT, SELECTED, KEEP = 100, 150, 200
-
-local function pretty(keys)
-  return (keys:gsub("^<leader>", "Spc "))
-end
 
 -- state of the dashboard on screen
 local state = { buf = nil, items = {}, footer = "" }
@@ -93,7 +90,7 @@ local function render()
     }, item)
   end
   for _, b in ipairs(BUTTONS) do
-    button(b[1], b[2], pretty(b[3]), { keys = b[3] })
+    button(b[1], b[2], ":" .. b[3], { cmd = b[3] })
   end
 
   local todos = require("hyppuccin.notes").todos(TODOS + 1)
@@ -105,7 +102,7 @@ local function render()
     add("")
     for i, t in ipairs(todos) do
       if i > TODOS then
-        local more = "… more: Spc no"
+        local more = "… more: :Todos"
         add(left .. more, { { #left, #left + #more, "HyDashTodoFile" } })
         break
       end
@@ -205,8 +202,8 @@ local function activate()
   if not it then
     return
   end
-  if it.keys then
-    vim.api.nvim_feedkeys(vim.keycode(it.keys), "m", false)
+  if it.cmd then
+    vim.cmd(it.cmd)
   elseif it.path then
     vim.cmd.edit(vim.fn.fnameescape(it.path))
     pcall(vim.api.nvim_win_set_cursor, 0, { it.lnum, 0 })

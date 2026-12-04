@@ -8,8 +8,8 @@ from gi.repository import Gdk
 from panel import MOTION, TYPE, XXS, S, Gtk, Live, hbox, label, sh, vbox
 
 from core import applier, later, submap
-from pages import (a11y, about, appearance, bar, displays, graphics, input_devices, keyboard, launcher,
-                   network, power, printing, repos, security, sound, thememaker, user, weather)
+from pages import (a11y, about, appearance, bar, displays, graphics, input_devices, launcher, network, power,
+                   printing, repos, security, shortcuts, sound, thememaker, user, weather)
 from ui import clear, css, page, pill, undo
 
 
@@ -28,8 +28,10 @@ PAGES = [
     Page("thememaker", "Theme maker", thememaker.theme_maker_page),
     Page("bar", "Bar", bar.bar_page),
     Page("launcher", "Launcher", launcher.launcher_page),
-    Page("keyboard", "Keyboard", keyboard.keyboard_page),
     Page("input", "Input devices", input_devices.input_page),
+    Page("shortcuts", "Desktop", shortcuts.desktop_page),
+    Page("kitty", "kitty", shortcuts.kitty_page),
+    Page("tmux", "tmux", shortcuts.tmux_page),
     Page("a11y", "Accessibility", a11y.a11y_page),
     Page("weather", "Weather", weather.weather_page),
     Page("displays", "Displays", displays.displays_page),
@@ -54,7 +56,8 @@ PAGE = {p.id: p for p in PAGES}
 TABS = [Tab(tid, icon, title, [p for p in pages if p in PAGE]) for tid, icon, title, pages in (
     ("appearance", "\U000F03D8", "Appearance", ["appearance", "thememaker"]),
     ("desktop", "\U000F1513", "Desktop", ["bar", "launcher", "weather"]),
-    ("keyboard", "\U000F030C", "Keyboard & mouse", ["keyboard", "input"]),
+    ("input", "\U000F030C", "Input devices", ["input"]),
+    ("shortcuts", "\U000F0633", "Shortcuts", ["shortcuts", "kitty", "tmux"]),
     ("a11y", "\U000F0004", "Accessibility", ["a11y"]),
     ("displays", "\U000F0379", "Displays", ["displays", "graphics", "nightlight"]),
     ("sound", "\U000F057E", "Sound", ["sound"]),
@@ -122,7 +125,7 @@ class Window(Gtk.ApplicationWindow):
         root.add_css_class("root")
         self.set_child(root)
 
-        # key_hook(keyval, keycode, state) sees every key first (the Keyboard page
+        # key_hook(keyval, keycode, state) sees every key first (a Shortcuts page
         # recording a shortcut, Esc included); Esc otherwise closes the window and
         # Ctrl+Z runs the Undo on screen, after the focused widget had its turn (a
         # search entry clears itself, a text field undoes its own typing)

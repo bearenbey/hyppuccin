@@ -1,5 +1,5 @@
 #!/bin/bash
-# sysupdate — update the system in a floating kitty (SUPER+U, or click the
+# sysupdate — update the system in a floating kitty (click the
 # Waybar updates icon). Shows what's pending, asks, runs `paru -Syu` (repos +
 # AUR; sudo prompts normally here because this is a real terminal), then
 # refreshes the Waybar count and says whether a reboot is needed. A notification

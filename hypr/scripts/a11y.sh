@@ -1,5 +1,5 @@
 #!/bin/bash
-# a11y — accessibility toggles for the keybinds (Super + Alt + S / Super + Alt + K).
+# a11y — accessibility toggles (Settings → Accessibility).
 # Orca says "Screen reader on" itself, and its speech stopping says it's off, so
 # only a missing program gets a notification (DESIGN.md → Be quiet by default).
 #

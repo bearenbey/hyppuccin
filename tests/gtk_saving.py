@@ -1,5 +1,6 @@
 """Controls save to rice.toml when touched (DESIGN.md: changes apply at once): a
-switch, a dropdown and a spin button, each read back from the file.
+switch, a dropdown and a spin button, each read back from the file; a text field
+on Enter (the second clock's time zone and name).
 argv: TREE. Part of ./test settings."""
 import tomllib
 
@@ -55,6 +56,27 @@ def steps(win):
     spin.set_value(spin.get_value() + 1)
     yield 300
     check("a spin button saves", lead()["input"]["repeat_rate"] == int(spin.get_value()), lead()["input"])
+
+    win.show_page("bar")
+    yield 400
+    dd, name = control(win, "Second clock", Gtk.DropDown), control(win, "Its name", Gtk.Entry)
+    check("Bar: the second clock's time zone and name are there", dd and name)
+    zones = [dd.get_model().get_string(i) for i in range(dd.get_model().get_n_items())]
+    check("…the time zones, by city, after None", zones[0] == "None" and "Tokyo (Asia)" in zones
+          and "London (Europe)" in zones and not any(z.startswith(("Etc", "GMT", "Japan")) for z in zones), zones[:3])
+    dd.set_selected(zones.index("Tokyo (Asia)"))
+    yield 300
+    check("a time zone saves", lead()["bar"].get("second_clock") == "Asia/Tokyo", lead()["bar"])
+    check("…and the name field offers its city", name.get_sensitive() and name.get_placeholder_text() == "Tokyo",
+          name.get_placeholder_text())
+    name.set_text("Kyoto")
+    name.emit("activate")
+    yield 300
+    check("a text field saves on Enter", lead()["bar"].get("second_clock_name") == "Kyoto", lead()["bar"])
+    dd.set_selected(0)
+    yield 300
+    check("None: no second clock, and no name to give", lead()["bar"].get("second_clock") == ""
+          and not name.get_sensitive(), lead()["bar"])
 
 
 G.app(steps)

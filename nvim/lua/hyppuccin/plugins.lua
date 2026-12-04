@@ -7,7 +7,6 @@ return {
     cmd = "Telescope",
     dependencies = { "nvim-lua/plenary.nvim", "nvim-tree/nvim-web-devicons" },
     opts = function()
-      local actions = require("telescope.actions")
       return {
         defaults = {
           -- Material Design glyphs (DESIGN.md → Icons); the caret is the selection's accent mark
@@ -25,10 +24,6 @@ return {
           borderchars = { "\u{2500}", "\u{2502}", "\u{2500}", "\u{2502}", "\u{256D}", "\u{256E}", "\u{256F}", "\u{2570}" }, -- rounded
           path_display = { "truncate" },
           file_ignore_patterns = { "^%.git/" },
-          mappings = {
-            i = { ["<C-j>"] = actions.move_selection_next, ["<C-k>"] = actions.move_selection_previous },
-            n = { ["q"] = actions.close },
-          },
         },
         pickers = {
           find_files = { hidden = true },
@@ -107,13 +102,10 @@ return {
     event = { "InsertEnter", "CmdlineEnter" },
     dependencies = { "rafamadriz/friendly-snippets" },
     opts = {
-      -- Enter takes the item you moved to with Tab / arrows; nothing is picked for you,
-      -- so Enter at the end of a line is still a new line
-      keymap = {
-        preset = "enter",
-        ["<Tab>"] = { "select_next", "snippet_forward", "fallback" },
-        ["<S-Tab>"] = { "select_prev", "snippet_backward", "fallback" },
-      },
+      -- Neovim's own completion keys (blink's default preset): Ctrl+N / Ctrl+P move,
+      -- Ctrl+Y takes the item, Ctrl+E closes the menu, Ctrl+Space opens it. Enter and
+      -- Tab keep their stock jobs: a new line and a tab (Tab also jumps in a snippet)
+      keymap = { preset = "default" },
       appearance = { nerd_font_variant = "mono" },
       completion = {
         list = { selection = { preselect = false, auto_insert = true } },

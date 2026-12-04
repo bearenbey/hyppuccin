@@ -2,7 +2,7 @@
 --
 -- Neovim follows the desktop: `rice theme NAME` (or the bar, or Settings) restyles
 -- every open Neovim too, because rice.toml is watched. [nvim] theme in rice.toml
--- pins Neovim to another theme; the theme picker (Space t h) sets it.
+-- pins Neovim to another theme; the theme picker (:Themes) sets it.
 local rice = require("hyppuccin.rice")
 
 local M = {

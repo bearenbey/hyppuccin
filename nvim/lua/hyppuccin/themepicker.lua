@@ -1,6 +1,6 @@
--- The theme picker (Space t h): every hyppuccin theme, shown live as you move.
+-- The theme picker (:Themes): every hyppuccin theme, shown live as you move.
 --   Enter    Neovim only (saved in rice.toml [nvim] theme)
---   Ctrl-a   the whole desktop (`rice theme NAME`), Neovim follows it
+--   Alt + A  the whole desktop (`rice theme NAME`), Neovim follows it
 --   Esc      back to what it was
 -- The first entry, "Follow the desktop", undoes a Neovim-only choice.
 local M = {}
@@ -63,7 +63,7 @@ function M.open()
 
   local picker = pickers.new({}, {
     prompt_title = "Themes",
-    results_title = "Enter: Neovim · Ctrl-a: whole desktop",
+    results_title = "Enter: Neovim · Alt + A: whole desktop",
     default_selection_index = selected,
     sorting_strategy = "ascending",
     finder = finders.new_table({
@@ -107,7 +107,8 @@ function M.open()
         end
       end
       actions.select_default:replace(pick(theme.choose))
-      map({ "i", "n" }, "<C-a>", pick(function(name)
+      -- the picker's second button: the whole desktop's theme
+      map({ "i", "n" }, "<A-a>", pick(function(name)
         if name == "" then
           theme.choose("")
         else

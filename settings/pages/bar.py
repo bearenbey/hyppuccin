@@ -1,8 +1,15 @@
-"""Bar: Waybar's size, clock and which items show (rice.toml [bar])."""
+"""Bar: Waybar's size, clock (and the clock drawer's second clock) and which items
+show (rice.toml [bar])."""
+import zoneinfo
+
 from panel import Gtk, hbox, label, switch
 
 from core import lead, save
-from ui import group, page, pill, row, spin, toggle
+from ui import dropdown, group, page, pill, row, spin, toggle
+
+# the time zones named after a city (Asia/Tokyo), not the old aliases (Japan, Etc/GMT-9)
+REGIONS = ("Africa", "America", "Antarctica", "Arctic", "Asia", "Atlantic", "Australia", "Europe",
+           "Indian", "Pacific")
 
 BAR_ITEMS = [   # (rice.toml name, icon, title), status icons in bar order
     ("health", "\U000F04C5", "System health"), ("upd", "\U000F06B0", "Updates"),
@@ -15,6 +22,38 @@ OTHER_ITEMS = [("media", "\U000F075A", "Now playing"), ("weather", "\U000F0590",
                ("tray", "\U000F0BAC", "Tray (app icons)")]
 STATUS = [n for n, _, _ in BAR_ITEMS]
 MODES = [("show", "Show"), ("collapsed", "Behind ‹"), ("hidden", "Hide")]
+
+
+def city_of(zone):
+    """"Asia/Tokyo" → "Tokyo" (as the clock drawer names it)."""
+    return zone.rsplit("/", 1)[-1].replace("_", " ")
+
+
+def time_zones():
+    """[(zone, as shown)] A to Z by city: ("Asia/Tokyo", "Tokyo (Asia)")."""
+    out = [(z, f"{city_of(z)} ({z.rsplit('/', 1)[0].replace('_', ' ')})")
+           for z in zoneinfo.available_timezones() if z.split("/")[0] in REGIONS and "/" in z]
+    return sorted(out, key=lambda zn: zn[1])
+
+
+def second_clock(b):
+    """The clock drawer's second clock: a time zone (searchable; "None" for none) and
+    the name it's shown with."""
+    zone = b.get("second_clock", "")
+    name = Gtk.Entry(text=b.get("second_clock_name", ""), placeholder_text=city_of(zone) if zone else "",
+                     width_chars=14, sensitive=bool(zone))
+    name.connect("activate", lambda e: save("bar", "second_clock_name", e.get_text().strip()))
+
+    def pick(z):
+        save("bar", "second_clock", z)
+        name.set_sensitive(bool(z))
+        name.set_placeholder_text(city_of(z) if z else "")
+    zones = time_zones()
+    dd = dropdown([""] + [z for z, _ in zones], zone, pick, names=["None"] + [n for _, n in zones],
+                  search=True, em=16)
+    dd.set_search_match_mode(Gtk.StringFilterMatchMode.SUBSTRING)   # "okyo" finds Tokyo
+    return (row("Second clock", "Beside your time in the clock drawer", dd),
+            row("Its name", "Press Enter to save; empty: its city", name))
 
 
 def bar_page(_win):
@@ -95,7 +134,8 @@ def bar_page(_win):
               row("Text size", "px; also the bar's drawers", spin("font", "size", L["font"]["size"], 10, 18))),
         group("Clock",
               row("24-hour clock", "Off: 03:05 PM", toggle("bar", "clock_24h", b["clock_24h"])),
-              row("Show seconds", None, toggle("bar", "clock_seconds", b["clock_seconds"]))),
+              row("Show seconds", None, toggle("bar", "clock_seconds", b["clock_seconds"])),
+              *second_clock(b)),
         group("Status icons", quick, *status_rows),
         label("“Behind ‹” icons wait behind a ‹ button in the bar; click it to slide them out, "
               "click again to tuck them away.", "hint", wrap=True),

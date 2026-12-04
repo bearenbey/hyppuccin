@@ -1,8 +1,8 @@
 #!/bin/bash
-# quicknote — jot something down without leaving what you're doing (Super + Shift + N).
+# quicknote — jot something down without leaving what you're doing (the app drawer).
 # Opens a small floating nvim in insert mode; when you quit (:wq, or ZZ), the
 # text is appended to quicknotes.md in the notes folder (rice.toml [nvim] notes,
-# ~/Notes by default; the file Space n q opens in Neovim) under a date/time
+# ~/Notes by default; the file :QuickNotes opens in Neovim) under a date/time
 # heading. Quitting with nothing written (or :q!) saves nothing. Saving is what you
 # asked for, so only a note that couldn't be saved gets a notification.
 set -euo pipefail
