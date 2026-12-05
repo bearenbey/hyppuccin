@@ -643,11 +643,16 @@ comes from the design values or is in em.
 because it's downloaded and run on its own.
 
 - a title in accent, once, with a `muted` note: the version, the folder
-- a step: a teal chevron, bold text and a `muted` count (`3/8`)
+- a step: a teal chevron, bold text and a `muted` count (`3/8`). When one
+  installer runs another (`arch-install.sh`'s last step runs `install.sh`), the
+  inner one's steps are indented under the outer step and counted on their own:
+  5/5, then 1/8 … 8/8
 - a caption names a group of lines: teal, bold, UPPERCASE ("WHAT'S NEW")
 - done: a green check with normal text for what just changed. Many changes of one
   kind are summed up on one line ("Linked 16 configs into ~/.config and 4 commands
-  into ~/.local/bin"), and `--verbose` lists each
+  into ~/.local/bin"), and `--verbose` lists each. A dry run says what it would
+  do ("Would link 16 configs…") with the check and the text `muted`, so green
+  marks only what's done
 - already so: a green check with `muted` text. What was already in place is
   counted on one line at the end of the step ("21 already in place"), and
   `--verbose` lists it
@@ -657,7 +662,8 @@ because it's downloaded and run on its own.
   isn't a loop. If the program fails, its last lines follow. A program that asks
   questions, like paru (the password, which package to pick), runs in full instead
 - a question: only where the answer can't be undone later (go ahead with the
-  install, update now). It lines up under the text above it, with the default in
+  install, update now), or for a setting that wasn't given (`arch-install.sh`'s
+  time zone and user: Programs → Arguments first). It lines up under the text above it, with the default in
   brackets, which Enter takes; a yes or no shows it in capitals (`[Y/n]`)
 - a warning: a yellow alert
 - an error: a red close-circle with what happened and what to do, on stderr
@@ -784,16 +790,5 @@ information are teal, and values are `bright`.
 
 A difference found goes here until it's fixed. The desktop was last read against
 this page on 2026-12-05 (the refactor's three stages) and the website on
-2026-12-04. What they found is fixed.
-
-Where this page is silent or says two things:
-
-- How a step count runs when one installer runs another: `install.sh`'s 1/8 … 8/8
-  inside `arch-install.sh`'s 5/5.
-- `arch-install.sh`'s setup questions (time zone, user…): Programs allows them,
-  because the answer wasn't given, while the kit keeps a question for what can't be
-  undone later.
-- Whether "Sentence case everywhere" covers the capital "GENERATED" note at the
-  top of each generated file.
-- How a dry run's lines look: they say what would be done ("Would link 16 configs…")
-  with the green check that marks what was just done.
+2026-12-04. What they found is fixed, and nothing is known where this page is
+silent or says two things.

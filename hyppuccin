@@ -70,7 +70,7 @@ MOVED_TIP = "refs/hyppuccin/moved-from"
 
 # ── Look: DESIGN.md → Terminal output, shared with install.sh (tools/term.sh) ──
 import term  # noqa: E402
-from term import MUTED, R, YELLOW, did, die, home, warn  # noqa: E402
+from term import MUTED, R, YELLOW, did, die, home, warn, would  # noqa: E402
 
 
 def git(*args, raw=False, stdin=None, timeout=60, check=True):
@@ -456,7 +456,7 @@ def report(steps, backup, dry):
     plain = by.get("update", []) + by.get("delete", []) + by.get("chmod", [])
     if plain:
         n = len(plain)
-        did(f"{'Would update' if dry else 'Updated'} {n} file{'s' * (n != 1)} you hadn't changed")
+        (would if dry else did)(f"{'Would update' if dry else 'Updated'} {n} file{'s' * (n != 1)} you hadn't changed")
         label = {"delete": "Removed", "chmod": "Mode   "}
         for s in plain:
             what = label.get(s.kind) or ("New    " if getattr(s, "new", False) else "Updated")
@@ -466,7 +466,7 @@ def report(steps, backup, dry):
                 term.each(f"{what.strip()} {s.path}")   # "New …", "Updated …", "Removed …", "Mode …"
     if by.get("merge"):
         n = len(by["merge"])
-        did(f"{'Would merge' if dry else 'Merged'} hyppuccin's changes into {n} file{'s' * (n != 1)} you edited")
+        (would if dry else did)(f"{'Would merge' if dry else 'Merged'} hyppuccin's changes into {n} file{'s' * (n != 1)} you edited")
         for s in by["merge"]:   # listed in a dry run, else with --verbose and in the log
             if dry:
                 term.info(f"{MUTED}Merged{R}  {s.path}")
@@ -480,8 +480,8 @@ def report(steps, backup, dry):
         if not dry and any(s.data is not None for s in by["keep"]):
             term.info(f"{MUTED}hyppuccin's versions are in {home(backup / 'hyppuccin')}{R}", err=True)
     for s in by.get("settings", []):
-        did(f"rice.toml: {'would keep' if dry else 'kept'} your {len(s.kept)} "
-           f"setting{'s' * (len(s.kept) != 1)}" + (f", {len(s.new)} new" if s.new else ""))
+        (would if dry else did)(f"rice.toml: {'would keep' if dry else 'kept'} your {len(s.kept)} "
+                                f"setting{'s' * (len(s.kept) != 1)}" + (f", {len(s.new)} new" if s.new else ""))
         for sec, key, val, new in s.kept:   # all of them in a dry run, else the ones whose default moved
             if new is not MISSING:
                 term.info(f"{YELLOW}Yours{R}   {setting(sec, key)} = {shown(val)} {MUTED}(hyppuccin's default is now {shown(new)}){R}")
@@ -783,7 +783,7 @@ def cmd_update(args):
         term.step("Files")
         report(steps, backup, dry=True)
         for link in becomes_copies(steps, removed_between(head, target)):   # what keep_copies() does in the second half
-            did(f"{home(link)} would become your own copy {MUTED}(hyppuccin removes it){R}")
+            would(f"{home(link)} would become your own copy {MUTED}(hyppuccin removes it){R}")
         print()
         term.note("Dry run: nothing was changed")
         return 0

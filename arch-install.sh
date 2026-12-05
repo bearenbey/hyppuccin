@@ -98,10 +98,13 @@ _would() {   # WOULD = TEXT, or in a dry run what it would do: "Added …" → "
     esac
     WOULD="Would $base${1:${#verb}}"
 }
-did()  { _would "$1"; _line "$C_green" "$I_OK" "$WOULD"; _log "   ok  $WOULD"; }   # done just now
+_did() {   # the done line: green, or in a dry run muted, as it isn't done
+    if (( DRY )); then _line "$C_muted" "$I_OK" "$C_muted$WOULD$R"; else _line "$C_green" "$I_OK" "$WOULD"; fi
+}
+did()  { _would "$1"; _did; _log "   ok  $WOULD"; }   # done just now
 each() {   # done just now, one of many of a kind: in the log (--verbose lists each); summed up on one did line
     _would "$1"; _log "   ok  $WOULD"
-    if (( VERBOSE )); then _line "$C_green" "$I_OK" "$WOULD"; fi
+    if (( VERBOSE )); then _did; fi
 }
 ok()   { _line "$C_green" "$I_OK" "$C_muted$1$R"; _log "   ok  $1"; }       # already so
 same() {   # already in place: counted into one line at the end of the step (--verbose lists each)

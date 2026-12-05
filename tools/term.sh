@@ -8,8 +8,11 @@
 #                       once, at the top; NOTE in muted (the version, the folder);
 #                       ICON instead of hyppuccin's ("" for none)
 #   step TEXT           a step, counted (3/8) when STEPS is set
+#   under               from here on, steps and their lines are indented under the
+#                       step of the program that started this one (arch-install.sh's
+#                       last step runs install.sh), which counts its own steps
 #   did TEXT            done just now; in a dry run (DRY=1) what it would do
-#                       ("Linked …" → "Would link …")
+#                       ("Linked …" → "Would link …"), muted: green is for what's done
 #   each TEXT           done just now, one of many of a kind: in the log (VERBOSE=1
 #                       lists each); the script sums them up on one did line
 #   ok TEXT             already so (muted)
@@ -42,7 +45,7 @@
 shopt -s extglob   # before the functions: their patterns need it
 
 TERM_TTY=0; [[ -t 1 ]] && TERM_TTY=1
-TERM_STEP=0 TERM_SAME=0
+TERM_STEP=0 TERM_SAME=0 TERM_IN=''   # TERM_IN: what every line takes in front (under)
 LIVE_OUT=${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/hyppuccin-live.$$
 : "${DRY:=0}" "${VERBOSE:=0}" "${LOG:=}"
 
@@ -75,7 +78,7 @@ _log() {   # _log LINE…: into the log, without colours
     local l
     for l; do printf '%s\n' "${l//$'\e['*([0-9;])m/}"; done >> "$LOG"
 }
-_line() { printf '   %s%s%s  %s\n' "$1" "$2" "$R" "$3"; }   # an icon line under a step
+_line() { printf '%s   %s%s%s  %s\n' "$TERM_IN" "$1" "$2" "$R" "$3"; }   # an icon line under a step
 _stderr() {   # _stderr LINE: onto stderr. Colours and icons follow stdout, so when stdout
              # is the terminal but stderr goes to a file or a pipe (`2>file`), it goes plain
     local l=$1
@@ -98,9 +101,10 @@ step() {
     _same
     local n=
     if [[ -n ${STEPS:-} ]]; then TERM_STEP=$((TERM_STEP + 1)); n=$TERM_STEP/$STEPS; fi
-    printf '\n%s%s%s  %s%s%s%s\n' "$C_teal" "$I_STEP" "$R" "$B" "$1" "$R" "${n:+  $C_muted$n$R}"
+    printf '\n%s%s%s%s  %s%s%s%s\n' "$TERM_IN" "$C_teal" "$I_STEP" "$R" "$B" "$1" "$R" "${n:+  $C_muted$n$R}"
     _log "" "==> $1${n:+  ($n)}"
 }
+under() { TERM_IN='   ' IN="   $IN"; }   # see the top
 _would() {   # WOULD = TEXT, or in a dry run (DRY=1) what it would do: "Linked 16 configs…"
             # → "Would link 16 configs…". A line that starts with no verb here stays as it is
     WOULD=$1
@@ -115,10 +119,13 @@ _would() {   # WOULD = TEXT, or in a dry run (DRY=1) what it would do: "Linked 1
     esac
     WOULD="Would $base${1:${#verb}}"
 }
-did()  { _would "$1"; _line "$C_green" "$I_OK" "$WOULD"; _log "   ok  $WOULD"; }
+_did() {   # the done line: green, or in a dry run muted, as it isn't done
+    if (( ${DRY:-0} )); then _line "$C_muted" "$I_OK" "$C_muted$WOULD$R"; else _line "$C_green" "$I_OK" "$WOULD"; fi
+}
+did()  { _would "$1"; _did; _log "   ok  $WOULD"; }
 each() {
     _would "$1"; _log "   ok  $WOULD"
-    if (( VERBOSE )); then _line "$C_green" "$I_OK" "$WOULD"; fi
+    if (( VERBOSE )); then _did; fi
 }
 ok()   { _line "$C_green" "$I_OK" "$C_muted$1$R"; _log "   ok  $1"; }
 same() {
@@ -137,14 +144,14 @@ yes_no() {   # yes_no "question" y|n → 0 for yes (arch-install.sh has the same
 }
 die() {
     _same
-    _stderr "$C_red$I_BAD$R  $1"
+    _stderr "$TERM_IN$C_red$I_BAD$R  $1"
     _log "error: $1"
     if [[ -s $LOG ]]; then _stderr "$IN${C_muted}Everything it printed: $(tilde "$LOG")$R"; fi
     exit "${2:-1}"
 }
 last() {
     _same
-    printf '\n%s%s%s  %s%s%s%s\n' "$C_green" "$I_OK" "$R" "$B" "$1" "$R" "${2:+  $C_muted$2$R}"
+    printf '\n%s%s%s%s  %s%s%s%s\n' "$TERM_IN" "$C_green" "$I_OK" "$R" "$B" "$1" "$R" "${2:+  $C_muted$2$R}"
     _log "" "ok  $1${2:+  ($2)}"
 }
 took() {
@@ -162,7 +169,7 @@ status() {   # status [TEXT]: see the top. Without a terminal, only a TEXT is pr
         TERM_COLS=${TERM_COLS#* }; (( ${TERM_COLS:-0} > 20 )) || TERM_COLS=80
     fi
     if [[ -z ${1:-} ]]; then printf '\r\e[K'; return 0; fi
-    printf '\r\e[K%s%s%s' "$C_muted" "${1:0:TERM_COLS-1}" "$R"
+    printf '\r\e[K%s%s%s%s' "$TERM_IN" "$C_muted" "${1:0:TERM_COLS-${#TERM_IN}-1}" "$R"
 }
 on_screen() {
     [[ -n ${KITTY_PID:-} ]] && ! pidof -q hyprlock || return 1

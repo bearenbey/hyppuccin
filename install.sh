@@ -60,6 +60,7 @@ for arg in "$@"; do
         *) die "Unknown option $arg. See ./install.sh --help." 2 ;;
     esac
 done
+(( PART )) && under   # its steps (1/8 …) line up under arch-install.sh's last one (5/5)
 : "${USER:=$(id -un)}"   # unset under `env -i` and some su/runuser setups
 
 # ── Packages ────────────────────────────────────────────────────────────

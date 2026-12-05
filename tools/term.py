@@ -135,6 +135,13 @@ def did(text):
     log(f"   ok  {text}")
 
 
+def would(text):
+    """In a dry run, what would be done ("Would merge …"): muted, as green marks only
+    what's done."""
+    _line(MUTED, I_OK, f"{MUTED}{text}{R}")
+    log(f"   ok  {text}")
+
+
 def each(text):
     """Done just now, one of many of a kind: in the log (VERBOSE lists each); the
     script sums them up on one did() line."""
