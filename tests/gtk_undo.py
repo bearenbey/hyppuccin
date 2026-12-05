@@ -97,9 +97,10 @@ def in_place_of(win, was):
 
 def scroll_to(win, widget):
     sw = page(win)
+    adj = sw.get_vadjustment()
     ok, pt = widget.compute_point(sw.get_child(), Graphene.Point().init(0, 0))
-    if ok:
-        sw.get_vadjustment().set_value(max(0, pt.y - sw.get_height() / 3))
+    if ok:   # pt is in the view as scrolled now
+        adj.set_value(max(0, adj.get_value() + pt.y - sw.get_height() / 3))
 
 
 def shot(win, name, near=None):
@@ -219,6 +220,43 @@ def steps(win):
     check("launcher: Undo writes the entry back, the same bytes", sha(APP) == before)
     check("launcher: back in the launcher, the line gone", row_titled(win, "Hyppuccin test app")
           and not any(t for t, _ in lines_shown(page(win))))
+
+    # ── Launcher, your order: type a place, Enter moves the app there ──
+    def places():
+        """[(title, place field)] of the apps in the launcher, top to bottom."""
+        return [(title_of(row_of(w)), w) for w in walk(page(win))
+                if isinstance(w, Gtk.Entry) and w.has_css_class("mono") and w.get_mapped()]
+    check("launcher: places only in your order (shipped: most used first)",
+          lead()["launcher"]["sort"] != "custom" and not places(), lead()["launcher"]["sort"])
+    sort = next((w for w in walk(row_titled(win, "Drawer order")) if isinstance(w, Gtk.DropDown)), None)
+    sort.set_selected(2)   # Your order
+    yield 600
+    before = places()
+    check("launcher: your order gives each app its place, 1 up", len(before) > 1 and [w.get_text() for _, w in before]
+          == [str(n) for n in range(1, len(before) + 1)], [w.get_text() for _, w in before])
+    titles = [t for t, _ in before]
+    check("launcher: the entry has a place", "Hyppuccin test app" in titles, titles)
+    n = titles.index("Hyppuccin test app")
+    to = 1 if n > 0 else len(before)   # somewhere else
+    r = row_titled(win, "Hyppuccin test app")
+    was = neighbours(r)
+    field = before[n][1]
+    field.set_text("x")
+    check("launcher: a place takes digits only", field.get_text() == "", field.get_text())
+    field.set_text(str(to))
+    field.emit("activate")
+    yield 600
+    now = [t for t, _ in places()]
+    check("launcher: Enter moves the app to that place", now.index("Hyppuccin test app") == to - 1, now)
+    check("launcher: saved as your order", lead()["launcher"]["order"].index("rice-custom-hyppuccin-test") == to - 1,
+          lead()["launcher"]["order"])
+    check("launcher: its old place says where it went", *in_place_of(win, was))
+    check("launcher: the line offers Undo", G.undo_offered(page(win)), lines_shown(page(win)))
+    yield from shot(win, "launcher-moved", line_label(win))
+    check("launcher: Ctrl + Z is handled", ctrl_z(win) is True)
+    yield 600
+    check("launcher: Undo puts the order back, the line gone", [t for t, _ in places()] == [t for t, _ in before]
+          and not any(t for t, _ in lines_shown(page(win))), [t for t, _ in places()])
 
     # ── Displays: forget a remembered display ──
     mons = STATE / "rice/monitors"

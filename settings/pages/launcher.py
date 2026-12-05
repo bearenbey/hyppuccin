@@ -195,15 +195,62 @@ def launcher_page(_win):
         no_undo()
         ids = list(ids)
         ids[n], ids[n + step] = ids[n + step], ids[n]
+        put_order(ids)
+
+    def put_order(ids):
         save("launcher", "order", ids)
         apps_filter().write_order()
         later(rebuild, ms=150)
 
+    def move_to(ids, n, to):
+        """Move app n to place `to` (0 up) in your order. It may go out of sight, so
+        its old place says where it went, with Undo (DESIGN.md → The kit → Undo)."""
+        no_undo()
+        old, ids = list(ids), list(ids)
+        ids.insert(to, ids.pop(n))
+        put_order(ids)
+
+        def put_back():
+            state["gone_at"] = None
+            put_order(old)
+        # the old place: between the apps that were above and below it
+        state["gone_at"] = ("shown", n + 1 if to < n else n)
+        say_gone(f"\U000F012C  Moved {state['apps'][old[n]]['name']} to {to + 1}.", undo=put_back)
+
+    def place_field(ids, n):
+        """App n's place in your order, from 1; type another and Enter moves it there
+        (past the end: last). Leaving it unsaved shows its place again."""
+        here = str(n + 1)
+        digits = len(str(len(ids)))
+        e = Gtk.Entry(text=here, width_chars=max(2, digits), max_width_chars=max(2, digits),
+                      max_length=digits, xalign=0.5, input_purpose=Gtk.InputPurpose.DIGITS)
+        e.add_css_class("mono")
+
+        def only_digits(_e):
+            text = e.get_text()
+            if not text.isdigit() and text:
+                e.set_text("".join(c for c in text if c.isdigit()))
+
+        def go(_e):
+            text = e.get_text()
+            to = min(max(int(text), 1), len(ids)) - 1 if text else n
+            if to == n:
+                e.set_text(here)
+            else:
+                move_to(ids, n, to)
+        e.connect("changed", only_digits)
+        e.connect("activate", go)
+        focus = Gtk.EventControllerFocus()
+        focus.connect("leave", lambda _c: e.set_text(here))
+        e.add_controller(focus)
+        return e
+
     def app_row(app_id, a, arrows=()):
         sub = {"system": app_id, "own": f"{app_id} · your entry", "custom": "Added here"}[a["kind"]]
-        r = row(a["name"], a["comment"] or sub, *arrows,
+        r = row(a["name"], a["comment"] or sub,
                 button("\U000F0A7A", lambda: change(delete, app_id, a), tooltip="Delete this entry")
                 if a["kind"] == "custom" else None,
+                *arrows,   # after Delete, so the places and arrows of all rows line up
                 pill("Remove", lambda: change(remove, app_id, a["name"], state["shown"].index(app_id))) if a["shown"]
                 else pill("Add", lambda: toggle_app(app_id, True)),
                 icon=app_icon(a["icon"]), cut=bool(a["comment"]))   # the app's own words
@@ -227,12 +274,15 @@ def launcher_page(_win):
         missing = [k for k in listed() if k not in apps]
 
         def arrows(n):
+            """Your order: the place to type over, and Up and Down (disabled at the
+            ends, so the places and arrows line up in columns)."""
             if sort != "custom":
                 return ()
-            return (button("\U000F005D", lambda: move(shown, n, -1), tooltip="Up") if n > 0 else None,
-                    button("\U000F0045", lambda: move(shown, n, 1), tooltip="Down") if n < len(shown) - 1 else None)
+            return (place_field(shown, n),
+                    button("\U000F005D", lambda: move(shown, n, -1), tooltip="Up", sensitive=n > 0),
+                    button("\U000F0045", lambda: move(shown, n, 1), tooltip="Down", sensitive=n < len(shown) - 1))
         how = {"used": "Most used first: using an app moves it up",
-               "name": "A to Z by name", "custom": "In your order: move them with the arrows"}[sort]
+               "name": "A to Z by name", "custom": "Your order: type a place or use the arrows"}[sort]
         holder.append(group("Order", row("Drawer order", how,
                                          dropdown(list(LAUNCHER_SORTS), sort, set_sort,
                                                   names=list(LAUNCHER_SORTS.values()), em=15))))
