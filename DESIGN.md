@@ -190,6 +190,9 @@ flowchart TD
 
 ### Be considerate
 
+> What you most want, is what you most can't have. And what you most can't have,
+> is what you already had, and lost.
+
 - **Prevent mistakes.** Offer only what works. A feature whose package is
   missing shows a "needs the X package" row instead of a control that fails.
   Settings never installs anything.
