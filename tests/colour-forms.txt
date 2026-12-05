@@ -1,0 +1,29 @@
+# What rice check must find (find) and let pass (pass), one per line: tests/quick.py
+# colour_forms() plants each in a scratch copy and runs the real rice check. Kept in a
+# .txt file, which rice check doesn't read, so these aren't problems of the project.
+# Colours as the apps take them: CSS, GTK, Hyprland, Qt (#aarrggbb), a terminal.
+find #89b4fa
+find #89b4faff
+find #8bf
+find #8bfa
+find 0xff89b4fa
+find rgb(89b4fa)
+find rgba(137, 180, 250, 0.5)
+find rgb(137 180 250)
+find rgb(137 180 250 / 50%)
+find hsl(217, 92%, 76%)
+find hsla(217 92% 76% / .5)
+find oklch(0.78 0.11 260)
+find 38;2;137;180;250
+find 48;5;117
+# Black and white (glass, shadows, masks), a terminal's own palette colour (it follows
+# the terminal's theme), a number and an SVG part's name, which aren't colours.
+pass #fff
+pass #000
+pass #fff8
+pass #ffffff80
+pass rgba(0, 0, 0, 0.4)
+pass rgb(255 255 255 / 10%)
+pass \033[34m
+pass issue #12
+pass url(#fade)

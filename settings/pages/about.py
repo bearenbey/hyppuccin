@@ -50,11 +50,14 @@ def human_bytes(n):
     return f"{n:.1f} PB"
 
 
+SYS_BLOCK = Path("/sys/class/block")   # every block device: disks, partitions, dm-N
+
+
 def disks_of(dev):
     """The whole disks a block device is on: "/dev/nvme0n1p2" → {"nvme0n1"}, and through
     device mapper (LUKS, LVM): "/dev/mapper/root" → the disks under it."""
     name = os.path.basename(os.path.realpath(dev))   # /dev/mapper/root → dm-0
-    node = Path("/sys/class/block") / name
+    node = SYS_BLOCK / name
     try:
         under = [p.name for p in (node / "slaves").iterdir()]
     except OSError:   # a partition has no slaves/

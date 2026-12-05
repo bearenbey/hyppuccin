@@ -191,17 +191,30 @@ def poke_bard():
     return True
 
 
+def same_session(pid):
+    """Whether pid runs with our XDG_RUNTIME_DIR: the desktop's programs reach the
+    desktop's bar, never another session's (or a test's, which has a folder of its own)."""
+    try:
+        with open(f"/proc/{pid}/environ", "rb") as f:
+            env = dict(v.split(b"=", 1) for v in f.read().split(b"\0") if b"=" in v)
+    except OSError:
+        return False
+    mine = os.environ.get("XDG_RUNTIME_DIR")
+    return env.get(b"XDG_RUNTIME_DIR") == (mine.encode() if mine is not None else None)
+
+
 def bar_signal(n):
     """Make Waybar re-run the module that has "signal": n (like `pkill -RTMIN+n -x
     waybar`, without starting a process). A POLLED module only shows what bard.py
     publishes, so bard is woken instead; it signals Waybar once it has published.
     bard.py, a Waybar module, has Waybar as its parent and signals that directly;
-    others look Waybar up in /proc once."""
+    others look Waybar up in /proc once. Only a Waybar of this session (same_session)."""
     if n in POLLED and poke_bard():
         return
     if not _bar or any(read(f"/proc/{p}/comm") != "waybar" for p in _bar):
         ppid = os.getppid()
-        _bar[:] = [ppid] if read(f"/proc/{ppid}/comm") == "waybar" else pids_of("waybar")
+        found = [ppid] if read(f"/proc/{ppid}/comm") == "waybar" else pids_of("waybar")
+        _bar[:] = [p for p in found if same_session(p)]
     for pid in _bar:
         try:
             os.kill(pid, signal.SIGRTMIN + n)

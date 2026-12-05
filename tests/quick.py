@@ -14,7 +14,8 @@
   Settings pages     every page builds and its live views load, in a scratch copy
                      with its own state, in a window that's never shown; again from
                      an empty rice.toml. The User page's picture chooser lists the
-                     pictures it can read, with no deprecated GTK call
+                     pictures it can read, with no deprecated GTK call; Printing's
+                     Start it looks again once the service is started
   install.sh         --dry-run --no-packages in a scratch copy with a home of its own,
                      sudo and the session's tools stood in: it runs to the end, changes
                      nothing, never calls sudo, and sums up the config links
@@ -36,12 +37,19 @@
                      maps the keys you give at once
   App drawer tools   the tools without a key are in the app drawer, their scripts run
                      the right commands (stand-ins for hyprshot, rofi, cliphist…)
-  Bar facts          what the bar's scripts work out from what they read (the Wi-Fi band)
+  Bar facts          what the bar's scripts work out from what they read (the Wi-Fi band);
+                     the bar's signal reaches only the Waybar of its own session
+  Fixed bugs         each bug a refactor fixed, with a check that fails if it comes back:
+                     the health check after boot, setwall's picker and previews, drawers
+                     on a scaled screen, Neovim's tab after a resize and :Yesterday across
+                     a clock change, the muted app glyph, About's disks under LUKS and LVM
+                     (Neovim's and GTK's where they're installed)
   Design rules       DESIGN.md rules a reading of the files can check: the notification
                      centre's one subject, the power menu's keys, the glyphs (search,
                      coffee, Neovim's and the prompt's dots and arrows), no window shadow,
                      the apps' own keys, kitty's bell with reduce motion, every program's
-                     --help and unknown option (stderr, exit 2), rice's subcommands, and
+                     --help and unknown option (stderr, exit 2), rice's and hyppuccin's
+                     subcommands (--help shows the help, nothing runs), and
                      a time of day as the bar's clock shows it"""
 import hashlib
 import importlib.machinery
@@ -50,8 +58,10 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
+import textwrap
 import time
 import tomllib
 import xml.etree.ElementTree as ET
@@ -95,6 +105,20 @@ def doctor(g, ctx):
                     "(no Hyprland session: not the bar scripts or ~/.config paths)"
         total = re.search(r"^error:\s+(\d+) problems? \(", r.stdout, re.M)   # it ran to the end
         g.check("hyppuccin doctor", r.returncode == 0 or (total and int(total[1]) == left_out), last)
+    # a bar script that stops half way through its line: doctor gives up when its time is
+    # up, as with one that prints nothing (in a Python of its own, so a hang can't stall ./test)
+    probe = ("import sys, time; sys.path[:0] = ['tools']; import doctor; t = time.monotonic(); "
+             "r = doctor.first_line(\"sh -c 'printf half; sleep 9'\", timeout=1); "
+             "print(repr(r), time.monotonic() - t)")
+    try:
+        p = subprocess.run([sys.executable, "-I", "-B", "-c", probe], cwd=ROOT, capture_output=True, text=True,
+                           timeout=8)
+        said = p.stdout.split()
+        ok = len(said) == 2 and said[0] == "None" and float(said[1]) < 3
+        detail = p.stdout.strip() or p.stderr.strip()[-200:]
+    except subprocess.TimeoutExpired:
+        ok, detail = False, "still waiting after 8 s"
+    g.check("doctor gives up on a bar script that stops half way through its line", ok, detail)
 
 
 def python_files(root=ROOT):
@@ -774,15 +798,36 @@ def design_rules(g, ctx):
         if not (h.returncode == 0 and h.stdout.strip() and u.returncode == 2 and u.stderr.strip() and not u.stdout.strip()):
             off.append((cmd[-1], h.returncode, u.returncode))
     g.check("--help prints how to use it; an unknown option says so on stderr, exit 2 (Programs)", not off, off)
-    # a subcommand refuses what it doesn't take, before it runs (rice plymouth --help
-    # once redrew the boot splash)
+    # a subcommand refuses what it doesn't take, before it runs
     off = []
-    for args in (["plymouth", "--help"], ["check", "--nope"], ["theme", "a", "b"], ["theme", "--help"],
+    for args in (["plymouth", "--nope"], ["check", "--nope"], ["theme", "a", "b"], ["theme", "--nope"],
                  ["set", "x"], ["apply", "--nope"]):
         r = subprocess.run(["./rice", *args], cwd=tree, env=env, capture_output=True, text=True, timeout=10)
         if not (r.returncode == 2 and r.stderr.strip() and not r.stdout.strip()):
             off.append((" ".join(args), r.returncode))
     g.check("rice's subcommands refuse what they don't take: stderr, exit 2, nothing run (Programs)", not off, off)
+    # and --help shows rice's help, as hyppuccin's do: the page and nothing else, so
+    # nothing ran (rice plymouth --help once redrew the boot splash)
+    page = subprocess.run(["./rice", "--help"], cwd=tree, env=env, capture_output=True, text=True, timeout=10).stdout
+    off = []
+    for args in (["apply", "--help"], ["theme", "--help"], ["theme", "NAME", "-h"], ["set", "--help"],
+                 ["wallpaper", "--help"], ["check", "--help"], ["plymouth", "-h"]):
+        r = subprocess.run(["./rice", *args], cwd=tree, env=env, capture_output=True, text=True, timeout=10)
+        if not (r.returncode == 0 and page.strip() and r.stdout == page and not r.stderr.strip()):
+            off.append((" ".join(args), r.returncode, r.stdout[:40]))
+    g.check("rice's subcommands: --help shows rice's help and runs nothing (Programs)", not off, off)
+    # hyppuccin's subcommands: --help shows the help; an unknown option is refused before
+    # anything runs (update fetches, doctor checks), and points at the help
+    off = []
+    for sub in ("update", "source", "doctor", "greeter"):
+        h = subprocess.run(["./hyppuccin", sub, "--help"], cwd=tree, env=env, capture_output=True, text=True, timeout=10)
+        u = subprocess.run(["./hyppuccin", sub, "--no-such-option"], cwd=tree, env=env, capture_output=True,
+                           text=True, timeout=10)
+        if not (h.returncode == 0 and f"hyppuccin {sub}" in h.stdout and u.returncode == 2
+                and u.stderr.strip().endswith("See hyppuccin --help.") and not u.stdout.strip()):
+            off.append((sub, h.returncode, u.returncode, u.stderr.strip()[-40:]))
+    g.check("hyppuccin's subcommands: --help shows the help, an unknown option says so on stderr, exit 2, "
+            "and points at hyppuccin --help (Programs)", not off, off)
 
     # a time of day is shown as the bar's clock shows it ([bar] clock_24h): through
     # common.time_format (Settings: core.time_of_day), never a typed %H:%M
@@ -803,11 +848,32 @@ def design_rules(g, ctx):
         quiet[name] = (ok_run.stdout + ok_run.stderr == "" and "working" in bad_run.stderr
                        and "working" not in bad_run.stdout)
     g.check("the live line runs quietly without a terminal, and a failure shows its last lines", all(quiet.values()), quiet)
+    colour_forms(g, ctx)
     g.summary = ("notification centre, power menu keys, search glyph, coffee glyph, shadow, tmux, Neovim, kitty, "
-                 "glyphs, help, subcommands, time of day, live line")
+                 "glyphs, help, subcommands, time of day, live line, colour forms")
 
 
-def bar_facts(g, _ctx):
+def colour_forms(g, ctx):
+    """rice check (the real one, in a scratch copy) finds a colour typed in any form the
+    apps take, and lets black, white and a terminal's own colours pass: tests/colour-forms.txt
+    planted as a file, a line per colour."""
+    rows = [ln.split(" ", 1) for ln in (ROOT / "tests/colour-forms.txt").read_text().splitlines()
+            if ln and not ln.startswith("#")]
+    found = [c for k, c in rows if k == "find"]
+    passing = [c for k, c in rows if k == "pass"]
+    tree = scratch_tree(ctx.base / "colours", stub_rice=False)
+    lines = found + passing
+    (tree / "tools/planted.py").write_text("".join(f"x = {c!r}\n" for c in lines))
+    r = subprocess.run(["./rice", "check"], cwd=tree, env=own_dirs(ctx.base / "colours-home"),
+                       capture_output=True, text=True, timeout=60)
+    flagged = {int(n) for n in re.findall(r"^\s+tools/planted\.py:(\d+):", r.stdout, re.M)}
+    missed = [c for n, c in enumerate(found, 1) if n not in flagged]
+    wrong = [c for n, c in enumerate(passing, len(found) + 1) if n in flagged]
+    g.check("rice check finds a colour typed in any form, and lets black, white and the terminal's own pass "
+            "(Colour)", not missed and not wrong, {"missed": missed, "flagged": wrong})
+
+
+def bar_facts(g, ctx):
     """What the bar's scripts work out from what they read, without a desktop: each fact
     a bug once got wrong."""
     sys.path.insert(0, str(ROOT / "waybar/scripts"))
@@ -815,7 +881,202 @@ def bar_facts(g, _ctx):
     bands = {f: wifi.band(f) for f in ("5955 MHz", "5925 MHz", "5180 MHz", "2437 MHz")}
     g.check("Wi-Fi: 6 GHz from 5925 MHz, not 5 GHz by its first digit", bands == {
         "5955 MHz": "6 GHz", "5925 MHz": "6 GHz", "5180 MHz": "5 GHz", "2437 MHz": "2.4 GHz"}, bands)
-    g.summary = "the Wi-Fi band"
+    bar_signal_session(g, ctx)
+    g.summary = "the Wi-Fi band, the bar's signal in its own session"
+
+
+def bar_signal_session(g, ctx):
+    """common.bar_signal() reaches only the Waybar of its own session (XDG_RUNTIME_DIR):
+    a test, with a runtime folder of its own, never makes the desktop's bar redraw. Two
+    stand-in Waybars (sleep, named waybar), one in the test's session and one in
+    another; a signal ends a sleep, so the one it reached is gone."""
+    base = ctx.base / "bar-signal"
+    for d in ("run", "other"):
+        (base / d).mkdir(parents=True, exist_ok=True)
+        (base / d).chmod(0o700)
+    fake = base / "waybar"
+    shutil.copy2(shutil.which("sleep"), fake)
+    ours = subprocess.Popen([str(fake), "9"], env={**os.environ, "XDG_RUNTIME_DIR": str(base / "run")})
+    theirs = subprocess.Popen([str(fake), "9"], env={**os.environ, "XDG_RUNTIME_DIR": str(base / "other")})
+    try:
+        n = 18   # the network module's: a redraw does no harm if it reaches a real bar
+        subprocess.run([sys.executable, "-I", "-B", "-c",
+                        f"import sys; sys.path.insert(0, 'waybar/scripts'); import common; common.bar_signal({n})"],
+                       cwd=ROOT, env={**os.environ, "XDG_RUNTIME_DIR": str(base / "run")}, timeout=10)
+        try:
+            reached = ours.wait(timeout=2) == -(signal.SIGRTMIN + n)
+        except subprocess.TimeoutExpired:
+            reached = False
+        spared = theirs.poll() is None
+    finally:
+        for p in (ours, theirs):
+            p.kill()
+            p.wait()
+    g.check("the bar's signal reaches the Waybar of its own session, never another session's",
+            reached and spared, {"its own session's": reached, "another session's spared": spared})
+
+
+# ── Fixed bugs: each bug a refactor fixed, with a check that fails if it comes back ──
+
+GTK_HERE = Path("/usr/lib/girepository-1.0/Gtk-4.0.typelib").exists()   # not on GitHub's runner
+
+
+def probe(code, paths=("waybar/scripts",), env=None):
+    """What a Python of its own prints, run from the project with paths first on sys.path:
+    a probe that changes what a module sees (the clock, a command) changes nothing here."""
+    pre = f"import sys; sys.path[:0] = {[str(ROOT / p) for p in paths]!r}\n"
+    r = subprocess.run([sys.executable, "-I", "-B", "-c", pre + textwrap.dedent(code)], cwd=ROOT, env=env,
+                       capture_output=True, text=True, timeout=30)
+    return r.stdout.strip() or r.stderr.strip()[-300:]
+
+
+def fixed_bugs(g, ctx):
+    left = []
+    # health.py asked about failed services only once a minute had gone by since an
+    # imagined last time at 0, so in the first minute after boot it never asked
+    out = probe("""
+        import time
+        import health
+        time.monotonic, time.sleep = (lambda: 30.0), (lambda s: None)   # half a minute after boot
+        asked = []
+        health.failed_units = lambda: asked.append(1) or (1, 0)
+        health.run(lambda *v: None, once=True)
+        print(len(asked))
+    """)
+    g.check("the bar's health check asks about failed services at once, even just after boot", out == "1", out)
+
+    setwall_picker(g, ctx)
+
+    # a drawer opened under the wrong spot on a scaled screen: Hyprland's cursor and
+    # monitor positions are both logical px, so nothing is divided by the scale
+    if GTK_HERE:
+        out = probe("""
+            import json
+            import panel
+            spots = {"cursorpos": {"x": 2100, "y": 10}, "monitors": [{"focused": True, "x": 1920, "scale": 1.5}]}
+            panel.sh = lambda *a, **_k: json.dumps(spots[a[1]])
+            print(panel._pointer())
+        """)
+        g.check("a drawer opens under the pointer on a scaled screen (logical px, not divided by the scale)",
+                out == "180", out)
+    else:
+        left.append("drawers")
+
+    if shutil.which("nvim"):
+        nvim_fixes(g, ctx)
+    else:
+        left.append("Neovim")
+
+    # Settings → Sound showed a muted app with another glyph than the audio drawer
+    drawer = re.findall(r'"set-sink-input-mute".*?"(\\U000F[0-9A-F]{4})"',
+                        (ROOT / "waybar/scripts/audiopanel.py").read_text(), re.S)
+    settings = re.findall(r'"app",\s*"\\U000F[0-9A-F]{4}",\s*"(\\U000F[0-9A-F]{4})"',
+                          (ROOT / "settings/pages/sound.py").read_text())
+    g.check("a muted app has the same glyph in Settings → Sound as in the audio drawer",
+            drawer and drawer == settings, {"drawer": drawer, "Settings": settings})
+
+    if GTK_HERE:
+        about_disks(g, ctx)
+    else:
+        left.append("About's disks")
+    g.summary = "health after boot, setwall, drawers, Neovim, muted glyph, About's disks" + \
+                (f" ({listed(left)} need what isn't installed here)" if left else "")
+
+
+def setwall_picker(g, ctx):
+    """setwall with nothing given: the picker (rofi, stood in for) sets the picture picked,
+    and each picture gets a preview of its own (sunset.png and sunset.jpg once shared one)."""
+    base = ctx.base / "setwall"
+    tree, bins, home, calls = base / "tree", base / "bin", (base / "home"), base / "calls"
+    (tree / "hypr/scripts").mkdir(parents=True)
+    shutil.copy2(ROOT / "hypr/scripts/setwall.sh", tree / "hypr/scripts/setwall.sh")
+    (tree / "rice.toml").write_text('[wallpaper]\npath = "~/Pictures/wallpapers/b.webp"\n')
+    walls = home / "Pictures/wallpapers"
+    walls.mkdir(parents=True)
+    bins.mkdir()
+    for f in ("sunset.png", "sunset.jpg", "b.webp"):
+        (walls / f).write_bytes(b"not really a picture")
+    log = f'echo "$(basename "$0") $*" >> {calls}\n'
+    stubs = {bins / "rofi": log + "cat >/dev/null\necho 2\n",    # the third, A to Z: sunset.png
+             bins / "ffmpeg": 'for a; do last=$a; done\n: > "$last"\n',   # the preview it's asked for
+             bins / "notify-send": log, tree / "rice": log}
+    for path, body in stubs.items():
+        path.write_text("#!/bin/bash\n" + body)
+        path.chmod(0o755)
+    env = {"PATH": f"{bins}:/usr/bin", "HOME": str(home.resolve()), "XDG_CACHE_HOME": str(base / "cache")}
+    r = subprocess.run(["bash", str(tree / "hypr/scripts/setwall.sh")], env=env, capture_output=True, text=True,
+                       timeout=20)
+    ran = calls.read_text().splitlines() if calls.exists() else []
+    g.check("setwall's picker sets the picture picked, by its path in ~/Pictures/wallpapers",
+            r.returncode == 0 and ran == ["rofi -dmenu -i -show-icons -format i -no-custom -selected-row 0 -a 0 "
+                                          f"-theme {home.resolve()}/.config/rofi/wallpaper.rasi",
+                                          "rice set wallpaper.path ~/Pictures/wallpapers/sunset.png", "rice apply"],
+            f"exit {r.returncode}, ran {ran}, {r.stderr.strip()[-160:]}")
+    previews = sorted(p.name for p in (base / "cache/setwall").glob("*.jpg"))
+    g.check("…with a preview for each picture: sunset.png's and sunset.jpg's apart",
+            previews == ["b.webp.jpg", "sunset.jpg.jpg", "sunset.png.jpg"], previews)
+
+
+def nvim_fixes(g, ctx):
+    """A headless Neovim with a copy of nvim/ as its config: a resize keeps the tab in use
+    (:tabdo ended on the last one), and :Yesterday counts days by the calendar (a day
+    with a clock change isn't 24 hours long)."""
+    cfg, notes = ctx.base / "nvim-fixes", ctx.base / "nvim-notes"
+    shutil.copytree(ROOT / "nvim", cfg / "nvim", ignore=shutil.ignore_patterns("lazy-lock.json"))
+    script = cfg / "fixes.lua"
+    script.write_text(f"""
+vim.opt.rtp:prepend(vim.fn.stdpath("config"))
+require("hyppuccin.autocmds")
+local out = {{}}
+vim.cmd("tabnew | tabnew | tabfirst")
+vim.api.nvim_exec_autocmds("VimResized", {{}})
+out.tab = vim.fn.tabpagenr()
+-- half past midnight on the day after the clocks went forward in London (23 hours long)
+local real_date, real_time = os.date, os.time
+local now = real_time({{ year = 2026, month = 3, day = 30, hour = 0, min = 30 }})
+os.time = function(t) return t and real_time(t) or now end
+os.date = function(f, t) return real_date(f, t or now) end
+local notes = require("hyppuccin.notes")
+notes.dir = function() return {json.dumps(str(notes))} end
+notes.daily(-1)
+out.yesterday = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ":t")
+notes.daily()
+out.today = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ":t")
+io.stdout:write(vim.json.encode(out))
+""")
+    env = dict(os.environ, TZ="Europe/London", XDG_CONFIG_HOME=str(cfg), XDG_STATE_HOME=str(ctx.base / "nvim-state"),
+               XDG_DATA_HOME=str(ctx.base / "nvim-data"))
+    r = subprocess.run(["nvim", "--headless", "--clean", "-l", str(script)], capture_output=True, text=True,
+                       timeout=20, env=env)
+    try:
+        got = json.loads(r.stdout)
+    except ValueError:
+        got = {"error": (r.stdout + r.stderr).strip()[-300:]}
+    g.check("Neovim: a resize evens out every tab's splits and stays on the tab in use", got.get("tab") == 1, got)
+    g.check("Neovim: :Yesterday the day after a clock change is the day before, by the calendar",
+            got.get("yesterday") == "2026-03-29.md" and got.get("today") == "2026-03-30.md", got)
+
+
+def about_disks(g, ctx):
+    """About → Storage names the disk under an encrypted (LUKS) or LVM root: a stand-in
+    /sys/class/block with LVM in LUKS on nvme0n1p2."""
+    fake = ctx.base / "sys-block"
+    part = fake / "devices/nvme0n1/nvme0n1p2"
+    part.mkdir(parents=True)
+    (part / "partition").write_text("2\n")
+    (fake / "nvme0n1").symlink_to(fake / "devices/nvme0n1")
+    (fake / "nvme0n1p2").symlink_to(part)
+    for dm, under in (("dm-0", "nvme0n1p2"), ("dm-1", "dm-0")):   # LUKS on the partition, LVM in LUKS
+        (fake / dm / "slaves").mkdir(parents=True)
+        (fake / dm / "slaves" / under).symlink_to(fake / under)
+    out = probe(f"""
+        from pathlib import Path
+        import pages.about as about
+        about.SYS_BLOCK = Path({str(fake)!r})
+        print(sorted(about.disks_of("/dev/dm-1")), sorted(about.disks_of("/dev/dm-0")),
+              sorted(about.disks_of("/dev/nvme0n1p2")))
+    """, paths=("waybar/scripts", "tools", "settings"))
+    g.check("About → Storage finds the disk under LUKS and LVM", out == "['nvme0n1'] ['nvme0n1'] ['nvme0n1']", out)
 
 
 GROUPS = [("hyppuccin doctor", doctor), ("Python", python), ("Defaults", defaults), ("Templates", templates),
@@ -823,4 +1084,5 @@ GROUPS = [("hyppuccin doctor", doctor), ("Python", python), ("Defaults", default
           ("Settings pages, from an empty rice.toml", lambda g, ctx: pages(g, ctx, empty=True)),
           ("install.sh", install), ("Super + E", file_manager), ("Pop-up quiet", on_screen),
           ("Shortcuts", shortcut_names), ("Stock keys", stock_keys), ("Shortcut keys", shortcut_keys),
-          ("App drawer tools", drawer_tools), ("Bar facts", bar_facts), ("Design rules", design_rules)]
+          ("App drawer tools", drawer_tools), ("Bar facts", bar_facts), ("Fixed bugs", fixed_bugs),
+          ("Design rules", design_rules)]

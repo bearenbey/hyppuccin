@@ -1,5 +1,6 @@
 """Every Settings page builds, and every live view on it loads its data, in a window
-that's never shown; the User page's picture chooser lists the pictures it can read.
+that's never shown; the User page's picture chooser lists the pictures it can read, and
+Printing's Start it looks again once the service is started.
 argv: TREE (a scratch copy). Part of ./test quick."""
 import time
 import traceback
@@ -65,6 +66,36 @@ def steps(win):
             G.check(name, lv._t_loaded and not lv._t_error,
                     lv._t_error or f"still loading after {WAIT_S} s")
     picture_chooser()
+    yield from printing_start(win)
+
+
+def printing_start(win):
+    """Printing → Start it (CUPS off): once the service is started, the page looks again.
+    It once stayed on "Printing is off" until Settings was opened again. CUPS and the
+    pop-up are stood in for, so this runs without them."""
+    import pages.printing as P
+    from gtk_common import Gtk
+    asked = []
+    P.printers = lambda: asked.append(1) or {"ok": False, "error": "cupsd isn't running", "printers": [],
+                                             "default": "", "jobs": []}
+    P.in_popup = lambda _cls, _title, _cmd, on_done=None, **_kw: on_done and on_done()
+    content = P.printing_page(win)
+
+    def start_it():
+        return next((w for w in G.walk(content) if isinstance(w, Gtk.Button) and w.get_label() == "Start it"), None)
+    for _ in range(30):
+        if start_it():
+            break
+        yield 100
+    start = start_it()
+    G.check("Printing: with CUPS off, the page offers Start it", start)
+    if start:
+        start.emit("clicked")
+        for _ in range(30):
+            if len(asked) > 1:
+                break
+            yield 100
+    G.check("Printing: once the service is started, the page looks again", len(asked) > 1, f"asked {len(asked)} times")
 
 
 def picture_chooser():

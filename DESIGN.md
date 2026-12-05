@@ -784,12 +784,7 @@ information are teal, and values are `bright`.
 
 A difference found goes here until it's fixed. The desktop was last read against
 this page on 2026-12-05 (the refactor's three stages) and the website on
-2026-12-04. What they found is fixed, apart from these, which wait for hyppuccin:
-
-- `hyppuccin update --help`, `hyppuccin source --help` and `hyppuccin doctor --help`
-  answer "Unknown option" (exit 2) instead of showing the help.
-- An unknown option of `hyppuccin update` says "See hyppuccin help."; the others say
-  "See hyppuccin --help."
+2026-12-04. What they found is fixed.
 
 Where this page is silent or says two things:
 

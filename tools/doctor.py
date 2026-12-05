@@ -60,14 +60,29 @@ def strip_jsonc(text):
     return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
 
 
+def line_within(fd, timeout):
+    """The first line from the pipe fd, with its newline, as readline() gives it ("" when
+    it closes with nothing), or None if it isn't whole within `timeout` s: a script that
+    stops half way through its line can't keep doctor waiting."""
+    data, deadline = b"", time.monotonic() + timeout
+    while b"\n" not in data:
+        left = deadline - time.monotonic()
+        if left <= 0 or not select.select([fd], [], [], left)[0]:
+            return None
+        chunk = os.read(fd, 4096)
+        if not chunk:   # closed: what came is all there is
+            return data.decode(errors="replace")
+        data += chunk
+    return data[:data.index(b"\n") + 1].decode(errors="replace")
+
+
 def first_line(cmd, timeout=10):
     """First stdout line of a shell command, which is then stopped with everything it
     started: None if nothing came within `timeout` s, a RuntimeError if it failed silently."""
     with subprocess.Popen(["sh", "-c", f"exec {cmd}"], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           text=True, start_new_session=True) as p:
         try:
-            ready, _, _ = select.select([p.stdout], [], [], timeout)
-            line = p.stdout.readline() if ready else None
+            line = line_within(p.stdout.fileno(), timeout)
         finally:
             # it runs in its own session: this also stops whatever it started
             with contextlib.suppress(ProcessLookupError):
