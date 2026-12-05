@@ -56,7 +56,7 @@
 - 🧪 **A theme maker.** Pick ten colours in Settings, watch a live preview, save. Every other shade is mixed for you, the same way the bundled themes are made.
 - 🪶 **Light on memory.** One bar daemon of about 13 MB follows audio, network, Bluetooth, battery, notifications, media, health and workspaces, where there used to be 15 Python processes. The wallpaper is kept in memory at your screen's size, not at 4K.
 
-<p align="center"><img src="screenshots/lockscreen.png" alt="The hyppuccin lock screen: the steaming mug over the clock, the date and the password field" width="100%"><br><sub>The lock screen, which is also the login screen.</sub></p>
+<p align="center"><img src="screenshots/lockscreen.png" alt="The hyppuccin lock screen: the bar's mug over the clock, the date and the password field" width="100%"><br><sub>The lock screen, which is also the login screen.</sub></p>
 
 ## 🌈 Themes
 

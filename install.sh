@@ -535,7 +535,8 @@ else
 fi
 if live "$CONFIG/rofi/scripts/apps-filter.py"; then   # its line: "launcher: 12 shown, 240 hidden"
     if (( ! DRY )) && [[ $(<"$LIVE_OUT") =~ launcher:\ ([0-9]+)\ shown,\ ([0-9]+)\ hidden ]]; then
-        did "Filtered the app drawer: ${BASH_REMATCH[1]} apps shown, ${BASH_REMATCH[2]} hidden"
+        drawer_shown=${BASH_REMATCH[1]}
+        did "Filtered the app drawer: $drawer_shown app$( (( drawer_shown == 1 )) || echo s) shown, ${BASH_REMATCH[2]} hidden"
     else did "Filtered the app drawer"; fi
 else
     warn "The rofi app filter failed; it runs again when you next install an app"
