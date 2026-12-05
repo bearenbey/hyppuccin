@@ -355,7 +355,7 @@ Changing hyppuccin itself? Run **`./test`** from the hyppuccin folder. It checks
 
 ## 🍴 Forks and spins
 
-hyppuccin doesn't take pull requests, and only its author pushes to this repository ([why](DESIGN.md#who-changes-hyppuccin)). **Want to push something? Push it to a fork of your own, and run your hyppuccin from there.** hyppuccin is [MIT licensed](LICENSE), so your fork is yours to change and share, as long as the licence goes with it. Bugs and questions go in an [issue](https://github.com/bearenbey/hyppuccin/issues).
+hyppuccin doesn't take pull requests, and only hyppuccin pushes to this repository ([why](DESIGN.md#who-changes-hyppuccin)). **Want to push something? Push it to a fork of your own, and run your hyppuccin from there.** hyppuccin is [MIT licensed](LICENSE), so your fork is yours to change and share, as long as the licence goes with it. Bugs and questions go in an [issue](https://github.com/bearenbey/hyppuccin/issues).
 
 **Your own fork, step by step:**
 

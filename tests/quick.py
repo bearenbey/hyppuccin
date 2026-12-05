@@ -758,7 +758,7 @@ def design_rules(g, ctx):
     typed = sorted(str(p.relative_to(ROOT)) for p in [*(ROOT / "nvim").rglob("*.lua"), ROOT / "starship/starship.toml.tmpl"]
                    if re.search(r"\\u\{25CF\}|\\u\{25CC\}|[●❯❮]", p.read_text()))
     g.check("Neovim and the prompt draw their dots and arrows from Material Design (Icons)", not typed, typed)
-    # Programs (tools/ and rofi/scripts/ too, the owner said on 2026-12-05): help on stdout
+    # Programs (tools/ and rofi/scripts/ too, hyppuccin decided on 2026-12-05): help on stdout
     # (exit 0), an unknown option on stderr (exit 2). In a scratch copy with a home of its
     # own, so a program that ignored the option would change nothing real
     tree = scratch_tree(ctx.base / "programs", stub_rice=False)

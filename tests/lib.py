@@ -49,8 +49,8 @@ def run_group(title, fn, *args):
 
 
 def shipped_lead():
-    """rice.toml as hyppuccin ships it, which the tests read instead of yours (the owner,
-    2026-12-05), so your own settings never fail them: your file with every setting back
+    """rice.toml as hyppuccin ships it, which the tests read instead of yours (hyppuccin's
+    decision, 2026-12-05), so your own settings never fail them: your file with every setting back
     at its default (leadfile.DEFAULTS, which the shipped file matches) and your own tables
     emptied. Its comments, order and keys stay, so a setting the file lacks, or one with
     no default, still shows. On GitHub the file is the shipped one, so nothing changes."""

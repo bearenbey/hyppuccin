@@ -10,7 +10,7 @@ something new; the website; and, last, what doesn't follow this page yet.
 
 **The rule:** build new things from what's on this page. If a piece is missing,
 add it here and to the kit first, then use it. If a rule gets in the way, only
-the owner changes it, for a reason that holds for everyone who uses hyppuccin
+hyppuccin changes it, for a reason that holds for everyone who uses hyppuccin
 (won't-do #2), and everything that follows it changes with it. A rule that allows
 an exception names it in place; any other place that differs is listed in
 [Exceptions](#exceptions), with its reason.
@@ -21,28 +21,26 @@ flowchart TD
     wontDo -- yes --> notIn["It doesn't go in"]
     wontDo -- no --> onPage{"Can it be built from<br>what's on this page?"}
     onPage -- yes --> build["Build it from the kit's pieces<br>and the named values"]
-    onPage -- "a piece is missing" --> piece["Add it here and to the kit first.<br>A new look needs the owner's yes"]
+    onPage -- "a piece is missing" --> piece["Add it here and to the kit first.<br>A new look needs hyppuccin's yes"]
     piece --> build
-    onPage -- "a rule gets in the way" --> owner{"The owner decides"}
-    owner -- "changes it for everyone<br>(won't-do #2)" --> changed["The rule changes, and so<br>does all that follows it"]
-    owner -- "makes an exception" --> exception["Listed in Exceptions,<br>with its reason"]
-    owner -- "keeps it" --> fits["A version that<br>fits the rule"]
+    onPage -- "a rule gets in the way" --> decides{"hyppuccin decides"}
+    decides -- "changes it for everyone<br>(won't-do #2)" --> changed["The rule changes, and so<br>does all that follows it"]
+    decides -- "makes an exception" --> exception["Listed in Exceptions,<br>with its reason"]
+    decides -- "keeps it" --> fits["A version that<br>fits the rule"]
     changed --> build
     exception --> build
     fits --> build
     build --> check["Check it: rice check, the tests, and pictures<br>in a dark and a light theme, at two text sizes"]
 ```
 
-> The owner agreed to everything on this page on 2026-12-05. A change to it is
-> the owner's decision and moves this date. Only the last section, what doesn't
-> follow this page yet, changes as differences are found and fixed.
+> Agreed on 2026-12-05. The date changes whenever this page does, except for the
+> last section, which lists what's still open.
 
 
 ## What hyppuccin won't do
 
-The homepage has this list word for word. Change one, change the other.
-Anything new is checked against it first, on the desktop or on the website. If
-it breaks one of the ten, it doesn't go in.
+Anything new is checked against this list first, on the desktop or on the
+website. If it breaks one of the ten, it doesn't go in.
 
 1. **hyppuccin will NOT support plugins for the desktop.** Features go into the
    desktop itself, built from the kit, and nothing from outside hooks into it.
@@ -84,7 +82,7 @@ it breaks one of the ten, it doesn't go in.
 
 ## Who changes hyppuccin
 
-**Only hyppuccin's author pushes to its repository or merges into it.** Pull
+**Only hyppuccin pushes to its repository or merges into it.** Pull
 requests aren't taken from anyone, and nobody else gets write access. There are
 no exceptions: not for a small fix, a good idea or a friend. This is as settled
 as the list above.
@@ -96,9 +94,9 @@ Why:
   itself, `rice`, `install.sh`, the login screen. Code from someone else can hide
   what it does, however carefully it's read. Taking none leaves nowhere for it
   to hide.
-- **One person answers for all of it.** When something breaks, or a promise on
-  this page isn't kept, one person answers for it, and that person decided every
-  change. A merge would make them answer for a decision someone else made.
+- **hyppuccin answers for all of it.** When something breaks, or a promise on
+  this page isn't kept, hyppuccin answers for it, and it decided every change. A
+  merge would make it answer for a decision someone else made.
 
 **Want to push something? Push it to your own fork.** Fork the repository, point
 your hyppuccin at the fork with `hyppuccin source ADDRESS`, push your changes
@@ -109,7 +107,7 @@ manual (Your own fork).
 
 ```mermaid
 flowchart LR
-    author["hyppuccin's author"] -- pushes --> repo[("hyppuccin's<br>repository")]
+    hyppuccin["hyppuccin"] -- pushes --> repo[("hyppuccin's<br>repository")]
     repo -- "hyppuccin update,<br>when you run it" --> every["Every hyppuccin"]
     you["You"] -- "fork it and push" --> fork[("Your fork")]
     fork -- "hyppuccin source ADDRESS,<br>then hyppuccin update" --> yours["Your hyppuccin,<br>your settings kept"]
@@ -313,7 +311,7 @@ Ritchie, Ken Thompson and Doug McIlroy.
 
 ### Try it early, rebuild what's clumsy
 
-- **Small steps, tried at once.** A change runs on the author's own desktop the
+- **Small steps, tried at once.** A change runs on hyppuccin's own desktop the
   day it's made, and reaches everyone in small updates (2.01, 2.02…) between the
   bigger ones.
 - **Throw away the clumsy part and rebuild it.** Something that works badly is
@@ -721,7 +719,7 @@ its reason:
    another program can read, arguments before questions.
 4. **Build it from kit pieces.**
 5. **Missing a piece?** Add it to the kit and to the table above first, then use it.
-   A new look needs a yes from the owner before it goes in.
+   A new look needs hyppuccin's yes before it goes in.
 6. **Use only named values:** colour roles and the shared values in `rice.toml`.
    `rice check` must pass.
 7. **Keep the words short,** in sentence case.
@@ -752,7 +750,7 @@ you read instead of a panel you glance at. They're at the top of
 The current page in the nav is the chosen state (accent fill). Icons that carry
 information are teal, and values are `bright`.
 
-**The website's own exceptions**, chosen by the owner:
+**The website's own exceptions**, chosen by hyppuccin:
 
 - **The offset second card:** cards, buttons and title text sit on an offset
   copy of themselves, each in its own hue. The yellow rule under the nav and
@@ -768,7 +766,7 @@ information are teal, and values are `bright`.
 **The website follows the won't-do list too.** For a page, that means:
 
 - **Leave the design alone.** New content goes into what's already there, like a
-  sentence or a FAQ answer. Anything that would look new needs the owner's yes
+  sentence or a FAQ answer. Anything that would look new needs hyppuccin's yes
   first.
 - **Be easy to find (5).** The website's build writes what search engines and AI
   tools read, and its README explains how. Nothing on the site asks anyone to
@@ -786,7 +784,7 @@ information are teal, and values are `bright`.
 
 A difference found goes here until it's fixed. The desktop was last read against
 this page on 2026-12-05 (the refactor's three stages) and the website on
-2026-12-04. What they found is fixed, apart from these, which wait for the owner:
+2026-12-04. What they found is fixed, apart from these, which wait for hyppuccin:
 
 - `hyppuccin update --help`, `hyppuccin source --help` and `hyppuccin doctor --help`
   answer "Unknown option" (exit 2) instead of showing the help.
