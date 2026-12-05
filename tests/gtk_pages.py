@@ -1,5 +1,6 @@
 """Every Settings page builds, and every live view on it loads its data, in a window
-that's never shown. argv: TREE (a scratch copy). Part of ./test quick."""
+that's never shown; the User page's picture chooser lists the pictures it can read.
+argv: TREE (a scratch copy). Part of ./test quick."""
 import time
 import traceback
 
@@ -63,6 +64,35 @@ def steps(win):
             name = f"{entry.title} shows its live data" + (f" ({n + 1})" if len(ls) > 1 else "")
             G.check(name, lv._t_loaded and not lv._t_error,
                     lv._t_error or f"still loading after {WAIT_S} s")
+    picture_chooser()
+
+
+def picture_chooser():
+    """The User page's picture chooser: it lists the pictures save_face can read, and
+    no other files, with no GTK call that's deprecated (so it outlives GTK 4)."""
+    import warnings
+
+    from gtk_common import Gio
+    from pages.user import picture_filter
+
+    with warnings.catch_warnings(record=True) as said:
+        warnings.simplefilter("always")
+        images = picture_filter()
+
+    def takes(content_type, name):
+        info = Gio.FileInfo()
+        info.set_content_type(content_type)
+        info.set_display_name(name)
+        return images.match(info)
+
+    pictures = {"image/png": "a.png", "image/jpeg": "a.jpg", "image/webp": "a.webp"}
+    others = {"text/plain": "a.txt", "application/pdf": "a.pdf"}
+    G.check("User: the picture chooser lists PNG, JPEG and WebP pictures, not text or PDF",
+            all(takes(t, n) for t, n in pictures.items()) and not any(takes(t, n) for t, n in others.items()),
+            {t: takes(t, n) for t, n in {**pictures, **others}.items()})
+    G.check("User: the picture chooser uses no deprecated GTK call",
+            not [w for w in said if issubclass(w.category, DeprecationWarning)],
+            "; ".join(str(w.message) for w in said))
 
 
 G.app(steps, show=False)

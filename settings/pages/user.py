@@ -30,6 +30,16 @@ def save_face(src, face):
     write_face(face, bytes(png))
 
 
+def picture_filter():
+    """The picture chooser's filter: the images save_face can read, asked of GdkPixbuf
+    (GTK's own add_pixbuf_formats() is deprecated since GTK 4.20)."""
+    images = Gtk.FileFilter(name="Images")
+    for fmt in GdkPixbuf.Pixbuf.get_formats():
+        for mime in fmt.get_mime_types():
+            images.add_mime_type(mime)
+    return images
+
+
 def write_face(face, data):
     """data as face, replaced in one step."""
     tmp = face.with_name(".face.tmp")
@@ -90,10 +100,8 @@ def user_page(win):
     name.connect("activate", lambda _e: save_name())
 
     def choose_picture():
-        images = Gtk.FileFilter(name="Images")
-        images.add_pixbuf_formats()
         filters = Gio.ListStore.new(Gtk.FileFilter)
-        filters.append(images)
+        filters.append(picture_filter())
         dialog = Gtk.FileDialog(title="Choose a picture", filters=filters)
         if (HOME / "Pictures").is_dir():
             dialog.set_initial_folder(Gio.File.new_for_path(str(HOME / "Pictures")))

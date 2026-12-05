@@ -13,7 +13,8 @@
                      Lua …)
   Settings pages     every page builds and its live views load, in a scratch copy
                      with its own state, in a window that's never shown; again from
-                     an empty rice.toml
+                     an empty rice.toml. The User page's picture chooser lists the
+                     pictures it can read, with no deprecated GTK call
   install.sh         --dry-run --no-packages in a scratch copy with a home of its own,
                      sudo and the session's tools stood in: it runs to the end, changes
                      nothing, never calls sudo, and sums up the config links
