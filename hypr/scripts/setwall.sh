@@ -24,21 +24,22 @@ esac
 img="${1:-}"
 if [ -z "$img" ]; then
     # Preview grid. Thumbnails (16:9, 528x297) are cached and only remade when
-    # the wallpaper file is newer, so the picker opens fast even with 4K PNGs.
+    # the wallpaper file is newer, so the picker opens fast even with 4K PNGs. Each
+    # is named after the whole file name, so sunset.png and sunset.jpg get one each.
     THUMBS="${XDG_CACHE_HOME:-$HOME/.cache}/setwall"
     mkdir -p "$THUMBS"
     mapfile -t files < <(find "$WALLDIR" -maxdepth 1 -type f -iregex '.*\.\(png\|jpe?g\|webp\)' -printf '%f\n' | sort)
     [ ${#files[@]} -gt 0 ] || { say "No images in $WALLDIR_SHORT. Add some, then try again."; exit 1; }
     # shellcheck disable=SC2016   # $1 $2 $3 belong to the inner sh
     for f in "${files[@]}"; do
-        t="$THUMBS/${f%.*}.jpg"
+        t="$THUMBS/$f.jpg"
         [ "$t" -nt "$WALLDIR/$f" ] || echo "$f"
     done | xargs -r -d '\n' -P "$(nproc)" -I{} sh -c '
         f="$1"; ffmpeg -loglevel error -y -i "$2/$f" -frames:v 1 -q:v 3 \
-          -vf "scale=528:297:force_original_aspect_ratio=increase,crop=528:297" "$3/${f%.*}.jpg"' _ {} "$WALLDIR" "$THUMBS"
+          -vf "scale=528:297:force_original_aspect_ratio=increase,crop=528:297" "$3/$f.jpg"' _ {} "$WALLDIR" "$THUMBS"
     # drop the previews of wallpapers that are gone
     declare -A keep=()
-    for f in "${files[@]}"; do keep["${f%.*}.jpg"]=1; done
+    for f in "${files[@]}"; do keep["$f.jpg"]=1; done
     for t in "$THUMBS"/*.jpg; do
         [ -n "${keep[$(basename "$t")]:-}" ] || rm -f "$t"
     done
@@ -49,11 +50,11 @@ if [ -z "$img" ]; then
     for i in "${!files[@]}"; do [ "${files[$i]}" = "$current" ] && sel=$i; done
 
     i=$(for f in "${files[@]}"; do
-            printf '%s\0icon\x1f%s\n' "${f%.*}" "$THUMBS/${f%.*}.jpg"
+            printf '%s\0icon\x1f%s\n' "${f%.*}" "$THUMBS/$f.jpg"
         done | rofi -dmenu -i -show-icons -format i -no-custom \
                 -selected-row "$sel" -a "$sel" \
                 -theme ~/.config/rofi/wallpaper.rasi) || exit 0
-    img="${files[$i]}"
+    img="$WALLDIR/${files[$i]}"
 fi
 [ -f "$img" ] || img="$WALLDIR/$img"
 [ -f "$img" ] || { echo "setwall: No such image: ${1:-$img}. Give its path, or a file name in $WALLDIR_SHORT." >&2; exit 1; }

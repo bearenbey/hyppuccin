@@ -12,7 +12,13 @@ TREE = Path(sys.argv[1])
 for sub in ("waybar/scripts", "tools", "settings"):
     sys.path.insert(0, str(TREE / sub))
 
-import panel  # noqa: E402,F401  (first: re-execs with the preload)
+# Importing panel closes the drawer its pidfile names (one drawer at a time). Here that
+# pidfile is the test's own, beside its tree, so a test never closes yours; everything
+# else (hyprctl, Wayland) keeps the session's runtime folder
+import common  # noqa: E402
+common.RUNTIME_DIR, _runtime = str(TREE.parent), common.RUNTIME_DIR
+import panel  # noqa: E402  (first: re-execs with the preload)
+common.RUNTIME_DIR = _runtime
 import gi  # noqa: E402
 gi.require_version("Graphene", "1.0")
 from gi.repository import Gdk, Gio, GLib, Graphene, Gtk  # noqa: E402,F401
@@ -62,6 +68,21 @@ def lines_shown(root):
 def undo_offered(root):
     """Whether a status line under root offers Undo."""
     return any(u for _, u in lines_shown(root))
+
+
+LARGER = 1.25   # a larger text size: Settings → Accessibility → Text size at 125%
+
+
+def larger_text(win):
+    """The text sizes from a larger font.size, as `rice` works them out (type_steps), and
+    what Settings sizes from them when it starts: the sidebar (16 em), the sliders (20 em).
+    Pages built from now on use them; the caller forgets the built ones to see them all."""
+    import ui
+    size = round(panel.TYPE["body"] * LARGER)
+    panel.TYPE.update(small=size - 1, body=size, large=size + 2, title=round(size * 1.5), display=size * 2)
+    ui.WIDE = 20 * size
+    next(w for w in walk(win) if w.has_css_class("sidebar")).set_size_request(16 * size, -1)
+    win.style.load_from_string(panel.base_css() + ui.css())
 
 
 def shot(win, path):

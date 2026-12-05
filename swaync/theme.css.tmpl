@@ -23,9 +23,14 @@
   --text-color-disabled: {{ c.muted }};
   --bg-selected: {{ c.accent }};
   --notification-icon-size: {{ size.icon_lg }}px;
+  --notification-group-icon-size: {{ size.icon }}px;   /* a group's header: as an app in a list */
   --border: 1px solid var(--noti-border-color);
   --border-radius: {{ shape.radius }}px;
   --notification-shadow: none;   /* depth comes from glass, not shadows */
   --font-size-body: {{ type.body }}px;
   --font-size-summary: {{ type.large }}px;
+  /* hovers and a group folding: the one duration (DESIGN.md → Motion; 0 with reduce
+     motion). The names are swaync's, misspelling included. */
+  --hover-tranistion: background {{ motion.duration }}s ease;
+  --group-collapse-tranistion: opacity {{ motion.duration }}s ease;
 }

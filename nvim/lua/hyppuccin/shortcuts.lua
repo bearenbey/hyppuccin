@@ -7,7 +7,7 @@ local M = {}
 M.given = {} -- { command = "\ n" }: the keys as people read them, by command
 local mapped = {} -- the left-hand sides mapped last time, to take off on a change
 
--- list: { { lhs, cmd, desc, shown }, … } as keys.lua has them
+-- list: keys.lua's rows, { { lhs = …, cmd = …, desc = …, shown = … }, … }
 function M.apply(list)
   for _, lhs in ipairs(mapped) do
     pcall(vim.keymap.del, "n", lhs)

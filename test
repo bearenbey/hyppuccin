@@ -57,13 +57,13 @@ def show(g):
             term.note(name)
         return
     term.error(f"{g.title}  {MUTED}{len(g.failed)} of {n} checks failed{R}")
-    for name, ok, detail in g.results:
+    for name, ok, detail in g.results:   # on stderr, with the line above
         if not ok:
-            term.info(name)
+            term.info(name, err=True)
             if detail:
-                term.note(detail)
+                term.note(detail, err=True)
         elif term.VERBOSE:
-            term.note(name)
+            term.note(name, err=True)
     if getattr(g, "traceback", ""):
         term.log(g.traceback)
 
@@ -77,14 +77,14 @@ def main():
     if "--shots" in args:
         i = args.index("--shots")
         if i + 1 >= len(args):
-            term.die("--shots needs a folder: ./test settings --shots ~/Pictures/test")
+            term.die("--shots needs a folder: ./test settings --shots ~/Pictures/test", 2)
         shots = Path(args[i + 1]).expanduser().resolve()
         del args[i:i + 2]
     term.VERBOSE = bool({"-v", "--verbose"} & set(args))
     keep = "--keep" in args
     rest = [a for a in args if a not in ("-v", "--verbose", "--keep")]
     if (bad := [a for a in rest if a not in TIERS and a != "all"]):
-        term.die(f"There's no tier called {bad[0]}. The tiers: {', '.join(TIERS)}, all.")
+        term.die(f"There's no tier called {bad[0]}. The tiers: {', '.join(TIERS)}, all.", 2)
     tiers = list(TIERS) if "all" in rest else [t for t in TIERS if t in rest] or ["quick"]
 
     STATE.mkdir(parents=True, exist_ok=True)
@@ -121,7 +121,8 @@ def main():
     if shots:
         term.note(f"Screenshots: {term.home(shots)}")
     if failed:
-        term.die(f"{failed} of {total} checks failed ({term.took(started)}). What went wrong is listed above.")
+        term.die(f"{failed} of {total} checks failed ({term.took(started)}). What went wrong is listed above: "
+                 "fix it, then run ./test again.")
     term.last(f"All {total} checks passed", term.took(started))
     term.note(f"Everything it printed: {term.home(term.LOG)}")
     return 0

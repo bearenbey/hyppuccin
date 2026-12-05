@@ -2,8 +2,8 @@
 
 Read from /etc/pacman.conf and pacman's package lists (anyone may read both). A
 change is a whole new pacman.conf: pacman-conf has to read it and find exactly the
-repositories meant, then a floating kitty shows it as a diff, waits for Enter, and
-sudo puts it in place, but only if pacman.conf didn't change in the meantime.
+repositories meant, then a floating kitty shows it as a diff and sudo (your
+password) puts it in place, but only if pacman.conf didn't change in the meantime.
 Nothing is installed or downloaded here: a repository turned on gets its package
 list with the next update (the bar's updates), never with a lone `pacman -Sy`."""
 import os
@@ -14,10 +14,10 @@ import tempfile
 import urllib.parse
 from pathlib import Path
 
-from panel import C, label, switch, vbox
+from panel import C, switch, vbox
 
-from core import applier, in_popup, last_line, plural, read_text, run, thousands
-from ui import embedded, group, page, pill, row, value
+from core import in_popup, last_line, plural, read_text, run, thousands
+from ui import embedded, empty, group, message, page, pill, reuse, row, value
 
 PACMAN_CONF = Path("/etc/pacman.conf")
 MIRRORLIST = Path("/etc/pacman.d/mirrorlist")
@@ -27,12 +27,12 @@ REPO_ICON, TESTING_ICON, OTHER_ICON = "\U000F03D7", "\U000F0096", "\U000F059F"
 ALWAYS_ON = ("core", "extra")   # Arch can't update without these: no switch
 TESTING = ("core-testing", "extra-testing", "multilib-testing")
 REPO_ABOUT = {
-    "core": "Arch's base system: the kernel, pacman, systemd",
-    "extra": "Arch's other packages: desktops, apps and tools",
-    "multilib": "32-bit libraries, for Steam and other 32-bit programs",
-    "core-testing": "core's updates before release: can break",
-    "extra-testing": "extra's updates before release: can break",
-    "multilib-testing": "multilib's updates before release: can break",
+    "core": "Arch's base: kernel, pacman, systemd",
+    "extra": "Arch's desktops, apps and tools",
+    "multilib": "32-bit libraries, for Steam and the like",
+    "core-testing": "Core's updates before release: can break",
+    "extra-testing": "Extra's updates before release: can break",
+    "multilib-testing": "Multilib's updates before release: can break",
     "gnome-unstable": "GNOME versions that aren't released yet. Things can break",
     "kde-unstable": "KDE versions that aren't released yet. Things can break",
 }
@@ -164,15 +164,16 @@ def change_notes(secs, turned_on, turned_off):
     return notes
 
 
-def repo_change(d, name, on, refresh):
+def repo_change(d, name, on, refresh, tell):
     """Turn a repository on or off (with the ones that go with it, see wanted_repos):
     a new pacman.conf, checked by pacman's own parser, then shown and put in place
-    in a floating kitty."""
+    in a floating kitty. tell(text, group): the status line, under that group."""
     secs = {s["name"]: s for s in d["repos"]}
     active, want = wanted_repos(secs, name, on)
+    tell("", None)
 
     def refuse(msg):
-        applier.show(msg, "bad")
+        tell(msg, "off" if on else "on")   # under the switch that was used
         refresh()
     if missing := sorted(want - set(secs)):
         return refuse(f"pacman.conf has no {', '.join(missing)} to turn on: add it with Edit pacman.conf")
@@ -195,7 +196,8 @@ def repo_change(d, name, on, refresh):
     if r.returncode or set(r.stdout.split()) != expect:
         shutil.rmtree(tmp, ignore_errors=True)
         return refuse("That change didn't come out right, so nothing was changed: " + (
-            last_line(r) if r.returncode else "pacman would see " + (", ".join(r.stdout.split()) or "nothing")))
+            last_line(r) if r.returncode else "pacman would see " + (", ".join(r.stdout.split()) or "nothing"))
+            + ". Try again, or change it by hand with Edit on the pacman.conf row.")
 
     turned_on = [n for n, v in changes.items() if v]
     turned_off = [n for n, v in changes.items() if not v]
@@ -206,38 +208,40 @@ def repo_change(d, name, on, refresh):
                       if turned_on else "")
     q = shlex.quote
     target = q(str(PACMAN_CONF))
-    put = ('cmp -s "$1" "$3" || { echo "$3 changed in the meantime, so nothing was done. Try again."; exit 1; }; '
-           'install -m 644 "$2" "$3.rice" && mv "$3.rice" "$3"')
-    script = "; ".join([
-        f"echo {q('Turning ' + words + '. What changes in ' + str(PACMAN_CONF) + ':')}", "echo",
+    put = 'cmp -s "$1" "$3" || exit 3; install -m 644 "$2" "$3.rice" && mv "$3.rice" "$3"'   # 3: changed meanwhile
+    script = "; ".join([   # in the terminal pieces (core.popup_script)
+        f"step {q('Turning ' + words)}", f"note {q('What changes in ' + str(PACMAN_CONF) + ':')}", "echo",
         f"diff --color=always -u {target} {q(str(new))} | tail -n +3",
-        *[f"echo; echo {q(n)}" for n in notes],
-        "echo", "printf 'Press Enter to apply, or close this window to leave it as it is. '", "read _",
-        f"if sudo sh -c {q(put)} sh {q(str(now))} {q(str(new))} {target}; then echo {q(done)}; fi",
+        *[f"echo; info {q(n)}" for n in notes],
+        "echo",   # no question: the change can be undone (turn it back), and the password is the stop
+        f"sudo sh -c {q(put)} sh {q(str(now))} {q(str(new))} {target}",
+        f"case $? in 0) last {q(done)} ;; "
+        f"3) error {q(str(PACMAN_CONF) + ' changed in the meantime, so nothing was done. Try again.')} ;; "
+        "*) error 'Nothing was changed: the lines above say why. Try again.' ;; esac",
         f"rm -rf {q(str(tmp))}"])
-    in_popup("rice-popup", "Repositories", script, on_done=refresh)
+    in_popup("rice-popup", "Repositories", script, on_done=refresh, done=None)
 
 
 def edit_as_root(path, refresh):
     """sudoedit in a floating kitty, in your own editor; pacman.conf is checked after."""
     q = shlex.quote
-    check = (f"; echo; if pacman-conf --config {q(str(path))} --repo-list >/dev/null; then echo 'pacman reads it fine.'; "
-             f"else echo {q('pacman cannot read it now: edit it again and fix what it says above.')}; fi"
-             if path == PACMAN_CONF else "")
+    broken = "pacman can't read it now. Edit it again and fix what it says above."
+    check = (f"; if pacman-conf --config {q(str(path))} --repo-list >/dev/null; then last 'pacman reads it fine.'; "
+             f"else echo; error {q(broken)}; fi" if path == PACMAN_CONF else "")
     in_popup("rice-popup", f"Edit {path.name}",
              f'SUDO_EDITOR="${{SUDO_EDITOR:-${{VISUAL:-${{EDITOR:-nvim}}}}}}" sudoedit -- {q(str(path))}' + check,
-             on_done=refresh)
+             on_done=refresh, done=None if check else "Done.")
 
 
 def repo_about(s):
     n = s["name"]
     text = REPO_ABOUT.get(n) or repo_source(s)
     if n in TESTING and not s["on"]:   # once on, all three are in the On group
-        text += " · turns on with the other testing ones"
+        text += " · turns on with the others"
     if s["on"]:
         c = s["counts"]
-        text += (" · package list not downloaded yet: run the updates from the bar" if c is None else
-                 f" · {thousands(c[0])} packages, {thousands(len(c[1]))} installed")
+        text += (" · the next update brings its list" if c is None else
+                 f" · {thousands(len(c[1]))} of {thousands(c[0])} installed")
     return text
 
 
@@ -251,11 +255,13 @@ def repo_icon(s):
     return glyph, C["teal"] if n in REPO_ABOUT and n not in TESTING else C["yellow"]
 
 
-def repos_build(d, refresh):
+def repos_build(d, refresh, msg):
+    """msg: the status line and the group it's under ("on", "off"), made with the page
+    so it outlives the redraws; msg["tell"](text, group) changes it."""
     def line(s):
         n = s["name"]
         control = (value("Always on") if n in ALWAYS_ON and s["on"] else
-                   switch(s["on"], lambda on, n=n: repo_change(d, n, on, refresh)))
+                   switch(s["on"], lambda on, n=n: repo_change(d, n, on, refresh, msg["tell"])))
         glyph, color = repo_icon(s)
         return row(n, repo_about(s), control, icon=glyph, icon_color=color, active=s["on"])
     on = [line(s) for s in d["repos"] if s["on"]]
@@ -266,16 +272,24 @@ def repos_build(d, refresh):
     first = (urllib.parse.urlparse(m[0]).hostname or m[0]) if m else ""
     return vbox(
         group(f"On, in order ({len(on)})", *on),
-        group(f"Off ({len(off)})", *(off or [label("Every repository in pacman.conf is on.", "empty")])),
+        reuse(msg["line"]) if msg["at"] == "on" else None,
+        group(f"Off ({len(off)})", *(off or [empty("Every repository in pacman.conf is on.")])),
+        reuse(msg["line"]) if msg["at"] == "off" else None,
         group("By hand",
               row("Arch mirrors", f"{len(m)}, tried in order from {first}" if m else f"None in {MIRRORLIST}",
                   pill("Edit", lambda: edit_as_root(MIRRORLIST, refresh)),
                   icon="\U000F048D", icon_color=C["teal"] if m else C["red"]),
-              row("pacman.conf", "Add a repository someone gave you, or change anything else by hand",
+              row("pacman.conf", "Add a repository someone gave you, or change anything by hand",
                   pill("Edit", lambda: edit_as_root(PACMAN_CONF, refresh)), icon="\U000F0DC9")))
 
 
 def repos_page(_win):
-    rp = embedded(repos_get, lambda d: repos_build(d, lambda: rp.refresh(force=True)), 5000)
-    return page("Repositories", "Where pacman gets packages from. A change shows what it does, then asks "
-                "for your password.", rp)
+    line, say = message(xalign=0)
+    msg = {"line": line, "at": None}
+
+    def tell(text, at):
+        msg["at"] = at
+        say(text, bad=bool(text))
+    msg["tell"] = tell
+    rp = embedded(repos_get, lambda d: repos_build(d, lambda: rp.refresh(force=True), msg), 5000)
+    return page("Repositories", "Where pacman gets packages from. A change shows what it does before it's made.", rp)

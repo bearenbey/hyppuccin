@@ -1,6 +1,6 @@
 #!/usr/bin/env -S python3 -B
 """Draw the hyppuccin images from the active rice theme: the boot splash
-(plymouth/rice/*.png) and the lock screen's mug (hypr/lock-mug.png).
+(plymouth/rice/*.png) and the lock screen's mug (hypr/lock-mug.png, the bar's mug).
 
 `rice apply` renders rice.script and rice.plymouth from their templates and runs
 this when they change; `rice plymouth` runs it and prints the install commands.
@@ -8,6 +8,7 @@ Images are SVG drawn here and rasterised with rsvg-convert, at 1:1 pixel size.
 """
 import importlib.util
 import math
+import re
 import subprocess
 import sys
 from importlib.machinery import SourceFileLoader
@@ -28,6 +29,9 @@ SPIN_FRAMES = 72      # one frame per refresh (50 Hz) → one wave every ~1.4 s
 ENTRY_W, ENTRY_H = 300, 44
 LOCK_MUG = HERE.parent / "hypr/lock-mug.png"   # the lock screen's mug
 LOCK_MUG_H = 96       # px, its height on the lock screen
+LOCK_MUG_W = LOCK_MUG_H * 12 / 13   # px, its width: hyprlock.conf.tmpl sizes it by this side
+BAR_MUG = HERE.parent / "waybar/mug.svg"   # the bar's mug, drawn by `rice apply` from mug.svg.tmpl
+BAR_MUG_EXTENT = 2, 1.4, 17.75, 16.5   # its drawing on its 18-unit grid: x0, y0, x1, y1 (the handle's line included)
 
 
 def draw(path, w, h, body):
@@ -65,12 +69,19 @@ def logo(c, font):
     draw(OUT / "logo.png", LOGO_W, LOGO_H, word + mug(c, mx))
 
 
-def lock_mug(c):
-    """The mug alone, for the lock screen (hypr/hyprlock.conf.tmpl)."""
-    w, h = 120, 130                     # the mug's box: steam top to saucer
-    out_h = 2 * LOCK_MUG_H              # drawn at 2× and scaled down by hyprlock: crisp
-    out_w = round(out_h * w / h)
-    body = f'<svg viewBox="60 7 {w} {h}" width="{out_w}" height="{out_h}">{mug(c, 120)}</svg>'
+def lock_mug():
+    """The lock screen's mug (hypr/hyprlock.conf.tmpl): the bar's drawing, a magenta
+    heart over an accent cup, not the boot splash's, as the lock screen isn't an
+    illustration (DESIGN.md → Exceptions). It fills the picture's width and stands on
+    its bottom edge, just above the clock."""
+    out_w, out_h = round(2 * LOCK_MUG_W), 2 * LOCK_MUG_H   # drawn at 2× and scaled down by hyprlock: crisp
+    x0, _y0, x1, y1 = BAR_MUG_EXTENT
+    pad = 0.1                           # grid units: room for the edges' smoothing
+    w = x1 - x0 + 2 * pad
+    h = w * out_h / out_w
+    shapes = re.search(r"<svg[^>]*>(.*)</svg>", BAR_MUG.read_text(), re.S)[1]
+    body = (f'<svg viewBox="{x0 - pad:.3f} {y1 + pad - h:.3f} {w:.3f} {h:.3f}" '
+            f'width="{out_w}" height="{out_h}">{shapes}</svg>')
     draw(LOCK_MUG, out_w, out_h, body)
 
 
@@ -100,6 +111,9 @@ def entry(c, radius):
 
 
 def main():
+    if sys.argv[1:]:
+        print("usage: plymouth/build.py   (draws from the active theme; takes no arguments)", file=sys.stderr)
+        sys.exit(2)
     ctx = rice.context()
     OUT.mkdir(exist_ok=True)
     for old in OUT.glob("*.png"):
@@ -107,9 +121,14 @@ def main():
     logo(ctx["c"], ctx["font"].ui)
     spinner(ctx["c"])
     entry(ctx["c"], ctx["shape"].radius)
-    lock_mug(ctx["c"])
+    lock_mug()
     print(f"plymouth: drew {len(list(OUT.glob('*.png')))} images ({ctx['theme']})")
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (OSError, subprocess.CalledProcessError) as e:   # rsvg-convert missing, or it failed
+        print(f"plymouth: couldn't draw the images ({e}). rsvg-convert comes with the librsvg "
+              "package: check that it's installed.", file=sys.stderr)
+        sys.exit(1)

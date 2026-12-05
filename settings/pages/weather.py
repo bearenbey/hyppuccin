@@ -62,11 +62,12 @@ def weather_page(_win):
     return page(
         "Weather", "The bar's weather and its forecast drawer (wttr.in, rice.toml [weather]).",
         group("Location",
-              row("City", "Press Enter: it's checked with wttr.in, then saved", entry),
+              row("City", "Press Enter: wttr.in checks it, then it's saved", entry),
               vbox(found, margin_start=M, margin_end=M, margin_bottom=S)),
         group("Units",
               row("Units", None, dropdown(["metric", "imperial"], w["units"],
-                                          lambda u: save("weather", "units", u),
+                                          lambda u: (save("weather", "units", u),
+                                                     setattr(W, "IMPERIAL", u == "imperial")),   # the lookup's line too
                                           names=["Metric (°C, km/h)", "Imperial (°F, mph)"], em=15))),
         group(None, row("Forecast", "Next hours and three days",
                         pill("Open forecast", lambda: sh(str(ROOT / "waybar/scripts/weatherpanel.py"))),

@@ -1,6 +1,7 @@
 """tools/term.py — hyppuccin's look in a terminal (DESIGN.md → Terminal output), for
-Python: `hyppuccin` and ./test import it. tools/term.sh is the same for bash, and
-lists the pieces; arch-install.sh keeps a copy of that one.
+Python: `hyppuccin` (its doctor too) and ./test import it, and Settings takes home()
+from it. tools/term.sh is the same for bash, and lists the pieces; arch-install.sh
+keeps a copy of that one.
 
 LOG (a Path, or None) gets every line in plain text, and everything the programs
 live() runs print. VERBOSE lists what's already in place and shows the programs'
@@ -81,7 +82,21 @@ def log(*lines):
 
 
 def _line(colour, icon, text, file=None):
-    print(f"   {colour}{icon}{R}  {text}", file=file or sys.stdout, flush=True)
+    if file is sys.stderr:
+        _to_stderr(f"   {colour}{icon}{R}  {text}")
+    else:
+        print(f"   {colour}{icon}{R}  {text}", file=file or sys.stdout, flush=True)
+
+
+def _to_stderr(text):
+    """A line on stderr. Colours and icons follow stdout, so when stdout is the terminal
+    but stderr goes to a file or a pipe (`2>file`), the line goes there plain."""
+    if TTY and not sys.stderr.isatty():
+        text = _ESC.sub("", text)
+        for icon, mark in ((I_BAD, "error:"), (I_WARN, "! ")):
+            if icon:
+                text = text.replace(icon, mark)
+    print(text, file=sys.stderr, flush=True)
 
 
 def _same():
@@ -95,6 +110,13 @@ def title(text, note="", icon=None):
     icon = I_HYPPUCCIN if icon is None else icon
     print(f"{ACCENT}{icon + '  ' if icon else ''}{B}{text}{R}" + (f"  {MUTED}{note}{R}" if note else ""), flush=True)
     log(text + (f"  ({note})" if note else ""))
+
+
+def steps(total, done=0):
+    """Count the steps from here on (3/8): total, and how many were shown before, as
+    by the process that started this one (hyppuccin's update runs in two)."""
+    global STEPS
+    STEPS, _count["step"] = total, done
 
 
 def step(text):
@@ -137,12 +159,13 @@ def same(text):
 
 
 def warn(text, top=False):
-    """Needs attention; top=True for one that isn't part of a step."""
+    """Needs attention, on stderr (a problem, if a small one: DESIGN.md → Programs);
+    top=True for one that isn't part of a step."""
     if top:   # ends the step above it
         _same()
-        print(f"{YELLOW}{I_WARN}{R}  {text}", flush=True)
+        _to_stderr(f"{YELLOW}{I_WARN}{R}  {text}")
     else:
-        _line(YELLOW, I_WARN, text)
+        _line(YELLOW, I_WARN, text, file=sys.stderr)
     log(f"{'' if top else '   '}!   {text}")
 
 
@@ -159,14 +182,21 @@ def listed(items):
     return ", ".join(items[:-1]) + " and " * (len(items) > 1) + items[-1] if items else ""
 
 
-def info(text):
-    """A detail line, lined up under the text above it."""
-    print(IN + text, flush=True)
+def info(text, err=False):
+    """A detail line, lined up under the text above it. err: on stderr, under an error()."""
+    if err:
+        _to_stderr(IN + text)
+    else:
+        print(IN + text, flush=True)
     log(IN + text)
 
 
-def note(text):
-    print(f"{IN}{MUTED}{text}{R}", flush=True)
+def note(text, err=False):
+    """info() in muted."""
+    if err:
+        _to_stderr(f"{IN}{MUTED}{text}{R}")
+    else:
+        print(f"{IN}{MUTED}{text}{R}", flush=True)
     log(IN + text)
 
 
@@ -186,15 +216,16 @@ def status(text=""):
         print(text, flush=True)
 
 
-def die(msg):
-    """What happened. What to do."""
+def die(msg, code=1):
+    """What happened. What to do. code: the exit status, 2 for a mistake in the
+    arguments (an unknown option), as every program here (DESIGN.md → Programs)."""
     _same()
     status()
-    print(f"{RED}{I_BAD}{R}  {msg}", file=sys.stderr)
+    _to_stderr(f"{RED}{I_BAD}{R}  {msg}")
     log(f"error: {msg}")
     if LOG and Path(LOG).is_file() and Path(LOG).stat().st_size:
-        print(f"{IN}{MUTED}Everything it printed: {home(LOG)}{R}", file=sys.stderr)
-    sys.exit(1)
+        _to_stderr(f"{IN}{MUTED}Everything it printed: {home(LOG)}{R}")
+    sys.exit(code)
 
 
 def last(text, note="", gap=True):
@@ -212,8 +243,8 @@ def _plain(line):
 
 def live(cmd, **kw):
     """Run another program quietly: its output goes to the log, and a terminal shows
-    its latest line meanwhile. → (exit status, its output lines). When it fails, its
-    last lines are shown."""
+    its latest line meanwhile (VERBOSE shows all of it). → (exit status, its output
+    lines). When it fails, its last lines are shown."""
     cmd = [str(c) for c in cmd]
     log("$ " + " ".join(cmd))
     shown = TTY and not VERBOSE
@@ -234,14 +265,14 @@ def live(cmd, **kw):
             if plain.strip():
                 sys.stdout.write(f"\r\033[K{IN}{MUTED}{plain[:width]}{R}")
                 sys.stdout.flush()
-        else:
+        elif VERBOSE:
             print(line, flush=True)
     code = p.wait()
     status()
     if LOG:
         with open(LOG, "a") as f:
             f.writelines(line + "\n" for line in lines)
-    if code and shown:
-        for line in lines[-12:]:
-            print(f"{IN}{MUTED}{_plain(line)[:width]}{R}", file=sys.stderr)
+    if code and not VERBOSE:   # VERBOSE showed them already
+        for line in lines[-12:]:   # whole lines without a terminal
+            _to_stderr(f"{IN}{MUTED}{_plain(line)[:width] if TTY else _plain(line)}{R}")
     return code, lines

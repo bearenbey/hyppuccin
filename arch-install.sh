@@ -31,6 +31,7 @@
 #   RICE_REPO    the repository to clone (default: github.com/bearenbey/hyppuccin), say a
 #                fork or a spin; `hyppuccin update` then updates from it
 #   --dry-run    only print what would be done
+#   --verbose    also list what was already in place (otherwise counted on one line)
 set -euo pipefail
 
 REPO_URL=${RICE_REPO:-https://github.com/bearenbey/hyppuccin.git}
@@ -42,7 +43,7 @@ REPO_URL=${RICE_REPO:-https://github.com/bearenbey/hyppuccin.git}
 # the project and its theme aren't here yet. Quiet text is muted (bright black).
 shopt -s extglob
 TERM_TTY=0; [[ -t 1 ]] && TERM_TTY=1
-TERM_STEP=0 STEPS= LOG= DRY=0
+TERM_STEP=0 TERM_SAME=0 STEPS= LOG= DRY=0 VERBOSE=0
 LIVE_OUT=${TMPDIR:-/tmp}/hyppuccin-live.$$
 I_HYPPUCCIN=$'\U000F0176'   # hyppuccin itself (as Settings → About)
 I_STEP=$'\U000F0142' I_OK=$'\U000F012C' I_WARN=$'\U000F0026' I_BAD=$'\U000F0159'
@@ -61,24 +62,62 @@ _log() {   # into the log, without colours
     for l; do printf '%s\n' "${l//$'\e['*([0-9;])m/}"; done >> "$LOG"
 }
 _line() { printf '   %s%s%s  %s\n' "$1" "$2" "$R" "$3"; }
-title() { printf '%s%s%s%s%s\n' "$C_accent" "${I_HYPPUCCIN:+$I_HYPPUCCIN  }" "$B" "$1" "$R"; _log "$1"; }   # once, at the top
+_stderr() {   # _stderr LINE: onto stderr. Colours and icons follow stdout, so when stdout
+             # is the terminal but stderr goes to a file or a pipe (`2>file`), it goes plain
+    local l=$1
+    if (( TERM_TTY )) && [[ ! -t 2 ]]; then
+        l=${l//$'\e['*([0-9;])m/}; l=${l//"$I_BAD"/error:}; l=${l//"$I_WARN"/! }
+    fi
+    printf '%s\n' "$l" >&2
+}
+_same() {   # the line that counts what was already in place
+    if (( TERM_SAME )); then _line "$C_green" "$I_OK" "$C_muted$TERM_SAME already in place$R"; fi
+    TERM_SAME=0
+}
+title() {   # once, at the top; $2 in muted (where it installs from)
+    printf '%s%s%s%s%s%s\n' "$C_accent" "${I_HYPPUCCIN:+$I_HYPPUCCIN  }" "$B" "$1" "$R" "${2:+  $C_muted$2$R}"
+    _log "$1${2:+  ($2)}"
+}
 step() {   # counted (3/5) once STEPS is set
+    _same
     local n=
     if [[ -n $STEPS ]]; then TERM_STEP=$((TERM_STEP + 1)); n=$TERM_STEP/$STEPS; fi
     printf '\n%s%s%s  %s%s%s%s\n' "$C_teal" "$I_STEP" "$R" "$B" "$1" "$R" "${n:+  $C_muted$n$R}"
     _log "" "==> $1${n:+  ($n)}"
 }
-did()  { _line "$C_green" "$I_OK" "$1"; _log "   ok  $1"; }                  # done just now
+_would() {   # WOULD = TEXT, or in a dry run what it would do: "Added …" → "Would add …"
+    WOULD=$1
+    (( DRY )) || return 0
+    local verb=${1%% *} base
+    case $verb in
+        Added) base="add" ;; Built) base="build" ;; Copied) base="copy" ;; Downloaded) base="download" ;;
+        Drew) base="draw" ;; Filtered) base="filter" ;; Installed) base="install" ;; Linked) base="link" ;; Made) base="make" ;;
+        Rebuilt) base="rebuild" ;; Reloaded) base="reload" ;; Removed) base="remove" ;; Set) base="set" ;;
+        Turned) base="turn" ;; Wrote) base="write" ;;
+        *) return 0 ;;
+    esac
+    WOULD="Would $base${1:${#verb}}"
+}
+did()  { _would "$1"; _line "$C_green" "$I_OK" "$WOULD"; _log "   ok  $WOULD"; }   # done just now
+each() {   # done just now, one of many of a kind: in the log (--verbose lists each); summed up on one did line
+    _would "$1"; _log "   ok  $WOULD"
+    if (( VERBOSE )); then _line "$C_green" "$I_OK" "$WOULD"; fi
+}
 ok()   { _line "$C_green" "$I_OK" "$C_muted$1$R"; _log "   ok  $1"; }       # already so
-warn() { _line "$C_yellow" "$I_WARN" "$1"; _log "   !   $1"; }
+same() {   # already in place: counted into one line at the end of the step (--verbose lists each)
+    _log "   ok  $1"
+    if (( VERBOSE )); then _line "$C_green" "$I_OK" "$C_muted$1$R"; else TERM_SAME=$((TERM_SAME + 1)); fi
+}
+warn() { _stderr "$(_line "$C_yellow" "$I_WARN" "$1")"; _log "   !   $1"; }   # on stderr
 info() { printf '%s%s\n' "$IN" "$1"; _log "      $1"; }
 note() { printf '%s%s%s%s\n' "$IN" "$C_muted" "$1" "$R"; _log "      $1"; }
-die()  {   # what happened. What to do.
-    printf '%s%s%s  %s\n' "$C_red" "$I_BAD" "$R" "$1" >&2; _log "error: $1"
-    if [[ -s $LOG ]]; then printf '%s%s%s%s\n' "$IN" "$C_muted" "Everything it printed: $LOG" "$R" >&2; fi
-    exit 1
+die()  {   # what happened. What to do. $2: the exit status (2: a mistake in the arguments)
+    _same
+    _stderr "$C_red$I_BAD$R  $1"; _log "error: $1"
+    if [[ -s $LOG ]]; then _stderr "$IN${C_muted}Everything it printed: $LOG$R"; fi
+    exit "${2:-1}"
 }
-last() { printf '\n%s%s%s  %s%s%s%s\n' "$C_green" "$I_OK" "$R" "$B" "$1" "$R" "${2:+  $C_muted$2$R}"; _log "" "ok  $1${2:+  ($2)}"; }
+last() { _same; printf '\n%s%s%s  %s%s%s%s\n' "$C_green" "$I_OK" "$R" "$B" "$1" "$R" "${2:+  $C_muted$2$R}"; _log "" "ok  $1${2:+  ($2)}"; }
 took() {
     local s=$SECONDS
     if (( s < 60 )); then echo "$s s"
@@ -88,8 +127,9 @@ took() {
 for arg in "$@"; do
     case $arg in
         --dry-run) DRY=1 ;;
+        -v|--verbose) VERBOSE=1 ;;
         -h|--help) sed -n '2,/^set -euo/ { /^#/ s/^# \{0,1\}//p }' "$0"; exit 0 ;;   # the header comment
-        *) die "Unknown option $arg. See bash arch-install.sh --help." ;;
+        *) die "Unknown option $arg. See bash arch-install.sh --help." 2 ;;
     esac
 done
 
@@ -110,8 +150,13 @@ live() {   # live CMD…: run a program quietly: its output goes to the log, and
     set -o pipefail
     _log "\$ $*"
     : > "$LIVE_OUT"
-    if (( ! TERM_TTY )); then
+    if (( VERBOSE )); then   # asked for everything: all of it, as it comes
         "$@" 2>&1 </dev/null | tee "$LIVE_OUT" || status=$?
+    elif (( ! TERM_TTY )); then   # no line to redraw: only into LIVE_OUT and the log
+        "$@" >"$LIVE_OUT" 2>&1 </dev/null || status=$?
+        if (( status )); then
+            tail -n 12 "$LIVE_OUT" | while IFS= read -r line; do _plain "$line"; _stderr "$IN$PLAIN"; done
+        fi
     else
         cols=$(stty size </dev/tty 2>/dev/null) || cols=
         cols=${cols#* }; (( ${cols:-0} > 0 )) || cols=80
@@ -125,8 +170,8 @@ live() {   # live CMD…: run a program quietly: its output goes to the log, and
         printf '\r\e[K'
         if (( status )); then
             tail -n 12 "$LIVE_OUT" | while IFS= read -r line; do
-                _plain "$line"; printf '%s%s%s%s\n' "$IN" "$C_muted" "${PLAIN:0:width}" "$R"
-            done >&2
+                _plain "$line"; _stderr "$IN$C_muted${PLAIN:0:width}$R"
+            done
         fi
     fi
     if [[ -n $LOG ]]; then cat "$LIVE_OUT" >> "$LOG"; fi
@@ -137,12 +182,19 @@ _plain() {   # PLAIN = a line of program output as one plain line
     PLAIN=${PLAIN//$'\e['*([0-9;?])[a-zA-Z]/}; PLAIN=${PLAIN//$'\t'/ }
 }
 
+SUM=0 WROTE=()   # SUM=1: write_file's lines are summed up on one line (--verbose lists each)
 write_file() {   # write_file <path> <content>: only when different
     local dst=$1 content=$2
-    if [[ -f $dst && "$(cat "$dst")" == "$content" ]]; then ok "$dst"; return; fi
+    if [[ -f $dst && "$(cat "$dst")" == "$content" ]]; then same "$dst"; return; fi
     if (( DRY )); then note "write $dst"; return; fi
     mkdir -p "$(dirname "$dst")"; printf '%s\n' "$content" > "$dst"
-    did "Wrote $dst"
+    if (( SUM )); then WROTE+=( "$dst" ); each "Wrote $dst"; else did "Wrote $dst"; fi
+}
+
+names() {   # names WORD…: "a", "a and b", "a, b and c"
+    local n=$# all=( "$@" )
+    if (( n < 2 )); then printf '%s' "${1:-}"; return; fi
+    local IFS=,; printf '%s and %s' "${all[*]:0:n-1}" "${all[n-1]}" | sed 's/,/, /g'
 }
 
 ask() {   # ask VAR "question" default [validator]: keeps a preset value if it validates
@@ -150,7 +202,7 @@ ask() {   # ask VAR "question" default [validator]: keeps a preset value if it v
     ans=${!var:-}
     while true; do
         if [[ -z $ans ]]; then
-            read -rp "$IN$q [${def}]: " ans </dev/tty || die "There's no terminal to answer in. Preset $var instead (see --help)."
+            read -rp "$IN$q${def:+ [$def]}: " ans </dev/tty || die "There's no terminal to answer in. Preset $var instead (see --help)."
             ans=${ans:-$def}
         fi
         if "$check" "$ans"; then printf -v "$var" '%s' "$ans"; return; fi
@@ -192,7 +244,7 @@ if (( ! DRY && EUID == 0 )); then   # everything it prints, and the programs it 
     LOG=/var/log/hyppuccin-install.log
     : > "$LOG"
 fi
-title "Install hyppuccin"
+src=${REPO_URL#https://}; title "Install hyppuccin" "${src%.git}"
 (( DRY )) && warn "Dry run: nothing is changed"
 command -v pacman >/dev/null || die "pacman wasn't found. Run this on Arch Linux, inside arch-chroot."
 if [[ $EUID -ne 0 ]]; then
@@ -236,7 +288,7 @@ if [[ $RICE_GPU == nvidia ]] || { [[ $RICE_GPU == auto ]] && (( nvidia_new )); }
     NVIDIA=1; GPU_PKGS+=( nvidia-open-dkms nvidia-utils libva-nvidia-driver )
 elif [[ $RICE_GPU == auto && -n $nvidia_ids ]]; then
     warn "This NVIDIA card is older than the GeForce 16 series, so it runs on Mesa (nouveau)."
-    info "For NVIDIA's own driver, install a legacy one from the AUR after setup."
+    info "For NVIDIA's own driver, install a legacy one from the AUR after setup." >&2   # the warning's second line
 fi
 
 UEFI=0; [[ -d /sys/firmware/efi/efivars ]] && UEFI=1
@@ -249,20 +301,23 @@ STEPS=5   # the steps below are counted (1/5 …)
 
 # ── 1. System ───────────────────────────────────────────────────────────
 step "Time zone, locale, keymap, hostname"
-if [[ $(readlink /etc/localtime 2>/dev/null) == "/usr/share/zoneinfo/$RICE_TZ" ]]; then ok "Time zone $RICE_TZ"
-else run ln -sf "/usr/share/zoneinfo/$RICE_TZ" /etc/localtime; did "Time zone $RICE_TZ"; fi
+if [[ $(readlink /etc/localtime 2>/dev/null) == "/usr/share/zoneinfo/$RICE_TZ" ]]; then same "Time zone $RICE_TZ"
+else run ln -sf "/usr/share/zoneinfo/$RICE_TZ" /etc/localtime; did "Set the time zone to $RICE_TZ"; fi
 run hwclock --systohc
 
 locale_re=${RICE_LOCALE//./\\.}
-if grep -Eq "^${locale_re}[[:space:]]" /etc/locale.gen; then ok "Locale $RICE_LOCALE"
+if grep -Eq "^${locale_re}[[:space:]]" /etc/locale.gen; then same "Locale $RICE_LOCALE"
 else
     run sed -i -E "s/^#[[:space:]]*(${locale_re}[[:space:]])/\1/" /etc/locale.gen
     live locale-gen || die "locale-gen failed. Fix what it says above, then run this again."
-    did "Locale $RICE_LOCALE"
+    did "Set up the locale $RICE_LOCALE"
 fi
+SUM=1
 write_file /etc/locale.conf "LANG=$RICE_LOCALE"
 write_file /etc/vconsole.conf "KEYMAP=$RICE_KEYMAP"
 write_file /etc/hostname "$RICE_HOST"
+SUM=0
+if (( ${#WROTE[@]} )); then did "Wrote $(names "${WROTE[@]}")"; fi
 
 # ── 2. Packages ─────────────────────────────────────────────────────────
 step "Packages"
@@ -281,19 +336,23 @@ esac
 if grep -q '^#ParallelDownloads' /etc/pacman.conf; then run sed -i 's/^#ParallelDownloads/ParallelDownloads/' /etc/pacman.conf; fi
 live pacman -Syu --needed --noconfirm "${PKGS[@]}" ||
     die "pacman couldn't install the packages. Fix what it says above, then run this again."
-did "Kernel, firmware, drivers and tools: ${#PKGS[@]} packages installed and up to date"
+did "Installed the kernel, firmware, drivers and tools (${#PKGS[@]} packages, up to date)"
 
 # ── 3. Users ────────────────────────────────────────────────────────────
 step "Users"
 if id "$RICE_USER" &>/dev/null; then
-    ok "User $RICE_USER"
-    id -nG "$RICE_USER" | grep -qw wheel || run usermod -aG wheel "$RICE_USER"
+    if id -nG "$RICE_USER" | grep -qw wheel; then
+        same "User $RICE_USER"
+    else
+        run usermod -aG wheel "$RICE_USER"
+        did "Added $RICE_USER to the wheel group (sudo)"
+    fi
 else
     run useradd -m -G wheel -s /bin/bash "$RICE_USER"
     did "Added the user $RICE_USER"
 fi
 if has_password "$RICE_USER"; then
-    ok "$RICE_USER has a password"
+    same "$RICE_USER has a password"
 else
     info "Password for $RICE_USER (also the lock screen password):"
     set_password "$RICE_USER"
@@ -301,7 +360,7 @@ fi
 write_file /etc/sudoers.d/10-wheel "%wheel ALL=(ALL:ALL) ALL"
 (( DRY )) || { chmod 440 /etc/sudoers.d/10-wheel; visudo -cqf /etc/sudoers.d/10-wheel || die "The new sudoers rule didn't pass visudo's check. Look at /etc/sudoers.d/10-wheel, then run this again."; }
 if has_password root; then
-    ok "root has a password"
+    same "root has a password"
 elif [[ $RICE_ROOT == password ]] ||
      { [[ -z $RICE_ROOT ]] && (( ! DRY )) && yes_no "Set a root password too? (No keeps root locked; you use sudo)" n; }; then
     info "Password for root:"
@@ -343,7 +402,7 @@ fi
 # initramfs hooks for an encrypted / LVM root, placed before `filesystems`
 REBUILD=0
 for h in "${HOOKS_ADD[@]}"; do
-    if has_hook "$h"; then ok "Initramfs hook $h"; continue; fi
+    if has_hook "$h"; then same "Initramfs hook $h"; continue; fi
     run sed -i -E "/^HOOKS=/ s/\bfilesystems\b/$h filesystems/" /etc/mkinitcpio.conf
     REBUILD=1; did "Added the initramfs hook $h"
 done
@@ -365,7 +424,7 @@ if (( UEFI )); then
     [[ -n $ESP ]] || die "No EFI system partition was found. Mount it at /boot, then run this again."
     BOOT=$(bootctl --print-boot-path 2>/dev/null || echo "$ESP")
     [[ $BOOT == /boot ]] || die "The kernels in /boot aren't on the ESP ($ESP). Mount the ESP (or an XBOOTLDR partition) at /boot, then run this again."
-    if bootctl is-installed &>/dev/null; then ok "systemd-boot is installed"
+    if bootctl is-installed &>/dev/null; then same "systemd-boot is installed"
     else
         live bootctl install || die "bootctl couldn't install systemd-boot. Fix what it says above, then run this again."
         did "Installed systemd-boot"
@@ -375,14 +434,14 @@ if (( UEFI )); then
         name=arch.conf; [[ $k == linux ]] || name="arch-${k#linux-}.conf"
         first=${first:-$name}
         entry="$BOOT/loader/entries/$name"
-        if [[ -f $entry ]]; then ok "$entry"; continue; fi
+        if [[ -f $entry ]]; then same "$entry"; continue; fi
         body="title   Arch Linux${k#linux}
 linux   /vmlinuz-$k"
         for u in "${UCODE[@]}"; do body+=$'\n'"initrd  $u"; done
         body+=$'\n'"initrd  /initramfs-$k.img"$'\n'"options $OPTS"
         write_file "$entry" "$body"
     done
-    if grep -qs '^default' "$ESP/loader/loader.conf"; then ok "$ESP/loader/loader.conf"
+    if grep -qs '^default' "$ESP/loader/loader.conf"; then same "$ESP/loader/loader.conf"
     else write_file "$ESP/loader/loader.conf" "default $first
 timeout 3
 console-mode max
@@ -392,7 +451,7 @@ else
     boot_src=$(findmnt -no SOURCE /boot 2>/dev/null || echo "$ROOT_DEV")
     disk=$(lsblk -rsno NAME,TYPE "${boot_src%%\[*}" | awk '$2 == "disk" {print $1; exit}')
     [[ -n $disk ]] || die "The disk /boot is on wasn't found (GRUB goes in its boot sector). Check that /boot is mounted, then run this again."
-    if [[ -f /boot/grub/grub.cfg ]]; then ok "GRUB is installed"
+    if [[ -f /boot/grub/grub.cfg ]]; then same "GRUB is installed"
     else
         # GRUB finds root= and the btrfs subvolume itself; it only needs the LUKS option
         extra=$(sed -E 's/^rw//; s/ root=[^ ]+//; s/ rootflags=[^ ]+//' <<<"$OPTS")
@@ -409,13 +468,13 @@ fi
 
 live systemctl enable NetworkManager systemd-timesyncd fstrim.timer ||
     die "systemctl couldn't turn on NetworkManager, clock sync and TRIM. Fix what it says above, then run this again."
-did "NetworkManager, clock sync and weekly TRIM on"
+did "Turned on NetworkManager, clock sync and weekly TRIM"
 
 # ── 5. hyppuccin ────────────────────────────────────────────────────────
 step "The hyppuccin desktop"
 USER_HOME=$(getent passwd "$RICE_USER" | cut -d: -f6 || true); USER_HOME=${USER_HOME:-/home/$RICE_USER}
 DEST=$USER_HOME/.hyppuccin
-if [[ -f $DEST/install.sh ]]; then ok "$DEST"
+if [[ -f $DEST/install.sh ]]; then same "$DEST"
 else
     live runuser -u "$RICE_USER" -- git clone "$REPO_URL" "$DEST" ||
         die "hyppuccin couldn't be downloaded from $REPO_URL. Check the connection and the address, then run this again."
@@ -434,10 +493,11 @@ if (( ! DRY )); then
     # because the %wheel rule above wants a password
     (umask 337; printf 'Defaults:%s verifypw=any\n%s ALL=(ALL:ALL) NOPASSWD: ALL\n' "$RICE_USER" "$RICE_USER" > "$NOPASS")   # 0440, like visudo
 fi
-run runuser -l "$RICE_USER" -c "$(printf '%q' "$DEST/install.sh") --chroot"
+run runuser -l "$RICE_USER" -c "$(printf '%q' "$DEST/install.sh") --chroot$( (( VERBOSE )) && echo ' --verbose')"
 cleanup
 
 # ── Done ────────────────────────────────────────────────────────────────
+if (( DRY )); then printf '\n'; note "Dry run: nothing was changed"; exit 0; fi   # as hyppuccin update --dry-run
 last "Done" "$(took)"
 info "Now leave the chroot and reboot:"
 info "  ${B}exit${R}"
@@ -446,6 +506,6 @@ info "  ${B}reboot${R}"
 info "Hyprland starts locked: type ${RICE_USER}'s password and you're home."
 if [[ $chain != *crypt* ]]; then
     warn "Your root isn't encrypted. The desktop starts before the lock screen asks for"
-    info "the password, so someone with the disk in hand could read it. See the README."
+    info "the password, so someone with the disk in hand could read it. See the README." >&2   # the warning's second line
 fi
 if [[ -n $LOG ]]; then note "Everything it printed: $LOG"; fi

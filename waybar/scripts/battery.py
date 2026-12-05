@@ -61,12 +61,12 @@ def look(st):
     """(icon, colour role, css class, subtitle) for a state()."""
     cap = st["cap"]
     if st["charging"]:
-        return CHARGING, "green", "charging", "charging"
+        return CHARGING, "green", "charging", "Charging"
     if st["holding"]:
-        return PLUGGED, "green", "plugged", ("plugged in · full" if st["status"] == "Full" else "plugged in · holding")
+        return PLUGGED, "green", "plugged", ("Plugged in · full" if st["status"] == "Full" else "Plugged in · holding")
     color = "red" if cap <= CRIT else "yellow" if cap <= WARN else "teal"
     cls = "critical" if cap <= CRIT else "warning" if cap <= WARN else "discharging"
-    return ICONS[min(10, cap // 10)], color, cls, "on battery"
+    return ICONS[min(10, cap // 10)], color, cls, "On battery"
 
 
 def view():

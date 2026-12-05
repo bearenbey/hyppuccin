@@ -120,32 +120,32 @@ def steps(win):
     mine = (["Super + T", "Super + Q"], "Super + Shift + F")
     win.show_page("shortcuts")
     yield 500
-    check("keyboard: a changed shortcut has its back-to-default button",
+    check("shortcuts: a changed shortcut has its back-to-default button",
           (b := button(page(win), tooltip="Back to Super + Q")))
     b.emit("clicked")
     yield 300
-    check("keyboard: back to default, in rice.toml", desk() == ("Super + Q", mine[1]), desk())
-    check("keyboard: its line offers Undo", lines_shown(page(win))[:1] and lines_shown(page(win))[0][1],
+    check("shortcuts: back to default, in rice.toml", desk() == ("Super + Q", mine[1]), desk())
+    check("shortcuts: its line offers Undo", lines_shown(page(win))[:1] and lines_shown(page(win))[0][1],
           lines_shown(page(win)))
-    check("keyboard: Ctrl+Z is handled", ctrl_z(win) is True)
+    check("shortcuts: Ctrl + Z is handled", ctrl_z(win) is True)
     yield 300
-    check("keyboard: Ctrl+Z put it back", desk() == mine, desk())
-    check("keyboard: no Undo after undoing", not any(u for _, u in lines_shown(page(win))))
-    check("keyboard: Ctrl+Z with nothing to undo does nothing", ctrl_z(win) is False)
+    check("shortcuts: Ctrl + Z put it back", desk() == mine, desk())
+    check("shortcuts: no Undo after undoing", not G.undo_offered(page(win)))
+    check("shortcuts: Ctrl + Z with nothing to undo does nothing", ctrl_z(win) is False)
     button(page(win), "Reset all").emit("clicked")
     yield 300
-    check("keyboard: Reset all puts every shortcut at its default",
+    check("shortcuts: Reset all puts every shortcut at its default",
           desk() == ("Super + Q", "Super + E"), desk())
-    yield from shot(win, "keyboard-reset")
-    check("keyboard: Undo is there", (u := button(page(win), "Undo")))
+    yield from shot(win, "shortcuts-reset")
+    check("shortcuts: Undo is there", (u := button(page(win), "Undo")))
     u.emit("clicked")
     yield 300
-    check("keyboard: Undo put every shortcut back", desk() == mine, desk())
+    check("shortcuts: Undo put every shortcut back", desk() == mine, desk())
     button(page(win), "Reset all").emit("clicked")
     yield 200
     button(page(win), "Reset all").emit("clicked")
     yield 200
-    check("keyboard: Reset all with nothing to reset offers no Undo", not any(u for _, u in lines_shown(page(win))))
+    check("shortcuts: Reset all with nothing to reset offers no Undo", not G.undo_offered(page(win)))
 
     # ── Theme maker: delete a theme made in Settings ──
     win.show_page("thememaker")
@@ -163,9 +163,9 @@ def steps(win):
     listed = [dd.get_model().get_string(i) for i in range(dd.get_model().get_n_items())]
     check("theme maker: it left the list, which starts from your theme",
           THEME.stem not in listed and dd.get_selected_item().get_string() == lead()["theme"])
-    check("theme maker: its line offers Undo", any(u for _, u in lines_shown(page(win))), lines_shown(page(win)))
+    check("theme maker: its line offers Undo", G.undo_offered(page(win)), lines_shown(page(win)))
     yield from shot(win, "thememaker-deleted")
-    check("theme maker: Ctrl+Z is handled", ctrl_z(win) is True)
+    check("theme maker: Ctrl + Z is handled", ctrl_z(win) is True)
     yield 300
     check("theme maker: the file is back, the same bytes", sha(THEME) == before)
     dd = next(w for w in walk(page(win)) if isinstance(w, Gtk.DropDown) and w.get_model().get_n_items() > 3)
@@ -199,10 +199,25 @@ def steps(win):
     check("launcher: the file is gone", not APP.exists())
     check("launcher: the line takes its place", *in_place_of(win, was))
     yield from shot(win, "launcher-deleted", line_label(win))
-    check("launcher: Ctrl+Z is handled", ctrl_z(win) is True)
+    check("launcher: Ctrl + Z is handled", ctrl_z(win) is True)
     yield 600
     check("launcher: the file is back, the same bytes", sha(APP) == before)
     check("launcher: listed again, the line gone", row_titled(win, "Hyppuccin test app")
+          and not any(t for t, _ in lines_shown(page(win))))
+
+    # ── Launcher: take an app out of the launcher (your entry's NoDisplay) ──
+    r = row_titled(win, "Hyppuccin test app")
+    was = neighbours(r)
+    before = sha(APP)
+    button(r, "Remove").emit("clicked")
+    yield 600
+    check("launcher: Remove hides the entry", "NoDisplay=true" in APP.read_text(), APP.read_text()[:200])
+    check("launcher: Remove's line takes its place", *in_place_of(win, was))
+    check("launcher: the line offers Undo", G.undo_offered(page(win)), lines_shown(page(win)))
+    button(page(win), "Undo").emit("clicked")
+    yield 600
+    check("launcher: Undo writes the entry back, the same bytes", sha(APP) == before)
+    check("launcher: back in the launcher, the line gone", row_titled(win, "Hyppuccin test app")
           and not any(t for t, _ in lines_shown(page(win))))
 
     # ── Displays: forget a remembered display ──
@@ -222,13 +237,13 @@ def steps(win):
     check("displays: the line takes its place", *in_place_of(win, was))
     yield from shot(win, "display-forgotten", line_label(win))
     win.show_page("shortcuts")   # the pages cross-fade: Displays is still on screen
-    check("displays: Ctrl+Z right after going to another page does nothing",
+    check("displays: Ctrl + Z right after going to another page does nothing",
           ctrl_z(win) is False and DISPLAY not in mons.read_text())
     yield 500
     check("displays: …nor once that page is shown", ctrl_z(win) is False and DISPLAY not in mons.read_text())
     win.show_page("displays")
     yield 500
-    check("displays: Ctrl+Z back on the page is handled", ctrl_z(win) is True)
+    check("displays: Ctrl + Z back on the page is handled", ctrl_z(win) is True)
     yield 800
     check("displays: remembered again, the same line", mons.read_text() == before, mons.read_text())
 
@@ -243,7 +258,7 @@ def steps(win):
         check("bar: Show all brings every icon into view", lead()["bar"]["collapsed"] == [],
               lead()["bar"]["collapsed"])
         check("bar: its line offers Undo", G.undo_offered(page(win)), lines_shown(page(win)))
-        check("bar: Ctrl+Z is handled", ctrl_z(win) is True)
+        check("bar: Ctrl + Z is handled", ctrl_z(win) is True)
         yield 300
         check("bar: the same icons are behind ‹ again", lead()["bar"]["collapsed"] == before,
               lead()["bar"]["collapsed"])
@@ -275,13 +290,14 @@ def steps(win):
     yield 500
     before = sha(FACE)
     remove = button(page(win), "Remove")
+    shown = [w.get_file().get_path() for w in walk(page(win)) if isinstance(w, Gtk.Picture) and w.get_file()]
     if check("user: the page shows the scratch picture (never your own), with Remove",
-             before and user_page.account()[2] == FACE and remove):
+             before and str(FACE) in shown and remove, shown):
         remove.emit("clicked")
         yield 500
         check("user: the picture is gone", not FACE.exists())
         check("user: its line offers Undo", G.undo_offered(page(win)), lines_shown(page(win)))
-        check("user: Ctrl+Z is handled", ctrl_z(win) is True)
+        check("user: Ctrl + Z is handled", ctrl_z(win) is True)
         yield 500
         check("user: the picture is back, the same bytes", sha(FACE) == before)
         check("user: Remove is offered again, the line gone", button(page(win), "Remove")
@@ -303,9 +319,8 @@ def steps(win):
         buttons(page(win), tooltip="Remove")[0].emit("clicked")
         yield 300
         yield from shot(win, "light-layout-removed")
-        for k in panel.TYPE:
-            panel.TYPE[k] = round(panel.TYPE[k] * 1.3)
-        win.style.load_from_string(panel.base_css() + css())
+        G.larger_text(win)   # as ./test settings measures it: 125%
+        yield 300
         yield from shot(win, "light-larger-text")
 
 

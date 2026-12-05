@@ -25,6 +25,7 @@ o.fillchars = { eob = " ", fold = " ", foldopen = "\u{F0140}", foldclose = "\u{F
 o.shortmess:append("sIcC") -- no intro screen (the dashboard is ours)
 o.pumheight = 12
 o.winborder = "rounded" -- every float gets the same rounded edge (DESIGN.md: one radius)
+o.guicursor = "n-v-c-sm:block,i-ci-ve:ver25,r-cr-o:hor20,t:block-TermCursor" -- the stock shapes, no blink (DESIGN.md → Motion)
 o.scrolloff = 4
 o.sidescrolloff = 8
 o.wrap = false

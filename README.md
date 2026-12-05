@@ -45,7 +45,7 @@
 - 🐟 **fish, starship and tmux in the same look.** fish is the shell, with a starship prompt (time, folder, git, the project's language). tmux gets an island status bar and btop a theme of its own.
 - 🪟 **Three tiling layouts per workspace.** Switch between **dwindle**, **master** and **scrolling** with one click on the bar. Each layout has its own colour.
 - 🗂️ **Click-to-open drawers.** Wi-Fi, Bluetooth, audio, media, battery, brightness, night light, weather, clock, updates and system health, all built in GTK4.
-- 🔒 **A hyppuccin lock screen that doubles as the login screen.** The steaming mug over a clock in mauve, pink and teal, with a gradient-bordered password field. greetd autologins into it, so you only ever type your password once.
+- 🔒 **A hyppuccin lock screen that doubles as the login screen.** The bar's mug, a heart rising from it, over a clock in mauve, pink and teal, with a gradient-bordered password field. greetd autologins into it, so you only ever type your password once.
 - 🌙 **Themed from power-on.** A Plymouth boot splash with a steaming hyppuccin mug and a rainbow wave of dots.
 - ⚙️ **A settings app.** The tune icon in the bar opens one page each for appearance, a theme maker, the bar, launcher apps, shortcuts, input devices, accessibility, weather, displays, power, night light, sound, Wi-Fi and Bluetooth. Changes are saved to `rice.toml` and applied right away.
 - 🔄 **Updates that keep your settings.** `hyppuccin update` brings in what's new here and merges it with your own changes: every setting you changed stays yours, and your theme is redrawn afterwards.

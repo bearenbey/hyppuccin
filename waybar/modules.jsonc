@@ -107,7 +107,7 @@
     "return-type": "json",
     "interval": "once",
     "signal": 13,
-    "tooltip": false,
+    "tooltip": true,
     "on-scroll-up": "hyprctl dispatch \"hl.dsp.focus({ workspace = 'e-1' })\"",
     "on-scroll-down": "hyprctl dispatch \"hl.dsp.focus({ workspace = 'e+1' })\"",
     "exec": "cat $XDG_RUNTIME_DIR/rice-ws/special.json 2>/dev/null",

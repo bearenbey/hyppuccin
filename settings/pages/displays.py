@@ -6,9 +6,9 @@ import time
 import brightpanel
 import monitors as M
 import nightpanel
-from panel import C, S, GLib, background, hbox, label, switch, vbox
+from panel import C, L, S, GLib, background, hbox, label, switch, vbox
 
-from core import applier, later, lead, live_refresh, run, save
+from core import later, lead, live_refresh, run, save
 from ui import (dropdown, embedded, errors, framed, group, in_place, live_page, main_action, message, page, pill, reuse,
                 row)
 
@@ -21,6 +21,8 @@ confirm = {"name": None, "key": None, "old": None, "new": None, "until": 0, "lab
 # a forgotten display's Undo line, in its place under Remembered displays (at: where):
 # made with the page, it outlives the live view's redraws
 forgot = {"row": None, "say": None, "at": None}
+# Detect displays' status line, under Connected: made with the page, like forgot's
+detected = {"line": None, "say": None}
 
 
 def change_monitor(mon, mode=None, scale=None, vrr=None):
@@ -79,7 +81,8 @@ def detect_displays():
     in, and a screen that stayed dark gets its mode), wake every screen, then say what
     is there."""
     revert()   # a change waiting for Keep would be undone by the reload anyway
-    applier.show("Looking for displays…", "busy")
+    say = detected["say"]
+    say("Looking for displays…", tone="muted")
 
     def work():
         run("hyprctl", "reload")
@@ -88,7 +91,7 @@ def detect_displays():
         mons = M.outputs()
         on = [m["desc"] for m in mons if not m["disabled"]]
         off = [m["desc"] for m in mons if m["disabled"]]
-        later(applier.show, f"Found {len(mons)}: " + ", ".join(on) + (f" (off: {', '.join(off)})" if off else ""))
+        later(say, f"Found {len(mons)}: " + ", ".join(on) + (f" (off: {', '.join(off)})" if off else ""))
         later(lambda: live_refresh(force=True))
     background(work)
 
@@ -112,11 +115,11 @@ def displays_overview(d):
             how = "Built in" if m["kind"] == LAPTOP else m["kind"]
             sub = f"{how} · {m['name']} · {w}×{h} at {m['hz']:g} Hz · scale {m['scale']:g}"
             if m["key"] not in saved:
-                sub += " · new, on its own settings"
+                sub += " · not set up yet"
         rows.append(row(display_title(m), sub, icon=SCREEN_ICON if m["kind"] != LAPTOP else LAPTOP_ICON,
                         icon_color=None if m["disabled"] else C["teal"], active=not m["disabled"]))
-    rows.append(row("Detect displays", "Plugged one in or out and something looks wrong? This looks again "
-                    "and wakes every screen", pill("Detect", detect_displays), icon="\U000F0450"))
+    rows.append(row("Detect displays", "Plugged one in or out? This looks again and wakes every screen",
+                    pill("Detect", detect_displays), icon="\U000F0450"))
     setup = []
     if any(m["kind"] == LAPTOP for m in mons):
         setup.append(row("Laptop screen", "Stays on beside an external screen. Off: only the external one is used",
@@ -126,11 +129,11 @@ def displays_overview(d):
     keys = [m["key"] for m in external] + [k for k in saved if k.startswith("desc:")]
     keys = list(dict.fromkeys([*keys, *([disp["main"]] if disp.get("main") else [])]))
     names = {m["key"]: m["desc"] for m in mons}
-    setup.append(row("Main display", "Workspaces 1–10 open on it whenever it's connected",
+    setup.append(row("Main display", "Workspaces 1–10 open on it",
                     dropdown(["", *keys], disp.get("main", ""), lambda k: save("displays", "main", k),
                              names=["Any screen", *(names.get(k) or k.removeprefix("desc:") for k in keys)],
                              em=18)))
-    return vbox(group("Connected", *rows), group("Setup", *setup))
+    return vbox(group("Connected", *rows), reuse(detected["line"]), group("Setup", *setup))
 
 
 def remembered_displays(d):
@@ -154,8 +157,8 @@ def remembered_displays(d):
     for n, k in enumerate(gone):
         v = d["saved"][k]
         w, h, hz = M.parse_mode(v["mode"])
-        rows.append(row(k.removeprefix("desc:"), f"Not connected · {w}×{h} at {hz:g} Hz, scale {v['scale']}: "
-                        "used again when it's plugged in", pill("Forget", lambda k=k, n=n: forget(k, n)),
+        rows.append(row(k.removeprefix("desc:"), f"Not connected · saved: {w}×{h} at {hz:g} Hz, scale {v['scale']}",
+                        pill("Forget", lambda k=k, n=n: forget(k, n)),
                         icon=SCREEN_ICON))
     if forgot["at"] is not None and forgot["row"]:
         rows.insert(min(forgot["at"], len(rows)), reuse(forgot["row"]))
@@ -200,16 +203,17 @@ def displays_build(d):
         confirm["label"] = None
     if (e := errors(d)):
         box.append(e)
-    box.append(label("BRIGHTNESS", "caption", "gcap"))
-    box.append(framed(brightpanel.build(d["bright"])))
+    bright = framed(brightpanel.build(d["bright"]))   # its own header names it
+    bright.set_margin_top(L)   # as far from the groups above as a caption would be
+    box.append(bright)
     return box
 
 
 def displays_page(_win):
     line, say = message(xalign=0)
     forgot.update(row=in_place(line), say=say, at=None)
-    return page("Displays", f"Changes apply at once and go back after {REVERT_S} s unless you keep them, for that "
-                "monitor on any port.",
+    detected["line"], detected["say"] = message(xalign=0)
+    return page("Displays", f"Changes go back after {REVERT_S} s unless kept, and follow the monitor to any port.",
                 embedded(displays_get, displays_build, 3000))
 
 

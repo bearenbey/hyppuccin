@@ -33,7 +33,7 @@ white       = "#000000"   # terminal bright white; text on GTK/Qt selections
 # ── Accent ────────────────────────────────────────────
 accent      = "#0066b8"   # the current choice and the main action (terminal blue)
 accent_hi   = "#005293"   # a hovered accent fill (terminal bright blue)
-accent_bg   = "#b2d1ea"   # selected background in GTK/Qt; the avatar
+accent_bg   = "#b2d1ea"   # selected background in GTK/Qt
 accent_dim  = "#cce0f1"   # terminal cursor trail
 critical_bg = "#fbefef"   # a critical notification's background
 urgent_bg   = "#f8e0e0"   # terminal: urgent tab, bell flash

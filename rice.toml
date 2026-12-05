@@ -94,14 +94,14 @@ collapsed     = ["idle", "night", "bright", "audio", "net", "bt", "bat"]        
 
 [idle]
 # hypridle timers, minutes of no input (0 = never). Settings → Power.
-dim        = 5    # dim the external monitor over DDC/CI
+dim        = 5    # dim the screen in use (an external monitor over DDC/CI, or the laptop backlight)
 lock       = 10
 screen_off = 15
 
 [power]
 # Suspend (sleep) is off unless you turn it on: on some computers (often with NVIDIA,
 # or a dock) the screen stays black after waking. Settings → Power.
-suspend       = false   # true: Suspend in the power menu; the sleep key and closing the lid suspend
+suspend       = false   # true: Suspend in the power menu, and closing the lid suspends
 suspend_after = 0       # minutes without input before suspending, 0 = never (only with suspend = true)
 
 [weather]
@@ -158,7 +158,7 @@ scroll_factor        = 1.0               # scroll speed
 
 [accessibility]
 # Settings → Accessibility. `rice apply` also sets the GNOME settings GTK/Qt apps read.
-text_scale    = 1.0     # scales all text: hyppuccin's ([font] size) and the apps' (gtk_size / qt_size); 1.25 = 125 %
+text_scale    = 1.0     # scales all text: hyppuccin's ([font] size) and the apps' (gtk_size / qt_size); 1.25 = 125%
 cursor_size   = 18      # px
 reduce_motion = false   # turns off hyppuccin's animations (windows, lock screen, kitty's cursor) and tells apps to cut theirs
 screen_reader = false   # Orca, started at login (Super + Alt + S turns it on or off now)

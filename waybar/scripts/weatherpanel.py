@@ -7,7 +7,7 @@ Opens instantly from the cache; refreshes in the background if it's stale.
 """
 import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
 from panel import (XXS, XS, S, M, L, GLib, Gtk, label, card, hbox, vbox, header, button, footer, background, bar_signal,
-                   in_terminal, run)
+                   in_terminal, run, section)
 
 import contextlib
 import datetime as dt
@@ -121,8 +121,8 @@ def build_content(data, mtime, stale, refreshing, unreadable=False):
     rise, sset, night = W.sun(days[0]["astronomy"][0])
     return vbox(head(W.icon_for(cur["weatherCode"], night), mtime, refreshing),
                 hero(cur, days[0], night), stats(cur, rise, sset),
-                label("NEXT HOURS", "caption", "section"), next_hours(data, now),
-                label("FORECAST", "caption", "section"), forecast(days, now.date()),
+                section("Next hours"), next_hours(data, now),
+                section("Forecast"), forecast(days, now.date()),
                 label("Offline: showing cached data", "note") if stale else None)
 
 

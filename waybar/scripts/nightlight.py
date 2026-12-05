@@ -8,12 +8,14 @@
 
 The chosen temperature is remembered between toggles and reboots.
 """
+import contextlib
 import os
 import time
 
 from common import STATE_DIR, arg, bar_signal, cmd_out, emit, kill, pids_of, read, spawn, write_atomic
 
-STATE = os.path.join(STATE_DIR, "nightlight-temp")
+STATE = os.path.join(STATE_DIR, "rice", "nightlight-temp")
+OLD_STATE = os.path.join(STATE_DIR, "nightlight-temp")   # where it was until 2.2: moved on first read
 DEFAULT, MIN, MAX, STEP = 4000, 2500, 6000, 250
 SIGNAL = 9
 ON, OFF = "\U000F0594", "\U000F0599"       # moon / sun
@@ -21,6 +23,10 @@ ON, OFF = "\U000F0594", "\U000F0599"       # moon / sun
 
 def temp():
     """The saved temperature (K)."""
+    if not os.path.exists(STATE) and os.path.exists(OLD_STATE):
+        with contextlib.suppress(OSError):
+            os.makedirs(os.path.dirname(STATE), exist_ok=True)
+            os.replace(OLD_STATE, STATE)
     t = read(STATE, int)
     return DEFAULT if t is None else min(MAX, max(MIN, t))
 
@@ -55,7 +61,7 @@ def toggle(on=None):
 
 
 def feel(t):
-    return ("candlelight" if t <= 3000 else "warm" if t <= 4000 else "soft" if t <= 5000 else "barely tinted")
+    return ("Candlelight" if t <= 3000 else "Warm" if t <= 4000 else "Soft" if t <= 5000 else "Barely tinted")
 
 
 def view():

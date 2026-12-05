@@ -44,7 +44,20 @@ window {{ background: transparent; }}
   backdrop-filter: blur({GLASS_BLUR}px);
   font-family: "{FONT_UI}"; font-size: {ty['body']}px; font-weight: {WEIGHT}; color: {C['fg']};
 }}
-button, switch, scale slider, .item, .row {{ transition-duration: {MOTION}s; }}
+/* every hover and state change fades over the one duration (DESIGN.md → Motion); GTK's own theme
+   lets only the outline fade, so the properties are named */
+button, switch, scale slider, .item, .row {{
+  transition-property: background-color, color, border-color, box-shadow;
+  transition-duration: {MOTION}s; transition-timing-function: ease;
+}}
+/* a tooltip is a surface (DESIGN.md → Shape, lines and glass) with the Inset, like the bar's */
+tooltip {{
+  background: {glass('base')}; backdrop-filter: blur({GLASS_BLUR}px);
+  border: 1px solid {C['border_hi']}; border-radius: {RADIUS}px; box-shadow: none;
+  padding: {S}px {M}px;
+  font-family: "{FONT_UI}"; font-size: {ty['body']}px; font-weight: {WEIGHT}; color: {C['fg']};
+}}
+tooltip label {{ color: {C['fg']}; }}
 
 /* ── Text: the five sizes, bold, the text colours (DESIGN.md → Type, Colour) ── */
 .text-small   {{ font-size: {ty['small']}px; }}
@@ -122,13 +135,13 @@ row.item:selected .title {{ color: {C['bright']}; }}
 .item.active .title {{ color: {C['bright']}; font-weight: 700; }}
 .item .sub  {{ color: {C['muted']}; font-size: {ty['small']}px; }}
 .item .right {{ color: {C['muted']}; font-size: {ty['small']}px; }}
-.item.active .right {{ color: {C['green']}; }}
 .ctl        {{ padding: {XS}px 0; }}
 .ctl .cicon {{ font-size: {ty['large']}px; min-width: {z['control']}px; }}
 .ctl .cval  {{ color: {C['bright']}; font-weight: 700; min-width: 3.5em; }}
 .footer     {{ margin-top: {M}px; }}
 .footer button {{ font-size: {ty['small']}px; }}
-.note       {{ color: {C['yellow']}; font-size: {ty['small']}px; margin-top: {S}px; }}
+.note       {{ color: {C['yellow']}; font-size: {ty['small']}px; margin-top: {S}px; }}   /* attention */
+.note.bad   {{ color: {C['red']}; }}   /* something failed, like Settings' red status line */
 .empty      {{ color: {C['muted']}; padding: {S}px; }}
 .hint       {{ color: {C['muted']}; font-size: {ty['small']}px; margin-top: {XS}px; }}
 
@@ -148,8 +161,8 @@ switch slider {{ background: {C['bright']}; border-radius: {RADIUS}px; min-width
 scrolledwindow, viewport {{ background: none; }}
 progressbar {{ margin: {S}px 0 {XS}px 0; }}
 progressbar trough {{ background: {C['border']}; border-radius: {RADIUS}px; min-height: {z['track']}px; border: none; }}
-progressbar progress {{ background: {C['accent']}; border-radius: {RADIUS}px; min-height: {z['track']}px;
-                       min-width: {z['track']}px; border: none; }}
+progressbar progress {{ background: {C['teal']}; border-radius: {RADIUS}px; min-height: {z['track']}px;
+                       min-width: {z['track']}px; border: none; }}   /* a meter: teal (information) or a status colour */
 progressbar.green progress {{ background: {C['green']}; }}
 progressbar.yellow progress {{ background: {C['yellow']}; }}
 progressbar.red progress {{ background: {C['red']}; }}

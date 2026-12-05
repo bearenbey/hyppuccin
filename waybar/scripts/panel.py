@@ -160,8 +160,9 @@ def hero(big, sub="", color=None):
     return vbox(colored(big, color, "hero-big"), label(sub, "hero-sub", ellipsize=3) if sub else None)
 
 
-def kv(key, value, color=None):
-    v = colored(value, color, xalign=1)
+def kv(key, value, color=None, mono=False):
+    """A fact: key on the left, value on the right; mono for a number that keeps changing."""
+    v = colored(value, color, *(["mono"] if mono else []), xalign=1)
     v.set_ellipsize(3)
     row = hbox(label(key, "k"), v, spacing=L)
     v.set_hexpand(True)
@@ -193,7 +194,7 @@ def footer(*left, right=()):
     return f
 
 
-def item(icon, title, sub="", right="", active=False, on_click=None, icon_color=None, tooltip=None):
+def item(icon, title, sub="", right="", active=False, on_click=None, icon_color=None):
     """List row; clickable when on_click is given. right may be text or a widget."""
     ic = colored(icon, icon_color, "icon", "iicon", xalign=0.5)
     text = vbox(label(title, "title", ellipsize=3), label(sub, "sub", ellipsize=3) if sub else None,
@@ -201,12 +202,10 @@ def item(icon, title, sub="", right="", active=False, on_click=None, icon_color=
     r = right if isinstance(right, Gtk.Widget) else (label(right, "right", xalign=1) if right else None)
     row = hbox(ic, text, r, spacing=S)
     if on_click:
-        w = Gtk.Button(child=row, tooltip_text=tooltip)
+        w = Gtk.Button(child=row)
         w.connect("clicked", lambda *_: on_click())
     else:
         w = row
-        if tooltip:
-            w.set_tooltip_text(tooltip)
     w.add_css_class("item")
     if active:
         w.add_css_class("active")
@@ -338,7 +337,7 @@ def popup(cls, title, *cmd):
 
 class Jobs:
     """Commands that run in the background while the drawer shows them as pending
-    ("connecting…"), keeping the last failure to show. get() puts state() into
+    ("Connecting…"), keeping the last failure to show. get() puts state() into
     its data."""
 
     def __init__(self):
@@ -348,7 +347,7 @@ class Jobs:
         """{"pending", "error"} for get()'s data (a copy: the jobs carry on)."""
         return {"pending": dict(self.pending), "error": self.error}
 
-    def run(self, key, cmd, msg="working…", timeout=60, failed=None):
+    def run(self, key, cmd, msg="Working…", timeout=60, failed=None):
         """Run cmd for `key`. failed(result) -> error text or None; default: non-zero exit."""
         self.pending[key] = msg
         self.error = ""
@@ -358,7 +357,7 @@ class Jobs:
             try:
                 r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
                 err = failed(r) if failed else (
-                    ((r.stderr or r.stdout).strip().splitlines() or ["failed"])[-1] if r.returncode else None)
+                    ((r.stderr or r.stdout).strip().splitlines() or ["Failed"])[-1] if r.returncode else None)
             except Exception as e:   # whatever went wrong, the row must leave "pending"
                 err = str(e)
             self.pending.pop(key, None)
@@ -395,10 +394,12 @@ class Live(Gtk.Box):
         self.timer = 0
         self.connect("map", self._start)
         self.connect("unmap", self._stop)
+        self.loading = None   # the "Loading…" note while there's no view yet
         if first_sync:
             self.refresh(force=True, sync=True)
         else:
-            self.append(label("Loading…", "note"))
+            self.loading = label("Loading…", "hint")
+            self.append(self.loading)
             self.refresh(force=True)
 
     def _start(self, _w):
@@ -449,8 +450,11 @@ class Live(Gtk.Box):
             self.again = False
             GLib.idle_add(lambda: self.refresh(force=True) or False)
         if isinstance(data, Live.Error):
-            if self.get_first_child() is None:
-                self.append(label(f"Couldn't read the state: {data}", "note", wrap=True))
+            child = self.get_first_child()
+            if child is None or child is self.loading:
+                if child:
+                    self.remove(child)
+                self.append(label(f"Couldn't read the state: {data}. It tries again by itself.", "note", "bad", wrap=True))
             return
         recent = GLib.get_monotonic_time() - _last_touch[0] < 1_500_000
         if not force and (data == self.data or recent):
@@ -465,11 +469,12 @@ _app = [None]
 
 
 def _pointer():
-    """Cursor x on the focused monitor (logical px), or None."""
+    """Cursor x on the focused monitor (logical px), or None. Hyprland gives both
+    positions in logical px (only a monitor's width and height are physical)."""
     try:
         cur = json.loads(sh("hyprctl", "cursorpos", "-j", wait=True))
         mon = next(m for m in json.loads(sh("hyprctl", "monitors", "-j", wait=True)) if m["focused"])
-        return (cur["x"] - mon["x"]) / (mon.get("scale") or 1)
+        return cur["x"] - mon["x"]
     except (ValueError, KeyError, TypeError, StopIteration):
         return None
 

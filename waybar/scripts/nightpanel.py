@@ -30,12 +30,12 @@ def toggle(state):
 def build(d):
     on, t = d["on"], d["temp"]
     box = vbox(header(N.ON, "Night light", switch(on, toggle)))
-    box.append(hero(f"{t}K" if on else "Off", N.feel(t) if on else f"saved warmth {t}K · {N.feel(t)}",
+    box.append(hero(f"{t}K" if on else "Off", N.feel(t) if on else f"Saved warmth {t}K · {N.feel(t).lower()}",
                     C["yellow"] if on else C["muted"]))
 
     box.append(section("Warmth"))
     row = slider_row("\U000F0599", t, lambda v: set_temp(v, on), N.MIN, N.MAX, N.STEP,
-                     classes=["warm" if on else "dim"], fmt=lambda v: f"{v}K", icon_color=C["subtle"])
+                     classes=["warm" if on else "dim"], fmt=lambda v: f"{v}K", icon_color=C["teal"])
     row.scale.set_inverted(True)  # warmer to the right
     box.append(row)
     box.append(pill_row(*[pill(f"{p}K", lambda p=p: (set_temp(p, on), live.refresh(delay=200)), p == t)
@@ -43,7 +43,7 @@ def build(d):
 
     box.append(section("About"))
     box.append(kv("Range", f"{N.MAX}K cool → {N.MIN}K warm"))
-    box.append(kv("Saved", "remembered between toggles and reboots"))
+    box.append(kv("Saved", "Remembered between toggles and reboots"))
     return box
 
 

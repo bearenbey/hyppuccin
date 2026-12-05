@@ -10,10 +10,12 @@ import time
 from contextlib import suppress
 from pathlib import Path
 
-from panel import C, GLib, Gtk, label, switch, vbox
+from panel import C, GLib, Gtk, switch, vbox
+from term import home   # tools/term.py: a path as people type it (~/…)
 
-from core import HOME, applier, in_popup, read_text, run, service, thousands
-from ui import dropdown, embedded, group, main_action, needs, page, pill, row
+from core import HOME, in_popup, read_text, run, thousands, unit_active
+from ui import (confirm_button, dropdown, embedded, empty, group, in_place, main_action, message, needs, page, pill,
+                reuse, row)
 
 UFW_CONF, UFW_DEFAULTS = Path("/etc/ufw/ufw.conf"), Path("/etc/default/ufw")
 UFW_RULES = (Path("/etc/ufw/user.rules"), Path("/etc/ufw/user6.rules"))
@@ -21,6 +23,7 @@ CLAMAV_DB = Path("/var/lib/clamav")
 ANYWHERE = ("any", "0.0.0.0/0", "::/0")
 POLICY = {"DROP": "deny", "REJECT": "reject", "ACCEPT": "allow"}   # /etc/default/ufw → ufw's words
 SHIELD = "\U000F0498"
+ALLOW_ICON, DENY_ICON = "\U000F0CE0", "\U000F00AD"   # arrow-right-circle-outline: let through; block-helper
 CLAMD, FRESHCLAM = "clamav-daemon.service", "clamav-freshclam.service"
 
 
@@ -34,8 +37,8 @@ def as_root(title, cmd, refresh):
 def ufw_rules():
     """Your rules, from the files ufw keeps them in ("### tuple ###" lines: action
     proto dport dst sport src [dapp sapp] direction[_iface] [comment=hex]). A rule
-    for any address is in both files (IPv4, IPv6): it's listed once."""
-    rules = {}
+    for any address is in both files (IPv4, IPv6): it's listed once, and "both" says so."""
+    rules, files = {}, {}
     for path in UFW_RULES:
         for line in read_text(path).splitlines():
             if not line.startswith("### tuple ###"):
@@ -55,7 +58,11 @@ def ufw_rules():
                  "dport": dport, "dst": "any" if dst in ANYWHERE else dst, "sport": sport,
                  "src": "any" if src in ANYWHERE else src, "dapp": apps[0], "sapp": apps[1],
                  "direction": direction, "iface": iface, "comment": note}
-            rules.setdefault(tuple(r.items()), r)
+            key = tuple(r.items())
+            rules.setdefault(key, r)
+            files.setdefault(key, set()).add(path)
+    for key, r in rules.items():
+        r["both"] = len(files[key]) == 2
     return list(rules.values())
 
 
@@ -74,6 +81,19 @@ def ufw_rule_args(r):
     args += ["from", r["src"]] + (["app", r["sapp"]] if r["sapp"] else ["port", r["sport"]] if r["sport"] != "any" else [])
     args += ["to", r["dst"]] + (["app", r["dapp"]] if r["dapp"] else ["port", r["dport"]] if r["dport"] != "any" else [])
     return args
+
+
+def can_put_back(r, rules, ipv6):
+    """Whether adding r again (ufw adds it after the others) gives back the same firewall:
+    ufw_rule_args() holds all of it (not a routed rule's interfaces), it comes back for as
+    many address families as it had, and no later rule of its chain does something else,
+    so where it stands doesn't matter."""
+    if r["route"] and r["iface"]:
+        return False
+    if r["src"] == r["dst"] == "any" and r["both"] != ipv6:
+        return False
+    chain = (r["route"], r["direction"])
+    return all(o["action"] == r["action"] for o in rules[rules.index(r) + 1:] if (o["route"], o["direction"]) == chain)
 
 
 def ufw_rule_text(r):
@@ -111,18 +131,38 @@ def firewall_get():
     def setting(text, key):
         m = re.search(rf'^{key}="?([^"\n]*)"?', text, re.M)
         return m.group(1) if m else ""
-    return {"installed": True, "on": setting(conf, "ENABLED") == "yes" and service("ufw")[1],
+    return {"installed": True, "on": setting(conf, "ENABLED") == "yes" and unit_active("ufw"),
+            "ipv6": setting(defaults, "IPV6") == "yes",
             "incoming": POLICY.get(setting(defaults, "DEFAULT_INPUT_POLICY"), "deny"),
             "outgoing": POLICY.get(setting(defaults, "DEFAULT_OUTPUT_POLICY"), "allow"),
             "logging": setting(conf, "LOGLEVEL") or "low", "rules": ufw_rules()}
 
 
-def firewall_build(d, refresh):
+def firewall_build(d, refresh, gone, no_undo):
+    """gone: a removed rule's Undo line, in its place in Rules (at), made with the page so
+    it outlives the redraws; no_undo() takes it away when something else changes."""
     if not d["installed"]:
         return group("Firewall", needs("Firewall", "ufw"))
 
     def ufw(title, *args):
+        no_undo()
         as_root(title, ["ufw", *args], refresh)
+
+    def remove(r, n):
+        """Remove a rule at once; once it's gone, its row turns into the line offering Undo."""
+        no_undo()
+
+        def done():
+            if not any((o | {"both": r["both"]}) == r for o in ufw_rules()):   # gone (not when the pop-up was closed first)
+                gone["at"] = n
+                gone["say"](f"\U000F012C  Removed “{ufw_rule_text(r)[0]}”.", undo=lambda: put_back(r))
+            refresh()
+        as_root("Remove a rule", ["ufw", "delete", *ufw_rule_args(r)], done)
+
+    def put_back(r):
+        gone["at"] = None
+        as_root("Put a rule back", ["ufw", *ufw_rule_args(r), *(["comment", r["comment"]] if r["comment"] else [])],
+                refresh)   # its row comes back by itself
 
     def changed(current, title, *args):
         """A dropdown's pick: `ufw ARGS… VALUE…` when it differs from what's set."""
@@ -132,36 +172,41 @@ def firewall_build(d, refresh):
         return pick
     head = row("Firewall", ("On: incoming connections are " + {"deny": "blocked", "reject": "refused",
                                                                 "allow": "let in"}[d["incoming"]]
-                            + " unless a rule below allows them") if d["on"] else "Off: nothing is filtered",
+                            + " unless a rule allows them") if d["on"] else "Off: nothing is filtered",
                switch(d["on"], lambda on: ufw("Firewall", "--force", "enable") if on else ufw("Firewall", "disable")),
-               icon=SHIELD, icon_color=C["green"] if d["on"] else C["red"], active=d["on"], hero=True)
-    pick = {"deny": "Blocked", "reject": "Refused (the other side is told)", "allow": "Allowed"}
+               icon=SHIELD, icon_color=C["green"] if d["on"] else C["muted"], active=d["on"], hero=True)
+    pick = {"deny": "Blocked", "reject": "Refused", "allow": "Allowed"}   # refused: the other side is told
     rows = [head,
-            row("Incoming connections", "Others connecting to this computer",
+            row("Incoming connections", "To this computer · Refused tells them",
                 dropdown(list(pick), d["incoming"], changed(d["incoming"], "Incoming connections",
                                                             "default", None, "incoming"),
                          names=list(pick.values()), em=18)),
-            row("Outgoing connections", "This computer connecting out",
+            row("Outgoing connections", "From your apps · Refused tells them",
                 dropdown(list(pick), d["outgoing"], changed(d["outgoing"], "Outgoing connections",
                                                             "default", None, "outgoing"),
                          names=list(pick.values()), em=18)),
-            row("Logging", "Blocked connections in the system log (journalctl -k)",
+            row("Logging", "Blocked connections in journalctl -k",
                 dropdown(["off", "low", "medium", "high", "full"], d["logging"],
                          changed(d["logging"], "Firewall logging", "logging", None),
                          names=["Off", "Low", "Medium", "High", "Full"], em=18))]
     rules = []
-    for r in d["rules"]:
+    for n, r in enumerate(d["rules"]):
         title, sub = ufw_rule_text(r)
-        rules.append(row(title, sub, pill("Remove", lambda r=r: ufw("Remove a rule", "delete", *ufw_rule_args(r))),
-                         icon="\U000F05E1" if r["action"].startswith("allow") else "\U000F015A",
-                         icon_color=C["green"] if r["action"].startswith("allow") else C["red"]))
+        # one that can't be put back as it was asks for a second click instead (DESIGN.md → Be considerate)
+        rm = (pill("Remove", lambda r=r, n=n: remove(r, n)) if can_put_back(r, d["rules"], d["ipv6"]) else
+              confirm_button("Remove", lambda r=r: ufw("Remove a rule", "delete", *ufw_rule_args(r))))
+        rules.append(row(title, sub, rm, icon=ALLOW_ICON if r["action"].startswith("allow") else DENY_ICON))
+    count = len(rules)
+    if gone["at"] is not None:
+        rules.insert(min(gone["at"], len(rules)), reuse(gone["row"]))
     return vbox(group("Firewall", *rows),
-                group(f"Rules ({len(rules)})", *(rules or [label("No rules: only the defaults above apply.", "empty")])))
+                group(f"Rules ({count})", *(rules or [empty("No rules: only the defaults above apply.")])))
 
 
-def allow_port_group(refresh):
+def allow_port_group(refresh, no_undo):
     """Let others reach a port on this computer: from anywhere, or only from the local network."""
     port = Gtk.Entry(placeholder_text="Port, e.g. 22 or 6000:6007", width_chars=20)
+    msg, say = message(xalign=0)
     state = {"proto": "tcp", "from": "any"}
     net = local_network()
     froms = ["any"] + ([net] if net else [])
@@ -169,31 +214,33 @@ def allow_port_group(refresh):
     def allow():
         p = port.get_text().strip()
         if not re.fullmatch(r"\d{1,5}(:\d{1,5})?", p) or not all(0 < int(x) < 65536 for x in p.split(":")):
-            applier.show("A port is a number from 1 to 65535 (or a range like 6000:6007)", "bad")
+            say("A port is a number from 1 to 65535 (or a range like 6000:6007).", bad=True)
             return
         if ":" in p and state["proto"] == "both":
-            applier.show("A port range needs TCP or UDP, not both", "bad")
+            say("A port range needs TCP or UDP, not both.", bad=True)
             return
+        say("")
+        no_undo()
         args = ["allow", "from", state["from"], "to", "any", "port", p]
         if state["proto"] != "both":
             args += ["proto", state["proto"]]
         as_root("Allow a port", ["ufw", *args], refresh)
         port.set_text("")
     port.connect("activate", lambda _e: allow())   # Enter allows it
-    return group("Allow a port",
-                 row("Port", "Lets others reach a game, a share or SSH here", port,
+    return vbox(group("Allow a port",
+                 row("Port", "For games, shares or SSH", port,
                      dropdown(["tcp", "udp", "both"], "tcp", lambda v: state.update(proto=v),
                               names=["TCP", "UDP", "TCP and UDP"], em=10)),
-                 row("From", "Local network only is safer",
+                 row("From", "Local only is safer",
                      dropdown(froms, "any", lambda v: state.update({"from": v}),
                               names=["Anywhere"] + ([f"Your local network ({net})"] if net else []), em=22),
-                     main_action("Allow", allow)))
+                     main_action("Allow", allow))), msg)
 
 
 # ── the antivirus ──
 
 def clamav_databases():
-    """[(name, version, built, signatures)] from the signature files' own headers."""
+    """[(name, version, signatures)] from the signature files' own headers."""
     out = []
     for name in ("daily", "main", "bytecode"):
         for ext in ("cld", "cvd"):   # .cld: updated in place, .cvd: as downloaded
@@ -204,7 +251,7 @@ def clamav_databases():
                 continue
             parts = head.split(":")
             if parts[0] == "ClamAV-VDB" and len(parts) > 3 and parts[2].isdigit():
-                out.append((name, int(parts[2]), parts[1].split(" ", 3)[:3], int(parts[3])))
+                out.append((name, int(parts[2]), int(parts[3])))
                 break
     return out
 
@@ -218,7 +265,7 @@ def antivirus_get():
     except (OSError, ValueError):
         updated = None
     return {"installed": True, "dbs": dbs, "updated": updated,
-            "freshclam": service(FRESHCLAM), "clamd": service(CLAMD)}
+            "freshclam": unit_active(FRESHCLAM), "clamd": unit_active(CLAMD)}
 
 
 def antivirus_build(d, refresh):
@@ -234,24 +281,36 @@ def antivirus_build(d, refresh):
     else:
         age, stale = "never", True
     sigs = sum(n for *_, n in d["dbs"])
-    versions = " · ".join(f"{name} {v}" for name, v, *_ in d["dbs"]) or "none"
-    head = row("Virus signatures", f"{versions} · {thousands(sigs)} signatures · updated {age}",
+    daily = [f"daily {v}" for name, v, *_ in d["dbs"] if name == "daily"]   # the one that changes every day
+    sub = " · ".join([*daily, f"{thousands(sigs)} signatures", f"updated {age}"])
+    head = row("Virus signatures", sub[:1].upper() + sub[1:],   # sentence case: "Daily 27…", "None · …"
                pill("Update now", lambda: as_root("Update virus signatures", ["freshclam"], refresh)),
                icon=SHIELD, icon_color=C["yellow"] if stale else C["green"], active=not stale, hero=True)
     return group("Antivirus",
                  head,
                  row("Automatic updates", "freshclam checks for new signatures through the day",
-                     switch(d["freshclam"][1], toggle(FRESHCLAM))),
+                     switch(d["freshclam"], toggle(FRESHCLAM))),
                  row("Scanner daemon", "Keeps the signatures in memory (about 1 GB) so scans start at once",
-                     switch(d["clamd"][1], toggle(CLAMD))))
+                     switch(d["clamd"], toggle(CLAMD))))
 
 
 def scan_group(win, clamd_running):
-    """Scan a folder with ClamAV; the results stay in the terminal it opens."""
+    """Scan a folder with ClamAV; the results stay in the terminal it opens. The file
+    being scanned shows on a live line (term.sh's status), so it's never a silent wait;
+    what it finds, and anything else ClamAV says, stays listed."""
     def scan(folder):
-        cmd = (["clamdscan", "--multiscan", "--fdpass", "-i", "--", folder] if clamd_running()
-               else ["clamscan", "-r", "-i", "--", folder])
-        in_popup("rice-popup", "Virus scan", shlex.join(cmd) + f"; echo; echo {shlex.quote('Scanned ' + folder)}")
+        cmd = (["clamdscan", "--multiscan", "--fdpass", "--", folder] if clamd_running()
+               else ["clamscan", "-r", "--", folder])
+        q = shlex.quote
+        found = "Infected files found: they're listed above. Nothing was deleted or moved."
+        clean = "*': OK'|*': Empty file'|*': Symbolic link'|*': Excluded'"   # a file it passed: the live line
+        in_popup("rice-popup", "Virus scan", shlex.join(cmd) + " 2>&1 | while IFS= read -r l; do "
+                 f"case $l in {clean}) status \"${{l%: *}}\" ;; *) status; printf '%s\\n' \"$l\" ;; esac; done; "
+                 "rc=${PIPESTATUS[0]}; status; case $rc in "   # ClamAV: 0 clean, 1 found, 2 trouble
+                 f"0) last 'No infected files' {q(home(folder))} ;; "
+                 f"1) echo; warn {q(found)} ;; "
+                 "*) echo; error 'The scan stopped before the end: the lines above say why. Try again.' ;; esac",
+                 done=None)
 
     def choose():
         dialog = Gtk.FileDialog(title="Choose a folder to scan")
@@ -262,18 +321,23 @@ def scan_group(win, clamd_running):
         dialog.select_folder(win, None, picked)
     downloads = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD) or str(HOME / "Downloads")
     return group("Scan",
-                 row("Scan a folder", "Only infected files are listed; nothing is deleted or moved",
+                 row("Scan a folder", "Lists infected files and changes nothing",
                      pill("Downloads", lambda: scan(downloads)), pill("Choose…", choose)))
 
 
 def security_page(win):
-    fw = embedded(firewall_get, lambda d: firewall_build(d, lambda: fw.refresh(force=True)), 5000)
+    line, say = message(xalign=0)
+    gone = {"row": in_place(line), "say": say, "at": None}
+
+    def no_undo():
+        say("")
+        gone["at"] = None
+    fw = embedded(firewall_get, lambda d: firewall_build(d, lambda: fw.refresh(force=True), gone, no_undo), 5000)
     av = embedded(antivirus_get, lambda d: antivirus_build(d, lambda: av.refresh(force=True)), 5000)
     parts = [fw]
     if shutil.which("ufw"):
-        parts.append(allow_port_group(lambda: fw.refresh(force=True)))
+        parts.append(allow_port_group(lambda: fw.refresh(force=True), no_undo))
     parts.append(av)
     if shutil.which("clamscan"):
-        parts.append(scan_group(win, lambda: service(CLAMD)[1]))
-    return page("Security", "The firewall (ufw) and the antivirus (ClamAV). Changes ask for your password "
-                "in a terminal window.", *parts)
+        parts.append(scan_group(win, lambda: unit_active(CLAMD)))
+    return page("Security", "The firewall (ufw) and the antivirus (ClamAV). Changes ask for your password.", *parts)

@@ -156,11 +156,11 @@ def build(d):
     name = s["playerName"].lower()
     playing = s["status"] == "Playing"
     box = vbox(header(media.ICONS.get(name, media.ICONS["default"]), s["playerName"].capitalize() or "Media",
-                      "playing" if playing else s["status"].lower()))
+                      "Playing" if playing else s["status"]))   # playerctl: Paused, Stopped
 
     titles = vbox(label(s["title"] or "Unknown title", "text-large", "bold", "bright", wrap=True, lines=2, ellipsize=3,
                         max_width_chars=28),
-                  label(s["artist"], "teal", ellipsize=3) if s["artist"] else None,
+                  label(s["artist"], "subtle", ellipsize=3) if s["artist"] else None,
                   label(s["album"], "text-small", "muted", ellipsize=3) if s["album"] else None,
                   spacing=XXS, hexpand=True, valign=Gtk.Align.CENTER)
     box.append(hbox(art(s), titles, spacing=M))

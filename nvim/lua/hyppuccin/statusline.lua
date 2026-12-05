@@ -81,19 +81,35 @@ local function mode()
   return hl("HyStatusMode", " " .. name .. " ")
 end
 
-local devicons
-local function icon(name, ft)
-  if devicons == nil then
-    local ok, mod = pcall(require, "nvim-web-devicons")
-    devicons = ok and mod or false
-  end
-  if devicons then
-    local ic = devicons.get_icon(name, vim.fn.fnamemodify(name, ":e"), { default = false })
-      or devicons.get_icon_by_filetype(ft, { default = true })
-    return ic or I.file
-  end
-  return I.file
-end
+-- the file's glyph by file type: the language's Material Design glyph where there
+-- is one, else I.file (DESIGN.md → Icons); teal like the other glyphs
+local LANG = {
+  lua = "\u{F08B1}", -- language-lua
+  python = "\u{F0320}", -- language-python
+  javascript = "\u{F031E}", -- language-javascript
+  javascriptreact = "\u{F031E}",
+  typescript = "\u{F06E6}", -- language-typescript
+  typescriptreact = "\u{F06E6}",
+  rust = "\u{F1617}", -- language-rust
+  go = "\u{F07D3}", -- language-go
+  c = "\u{F0671}", -- language-c
+  cpp = "\u{F0672}", -- language-cpp
+  java = "\u{F0B37}", -- language-java
+  kotlin = "\u{F1219}", -- language-kotlin
+  ruby = "\u{F0D2D}", -- language-ruby
+  php = "\u{F031F}", -- language-php
+  swift = "\u{F06E5}", -- language-swift
+  haskell = "\u{F0C92}", -- language-haskell
+  r = "\u{F07D4}", -- language-r
+  markdown = "\u{F0354}", -- language-markdown
+  json = "\u{F0626}", -- code-json
+  jsonc = "\u{F0626}",
+  html = "\u{F031D}", -- language-html5
+  css = "\u{F031C}", -- language-css3
+  sh = "\u{F018D}", -- console: shell scripts (bash ones too: Neovim calls them sh)
+  zsh = "\u{F018D}",
+  fish = "\u{F018D}",
+}
 
 local function file(buf)
   local ft = vim.bo[buf].filetype
@@ -106,7 +122,7 @@ local function file(buf)
     return item(I.terminal, esc(vim.fn.fnamemodify(path, ":t")), "HyStatusFile")
   end
   local name = path == "" and "Empty" or vim.fn.fnamemodify(path, ":t")
-  local out = item(icon(name, ft), esc(name), "HyStatusFile")
+  local out = item(LANG[ft] or I.file, esc(name), "HyStatusFile")
   if vim.bo[buf].modified then
     out = out .. hl("HyStatusModified", " " .. MODIFIED)
   elseif vim.bo[buf].readonly or not vim.bo[buf].modifiable then

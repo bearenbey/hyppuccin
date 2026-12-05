@@ -18,7 +18,6 @@ local function slug(title)
 end
 
 local function open(path, lnum)
-  vim.fn.mkdir(vim.fs.dirname(path), "p")
   vim.cmd.edit(vim.fn.fnameescape(path))
   if lnum then
     pcall(vim.api.nvim_win_set_cursor, 0, { lnum, 0 })
@@ -54,7 +53,10 @@ end
 
 -- today's note (offset in days: -1 = yesterday)
 function M.daily(offset)
-  local t = os.time() + (offset or 0) * 86400
+  -- by the calendar, at midday: a day with a clock change isn't 24 hours long
+  local day = os.date("*t")
+  day.day, day.hour = day.day + (offset or 0), 12
+  local t = os.time(day)
   local path = string.format("%s/daily/%s.md", M.dir(), os.date("%Y-%m-%d", t))
   open_or_create(path, { "# " .. os.date("%A %-d %B %Y", t), "", "## Notes", "", "", "## Todo", "", "- [ ] " })
 end

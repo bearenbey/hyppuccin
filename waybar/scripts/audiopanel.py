@@ -14,7 +14,7 @@ def get():
 def volume_row(icon_fn, obj, set_cmd, mute_cmd, muted_icon):
     v, muted = A.vol(obj), obj["mute"]
     return slider_row(muted_icon if muted else icon_fn(v), v, lambda val: sh(*set_cmd, f"{val}%"),
-                      classes=["dim"] if muted else [], value_text="muted" if muted else None,
+                      classes=["dim"] if muted else [], value_text="Muted" if muted else None,
                       icon_cb=lambda: (sh(*mute_cmd), live.refresh(delay=150)),
                       icon_tooltip="Unmute" if muted else "Mute",
                       icon_color=C["muted"] if muted else C["teal"])
@@ -35,7 +35,7 @@ def device_section(box, title, kind, dev, devs, icon_fn, muted_icon, icon, none)
     and a picker when there's more than one."""
     box.append(section(title))
     if not dev:
-        box.append(label(none, "muted"))
+        box.append(label(none, "empty", xalign=0.5))   # the Empty state piece
         return
     default = f"@DEFAULT_{kind.upper()}@"
     box.append(label(A.short(dev["description"]), "subtle", ellipsize=3))

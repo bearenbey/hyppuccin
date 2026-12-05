@@ -3,12 +3,11 @@ own entries for any command."""
 import functools
 import importlib.util
 import re
-import time
 
 import leadfile
 from panel import C, SIZE, S, Gtk, button, hbox, label, switch, vbox
 
-from core import CACHE_HOME, DATA_HOME, ROOT, applier, later, lead, read_text, save, shortcut_keys
+from core import CACHE_HOME, DATA_HOME, ROOT, applier, later, lead, read_text, save, shortcut_keys, time_of_day
 from ui import WARN, clear, dropdown, group, in_place, main_action, message, page, pill, reuse, row
 
 APPS_TXT = ROOT / "rofi/apps.txt"
@@ -120,8 +119,8 @@ def launcher_page(_win):
     holder = vbox()
     search = Gtk.SearchEntry(placeholder_text="Search installed apps…", hexpand=True)
     search.add_css_class("search")
-    # shown / rest: the ids of both lists as drawn; gone_at: (list, index) of a deleted
-    # entry, while its Undo line shows in its place
+    # shown / rest: the ids of both lists as drawn; gone_at: (list, index) of a deleted or
+    # removed entry, while its Undo line shows in its place
     state = {"apps": {}, "others": [], "shown": [], "rest": [], "gone_at": None}
     gone, say_gone = message(xalign=0)
     gone_row = in_place(gone)
@@ -142,8 +141,9 @@ def launcher_page(_win):
         updated()
 
     def updated():
-        applier.show("Launcher updated " + time.strftime("%H:%M:%S"))
+        applier.show("Launcher updated " + time_of_day(seconds=True))
         later(rebuild, ms=150)
+        apps_filter().write_order()   # the drawer's A to Z / your order with it (no unit watches your entries)
 
     def toggle_app(app_id, on):
         a = state["apps"][app_id]
@@ -166,6 +166,24 @@ def launcher_page(_win):
         state["gone_at"] = None
         updated()   # the entry's row comes back in its place
 
+    def remove(app_id, name, at):
+        """Take an app out of the launcher (apps.txt, or your entry's NoDisplay); its row
+        turns into the Undo line, which writes that file back as it was."""
+        a = state["apps"].get(app_id)
+        path = a["path"] if a and a["kind"] != "system" else APPS_TXT
+        text = path.read_text(errors="replace")
+        if path == APPS_TXT:
+            set_listed(app_id, False)
+        else:
+            set_own_shown(path, False)
+        state["gone_at"] = ("shown", at)
+        say_gone(f"\U000F012C  Removed {name} from the launcher.", undo=lambda: write_back(path, text))
+
+    def write_back(path, text):
+        leadfile.write_atomic(path, text)
+        state["gone_at"] = None
+        updated()   # the app's row comes back in its place
+
     def set_sort(sort):
         no_undo()
         save("launcher", "sort", sort)
@@ -186,9 +204,9 @@ def launcher_page(_win):
         r = row(a["name"], a["comment"] or sub, *arrows,
                 button("\U000F0A7A", lambda: change(delete, app_id, a), tooltip="Delete this entry")
                 if a["kind"] == "custom" else None,
-                pill("Remove", lambda: toggle_app(app_id, False)) if a["shown"]
+                pill("Remove", lambda: change(remove, app_id, a["name"], state["shown"].index(app_id))) if a["shown"]
                 else pill("Add", lambda: toggle_app(app_id, True)),
-                icon=app_icon(a["icon"]), active=a["shown"], cut=bool(a["comment"]))   # the app's own words
+                icon=app_icon(a["icon"]), cut=bool(a["comment"]))   # the app's own words
         r.search_text = f"{a['name']} {app_id} {a['comment']}".lower()
         return r
 
@@ -213,14 +231,15 @@ def launcher_page(_win):
                 return ()
             return (button("\U000F005D", lambda: move(shown, n, -1), tooltip="Up") if n > 0 else None,
                     button("\U000F0045", lambda: move(shown, n, 1), tooltip="Down") if n < len(shown) - 1 else None)
-        how = {"used": "Most used first: rofi moves an app up each time you start it",
+        how = {"used": "Most used first: using an app moves it up",
                "name": "A to Z by name", "custom": "In your order: move them with the arrows"}[sort]
         holder.append(group("Order", row("Drawer order", how,
                                          dropdown(list(LAUNCHER_SORTS), sort, set_sort,
                                                   names=list(LAUNCHER_SORTS.values()), em=15))))
         rows = [app_row(k, apps[k], arrows(n)) for n, k in enumerate(shown)]
-        rows += [row(k, "In apps.txt but not installed", pill("Remove", lambda k=k: change(set_listed, k, False)),
-                     icon=WARN, icon_color=C["yellow"]) for k in missing]
+        rows += [row(k, "In apps.txt but not installed",
+                     pill("Remove", lambda n=n, k=k: change(remove, k, k, len(shown) + n)),
+                     icon=WARN, icon_color=C["yellow"]) for n, k in enumerate(missing)]
         if at and at[0] == "shown":
             rows.insert(at[1], reuse(gone_row))
         holder.append(group(f"In the launcher ({len(shown)})", *rows))
@@ -239,7 +258,7 @@ def launcher_page(_win):
     name_e = Gtk.Entry(placeholder_text="Name", hexpand=True)
     cmd_e = Gtk.Entry(placeholder_text="Command, e.g. kitty -e htop", hexpand=True)
     icon_e = Gtk.Entry(placeholder_text="Icon name (optional)", width_chars=16)
-    term = {"on": False}   # Run in a terminal
+    term = {"on": False}   # In a terminal
     msg, say = message()
 
     def add_custom():
@@ -266,13 +285,14 @@ def launcher_page(_win):
         for e in (name_e, cmd_e, icon_e):
             e.set_text("")
         rebuild()
+        apps_filter().write_order()
 
     for e in (name_e, cmd_e, icon_e):
         e.connect("activate", lambda _e: add_custom())   # Enter in any of them adds it
     form = vbox(hbox(name_e, icon_e, spacing=S), hbox(cmd_e, main_action("Add", add_custom), spacing=S),
                 msg, spacing=S)
     form.add_css_class("row")
-    in_terminal = row("Run in a terminal", "For a command with no window of its own",
+    in_terminal = row("In a terminal", "For a command with no window of its own",
                       switch(False, lambda on: term.update(on=on)))
     search.connect("search-changed", filter_rows)
     rebuild()

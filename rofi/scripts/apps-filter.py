@@ -133,9 +133,15 @@ def write_order():
 
 
 def main():
+    if sys.argv[1:] in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        return
     if sys.argv[1:] == ["--order"]:
         write_order()
         return
+    if sys.argv[1:]:
+        print(f"apps-filter.py: Unknown option {sys.argv[1]}. See apps-filter.py --help.", file=sys.stderr)
+        sys.exit(2)
     keep = wanted()
     USER_APPS.mkdir(parents=True, exist_ok=True)
 

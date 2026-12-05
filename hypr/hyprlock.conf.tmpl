@@ -1,15 +1,24 @@
-# hyprlock — the hyppuccin lock: the steaming mug over a clock in the gradient's
+# hyprlock — the hyppuccin lock: the bar's mug over a clock in the gradient's
 # colours, on the blurred wallpaper; date and status sit in flat pills, the
 # password pill has a magenta → accent → teal border, and the wordmark signs it.
 # {{ generated }}
 # The whole file is a template (not a `source`d module) so the lock screen can
 # be checked by rendering it, without locking the session to try it.
 
+<%- set wname = {400: "Regular", 500: "Medium", 600: "SemiBold", 700: "Bold"}.get(font.weight, "Medium") %>
+<#- Text size (Settings → Accessibility) scales the text you read here and the pills
+    around it; the clock and the password field keep the lock's own sizes (DESIGN.md
+    → Exceptions). #>
+<%- set k = a11y.text_scale | float %>
 $font    = {{ font.ui | hyprlang }}
+# regular text: font.weight
+$weight  = {{ wname }}
 $fg      = rgb({{ c.fg.hex }})
 $bright  = rgb({{ c.bright.hex }})
 $subtle  = rgb({{ c.subtle.hex }})
 $yellow  = rgb({{ c.yellow.hex }})
+# text fields
+$field   = rgb({{ c.field.hex }})
 
 # matte materials
 $pill    = rgb({{ c.base.hex }})     # pill fill
@@ -41,7 +50,7 @@ background {
     vibrancy = 0.2
 }
 
-# ── Mug (drawn by plymouth/build.py, like the boot splash) ─
+# ── Mug (the bar's, drawn by plymouth/build.py) ──────────
 image {
     monitor =
     path = ~/.config/hypr/lock-mug.png
@@ -57,13 +66,18 @@ image {
 # ── Clock: hours, colon and minutes in the gradient's colours (magenta → accent → teal) ─
 label {
     monitor =
+<%- if bar.clock_24h %>
     text = cmd[update:1000] echo "<span foreground='#{{ c.magenta }}'>$(date +%H)</span><span foreground='#{{ c.accent }}'>:</span><span foreground='#{{ c.teal }}'>$(date +%M)</span>"
+<%- else %>
+    text = cmd[update:1000] echo "<span foreground='#{{ c.magenta }}'>$(date +%I)</span><span foreground='#{{ c.accent }}'>:</span><span foreground='#{{ c.teal }}'>$(date +%M)<span size='25%'> $(date +%p)</span></span>"
+<%- endif %>
     color = $bright
     font_size = 128
     font_family = $font Bold
     position = 0, 230
     halign = center
     valign = center
+    # the only shadow: own size, 0.4 see-through (DESIGN.md → Exceptions → Lock screen)
     shadow_passes = 2
     shadow_size = 8
     shadow_color = rgba({{ c.shadow.hex }}66)
@@ -73,7 +87,7 @@ label {
 # ── Date pill ─────────────────────────────────────────────
 shape {
     monitor =
-    size = 300, 44
+    size = {{ (300 * k) | round | int }}, {{ (44 * k) | round | int }}
     color = $pill
     rounding = {{ shape.radius }}
     border_size = 1
@@ -85,10 +99,10 @@ shape {
 }
 label {
     monitor =
-    text = cmd[update:60000] echo "$(date '+%A, %d %B')"
-    color = $fg
-    font_size = 15
-    font_family = $font Medium
+    text = cmd[update:60000] echo "$(date '+%A, %-d %B')"
+    color = $subtle
+    font_size = {{ (15 * k) | round | int }}
+    font_family = $font $weight
     position = 0, 95
     halign = center
     valign = center
@@ -106,9 +120,9 @@ input-field {
     outline_thickness = 2
     rounding = {{ shape.radius }}
     outer_color = rgb({{ c.magenta.hex }}) rgb({{ c.accent.hex }}) rgb({{ c.teal.hex }}) 0deg
-    inner_color = $pill
+    inner_color = $field
     font_color = $bright
-    font_family = $font
+    font_family = $font $weight
 
     dots_size = 0.22
     dots_spacing = 0.45
@@ -116,11 +130,11 @@ input-field {
     dots_rounding = -1
 
     fade_on_empty = false
-    placeholder_text = <span foreground='#{{ c.subtle }}'>{{ glyph("F033E") }}   {{ user.name | markup | hyprlang }}</span>
+    placeholder_text = <span foreground='#{{ c.muted }}'>{{ glyph("F033E") }}   {{ user.name | markup | hyprlang }}</span>
     hide_input = false
 
     check_color = $yellow
-    fail_color = rgb({{ c.red_hi.hex }})
+    fail_color = rgb({{ c.red.hex }})
     fail_text = <span foreground='#{{ c.red_hi }}'>Wrong password. Try again ($ATTEMPTS)</span>
     capslock_color = $yellow
 
@@ -146,7 +160,7 @@ image {
 # ── Bottom status pill ────────────────────────────────────
 shape {
     monitor =
-    size = 320, 40
+    size = {{ (320 * k) | round | int }}, {{ (40 * k) | round | int }}
     color = $pill
     rounding = {{ shape.radius }}
     border_size = 1
@@ -158,11 +172,13 @@ shape {
 }
 label {
     monitor =
-    text = cmd[update:5000] n=$(nmcli -t -f NAME connection show --active | grep -v '^lo$' | head -1); b=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1); echo "<span foreground='#{{ c.teal }}'>{{ glyph("F0928") }}</span>  ${n:-offline}${b:+     <span foreground='#{{ c.teal }}'>{{ glyph("F0079") }}</span>  $b%}"
+    # the network as the bar shows it: Wired, the Wi-Fi network's name, or Offline in red
+    text = cmd[update:5000] a=$(nmcli -t -f TYPE,NAME connection show --active); w=$(printf '%s\n' "$a" | sed -n 's/^802-11-wireless://p' | head -1); if printf '%s\n' "$a" | grep -q '^802-3-ethernet:'; then i="<span foreground='#{{ c.teal }}'>{{ glyph("F0200") }}</span>  Wired"; elif [ -n "$w" ]; then i="<span foreground='#{{ c.teal }}'>{{ glyph("F0928") }}</span>  $w"; else i="<span foreground='#{{ c.red }}'>{{ glyph("F092E") }}  Offline</span>"; fi; b=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1); echo "$i${b:+     <span foreground='#{{ c.teal }}'>{{ glyph("F0079") }}</span>  $b%}"
     color = $fg
-    font_size = 12
-    font_family = $font
-    position = 0, 41
+    font_size = {{ (12 * k) | round | int }}
+    font_family = $font $weight
+    # centred in the pill
+    position = 0, {{ (30 + 11 * k) | round | int }}
     halign = center
     valign = bottom
     zindex = 1
@@ -173,11 +189,12 @@ label {
     monitor =
     text = <% for col in gradient(9, c.magenta, c.accent, c.teal) %><span foreground='#{{ col }}'>{{ "hyppuccin"[loop.index0] }}</span><% endfor %>
     color = $subtle
-    font_size = 14
+    font_size = {{ (14 * k) | round | int }}
     font_family = $font Bold
     position = -40, 40
     halign = right
     valign = bottom
+    # the only shadow: own size, 0.4 see-through (DESIGN.md → Exceptions → Lock screen)
     shadow_passes = 1
     shadow_size = 4
     shadow_color = rgba({{ c.shadow.hex }}66)

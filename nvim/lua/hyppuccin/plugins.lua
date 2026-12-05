@@ -5,7 +5,7 @@ return {
   {
     "nvim-telescope/telescope.nvim",
     cmd = "Telescope",
-    dependencies = { "nvim-lua/plenary.nvim", "nvim-tree/nvim-web-devicons" },
+    dependencies = { "nvim-lua/plenary.nvim" },
     opts = function()
       return {
         defaults = {
@@ -38,7 +38,6 @@ return {
   {
     "nvim-tree/nvim-tree.lua",
     cmd = { "NvimTreeToggle", "NvimTreeFocus", "NvimTreeOpen", "NvimTreeFindFile" },
-    dependencies = { "nvim-tree/nvim-web-devicons" },
     opts = {
       disable_netrw = true,
       hijack_cursor = true,
@@ -53,7 +52,8 @@ return {
         indent_markers = { enable = true },
         icons = {
           git_placement = "after",
-          -- Material Design glyphs (DESIGN.md → Icons); file type icons come from nvim-web-devicons
+          -- Material Design glyphs (DESIGN.md → Icons). No nvim-web-devicons: its language
+          -- logos aren't Material Design, so every file gets `default`, a plain file glyph
           glyphs = {
             default = "\u{F021A}",
             symlink = "\u{F1177}",
@@ -138,7 +138,6 @@ return {
   {
     "MeanderingProgrammer/render-markdown.nvim",
     ft = { "markdown" },
-    dependencies = { "nvim-tree/nvim-web-devicons" },
     opts = {
       heading = {
         sign = false,
@@ -157,6 +156,4 @@ return {
       pipe_table = { preset = "round" },
     },
   },
-
-  { "nvim-tree/nvim-web-devicons", lazy = true },
 }

@@ -216,9 +216,13 @@ local function desktop_gpu_driver()   -- "nvidia", "amdgpu", "i915", "xe" … or
 end
 if desktop_gpu_driver() == "nvidia" then
     hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
-    if (theme.graphics or {}).video_decoding ~= false then   -- rice.toml [graphics]
+    -- rice.toml [graphics] video_decoding (Settings → Graphics), at once: `rice apply`
+    -- reloads Hyprland, which runs this again, and the apps started after it follow
+    if (theme.graphics or {}).video_decoding ~= false then
         hl.env("LIBVA_DRIVER_NAME", "nvidia")
         hl.env("NVD_BACKEND", "direct")      -- libva-nvidia-driver: hardware video decoding
+    else   -- a reload can't unset a variable, but an empty driver name stops VA-API: apps decode in software
+        hl.env("LIBVA_DRIVER_NAME", "")
     end
 end
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
@@ -534,16 +538,16 @@ local brightness = waybar_scripts .. "brightness.py "
 bind("brightness_up",   hl.dsp.exec_cmd(brightness .. "up"),   { locked = true, repeating = true })
 bind("brightness_down", hl.dsp.exec_cmd(brightness .. "down"), { locked = true, repeating = true })
 
--- Lid and sleep key: logind leaves both to Hyprland (logind/rice.conf). Suspend is a
--- setting, off unless turned on (rice.toml [power], Settings → Power), because on some
--- computers (often with NVIDIA, or a dock) the screen stays black after waking. Off,
--- closing the lid locks (lock.sh, which also works after a logout) and the sleep key
--- does nothing. On, both suspend, hypridle locking first; the lid only locks while
--- another screen is connected (lid.sh). They're Power's, not shortcuts, so they have no name.
+-- The lid: logind leaves it to Hyprland (logind/rice.conf). Suspend is a setting, off
+-- unless turned on (rice.toml [power], Settings → Power), because on some computers
+-- (often with NVIDIA, or a dock) the screen stays black after waking. Off, closing the
+-- lid locks (lock.sh, which also works after a logout). On, it suspends, hypridle
+-- locking first, and only locks while another screen is connected (lid.sh). It's
+-- Power's, not a shortcut, so it has no name. The sleep key does nothing: it isn't in
+-- Hyprland's example config (DESIGN.md → Stock keys only), and logind ignores it.
 local suspend = (theme.power or {}).suspend == true
 if suspend then
     hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd(scripts .. "lid.sh suspend"), { locked = true, description = "System|Lid closed: suspend" })
-    hl.bind("XF86Sleep", hl.dsp.exec_cmd("systemctl suspend"), { locked = true, description = "System|Suspend" })
 else
     hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd(scripts .. "lock.sh"), { locked = true, description = "System|Lid closed: lock" })
 end
@@ -623,7 +627,7 @@ hl.window_rule({
 -- and our own windows at a size that suits each (popup.sh and quicknote.sh give
 -- their kittys these classes).
 for _, w in ipairs({
-    -- rule name              class                    size
+    -- rule name              class                    size (own size: a window's first size)
     { "float-portal-pickers", "^(xdg-desktop-portal-gtk|hyprpolkitagent)$" },
     { "vpncheck",             "^vpncheck$",            "760 560" },    -- VPN check (Super + D)
     -- screenshot annotation: its toolbars float over the image,

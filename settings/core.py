@@ -4,6 +4,7 @@ rice-settings has set up sys.path and loaded panel (the drawers' kit)."""
 import json
 import os
 import pwd
+import shlex
 import subprocess
 import time
 from pathlib import Path
@@ -12,6 +13,7 @@ import gi
 import leadfile  # tools/leadfile.py: locked, atomic, comment-keeping rice.toml edits
 import panel
 import shortcuts as sc  # tools/shortcuts.py: every shortcut, its keys and how people read them
+from common import time_format
 from panel import GLib, background, sh
 
 try:
@@ -24,11 +26,13 @@ ROOT = Path(os.path.realpath(__file__)).parent.parent
 LEAD, RICE = ROOT / "rice.toml", ROOT / "rice"
 THEMES = ROOT / "themes"
 POPUP = ROOT / "hypr/scripts/popup.sh"
+TERM_SH = ROOT / "tools/term.sh"   # the terminal pieces, for the pop-ups
 HOME = Path.home()
 DATA_HOME = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
 STATE_HOME = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state")
 CACHE_HOME = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache")
 LOCAL_BIN = HOME / ".local/bin"
+LOG = STATE_HOME / "rice/settings.log"   # stderr, when Settings wasn't started from a terminal (rice-settings)
 
 
 # ── rice.toml, this user ────────────────────────────────
@@ -99,11 +103,6 @@ def unit_active(unit):
     return run("systemctl", "is-active", unit).stdout.strip() == "active"
 
 
-def service(unit):
-    """(enabled at boot, running now) of a systemd unit."""
-    return run("systemctl", "is-enabled", unit).stdout.strip() == "enabled", unit_active(unit)
-
-
 def later(fn, *args, ms=0):
     """Call fn(*args) once on the UI thread: from a worker thread, or after the
     current event. Unlike a bare GLib source, what fn returns can't make it repeat."""
@@ -120,12 +119,24 @@ def submap(name):
     run("hyprctl", "dispatch", f"hl.dsp.submap('{name}')")
 
 
-def in_popup(cls, title, shell_cmd, on_done=None):
-    """Run a shell command in a floating kitty that waits for Enter at the end;
-    on_done() runs (on the UI thread) once that window is closed."""
+def popup_script(title, shell_cmd, done="Done."):
+    """The bash a pop-up runs, in the terminal pieces (DESIGN.md → Terminal output;
+    tools/term.sh, whose functions shell_cmd may use too): the title, the command,
+    then the result: done when it worked, the error line when it didn't (done=None:
+    the command says how it went itself), and a muted line before it closes."""
+    q = shlex.quote
+    result = (f"rc=$?; if [ $rc = 0 ]; then last {q(done)}; else echo; error \"It didn't finish (exit code $rc). "
+              "The lines above say why: close this and try again.\"; fi; " if done else "")
+    return (f". {q(str(TERM_SH))}; title {q(title)}; echo\n{shell_cmd}\n"
+            f"{result}echo; note 'Press any key to close'; read -rsn1")
+
+
+def in_popup(cls, title, shell_cmd, on_done=None, done="Done."):
+    """Run a shell command (bash) in a floating kitty, in the terminal pieces
+    (popup_script), that waits for a key at the end; on_done() runs (on the UI
+    thread) once that window is closed."""
     path = os.pathsep.join([str(LOCAL_BIN), os.environ.get("PATH", "/usr/bin:/bin")])
-    proc = subprocess.Popen([str(POPUP), cls, title, "sh", "-c",
-                             f"{shell_cmd}; echo; printf 'Press Enter to close'; read _"],
+    proc = subprocess.Popen([str(POPUP), cls, title, "bash", "-c", popup_script(title, shell_cmd, done)],
                             env={**os.environ, "PATH": path}, cwd=HOME, start_new_session=True)
 
     def wait():
@@ -136,6 +147,14 @@ def in_popup(cls, title, shell_cmd, on_done=None):
 
 
 # ── saving and applying ─────────────────────────────────
+
+
+def time_of_day(t=None, seconds=False):
+    """A time of day (now, or t) as the bar's clock shows it ([bar] clock_24h):
+    15:05 or 03:05 PM, with seconds 15:05:09 or 03:05:09 PM."""
+    fmt = time_format()
+    return time.strftime(fmt.replace("%M", "%M:%S") if seconds else fmt, time.localtime(t))
+
 
 class Applier:
     """Runs `rice apply` APPLY_MS after the last change (sliders and spin buttons
@@ -179,7 +198,7 @@ class Applier:
         elif r.returncode:
             self.show(f"Saved, not applied: {last_line(r)}. Run rice apply in a terminal to see why.", "bad")
         else:
-            self.show("Applied " + time.strftime("%H:%M:%S"))
+            self.show("Applied " + time_of_day(seconds=True))
 
     def flush(self):
         """On the way out: a change still waiting for its apply (or saved while one

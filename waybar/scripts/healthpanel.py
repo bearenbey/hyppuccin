@@ -3,10 +3,15 @@
 Opened by clicking the bar's health item; run again (or Esc) to close."""
 import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
 from panel import (run_live, header, section, hero, kv, vbox, hbox, meter, button, item,
-                   item_list, footer, popup, Gtk, C, SIZE, XXS, XS, XL)
+                   item_list, footer, popup, Gtk, C, RADIUS, SIZE, XXS, XS, XL)
 
+import math
+import shlex
 import time
+from pathlib import Path
 import health as H
+
+TERM_SH = Path(__file__).resolve().parents[2] / "tools/term.sh"   # the pop-ups' closing line
 
 _prev = {"cpu": H.cpu_times()}
 _procs = H.Procs()
@@ -43,8 +48,14 @@ def pct_role(p, warn=70, crit=90):
     return "red" if p >= crit else "yellow" if p >= warn else "teal"
 
 
+def status(role):
+    """A value's colour: yellow or red for a status; a value that's fine stays plain
+    (bright), as teal is for icons and captions (DESIGN.md → Colour)."""
+    return C[role] if role != "teal" else None
+
+
 def tcolor(val, limits):
-    return C[H.ROLE[H.level(val, limits)]] if val is not None else C["muted"]
+    return status(H.ROLE[H.level(val, limits)]) if val is not None else C["muted"]
 
 
 CSS = f"""
@@ -57,6 +68,16 @@ def _rgb(hexcol):
     return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
 
 
+def rounded(cr, x, y, w, h, r):
+    """A rectangle with corners of radius r (cairo has no such shape)."""
+    cr.new_sub_path()
+    cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+    cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+    cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+    cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+    cr.close_path()
+
+
 def cores(threads):
     """One thin vertical bar per CPU thread (drawn, so 32 of them fit in a column)."""
     area = Gtk.DrawingArea(content_height=SIZE["control"], hexpand=True)
@@ -67,15 +88,17 @@ def cores(threads):
         n = len(threads) or 1
         gap = XXS   # between the bars, like rows of a list
         bw = max(1.0, (w - gap * (n - 1)) / n)
+        r = min(RADIUS, bw / 2)   # the one radius, as far as a thin bar allows
         for i, u in enumerate(threads):
             x = i * (bw + gap)
             cr.set_source_rgb(*trough)
-            cr.rectangle(x, 0, bw, h)
+            rounded(cr, x, 0, bw, h, r)
             cr.fill()
             fill = max(1.0, h * u / 100) if u > 0 else 0
-            cr.set_source_rgb(*_rgb(C[pct_role(u, 60, 90)]))
-            cr.rectangle(x, h - fill, bw, fill)
-            cr.fill()
+            if fill:
+                cr.set_source_rgb(*_rgb(C[pct_role(u, 60, 90)]))
+                rounded(cr, x, h - fill, bw, fill, min(r, fill / 2))
+                cr.fill()
     area.set_draw_func(draw)
     return area
 
@@ -84,11 +107,12 @@ def processor(d):
     cpu, psi = d["cpu"], d["psi"]["cpu"]
     l1, l5, l15 = d["load"]
     return [section("Processor"),
-            kv("Usage", f"{cpu}%  of {len(d['threads'])} threads", C[pct_role(cpu)]),
+            kv("Usage", f"{cpu}%  of {len(d['threads'])} threads", status(pct_role(cpu)), mono=True),
             cores(d["threads"]),
-            kv("Load 1 / 5 / 15 min", f"{l1:.1f}  {l5:.1f}  {l15:.1f}"),
-            kv("Clock (average)", f"{d['freq']:.1f} GHz") if d["freq"] else None,
-            kv("Waiting for CPU", f"{psi:.0f}% of the time", C[pct_role(psi, 20, 50)] if psi >= 1 else None)
+            kv("Load 1 / 5 / 15 min", f"{l1:.1f}  {l5:.1f}  {l15:.1f}", mono=True),
+            kv("Clock (average)", f"{d['freq']:.1f} GHz", mono=True) if d["freq"] else None,
+            kv("Waiting for CPU", f"{psi:.0f}% of the time", status(pct_role(psi, 20, 50)) if psi >= 1 else None,
+               mono=True)
             if psi is not None else None]
 
 
@@ -96,38 +120,39 @@ def memory(d):
     m, psi = d["mem"], d["psi"]["memory"]
     used_pct = 100 - m["avail_pct"]
     return [section("Memory"),
-            kv("In use", f"{m['used']:.1f} / {m['total']:.0f} GiB", C[pct_role(used_pct, 85, 95)]),
+            kv("In use", f"{m['used']:.1f} / {m['total']:.0f} GiB", status(pct_role(used_pct, 85, 95)), mono=True),
             meter(used_pct / 100, pct_role(used_pct, 85, 95)),
-            kv("Available", f"{m['avail']:.1f} GiB  ({m['cache']:.1f} GiB cache)"),
+            kv("Available", f"{m['avail']:.1f} GiB  ({m['cache']:.1f} GiB cache)", mono=True),
             kv("Swap", f"{m['swap_used']:.1f} / {m['swap_total']:.0f} GiB",
-               C[pct_role(m["swap_pct"], *H.SWAP_USED)] if m["swap_used"] >= 0.1 else None)
+               status(pct_role(m["swap_pct"], *H.SWAP_USED)) if m["swap_used"] >= 0.1 else None, mono=True)
             if m["swap_total"] else None,
-            kv("Stalled on memory", f"{psi:.0f}% of the time", C["yellow"]) if psi is not None and psi >= 1 else None]
+            kv("Stalled on memory", f"{psi:.0f}% of the time", C["yellow"], mono=True) if psi is not None and psi >= 1 else None]
 
 
 def graphics(g):
     if not g:
         return []
     if g.get("asleep"):
-        return [section("Graphics"), kv(g["name"], "asleep (powered down)", C["muted"])]
+        return [section("Graphics"), kv(g["name"], "Asleep (powered down)", C["muted"])]
     if g.get("error"):
-        return [section("Graphics"), kv(g["name"], "no reading from its driver", C["muted"])]
+        return [section("Graphics"), kv(g["name"], "No reading from its driver", C["muted"])]
     out = [section("Graphics"),
-           kv(g["name"], f"{g['util']:.0f}% busy" if g["util"] is not None else "—", C[pct_role(g["util"] or 0)])]
+           kv(g["name"], f"{g['util']:.0f}% busy" if g["util"] is not None else "—", status(pct_role(g["util"] or 0)),
+              mono=True)]
     if g["mem_total"]:
-        out += [kv("Video memory", f"{g['mem_used'] / 1024:.1f} / {g['mem_total'] / 1024:.0f} GiB"),
+        out += [kv("Video memory", f"{g['mem_used'] / 1024:.1f} / {g['mem_total'] / 1024:.0f} GiB", mono=True),
                 meter(g["mem_used"] / g["mem_total"], pct_role(100 * g["mem_used"] / g["mem_total"]))]
     if g["temp"] is not None:
-        out.append(kv("Temperature", f"{g['temp']:.0f} °C", tcolor(g["temp"], H.GPU_TEMP)))
+        out.append(kv("Temperature", f"{g['temp']:.0f} °C", tcolor(g["temp"], H.GPU_TEMP), mono=True))
     if g["power"] is not None:
-        out.append(kv("Power draw", f"{g['power']:.0f} W"))
+        out.append(kv("Power draw", f"{g['power']:.0f} W", mono=True))
     return out
 
 
 def temperatures(d):
     if not d["temps"]:
         return []
-    return [section("Temperatures"), *(kv(lab, f"{val} °C", tcolor(val, limits)) for lab, val, limits, _k in d["temps"])]
+    return [section("Temperatures"), *(kv(lab, f"{val} °C", tcolor(val, limits), mono=True) for lab, val, limits, _k in d["temps"])]
 
 
 def disks(d):
@@ -145,7 +170,7 @@ def disks(d):
 def busiest(d):
     return [section("Busiest programs"),
             *(kv(f"{name}  ×{n}" if n > 1 else name, f"{cpu_p:.0f}% CPU  ·  {mem_g:.1f} GiB",
-                 C[pct_role(cpu_p, 25, 60)] if cpu_p >= 25 else None)
+                 status(pct_role(cpu_p, 25, 60)) if cpu_p >= 25 else None, mono=True)
               for name, cpu_p, mem_g, n in d["top"])]
 
 
@@ -157,7 +182,7 @@ def build(d):
     else:
         big, sub = "All good", d["model"]
     box = vbox(header(H.ICON, "Health", d["up"]))
-    box.append(hero(big, sub, C[H.ROLE[lv]]))
+    box.append(hero(big, sub, status(H.ROLE[lv])))
     if d["issues"]:
         box.append(item_list([item(H.ICON_WARN, text, icon_color=C[H.ROLE[level]]) for level, text in d["issues"]]))
 
@@ -167,13 +192,14 @@ def build(d):
 
     box.append(section("Services"))
     if d["failed"]:
-        box.append(item_list([item(H.ICON_WARN, n, "failed", icon_color=C["yellow"]) for n in d["failed"]]))
+        box.append(item_list([item(H.ICON_WARN, n, "Failed", icon_color=C["yellow"]) for n in d["failed"]]))
     else:
-        box.append(kv("systemd", "no failed services", C["green"]))
+        box.append(kv("systemd", "No failed services", C["green"]))
 
     failed = [button("Failed services", lambda: popup(
         "healthlog", "Failed services", "bash", "-c",
-        'systemctl --failed; systemctl --user --failed; read -r -p "Enter to close" _'))] if d["failed"] else []
+        f". {shlex.quote(str(TERM_SH))}; systemctl --failed; systemctl --user --failed; "
+        "echo; note 'Press any key to close'; read -rsn1"))] if d["failed"] else []
     box.append(footer(   # the footer's flat buttons: the drawer's rare actions
         button("btop", lambda: popup("sysmon", "System monitor", "btop")),
         # journalctl's own pager (less -F) quits when the log fits on one screen, and with

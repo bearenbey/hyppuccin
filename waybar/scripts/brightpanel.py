@@ -36,7 +36,7 @@ def build(d):
     icon = B.icon(v)
     box = vbox(header(icon, "Brightness", s["name"] if s else ""))
     if v is None:
-        box.append(hero("--", "no screen with adjustable brightness" if not s else "monitor not answering over DDC/CI",
+        box.append(hero("--", "No screen with adjustable brightness" if not s else "Monitor not answering over DDC/CI",
                         C["muted"]))
         box.append(label("Turn on DDC/CI in the screen's own menu, then Look again.", "hint", wrap=True))
         box.append(look_again())

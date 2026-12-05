@@ -7,7 +7,9 @@ and runtime folder, then runs the user's `hyppuccin update` as you would. Forks 
 spins are bare repositories next to it. The project is small and made up, but
 `hyppuccin` and the tools it loads are this project's own. `rice` is a stand-in, and
 nothing reaches the desktop or the internet."""
+import getpass
 import os
+import re
 import shutil
 import subprocess
 import tomllib
@@ -228,6 +230,8 @@ def untouched_follow(g, base):
     g.check("mode follows", os.access(you.path("conf/d.sh"), os.X_OK))
     g.check("the clone is on the new version", you.head() == target)
     g.check("headline names both versions", "1.9 is available" in r.stdout, said(r))
+    g.check("the new version's half carries on the step count (Theme 2/2)",
+            re.search(r"^\S+\s+Theme\s+2/2$", r.stdout, re.M), said(r))
 
 
 def merged(g, base):
@@ -261,8 +265,8 @@ def conflicts(g, base):
     g.check("…and hyppuccin's is set aside", you.backup("hyppuccin", "conf/k.conf").read_text() == theirs)
     g.check("a file you deleted stays deleted", not you.path("conf/del.conf").exists())
     g.check("a file of yours where hyppuccin adds one stays", you.text("conf/own.conf") == "a file of my own\n")
-    g.check("says what it kept and why", "you and hyppuccin changed the same lines" in r.stdout
-            and "you deleted it" in r.stdout, said(r))
+    g.check("says what it kept and why (under the warning: stderr)", "you and hyppuccin changed the same lines" in r.stderr
+            and "you deleted it" in r.stderr, said(r))
     g.check("…in its log too", "you deleted it" in you.log(), you.log()[-300:])
 
 
@@ -294,6 +298,8 @@ def settings(g, base):
             and "default is now 400" in r.stdout, said(r))
     g.check("a value you never changed follows the new default", s["bar"]["height"] == 32, s["bar"])
     g.check("a new setting arrives", s["bar"].get("blur") is True, s["bar"])
+    g.check("…counted on the rice.toml line, listed only with --verbose and in the log",
+            "1 new" in r.stdout and "bar.blur" not in r.stdout and "bar.blur" in you.log(), said(r))
     g.check("a dropped setting goes, and it says so", "old" not in s["bar"] and "no longer a setting" in r.stdout,
             said(r))
     g.check("a setting you deleted stays deleted", "gaps" not in s.get("layout", {}), s.get("layout"))
@@ -326,11 +332,11 @@ def moved_keys(g, base):
             kb is None and "your changes" not in you.text("rice.toml"), you.text("rice.toml")[-300:])
     g.check("it says what each shortcut's key is now", all(s in r.stdout for s in (
             "Close window: Super + X", "Settings: Off", "Terminal: Super + T", "Lock: Super + Alt + L")), said(r))
-    g.check("a change to a shortcut that's gone is left out, and said by name",
-            "The shortcut list isn't a shortcut any more" in r.stdout
-            and "Super + K wasn't one of the desktop's shortcuts" in r.stdout and "Super + B" not in str(desk), said(r))
-    g.check("…and what to know about 2.1", "Every key is the app's own now" in r.stdout
-            and "Super + C closes a window" in r.stdout, said(r))
+    g.check("a change to a shortcut that's gone is left out, and said by name (a warning: stderr)",
+            "The shortcut list isn't a shortcut any more" in r.stderr
+            and "Super + K wasn't one of the desktop's shortcuts" in r.stderr and "Super + B" not in str(desk), said(r))
+    g.check("…and what to know about 2.1", "Every key is the app's own now" in r.stderr
+            and "Super + C closes a window" in r.stderr, said(r))
     g.check("…also in output.log", "Every key is the app's own now" in you.log(), you.log()[-300:])
     hub.publish("Later", {"README.md": "later\n"}, version="2.2")
     r = you.update()
@@ -346,9 +352,38 @@ def keys_notice(g, base):
     hub.publish("Stock keys only", {"README.md": "keys\n"}, version="2.1")
     r = you.update()
     ran(g, r)
-    g.check("someone who changed no key is told about 2.1 too", "Every key is the app's own now" in r.stdout, said(r))
+    g.check("someone who changed no key is told about 2.1 too", "Every key is the app's own now" in r.stderr, said(r))
     g.check("…and nothing is said to have moved", "[shortcuts.desktop]" not in r.stdout
             and desktop_keys(you)[0] is None, said(r))
+
+
+LOGIN = """# the login screen
+[initial_session]
+command = "start-hyprland"
+user = "YOUR_USER"
+"""
+
+
+def login_screen(g, base):
+    hub = Hub(base, {"greetd/config.toml": LOGIN})
+    you = hub.user()
+    installed = you.home / "greetd-config.toml"   # /etc/greetd/config.toml, as `hyppuccin greeter` put it
+    installed.write_text(LOGIN.replace("YOUR_USER", getpass.getuser()))
+    you.env["HYPPUCCIN_GREETD"] = str(installed)
+    hub.publish("Reworded", {"greetd/config.toml": LOGIN.replace("the login screen", "the login screen, reworded")})
+    r = you.update()
+    ran(g, r)
+    g.check("only a comment changed: no hyppuccin greeter to run", "hyppuccin greeter" not in r.stdout + r.stderr, said(r))
+    hub.publish("A new command", {"greetd/config.toml": LOGIN.replace("start-hyprland", "start-hyprland --new")},
+                version="2.0")
+    r = you.update()
+    ran(g, r)
+    g.check("a setting changed: it asks for hyppuccin greeter (under the warning: stderr)", "hyppuccin greeter" in r.stderr, said(r))
+    installed.unlink()
+    hub.publish("Another", {"greetd/config.toml": LOGIN.replace("start-hyprland", "start-hyprland --newer")},
+                version="2.1")
+    r = you.update()
+    g.check("…and when it can't read the installed one", "hyppuccin greeter" in r.stderr, said(r))
 
 
 def redrawn(g, base):
@@ -415,7 +450,7 @@ def dry_run(g, base):
     you = hub.user()
     you.path("conf/k.conf").write_text(edit(lines("k"), 3, "mine"))
     hub.publish("Changes", {"conf/a.conf": lines("a2"), "conf/k.conf": edit(lines("k"), 3, "theirs"),
-                            "conf/b.conf": None})
+                            "conf/b.conf": None, "conf/n.conf": lines("n")})
     before, head = you.files(), you.head()
     state = sorted(Path(you.env["XDG_STATE_HOME"]).rglob("*"))
     r = you.update("--dry-run")
@@ -423,8 +458,10 @@ def dry_run(g, base):
     g.check("changes nothing", you.files() == before and you.head() == head
             and sorted(Path(you.env["XDG_STATE_HOME"]).rglob("*")) == state)
     out = r.stdout
-    g.check("lists what it would update", "Would update 3 files" in out and "removed conf/b.conf" in out, said(r))
-    g.check("names what it would keep", "Would keep your version of 1 file" in out, said(r))
+    g.check("lists what it would update", "Would update 4 files" in out and "Removed conf/b.conf" in out, said(r))
+    g.check("…a changed file as updated, an added one as new", re.search(r"Updated\s+conf/a\.conf", out)
+            and re.search(r"New\s+conf/n\.conf", out) and not re.search(r"New\s+conf/a\.conf", out), said(r))
+    g.check("names what it would keep (a warning: stderr)", "Would keep your version of 1 file" in r.stderr, said(r))
     g.check("says it changed nothing", "Dry run: nothing was changed" in out, said(r))
 
 
@@ -535,7 +572,7 @@ def source_says(g, base):
     g.check("…and how to go back to hyppuccin's own", source.short(source.REPO) in r.stdout
             and "--reset" in r.stdout, said(r))
     r = you.source("--nonsense")
-    ran(g, r, 1, "an unknown option: refuses (exit 1)")
+    ran(g, r, 2, "an unknown option: refuses (exit 2, as a mistake in the arguments)")
     r = you.source(hub.bare)
     ran(g, r, what="the same address again finishes")
     g.check("…says so, and remembers nothing", "already come from" in r.stdout and not you.moved(), said(r))
@@ -550,7 +587,7 @@ def fork_ahead(g, base):
     ran(g, r, what="hyppuccin source ADDRESS finishes")
     g.check("says where updates come from now, and its version", f"Updates now come from {source.short(str(fork.bare))}" in r.stdout
             and "hyppuccin 1.9" in r.stdout, said(r))
-    g.check("says it runs their code", "Follow only someone you trust" in r.stdout, said(r))
+    g.check("says it runs their code (a warning: stderr)", "Follow only someone you trust" in r.stderr, said(r))
     g.check("the clone follows it", you.config("remote.origin.url") == str(fork.bare))
     g.check("…and nothing else changed yet", you.head() == hub.head() and not you.path("conf/f.conf").exists())
     r = you.update()
@@ -615,8 +652,8 @@ def own_commits_moved(g, base):
     before, head = you.files(), you.head()
     r = you.update()
     ran(g, r, 1, "the update refuses (exit 1)")
-    g.check("lists only your commit", "My change" in r.stdout and "Official fix" not in r.stdout
-            and "1 commit of your own" in r.stderr, said(r))
+    g.check("lists only your commit, above the error (both on stderr)", "My change" in r.stderr
+            and "Official fix" not in r.stdout + r.stderr and "1 commit of your own" in r.stderr, said(r))
     g.check("changes nothing", you.files() == before and you.head() == head)
     fix = next((ln.split(" rebase ", 1)[1] for ln in r.stderr.splitlines() if " rebase " in ln), "")
     g.check("says how to keep it", fix.startswith("--autostash --onto"), said(r))
@@ -712,6 +749,7 @@ SCENARIOS = [
     ("rice.toml: your settings stay, new defaults arrive", settings),
     ("Shortcuts you changed move to their names in [shortcuts.desktop]", moved_keys),
     ("What to know about 2.1 reaches everyone", keys_notice),
+    ("The login screen: hyppuccin greeter only when a setting changed", login_screen),
     ("Theme files are redrawn, not merged", redrawn),
     ("Commits of your own: it refuses", own_commits),
     ("History rewritten on GitHub", rewritten),

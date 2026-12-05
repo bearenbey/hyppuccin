@@ -4,7 +4,7 @@ import audiopanel
 from panel import C, label, sh, vbox
 
 from core import live_refresh
-from ui import group, live_page, pill, row, volume_slider
+from ui import empty, group, live_page, pill, row, volume_slider
 
 
 def sound_build(d):
@@ -41,8 +41,8 @@ def sound_build(d):
         name = props.get("application.name") or props.get("media.name") or "Unknown"
         media = props.get("media.name", "")
         apps.append(vol_row(name + (f" · {media}" if media and media != name else ""), i, "app",
-                            "\U000F0388", "\U000F0389"))
-    box.append(group("Apps playing", *(apps or [label("Nothing is playing", "empty")])))
+                            "\U000F0388", "\U000F038A"))
+    box.append(group("Apps playing", *(apps or [empty("Nothing playing")])))
     return box
 
 

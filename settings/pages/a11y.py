@@ -2,14 +2,15 @@
 on-screen keyboard (rice.toml [accessibility], hypr/scripts/a11y.sh)."""
 import shutil
 
+from common import pids_of
 from panel import sh, switch
 
-from core import ROOT, lead, run, save, shortcut_keys
+from core import ROOT, lead, save, shortcut_keys
 from ui import dropdown, group, needs, page, row, toggle
 
 
 def running(name):
-    return run("pgrep", "-x", name).returncode == 0
+    return bool(pids_of(name))
 
 
 def a11y_page(_win):
@@ -21,9 +22,9 @@ def a11y_page(_win):
         return dropdown(options, cur, lambda v: save("accessibility", key, v), names=[fmt(o) for o in options])
 
     seeing = group("Seeing",
-                   row("Text size", "Scales hyppuccin's own text and the text of GTK and Qt apps",
+                   row("Text size", "hyppuccin and GTK apps follow at once, Qt apps when they restart",
                        pick("text_scale", [0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0], 1.0,
-                            lambda s: f"{round(s * 100)} %")),
+                            lambda s: f"{round(s * 100)}%")),
                    row("Cursor size", None, pick("cursor_size", [18, 24, 32, 48, 64], 18, lambda s: f"{s} px")),
                    row("Reduce motion", "No window or workspace animations; apps are asked to cut theirs too",
                        toggle("accessibility", "reduce_motion", a.get("reduce_motion", False))))
@@ -47,6 +48,6 @@ def a11y_page(_win):
                   "orca", "orca", reader_toggle, reader_toggle)
     osk = tool("keyboard", "On-screen keyboard", "Opens in text fields.", "squeekboard", "squeekboard",
                ["squeekboard"], ["pkill", "-x", "squeekboard"])
-    return page("Accessibility", "Text size, less motion, a screen reader and an on-screen keyboard "
+    return page("Accessibility", "Text size, motion, screen reader and on-screen keyboard "
                 "(rice.toml [accessibility]).",
                 seeing, group("Screen reader", reader), group("On-screen keyboard", osk))

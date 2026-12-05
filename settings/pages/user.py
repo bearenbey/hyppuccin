@@ -6,6 +6,7 @@ import shlex
 
 import gi
 from panel import GLib, Gtk, label
+from term import home   # tools/term.py: a path as people type it (~/…)
 
 from core import HOME, account, applier, in_popup, read_text
 from ui import group, in_place, message, page, pill, reuse, row, value
@@ -37,21 +38,22 @@ def write_face(face, data):
     tmp.replace(face)
 
 
-def avatar(face, name, size=72):   # own size: a picture
-    """The picture as a circle, or the name's initials without one."""
+def face_picture(face, size=72):   # own size: a picture
+    """Your picture, in the kit's Picture (DESIGN.md → The kit), or its muted
+    account glyph while there's none."""
     if face.is_file():
         inner = Gtk.Picture.new_for_filename(str(face))
         inner.set_content_fit(Gtk.ContentFit.COVER)
         inner.set_can_shrink(True)   # its natural size is the file's (256 px)
     else:
-        inner = label("".join(w[0] for w in name.split()[:2]).upper() or "?", "initials", xalign=0.5)
+        inner = label("\U000F0004", "icon", xalign=0.5)   # account
     inner.set_size_request(size, size)
-    # fixed size: no expanding child may stretch the circle into a pill
-    circle = Gtk.Box(halign=Gtk.Align.START, valign=Gtk.Align.CENTER, hexpand=False, vexpand=False)
-    circle.append(inner)
-    circle.add_css_class("avatar")
-    circle.set_overflow(Gtk.Overflow.HIDDEN)
-    return circle
+    # fixed size: no expanding child may stretch the square
+    frame = Gtk.Box(halign=Gtk.Align.START, valign=Gtk.Align.CENTER, hexpand=False, vexpand=False)
+    frame.append(inner)
+    frame.add_css_class("picture")
+    frame.set_overflow(Gtk.Overflow.HIDDEN)
+    return frame
 
 
 def user_page(win):
@@ -64,6 +66,7 @@ def user_page(win):
         line, removed["say"] = message(xalign=0)
         removed["row"] = in_place(line)
     say = removed["say"]
+    msg, tell = message(xalign=0)   # under Name and picture: what went wrong there
 
     def changed():
         applier.soon()   # the lock screen shows the name and picture
@@ -76,11 +79,12 @@ def user_page(win):
         if new == full:
             return
         if any(ch in new for ch in ":,\\"):   # /etc/passwd's separators
-            applier.show("A name can't have : , or \\ in it", "bad")
+            tell("A name can't have : , or \\ in it.", bad=True)
             return
         if len(new) > 64:
-            applier.show("A name can be at most 64 characters long", "bad")
+            tell("A name can be at most 64 characters long.", bad=True)
             return
+        tell("")
         in_popup("rice-popup", "Your name", f"sudo usermod -c {shlex.quote(new)} {shlex.quote(login)}",
                  on_done=changed)
     name.connect("activate", lambda _e: save_name())
@@ -103,7 +107,7 @@ def user_page(win):
             try:
                 save_face(path, face)
             except (GLib.Error, OSError) as e:
-                applier.show(f"Not saved: {e}", "bad")
+                tell(f"Not saved: {e}", bad=True)
                 return
             changed()
         dialog.open(win, None, picked)
@@ -114,7 +118,7 @@ def user_page(win):
             was = face.read_bytes()
             face.unlink()
         except OSError as e:
-            applier.show(f"Not removed: {e}", "bad")
+            tell(f"Not removed: {e}", bad=True)
             return
         changed()
         say("\U000F012C  Removed your picture.", undo=lambda: put_back(was))
@@ -129,22 +133,23 @@ def user_page(win):
         signin = "Automatically at boot, straight to the lock screen"
     else:
         signin = "Another user signs in automatically"
-    hero = row(full or login, login if full else "No full name yet", icon=avatar(face, full or login), hero=True)
+    hero = row(full or login, login if full else "No full name yet", icon=face_picture(face), hero=True)
     return page(
         "User", "Your account on this computer.",
         group("", hero),
         group("Name and picture",
-              row("Full name", "On the lock screen and in apps; Enter saves it, with your password", name),
-              row("Picture", f"A square from the middle of any image, saved as {face}",
+              row("Full name", "Lock screen and apps; asks for your password", name),
+              row("Picture", f"The middle square of any image, saved as {home(face)}",
                   pill("Choose…", choose_picture), pill("Remove", remove_picture) if face.is_file() else None),
               reuse(removed["row"])),
+        msg,
         group("Account",
               row("Login name", None, value(login)),
               row("Administrator", "Members of wheel can use sudo", value("Yes" if "wheel" in groups else "No")),
-              row("Groups", ", ".join(groups)),
+              row("Groups", ", ".join(groups), cut=True),   # the system's list, cut with … when long
               row("Shell", None, value(pw.pw_shell)),
               row("Home folder", None, value(pw.pw_dir)),
-              row("Signing in", "greetd, /etc/greetd/config.toml", value(signin)) if signin else None),
+              row("Signing in", "/etc/greetd/config.toml", value(signin)) if signin else None),
         group("Password",
-              row("Password", "Asks for your current password, then the new one twice, in a terminal",
+              row("Password", "Your current password, then the new one twice, in a terminal",
                   pill("Change…", lambda: in_popup("rice-popup", "Change password", "passwd")))))

@@ -22,7 +22,6 @@ import signal
 import sys
 import threading
 import time
-import tomllib
 import traceback
 
 import audio
@@ -37,9 +36,7 @@ import notif
 import updates
 import wifi
 import workspaces
-from common import BARD_PID, publish, write_atomic
-
-RICE_TOML = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../rice.toml")
+from common import BARD_PID, bar_settings, publish, write_atomic
 
 
 def module(name, mod, sig=None):
@@ -82,11 +79,7 @@ WATCHERS = {
 
 def hidden():
     """Bar items hidden in rice.toml [bar] hidden: their watchers don't run."""
-    try:
-        with open(RICE_TOML, "rb") as f:
-            return set(tomllib.load(f).get("bar", {}).get("hidden", []))
-    except (OSError, ValueError):
-        return set()
+    return set(bar_settings().get("hidden", []))
 
 
 def keep_running(name, fn):
@@ -130,8 +123,10 @@ def main(names, own_pidfile):
 
 
 if __name__ == "__main__":
-    names = sys.argv[1:] or [n for n in WATCHERS if n not in hidden()]
+    hide = hidden()
+    names = sys.argv[1:] or [n for n in WATCHERS if n not in hide]
     unknown = [n for n in names if n not in WATCHERS]
     if unknown:
-        sys.exit(f"unknown watcher(s): {', '.join(unknown)}; known: {', '.join(WATCHERS)}")
+        print(f"bard.py: Unknown watcher {', '.join(unknown)}. The watchers: {', '.join(WATCHERS)}.", file=sys.stderr)
+        sys.exit(2)
     main(names, own_pidfile=not sys.argv[1:])

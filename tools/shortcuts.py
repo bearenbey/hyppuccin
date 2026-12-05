@@ -23,10 +23,10 @@ Keys are written as people read them (DESIGN.md → Words):
 Modifiers are Super, Ctrl, Alt and Shift. A key is a character (Q, 1, /, %, \\) or a
 name: Enter, Space, Tab, Esc, Backspace, Delete, Insert, Home, End, PageUp,
 PageDown, Left, Right, Up, Down, F1 … F24, Print, Plus; on the desktop also
-LeftButton, RightButton, ScrollUp and ScrollDown. Any other name is the key's own
-(XF86AudioMute). On the desktop and in kitty a letter is a key (Super + Q); in tmux
-and Neovim it is what it types: R is Shift + r. tmux's keys are pressed after its
-prefix; Neovim's work in Normal mode.
+LeftButton, MiddleButton, RightButton, ScrollUp and ScrollDown. Any other name is
+the key's own (XF86AudioMute). On the desktop and in kitty a letter is a key
+(Super + Q); in tmux and Neovim it is what it types: R is Shift + r. tmux's keys are
+pressed after its prefix; Neovim's work in Normal mode.
 """
 import re
 import sys
@@ -485,7 +485,7 @@ def _keep(app, name, keys, convert, warn):
         try:
             out.append(convert(k))
         except ValueError as e:
-            warn(f"[shortcuts.{app}] {name}: {e}; left out")
+            warn(f"[shortcuts.{app}] {name}: {e}, so that key is left out. Change it in Settings → Shortcuts.")
     return out
 
 
@@ -507,7 +507,7 @@ def _lua(text):
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def _group(entries):
+def grouped(entries):
     """(group, [entries]) in their order."""
     out = []
     for s in entries:
@@ -529,10 +529,10 @@ def kitty_lines(lead, warn=_warn):
     if freed:
         lines += ["", "# kitty's own keys you moved: they reach the program in kitty now"]
         lines += [f"map {kitty(d)}" for d in freed]
-    for group, entries in _group(KITTY):
+    for group, entries in grouped(KITTY):
         maps = []
         for s in entries:
-            if _same_keys("kitty", vals[s.name], as_list(s.keys)):
+            if same_keys("kitty", vals[s.name], as_list(s.keys)):
                 continue   # kitty's own key for its own job: kitty maps it
             maps += [f"map {k:<24} {s.do}" for k in _keep("kitty", s.name, vals[s.name], kitty, warn)]
         if maps:
@@ -548,7 +548,7 @@ def _ok(convert, keys):
         return False
 
 
-def _tmux_split(do):
+def tmux_split(do):
     """A tmux command with bind's options first → (options, command)."""
     opts = []
     words = do.split(" ")
@@ -559,7 +559,8 @@ def _tmux_split(do):
     return " ".join(opts), " ".join(words)
 
 
-def _table(opts):
+def tmux_table(opts):
+    """bind's options (tmux_split) → the key table its key goes in: "prefix", or -T's."""
     return opts.split("-T ")[1].split()[0] if "-T " in opts else "prefix"
 
 
@@ -576,11 +577,11 @@ def tmux_lines(lead, warn=_warn):
         lines.append("unbind C-b")
     lines.append(f"bind {tmux_quoted(prefix)} send-prefix")
     entries = [s for s in TMUX if s.name != "prefix"]
-    now = {(_table(_tmux_split(s.do)[0]), tmux(k)) for s in entries for k in vals[s.name] if _ok(tmux, k)}
+    now = {(tmux_table(tmux_split(s.do)[0]), tmux(k)) for s in entries for k in vals[s.name] if _ok(tmux, k)}
     freed = []
     for s in entries:
-        opts, _ = _tmux_split(s.do)
-        table = _table(opts)
+        opts, _ = tmux_split(s.do)
+        table = tmux_table(opts)
         for d in as_list(s.keys):
             if (table, tmux(d)) not in now:
                 t = "" if table == "prefix" else f"-T {table} "
@@ -588,12 +589,12 @@ def tmux_lines(lead, warn=_warn):
                 freed.append(f"unbind {t}{key}")
     if freed:
         lines += ["", "# default keys you moved"] + freed
-    for group, group_entries in _group(entries):
+    for group, group_entries in grouped(entries):
         binds = []
         for s in group_entries:
-            if _same_keys("tmux", vals[s.name], as_list(s.keys)):
+            if same_keys("tmux", vals[s.name], as_list(s.keys)):
                 continue   # tmux's own key for its own job: tmux binds it
-            opts, cmd = _tmux_split(s.do)
+            opts, cmd = tmux_split(s.do)
             for k in _keep("tmux", s.name, vals[s.name], tmux, warn):
                 binds.append(" ".join(x for x in ("bind", opts, tmux_quoted(k), cmd) if x))
         if binds:
@@ -617,7 +618,8 @@ def nvim_lines(lead, warn=_warn):
     return "\n".join(lines)
 
 
-def _same_keys(app, a, b):
+def same_keys(app, a, b):
+    """Whether two lists of keys are the same keys, in the same order."""
     try:
         return [normal(app, k) for k in a] == [normal(app, k) for k in b]
     except ValueError:
@@ -648,7 +650,7 @@ def problems(lead):
                     continue
                 if s.name == "prefix":
                     continue
-                where = _table(_tmux_split(s.do)[0]) if app == "tmux" else ""
+                where = tmux_table(tmux_split(s.do)[0]) if app == "tmux" else ""
                 for other, ok, w in seen:
                     if other != s.name and same(app, k, ok) and w == where:
                         out.append(f"[shortcuts.{app}] {other} and {s.name} both have {k}")

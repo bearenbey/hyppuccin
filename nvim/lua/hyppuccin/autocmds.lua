@@ -42,7 +42,7 @@ au("FileType", {
 -- Markdown: notes and todos (lua/hyppuccin/notes.lua)
 au("FileType", {
   pattern = "markdown",
-  callback = function(ev)
+  callback = function()
     require("hyppuccin.notes").attach()
   end,
 })
@@ -88,16 +88,20 @@ au("User", {
   end,
 })
 
--- resize splits with the terminal
+-- resize splits with the terminal, in every tab; :tabdo ends on the last tab, so go
+-- back to the one in use
 au("VimResized", {
   callback = function()
+    local tab = vim.api.nvim_get_current_tabpage()
     vim.cmd("tabdo wincmd =")
+    vim.api.nvim_set_current_tabpage(tab)
   end,
 })
 
 -- hyppuccin's parts open with commands: the keys are all Neovim's own (DESIGN.md →
 -- Stock keys only), and a command has a key only when you give it one (Settings →
--- Shortcuts → Neovim; shortcuts.lua). The cheatsheet lists them, by their descriptions.
+-- Shortcuts → Neovim; shortcuts.lua). The cheatsheet (cheatsheet.lua) and Settings
+-- (tools/shortcuts.py) keep their own lists of them.
 local cmd = vim.api.nvim_create_user_command
 local function notes(fn, ...)
   local args = { ... }

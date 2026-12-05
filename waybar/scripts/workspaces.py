@@ -106,7 +106,7 @@ def render():
         layout = layout_of(n, workspaces)
         cls = [layout, "active" if n == active else "occupied" if w and w.get("windows") else "empty"]
         files[str(n)] = {"text": str(n), "class": cls}
-    files["special"] = ({"text": SPECIAL_ICON, "class": ["special"]} if special_shown else {"text": ""})
+    files["special"] = ({"text": SPECIAL_ICON, "tooltip": "Scratchpad", "class": ["special"]} if special_shown else {"text": ""})
 
     changed = [write_changed(f"{OUT}/{name}.json", json.dumps(data) + "\n") for name, data in files.items()]
     if any(changed):
@@ -167,5 +167,8 @@ if __name__ == "__main__":
     elif cmd == "special":
         subprocess.run(["hyprctl", "dispatch", f'hl.dsp.workspace.toggle_special("{SPECIAL}")'],
                        stdout=subprocess.DEVNULL)
-    else:
-        sys.exit(__doc__)
+    elif cmd in ("-h", "--help"):
+        print(__doc__.strip())
+    else:   # an unknown command, or click without a workspace: the usage, exit status 2
+        print(__doc__.strip(), file=sys.stderr)
+        sys.exit(2)

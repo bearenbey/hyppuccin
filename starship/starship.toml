@@ -51,7 +51,6 @@ palette = "hyppuccin"
 
 [palettes.hyppuccin]
 # the colour roles the prompt uses, by their meaning (DESIGN.md → Colour)
-fg      = "#cdd6f4"
 subtle  = "#a6adc8"
 muted   = "#6c7086"
 accent  = "#89b4fa"
@@ -67,7 +66,7 @@ style = "subtle"
 
 [directory]
 # folder icon; inside a git repo the git icon, the path starting at the repo
-format = "[\U000F0256 $path]($style)[$read_only]($read_only_style) "
+format = "[\U000F024B $path]($style)[$read_only]($read_only_style) "
 repo_root_format = "[\U000F02A2 $repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) "
 style = "bold accent"
 repo_root_style = "bold accent"

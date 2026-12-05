@@ -10,6 +10,7 @@ instead, set fileManager in hypr/hyprland.lua."""
 import os
 import shlex
 import subprocess
+import sys
 
 import gi
 
@@ -55,11 +56,11 @@ def terminal_command(app):
 
 def main():
     app = pick()
-    if app is None:
+    if app is None:   # a problem: stderr and the exit status say it too (DESIGN.md → Programs)
         subprocess.run(["notify-send", "-a", "File manager", "-i", "system-file-manager",
                         "No file manager installed",
-                        "Install the one you like, then Super + E opens it. For example: sudo pacman -S dolphin"])
-        return
+                        "Install the one you like, and the File manager shortcut opens it. For example: sudo pacman -S dolphin"])
+        sys.exit("files.py: no file manager installed. Install one, for example: sudo pacman -S dolphin")
     if cmd := terminal_command(app):
         subprocess.Popen(cmd, start_new_session=True)
         return

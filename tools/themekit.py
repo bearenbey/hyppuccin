@@ -15,7 +15,7 @@ MADE_MARK = "# Made with Settings → Theme maker"
 # (seed, label, what it's for), in the order the theme maker shows them
 SEEDS = [
     ("base", "Background", "Windows, bar, menus, terminal"),
-    ("fg", "Text", "Main text; fainter shades are mixed towards the background"),
+    ("fg", "Text", "Main text; fainter shades are mixed from it"),
     ("accent", "Accent", "Selections, active workspace, buttons, terminal blue"),
     ("red", "Red", "Errors, critical, destructive buttons"),
     ("orange", "Orange", "Terminal bright yellow"),
@@ -97,7 +97,6 @@ def render(title, url, variant, roles, extra_head=""):
     body = (THEMES / "catppuccin-mocha.toml").read_text().split("[colors]", 1)[1]
     body = re.sub(r'^([a-z_]+)(\s*=\s*)"#[0-9a-fA-F]{6}"',
                   lambda m: f'{m.group(1)}{m.group(2)}"{roles[m.group(1)]}"', body, flags=re.M)
-    body = re.sub(r"#\s+[A-Z][a-z]+[0-9]?: ", "# ", body)   # Mocha's palette names ("Surface0: ")
     if variant == "light":
         body = body.replace("darkest → lightest", "deepest → most raised (light theme: recessed = darker)")
         body = body.replace("dimmest → brightest", "faintest → strongest")

@@ -19,7 +19,7 @@ window {
     width:            560px;   /* own size: the menu's width */
     background-color: @glass;   /* see-through; Hyprland blurs behind it */
     border:           1px solid;
-    border-color:     @outline;
+    border-color:     @border-hi;   /* a menu's edge (DESIGN.md → Shape, lines and glass) */
     border-radius:    @radius;
     padding:          {{ space.l }}px;
 }
@@ -35,7 +35,8 @@ inputbar {
     border:           1px solid;
     border-color:     @border;
     border-radius:    @radius;
-    padding:          {{ space.s }}px {{ space.m }}px;
+    padding:          {{ space.xs }}px {{ space.m }}px;   /* a text field (DESIGN.md → The kit): control high, the title
+                                                           glyph's 20 px line + 2 × xs; m side inset */
     spacing:          {{ space.s }}px;
     children:         [ textbox-search, entry, num-filtered-rows ];
 }
@@ -132,7 +133,7 @@ button selected {
 error-message {
     background-color: @base;
     border:           1px solid;
-    border-color:     @accent;
+    border-color:     @red;   /* an error */
     border-radius:    @radius;
     padding:          {{ space.m }}px;
 }

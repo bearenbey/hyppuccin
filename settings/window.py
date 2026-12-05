@@ -6,8 +6,9 @@ from collections import namedtuple
 import panel
 from gi.repository import Gdk
 from panel import MOTION, TYPE, XXS, S, Gtk, Live, hbox, label, sh, vbox
+from term import home   # tools/term.py: a path as people type it (~/…)
 
-from core import applier, later, submap
+from core import LOG, applier, later, submap
 from pages import (a11y, about, appearance, bar, displays, graphics, input_devices, launcher, network, power,
                    printing, repos, security, shortcuts, sound, thememaker, user, weather)
 from ui import clear, css, page, pill, undo
@@ -189,9 +190,10 @@ class Window(Gtk.ApplicationWindow):
         except Exception:   # a page that can't be built shows why, instead of breaking the window
             traceback.print_exc()
             why = traceback.format_exc().strip().splitlines()[-1]
-            content = page(entry.title, "Couldn't build this page. The details are in ~/.local/state/rice/settings.log.",
+            content = page(entry.title, f"Couldn't build this page. The details are in {home(LOG)}, or in the "
+                           "terminal it was started from.",
                            label(f"{why}. Often a value in rice.toml isn't what it should be: check this "
-                                 "page's settings there.", "note", wrap=True))
+                                 "page's settings there.", "note", "bad", wrap=True))
         col = vbox(content, hexpand=True)   # every page as wide as the window allows
         col.add_css_class("page")
         sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=col)

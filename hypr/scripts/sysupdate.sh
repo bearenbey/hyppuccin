@@ -1,6 +1,6 @@
 #!/bin/bash
-# sysupdate — update the system in a floating kitty (click the
-# Waybar updates icon). Shows what's pending, asks, runs `paru -Syu` (repos +
+# sysupdate — update the system in a floating kitty (Update now in the bar's
+# updates drawer). Shows what's pending, asks, runs `paru -Syu` (repos +
 # AUR; sudo prompts normally here because this is a real terminal), then
 # refreshes the Waybar count and says whether a reboot is needed. A notification
 # says it too, if the window is no longer on screen by then.
@@ -14,7 +14,7 @@ case $(tty) in
     *) exec "$here/popup.sh" sysupdate 'System update' "$here/sysupdate.sh" ;;
 esac
 
-# The pieces (DESIGN.md → Terminal output): title, step, live, did, warn, error, last…
+# The pieces (DESIGN.md → Terminal output): title, step, live, did, yes_no, warn, error, last…
 # shellcheck source=../../tools/term.sh
 . "$here/../../tools/term.sh"
 trap 'rm -f "$LIVE_OUT"' EXIT   # live()'s scratch file
@@ -28,8 +28,13 @@ title "System update" "" "$I_UPDATE"
 step "Looking for updates"
 live "$WB" check || true                                 # a fresh list (also updates Waybar)
 if [ -f "$cache" ]; then
-    while IFS= read -r e; do warn "${e^}"; done < <(jq -r '.errors[]?' "$cache")
+    failed=0
+    while IFS= read -r e; do warn "${e^}"; failed=1; done < <(jq -r '.errors[]?' "$cache")
     repo=$(jq '.repo | length' "$cache"); aur=$(jq '.aur | length' "$cache")
+    if (( repo + aur == 0 && ! failed )); then   # nothing to ask about (DESIGN.md → Say only what's needed)
+        last "Up to date" "$(took)"
+        pause; exit 0
+    fi
     did "$repo from the repos, $aur from the AUR"
     # quiet text is muted, never ANSI dim
     jq -r --arg new "$C_green" --arg muted "$C_muted" --arg r "$R" '(.repo + .aur)[] | "\(.name)\t\($muted)\(.old)\($r)  →  \($new)\(.new)\($r)\(if .src=="aur" then "  \($muted)aur\($r)" else "" end)"' "$cache" |
@@ -44,10 +49,10 @@ if ! command -v paru >/dev/null; then
 fi
 
 echo
-read -rp "${B}Update now?${R} [Y/n] " ans
-case "${ans,,}" in n*) exit 0 ;; esac
+yes_no "Update now?" y || exit 0
 
 step "Updating"
+SECONDS=0   # the result's note: how long the update took
 status=0
 if paru -Syu; then
     # the running kernel's modules disappear when the kernel package is upgraded
@@ -57,7 +62,7 @@ if paru -Syu; then
     else
         on_screen || notify-send -a sysupdate -i system-software-update "System update" "Done — system is up to date" 2>/dev/null
     fi
-    last "Up to date"
+    last "Up to date" "$(took)"
 else
     status=1
     echo

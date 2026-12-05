@@ -9,17 +9,20 @@
 # with its X11 renderer: with DISPLAY set it draws into an XWayland window
 # instead of taking over the screen. -E keeps DISPLAY for root.
 set -euo pipefail
-(( EUID == 0 )) || { echo "run with: sudo -E $0" >&2; exit 1; }
-[[ -n ${DISPLAY:-} ]] || { echo "DISPLAY is not set: run with sudo -E from the desktop" >&2; exit 1; }
-
 here=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=../tools/term.sh
+. "$here/../tools/term.sh"   # the terminal pieces (DESIGN.md → Terminal output)
+(( EUID == 0 )) || die "Needs root. Run it with sudo -E $0${1:+ $1}."
+[[ -n ${SUDO_USER:-} ]] || die "Needs sudo, not a root shell. Run it with sudo -E $0${1:+ $1} from the desktop."
+[[ -n ${DISPLAY:-} ]] || die "DISPLAY isn't set. Run it with sudo -E from the desktop."
+
 src=$here/rice
 mode=${1:-boot}
 
 install -d /usr/share/plymouth/themes/rice
 install -m644 "$src"/rice.plymouth "$src"/rice.script "$src"/*.png /usr/share/plymouth/themes/rice/
 
-plymouth --ping 2>/dev/null && { echo "plymouthd is already running" >&2; exit 1; }
+plymouth --ping 2>/dev/null && die "plymouthd is already running. Stop it with sudo plymouth quit, then try again."
 # The X11 renderer is GTK3: keep it off Wayland (sudo -E carries WAYLAND_DISPLAY).
 export GDK_BACKEND=x11
 unset WAYLAND_DISPLAY
@@ -46,16 +49,17 @@ read -r pts <&3
 plymouthd --mode="$mode" --tty="$pts" --debug --debug-file="$log" >>"$log" 2>&1
 chmod 644 "$log" 2>/dev/null || true
 sleep 0.5
-plymouth --ping || { keep_log=1; echo "plymouthd died; see $log" >&2; exit 1; }
+plymouth --ping || { keep_log=1; die "plymouthd stopped as soon as it started. What it printed is in $log."; }
 plymouth show-splash
 
 if [[ $mode == boot ]]; then
-    echo "Boot splash for 8 s…"
+    step "Boot splash for 8 s"
     sleep 8
-    echo "Password prompt for 6 s (type to see the dots)…"
+    step "Password prompt for 6 s"
+    info "Type to see the dots."
     timeout 6 plymouth ask-for-password --prompt="Password for root" >/dev/null 2>&1 || true
     sleep 1
 else
-    echo "Shutdown splash for 6 s…"
+    step "Shutdown splash for 6 s"
     sleep 6
 fi

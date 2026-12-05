@@ -8,7 +8,7 @@ import themekit as TK
 from gi.repository import Gdk
 from panel import FONT_UI, RADIUS, S, M, Gtk, hbox, label, vbox
 
-from core import THEMES, applier, lead, switch_theme, theme_names
+from core import THEMES, lead, switch_theme, theme_names
 from ui import dropdown, group, main_action, message, page, pill, row, value
 
 
@@ -32,7 +32,8 @@ def rgba_hex(c):
 
 def draw_preview(r, cr, w, h, font):
     """A small desktop in the derived roles: bar, a window with text levels, a
-    selected row, an accent button, terminal colours."""
+    selected row, an accent button, terminal colours. A picture, so its numbers are
+    own sizes (DESIGN.md → Exceptions: theme previews), drawn to fit its 250 px."""
     def col(name, a=1.0):
         x = TK.rgb(r[name])
         cr.set_source_rgba(x[0] / 255, x[1] / 255, x[2] / 255, a)
@@ -95,14 +96,16 @@ def theme_maker_page(win):
     L = lead()
     st = {"seeds": TK.seeds_of(theme_colors(L["theme"])), "from": L["theme"]}
     buttons, entries = {}, {}
-    status = label("", "rsub", wrap=True)
+    status = label("", "hint", wrap=True)   # what Save will do
     warn = label("", "note", wrap=True)   # what's hard to read in these colours
     kind = value("")
     area = Gtk.DrawingArea(content_height=250, hexpand=True)   # own size: a picture (the theme on a small desktop)
     area.add_css_class("preview")
+    area.set_overflow(Gtk.Overflow.HIDDEN)   # the picture keeps inside the frame's rounded corners
     area.set_draw_func(lambda _a, cr, w, h: draw_preview(TK.derive(st["seeds"]), cr, w, h, FONT_UI))
     name = Gtk.Entry(placeholder_text="My theme", width_chars=22)
     line, say = message(xalign=0)   # under Start: a deleted theme's Undo
+    saved, say_saved = message(xalign=0)   # under Save: how saving went
 
     def update():
         s = st["seeds"]
@@ -158,26 +161,28 @@ def theme_maker_page(win):
 
     def save_theme(use):
         say("")
+        say_saved("")
         title = name.get_text().strip()
         slugged = TK.slug(title)
         if not slugged:
-            applier.show("Give the theme a name first", "bad")
+            say_saved("Give the theme a name first.", bad=True)
             return
         path = THEMES / f"{slugged}.toml"
         if path.exists() and not TK.user_made(slugged):
-            applier.show(f"“{slugged}” is a bundled theme; choose another name", "bad")
+            say_saved(f"“{slugged}” is a bundled theme: choose another name.", bad=True)
             return
         variant = "light" if TK.is_light(st["seeds"]["base"]) else "dark"
         try:
             path.write_text(TK.render(title, "", variant, TK.derive(st["seeds"]), extra_head=TK.MADE_MARK + "\n"))
         except OSError as e:
-            applier.show(f"Not saved: {e}", "bad")
+            say_saved(f"Not saved: {e}", bad=True)
             return
         win.forget("appearance")   # its theme list
-        if use:
+        if use or slugged == lead()["theme"]:   # saved over the theme in use: the desktop redraws
             switch_theme(win, slugged, "thememaker")
         else:
-            applier.show(f"Saved {slugged}")
+            show_from(slugged)   # this page's own list has it too (and Delete), the line under Save follows
+            say_saved(f"\U000F012C  Saved {slugged}.")
 
     def show_from(theme):
         """The theme list again (a theme was deleted or put back), starting from theme."""
@@ -191,6 +196,7 @@ def theme_maker_page(win):
         if not TK.user_made(theme) or theme == lead()["theme"]:
             return
         path = THEMES / f"{theme}.toml"
+        say_saved("")
         try:
             text = path.read_text()
             path.unlink()
@@ -213,7 +219,7 @@ def theme_maker_page(win):
     color_rows = [color_row(k, t, sub) for k, t, sub in TK.SEEDS]
     update()
     return page(
-        "Theme maker", "Pick ten colours, and every other shade is mixed from them, as in the bundled themes.",
+        "Theme maker", "Pick ten colours; every other shade is mixed from them, as in the bundled themes.",
         group("Start",
               row("Start from", "Loads that theme's main colours", pick),
               row("Name", None, name),
@@ -224,5 +230,5 @@ def theme_maker_page(win):
         group("Colours", *color_rows),
         vbox(hbox(pill("Save", lambda: save_theme(False)),
                   main_action("Save and use", lambda: save_theme(True)), spacing=S),
-             status, spacing=S, margin_top=M),
+             status, saved, spacing=S, margin_top=M),
     )

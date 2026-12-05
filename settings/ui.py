@@ -24,12 +24,11 @@ button.nav.active {{ background: {C['accent']}; color: {C['crust']}; font-weight
 button.nav .nicon {{ font-family: "Symbols Nerd Font"; font-size: {ty['large']}px; min-width: {z['icon']}px; color: {C['teal']}; }}
 button.nav.active .nicon {{ color: {C['crust']}; }}
 .status {{ color: {C['muted']}; font-size: {ty['small']}px; margin: 0 {S}px; }}
-.status.busy {{ color: {C['muted']}; }}
 .status.bad {{ color: {C['red']}; }}
 .page {{ padding: {XL}px; }}
 .subnav {{ padding: {XL}px {XL}px 0 {XL}px; }}
 .ptitle {{ color: {C['bright']}; font-size: {ty['title']}px; font-weight: 700; }}
-.psub {{ color: {C['muted']}; margin-bottom: {S}px; }}
+.psub {{ color: {C['muted']}; font-size: {ty['small']}px; margin-bottom: {S}px; }}
 .group {{ background: {glass('header', 0.5)}; border: 1px solid {C['border']}; border-radius: {RADIUS}px; }}
 .row {{ padding: {S}px {M}px; min-height: {z['row']}px; }}
 .row + .row {{ border-top: 1px solid {C['border']}; }}
@@ -44,39 +43,48 @@ button.nav.active .nicon {{ color: {C['crust']}; }}
 dropdown > button {{ background: {C['header']}; border: 1px solid {C['border']}; box-shadow: none;
                     border-radius: {RADIUS}px; color: {C['fg']}; min-height: {z['control']}px; padding: 0 {M}px; }}
 dropdown > button:hover {{ border-color: {C['border_hi']}; }}
-popover contents {{ background: {C['base']}; border: 1px solid {C['border_hi']}; border-radius: {RADIUS}px;
-                   color: {C['fg']}; }}
-popover listview row:hover, popover listview row:selected {{ background: {C['hover']}; }}
+/* a dropdown's list is a surface (DESIGN.md → Shape, lines and glass; Hyprland blurs it), its rows
+   list rows: keyboard selection as in States, hover stays hover */
+popover contents {{ background: {glass('base')}; border: 1px solid {C['border_hi']}; border-radius: {RADIUS}px;
+                   box-shadow: none; padding: {XS}px; color: {C['fg']}; }}
+popover listview {{ background: none; margin: 0; }}
+popover listview row {{ border-radius: {RADIUS}px; }}
+popover listview row:selected {{ background: {C['selection']}; box-shadow: inset 2px 0 0 0 {C['accent']};
+                                color: {C['bright']}; }}
+popover listview row:hover {{ background: {C['hover']}; box-shadow: none; }}
 .confirm {{ background: {glass('header', 0.5)}; border: 1px solid {C['yellow']}; border-radius: {RADIUS}px;
            padding: {S}px {M}px; margin-top: {S}px; }}
 .confirm .ctext {{ color: {C['yellow']}; }}
-.row .ricon {{ font-family: "Symbols Nerd Font"; font-size: {ty['large']}px; min-width: {z['icon']}px; color: {C['subtle']}; }}
+.row .ricon {{ font-family: "Symbols Nerd Font"; font-size: {ty['large']}px; min-width: {z['icon']}px; color: {C['muted']}; }}
 .row .ractive {{ color: {C['bright']}; font-weight: 700; }}
-.row .rvalue {{ color: {C['subtle']}; }}
+.row .rvalue {{ color: {C['bright']}; }}
 .row .ok {{ color: {C['green']}; }}
 .row .ctl {{ padding: 0; }}
 .hero-row .rtitle {{ font-size: {ty['large']}px; font-weight: 700; color: {C['bright']}; }}
 .search {{ margin: 0 0 {S}px 0; }}
 .empty {{ color: {C['muted']}; padding: {S}px {M}px; }}
-.row.subrow {{ padding-left: {M + z['icon'] + M}px; }}   /* lines up with the titles of the rows around it */
 expander-widget.more {{ border-top: 1px solid {C['border']}; }}
 expander-widget.more > box > title {{ padding: 0; }}   /* the row inside brings its own */
 expander-widget.more > box > title > expander {{ -gtk-icon-source: none; -gtk-icon-size: 0; min-width: 0; min-height: 0;
                                               margin: 0; padding: 0; }}   /* the row has its own chevron */
 expander-widget.more > box > title:hover {{ background: {C['hover']}; }}
 expander-widget.more > box > box > .row {{ border-top: 1px solid {C['border']}; }}
-.avatar {{ border-radius: 9999px; background: {C['accent_bg']}; }}
-.avatar .initials {{ color: {C['bright']}; font-size: {ty['title']}px; font-weight: 700; }}
 .page .note {{ margin: {S}px {XXS}px 0 {XXS}px; }}
 .linked button.pill {{ border-radius: 0; margin-left: -1px; }}
 .linked button.pill:first-child {{ border-radius: {RADIUS}px 0 0 {RADIUS}px; margin-left: 0; }}
 .linked button.pill:last-child {{ border-radius: 0 {RADIUS}px {RADIUS}px 0; }}
 .page .hint {{ margin: {XS}px {XXS}px 0 {XXS}px; }}
 .about-head {{ margin: {S}px 0 {XS}px 0; }}
-.about-tag {{ color: {C['subtle']}; }}
-.row .link {{ color: {C['accent']}; }}
+.row .link {{ color: {C['teal']}; }}   /* a link: teal, as the Theme maker names it */
 .swatch-hex {{ font-family: "{FONT_MONO}"; min-width: 6em; }}
 .preview {{ border: 1px solid {C['border']}; border-radius: {RADIUS}px; }}
+/* a colour button (Theme maker) is a control (DESIGN.md → Shape, lines and glass): 1px edge, the radius,
+   control high, the swatch filling it (its corners the radius inside the 1px edge) */
+colorbutton > button.color {{ background: {C['header']}; border: 1px solid {C['border']}; border-radius: {RADIUS}px;
+                             box-shadow: none; padding: 0; min-width: {z['control']}px; min-height: {z['control']}px; }}
+colorbutton > button.color:hover {{ border-color: {C['border_hi']}; }}
+colorbutton > button.color > colorswatch, colorbutton > button.color > colorswatch > overlay {{
+  border: none; box-shadow: none; border-radius: {max(RADIUS - 1, 0)}px; }}
 button.pill.danger {{ background: {C['red_dark']}; border-color: {C['red_dark']}; color: {C['crust']}; font-weight: 700; }}
 """
 
@@ -112,7 +120,8 @@ def row(title, sub=None, *widgets, icon=None, icon_color=None, active=False, her
     widgets = [w for w in widgets if w is not None]
     for w in widgets:
         w.set_valign(Gtk.Align.CENTER)
-    r = hbox(leading, text, *widgets, spacing=M)
+    # s between the glyph and the text, as in the drawers' items; m before the controls
+    r = hbox(hbox(leading, text, spacing=S) if leading else text, *widgets, spacing=M)
     r.add_css_class("row")
     if hero:
         r.add_css_class("hero-row")
@@ -121,12 +130,13 @@ def row(title, sub=None, *widgets, icon=None, icon_color=None, active=False, her
 
 def needs(title, pkg, before=""):
     """A row saying which package a feature needs (Settings installs nothing)."""
-    return row(title, f"{before}Needs the {pkg} package (sudo pacman -S {pkg}).", icon=WARN, icon_color=C["yellow"])
+    return row(title, f"{before}Needs the {pkg} package.", icon=WARN, icon_color=C["yellow"])
 
 
-def value(text, color=None):
-    """Right-hand read-only value of a row."""
-    lab = colored(text, color, "rvalue", xalign=1) if color else label(text, "rvalue", xalign=1)
+def value(text, color=None, mono=False):
+    """Right-hand read-only value of a row; mono for a number that keeps changing."""
+    classes = ["rvalue", *(["mono"] if mono else [])]
+    lab = colored(text, color, *classes, xalign=1) if color else label(text, *classes, xalign=1)
     lab.set_selectable(True)
     return lab
 
@@ -212,9 +222,14 @@ def reuse(widget):
     return widget
 
 
+def empty(text):
+    """The empty state of a list or group: muted, centred (DESIGN.md → The kit)."""
+    return label(text, "empty", xalign=0.5, wrap=True, justify=Gtk.Justification.CENTER)
+
+
 def errors(d):
     """The note under a live view when its last command failed (d["error"])."""
-    return label(d["error"], "note", wrap=True) if d.get("error") else None
+    return label(d["error"], "note", "bad", wrap=True) if d.get("error") else None
 
 
 def clear(box):
@@ -301,7 +316,7 @@ def dropdown(options, current, on_pick, names=None, search=False, em=None):
 def volume_slider(v, muted, set_cb, mute_cb, icon, muted_icon):
     """[mute] ====slider==== [50%] sized for a row."""
     r = slider_row(muted_icon if muted else icon, v, set_cb, classes=["dim"] if muted else [],
-                   value_text="muted" if muted else None, icon_cb=mute_cb,
+                   value_text="Muted" if muted else None, icon_cb=mute_cb,
                    icon_tooltip="Unmute" if muted else "Mute", icon_color=C["muted"] if muted else C["teal"])
     r.scale.set_hexpand(False)          # same slider width on every row
     r.scale.set_size_request(WIDE, -1)
@@ -318,6 +333,7 @@ def value_slider(value, lo, hi, step, scale, fmt, on_change):
         readout.set_label(fmt(v))
         on_change(v)
     s = slider(round(value * scale), changed, round(lo * scale), round(hi * scale), round(step * scale))
+    s.set_hexpand(False)          # same slider width on every row, lined up at the right
     s.set_size_request(WIDE, -1)
     return hbox(s, readout, spacing=S)
 
@@ -363,17 +379,32 @@ def embedded(get, build, interval=2000):
     return Live(get, build, interval, first_sync=False)   # no freeze while nmcli & co. answer
 
 
+def fit_sliders(view):
+    """A drawer's view inside Settings: its sliders 20 em and at the right, lined up with
+    Settings' own slider rows (the drawer itself keeps its full-width ones)."""
+    if isinstance(view, Gtk.Scale):
+        view.set_size_request(WIDE, -1)
+        view.set_halign(Gtk.Align.END)   # its place still takes the room; the slider keeps its 20 em
+    child = view.get_first_child()
+    while child:
+        fit_sliders(child)
+        child = child.get_next_sibling()
+    return view
+
+
 def framed(widget):
-    """A drawer's view drawn as one row of a group."""
+    """A drawer's view drawn as one row of a group. Its header names it, so no caption
+    goes above it."""
     widget.add_css_class("group")
     widget.add_css_class("row")
-    return widget
+    return fit_sliders(widget)
 
 
 def live_page(title, sub, get, build, interval=2000, frame=False):
     """A page that is one live view: a build() of a page module, or (frame=True) a
     bar drawer's own view drawn as a row (Night light)."""
     def make(_win):
-        lv = embedded(get, build, interval)
-        return page(title, sub, framed(lv) if frame else lv)
+        if frame:   # each new view of the drawer gets Settings' sliders
+            return page(title, sub, framed(embedded(get, lambda d: fit_sliders(build(d)), interval)))
+        return page(title, sub, embedded(get, build, interval))
     return make

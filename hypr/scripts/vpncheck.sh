@@ -3,8 +3,8 @@
 #
 #   vpncheck.sh            print the report (and a notification if its window
 #                          isn't on screen when it's done)
-#   vpncheck.sh --popup    same, then wait for a key (used by the Super + D bind,
-#                          which runs it in a floating kitty window)
+#   vpncheck.sh --popup    same, then wait for a key (used by the VPN check's key,
+#                          Super + D unless changed, which runs it in a floating kitty)
 #   vpncheck.sh --help     this text
 #
 # It exits 1 when a check fails. The DNS leak test uses bash.ws (same service as the

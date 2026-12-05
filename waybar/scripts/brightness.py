@@ -243,7 +243,8 @@ def restore():
 
 def view():
     """(icon, text, class) for the bar. Reads the screen when the cached value is
-    missing or old (not while idle-dimmed); bard.py is the only caller."""
+    missing or old (not while idle-dimmed); bard.py publishes it, `brightness.py icon`
+    prints it."""
     s = screen()
     if not s:
         return ICONS[2], "--", "offline"   # no screen with adjustable brightness

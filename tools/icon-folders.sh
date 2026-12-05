@@ -7,15 +7,30 @@
 #                         cyan red carmine deeporange orange green violet …
 set -euo pipefail
 
+case ${1-} in
+    -h|--help) sed -n '2,/^set -euo/ { /^#/ s/^# \{0,1\}//p }' "$0"; exit 0 ;;   # the header comment
+    -*) echo "icon-folders.sh: Unknown option $1. See icon-folders.sh --help." >&2; exit 2 ;;
+esac
+(( $# <= 1 )) || { echo "icon-folders.sh: One colour at a time. See icon-folders.sh --help." >&2; exit 2; }
+
 COLOR="${1:-bluegrey}"
 SRC=/usr/share/icons
 NAME=Papirus-Crossing
 DEST="$HOME/.local/share/icons/$NAME"
 RICE=$(dirname "$(dirname "$(readlink -f "$0")")")
 
-[[ -e "$SRC/Papirus/64x64/places/folder-$COLOR.svg" ]] || {
-    echo "Papirus has no $COLOR folders. Pick one of these:" >&2
-    printf '%s\n' "$SRC"/Papirus/64x64/places/folder-*.svg | sed -n 's|.*/folder-\([a-z]*\)\.svg$|\1|p' | tr '\n' ' ' >&2; echo >&2
+# A folder colour is a name with a whole set of folders (folder-teal-documents.svg …);
+# the other folder-*.svg are kinds of folder (music, steam …)
+colours() {
+    local f c
+    for f in "$SRC"/Papirus/64x64/places/folder-*-documents.svg; do
+        c=${f##*/folder-}; c=${c%-documents.svg}
+        [[ $c == *-* ]] || printf '%s ' "$c"
+    done
+}
+[[ -e "$SRC/Papirus/64x64/places/folder-$COLOR-documents.svg" && $COLOR != *-* ]] || {
+    echo "Papirus has no $COLOR folders. Pick one of these colours:" >&2
+    colours >&2; echo >&2
     exit 1
 }
 
@@ -34,9 +49,9 @@ sed -e "s/^Name=.*/Name=$NAME/" \
     "$SRC/Papirus-Dark/index.theme" > "$DEST/index.theme"
 
 # Each folder's links are read once (find), and what this script made is kept in
-# MADE (path → target): a readlink or basename per icon took minutes.
-links=0
-declare -A MADE
+# MADE (path → target): a readlink or basename per icon took minutes. A link made
+# twice (a size Papirus-Dark shares with Papirus) is one icon: MADE counts it once.
+declare -A MADE=()   # =(): set even while empty, for set -u
 LINKS=() TARGETS=()
 list() {   # list DIR: LINKS/TARGETS = its .svg links (in name order) and where they point
     LINKS=() TARGETS=()
@@ -47,7 +62,6 @@ list() {   # list DIR: LINKS/TARGETS = its .svg links (in name order) and where 
 make() {   # make TARGET PATH: the link, and remember it
     ln -sfn "$1" "$2"
     MADE[$2]=$1
-    links=$((links + 1))
 }
 
 for theme in Papirus Papirus-Dark; do   # Papirus-Dark second: its own small places icons win
@@ -87,4 +101,4 @@ for _ in 1 2 3; do
 done
 
 gtk-update-icon-cache -f -q "$DEST" 2>/dev/null || true
-echo "Built $NAME, with $COLOR folders, in ${DEST/#"$HOME"/\~} ($links icons)"
+echo "Built $NAME, with $COLOR folders, in ${DEST/#"$HOME"/\~} (${#MADE[@]} icons)"

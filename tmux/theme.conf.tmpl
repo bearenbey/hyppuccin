@@ -3,13 +3,16 @@
 
 set -g @thm_crust     "{{ c.crust }}"
 set -g @thm_base      "{{ c.base }}"
-set -g @thm_border_hi "{{ c.border_hi }}"
+set -g @thm_border    "{{ c.border }}"
 set -g @thm_muted     "{{ c.muted }}"
 set -g @thm_bright    "{{ c.bright }}"
 set -g @thm_subtle    "{{ c.subtle }}"
 set -g @thm_accent    "{{ c.accent }}"
 set -g @thm_yellow    "{{ c.yellow }}"
 set -g @thm_teal      "{{ c.teal }}"
+
+# the clock follows the bar's 12/24 h setting (rice.toml bar.clock_24h), as the prompt does
+set -g @clock "<% if bar.clock_24h %>%H:%M<% else %>%I:%M %p<% endif %>"
 
 # status bar: transparent, the islands carry their own background
 set -g status-style "bg=default,fg={{ c.subtle }}"
@@ -34,7 +37,7 @@ set -g clock-mode-colour "{{ c.accent }}"
 
 # right-click menus and popups
 set -g menu-style          "bg={{ c.base }},fg={{ c.fg }}"
-set -g menu-selected-style "bg={{ c.accent }},fg={{ c.crust }}"
+set -g menu-selected-style "bg={{ c.selection }},fg={{ c.bright }}"   # keyboard selection (DESIGN.md → States)
 set -g menu-border-style   "fg={{ c.border_hi }}"
 set -g popup-style         "bg={{ c.base }},fg={{ c.fg }}"
 set -g popup-border-style  "fg={{ c.accent }}"

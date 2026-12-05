@@ -7,16 +7,16 @@ import re
 import struct
 
 import leadfile
-from panel import GLib, label, switch, vbox
+from panel import GLib, switch, vbox
 
 from core import STATE_HOME, GLibUnix, applier, later, read_json, read_text, save_section
-from ui import clear, disclosure, group, in_place, message, pill, reuse, row, value_slider
+from ui import clear, disclosure, empty, group, in_place, message, pill, reuse, row, value_slider
 
 MICE_SEEN = STATE_HOME / "rice/mice-seen.json"   # models that have moved the pointer
 MOUSE_ICON = "\U000F037D"
 EV_REL, REL_X, REL_Y = 2, 0, 1
 INPUT_EVENT = struct.Struct("llHHi")   # struct input_event: timeval, type, code, value
-SPEED_SUB = "-1 slowest · 0 unchanged · 1 fastest"
+SPEED_SUB = "-1 slow · 0 normal · 1 fast"
 
 
 def speed_slider(sensitivity, on_change):
@@ -190,14 +190,12 @@ def mice_group(i):
             return [row(model, "Not connected · its own settings stay for when it's back",
                         pill("Forget", lambda: forget(model)), icon=MOUSE_ICON)]
         out = [row(model, "Its own speed and acceleration" if cfg else "Uses All mice",
-                   switch(bool(cfg), lambda on: set_own(model, on)), icon=MOUSE_ICON, active=bool(cfg))]
+                   switch(bool(cfg), lambda on: set_own(model, on)), icon=MOUSE_ICON)]
         if cfg:
             out += [row("Pointer speed", SPEED_SUB,
                         speed_slider(cfg["sensitivity"], lambda v: set_value(model, "sensitivity", v))),
                     row("Pointer acceleration", "Off: the pointer moves exactly as far as the mouse",
                         accel_switch(cfg["accel"], lambda a: set_value(model, "accel", a)))]
-            for r in out[1:]:
-                r.add_css_class("subrow")
         return out
 
     def draw(*_):
@@ -208,13 +206,13 @@ def mice_group(i):
         forgot = state["forgot"] if state["forgot"] not in own else None
         gone = sorted([m for m in own if m not in connected] + ([forgot] if forgot else []))
         if not shown:
-            box.append(label("Move your mouse and it shows up here.", "empty", wrap=True))
+            box.append(empty("Move your mouse and it shows up here."))
         for model in shown + gone:
             for r in ([reuse(forgot_row)] if model == forgot else rows(model)):
                 box.append(r)
         if others:
             box.append(disclosure(f"Other pointer devices ({len(others)})",
-                                  "They say they're mice but haven't moved the pointer: move one and it moves up",
+                                  "Mice that haven't moved the pointer yet: move one and it moves up",
                                   [r for model in others for r in rows(model)]))
 
     def moved(model):

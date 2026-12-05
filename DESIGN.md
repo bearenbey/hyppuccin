@@ -13,6 +13,24 @@ the owner changes it, for a reason that holds for everyone who uses hyppuccin
 (won't-do #2), and everything that follows it changes with it. An exception
 exists only in [Exceptions](#exceptions), with its reason.
 
+```mermaid
+flowchart TD
+    idea["Something new, or a change"] --> wontDo{"Does it break the<br>won't-do list?"}
+    wontDo -- yes --> notIn["It doesn't go in"]
+    wontDo -- no --> onPage{"Can it be built from<br>what's on this page?"}
+    onPage -- yes --> build["Build it from the kit's pieces<br>and the named values"]
+    onPage -- "a piece is missing" --> piece["Add it here and to the kit first.<br>A new look needs the owner's yes"]
+    piece --> build
+    onPage -- "a rule gets in the way" --> owner{"The owner decides"}
+    owner -- "changes it for everyone<br>(won't-do #2)" --> changed["The rule changes, and so<br>does all that follows it"]
+    owner -- "makes an exception" --> exception["Listed in Exceptions,<br>with its reason"]
+    owner -- "keeps it" --> fits["A version that<br>fits the rule"]
+    changed --> build
+    exception --> build
+    fits --> build
+    build --> check["Check it: rice check, the tests, and pictures<br>in a dark and a light theme, at two text sizes"]
+```
+
 > Agreed on 2026-12-01. The values live in `rice.toml` and the pieces in the
 > kit. `rice check` catches most colours and sizes typed in by hand; the rest
 > takes a read against this page.
@@ -89,6 +107,16 @@ hyppuccin is MIT licensed, so a fork is yours to change and share. Bugs and
 questions go in an issue. The steps are in the README (Forks and spins) and the
 manual (Your own fork).
 
+```mermaid
+flowchart LR
+    author["hyppuccin's author"] -- pushes --> repo[("hyppuccin's<br>repository")]
+    repo -- "hyppuccin update,<br>when you run it" --> every["Every hyppuccin"]
+    you["You"] -- "fork it and push" --> fork[("Your fork")]
+    fork -- "hyppuccin source ADDRESS,<br>then hyppuccin update" --> yours["Your hyppuccin,<br>your settings kept"]
+    you -- "bugs and questions" --> issue["An issue"]
+    you -. "a pull request: not taken" .-x repo
+```
+
 > Decided on 2026-12-02.
 
 
@@ -115,6 +143,17 @@ hyppuccin's words, with what each one means here. Thank you, GNOME design team.
 - **Keep frequent things close and rare things further away.** The control you use every day
   sits at the top of a drawer. Rare actions go in its footer or to Settings.
 
+```mermaid
+flowchart TD
+    job{"What is it for?"}
+    job -- "what's going on,<br>at a glance" --> bar["The bar"]
+    job -- "one subject and its<br>everyday controls" --> drawer["A drawer"]
+    job -- "what you change<br>once in a while" --> settings["Settings"]
+    job -- "finding something<br>and going there" --> menu["A rofi menu"]
+    bar -. "a click opens more" .-> drawer
+    drawer -. "rare actions" .-> settings
+```
+
 ### Reduce effort
 
 - **If it can happen automatically, it does.** Paired Bluetooth devices are trusted so they
@@ -138,9 +177,12 @@ hyppuccin's words, with what each one means here. Thank you, GNOME design team.
   a key's stock job would break a rule on this page, the key asks first: Super + M
   asks before logging out.
 - **Inside its own windows, keys do what they do everywhere.** In the drawers,
-  menus, Settings and Neovim's pickers: Esc closes, the arrows move, Enter picks,
-  Space plays or pauses, Home goes back to the start (today, in the calendar) and
-  Ctrl + Z undoes. Nothing else gets a letter key of its own. Two more keys exist,
+  menus and Settings: Esc closes, the arrows move, Enter picks, Space plays or
+  pauses, Home goes back to the start (today, in the calendar) and Ctrl + Z
+  undoes. Nothing else gets a letter key of its own. An app's windows keep their
+  stock keys, letter keys included: Neovim's pickers are Telescope's, where the
+  first Esc leaves the search field and the second closes, and the notification
+  centre keeps swaync's D, Shift + C and 1–9. Two more keys exist,
   each for one case: Super + Ctrl + Alt + Esc gets out of Settings' key capture,
   should Settings stop while it waits for a key, and the keyboard layout switch
   (Alt + Shift, set in Settings → Input devices) does nothing until a second layout
@@ -165,14 +207,29 @@ hyppuccin's words, with what each one means here. Thank you, GNOME design team.
   looking: the status line under the control, or the icon in the bar. Send a
   notification only when they aren't looking: a job that finished in the
   background, a change from outside (a monitor plugged in), or a problem. Only a
-  critical battery may blink.
+  critical battery may blink. A screenshot keeps hyprshot's own "saved"
+  notification, and one drawn on in satty keeps satty's (hyprshot stays silent
+  then): nothing else on screen shows that it worked.
+
+```mermaid
+flowchart TD
+    feature{"Is the feature's<br>package installed?"}
+    feature -- no --> needs["A #quot;needs the X package#quot; row.<br>Settings never installs anything"]
+    feature -- yes --> control["The control"]
+    control --> canUndo{"Can the change<br>be undone?"}
+    canUndo -- yes --> atOnce["It happens at once and offers Undo:<br>the status line says what happened,<br>and Ctrl + Z does the same"]
+    canUndo -- no --> asks["It asks first: the confirm pill in Settings<br>(a second click within 3 s), or the power menu<br>asks again with the action and Cancel"]
+    result["A result"] --> looking{"Is the person looking?"}
+    looking -- yes --> there["Show it where they look: the status line<br>under the control, or the icon in the bar"]
+    looking -- "no: a job finished in the background,<br>a change from outside, a problem" --> notify["A notification"]
+```
 
 
 ## Programs
 
-The surfaces are drawn by programs: the scripts in `hypr/scripts/` and
-`waybar/scripts/`, `rice`, `hyppuccin`, the installers, Settings and the tests.
-Eight rules shape them, from the
+The surfaces are drawn by programs: the scripts in `hypr/scripts/`,
+`waybar/scripts/`, `rofi/scripts/` and `tools/`, `rice`, `hyppuccin`, the
+installers, Settings and the tests. Eight rules shape them, from the
 [Unix philosophy](https://en.wikipedia.org/wiki/Unix_philosophy). The first four
 are the design considerations Dennis Ritchie and Ken Thompson gave in their 1974
 paper, *The UNIX Time-Sharing System*. The other four are Doug McIlroy's summary,
@@ -186,7 +243,8 @@ Ritchie, Ken Thompson and Doug McIlroy.
   are. A template is drawn by `rice apply`, which also reloads what's running, so
   a change is on screen seconds after it's saved.
 - **Tests in seconds.** `./test` takes a few seconds and works on a scratch copy,
-  so it runs after every change without touching the desktop it runs on.
+  with `rice.toml` as shipped, so it runs after every change without touching the
+  desktop it runs on, and your own settings never fail it.
 - **Everything runs on its own.** A Settings page opens by itself
   (`rice-settings power`), a bar script prints its state once (`audio.py text`),
   and the bar daemon runs only the watchers it's given (`bard.py audio net`).
@@ -280,7 +338,8 @@ Ritchie, Ken Thompson and Doug McIlroy.
 - **A tool may be thrown away.** One built for a single job, like a one-off
   migration, is used and deleted. Only tools worth keeping go in `tools/`.
 
-> Added on 2026-12-04.
+> Added on 2026-12-04. On 2026-12-05 the owner added `rofi/scripts/` and `tools/`
+> to its programs, and `rice.toml` as shipped to the tests.
 
 
 ## Values
@@ -294,6 +353,18 @@ volume pop-up, the rofi themes, and the Python of the bar's scripts, the drawers
 and Settings, Pango markup included. A number inside a drawing or in a
 template's maths it can't see, so those take a read.
 
+```mermaid
+flowchart LR
+    settings["Settings"] -- saves --> lead
+    commands["rice set, rice theme,<br>rice wallpaper"] --> lead
+    lead[("rice.toml:<br>every shared value")] --> apply["rice apply,<br>which reloads what's running"]
+    apply -- "draws the templates" --> configs["The bar, menus, notifications,<br>lock screen, Hyprland, kitty"]
+    apply -- "draws theme.py" --> kit["The kit (kit.py):<br>the drawers and Settings"]
+    apply -- "sets their own theming" --> apps["GTK and Qt apps"]
+    check["rice check"] -. "a colour or size typed<br>by hand is a bug" .-> configs
+    check -.-> kit
+```
+
 ### Colour
 
 Every theme has the same roles. Pick a role for what it **means**, and every
@@ -306,13 +377,13 @@ theme stays readable.
 | `subtle` | secondary text: dates, details |
 | `muted` | meta text, placeholders, things that are off or inactive |
 | `black_hi` | disabled text |
-| `accent` | the current choice and the main action: active workspace, chosen pill, switch on, slider fill, today, play, focus |
-| `accent_hi` | a hovered accent fill (each hue's `*_hi` the same way) |
-| `teal` | information: status icons, captions, the icon of the item in use |
-| `green` | good: connected, charging, done |
+| `accent` | the current choice and the main action: active workspace, chosen pill, switch on, slider fill, today, play, focus; the mug's cup |
+| `accent_hi` | a hovered accent fill (the other layout colours' `*_hi` the same way, on the workspace buttons) |
+| `teal` | information: status icons, captions, links, the icon of the item in use |
+| `green` | good: connected, charging, done; the scrolling layout's colour |
 | `yellow` | attention: warnings, stale data, a mode that changes the screen is on (night light, keep awake) |
 | `red` | error, critical, disconnected (`red_hi`: error text, `red_dark`: destructive buttons, `critical_bg`: a critical notification) |
-| `magenta` | tiling layout colour, the hyppuccin gradient and the mug's heart (the brand mark) only |
+| `magenta` | the master layout's colour, the hyppuccin gradient and the mug's heart (the brand mark) only |
 | `crust` | text on an accent fill |
 | `field` | text fields |
 | `base` | surfaces (as glass) |
@@ -321,18 +392,22 @@ theme stays readable.
 | `hover` | hovered things |
 | `surface` | inactive window borders, unfocused panes |
 | `selection` | the keyboard-selected row |
-| `accent_bg` | selected text, the avatar |
+| `accent_bg` | selected text |
 | `border` / `border_hi` | hairlines, card edges and outlines / hovered edges, tooltip and popover edges |
+| `shadow` | the shadow under text that sits on the wallpaper (the lock screen) |
 
-`comment`, `overlay`, `white`, `urgent_bg` and `accent_dim` are for terminals,
-editors and GTK/Qt apps. hyppuccin's own UI doesn't use them.
+`comment`, `overlay`, `white`, `urgent_bg`, `accent_dim`, `blue`, `cyan`, `yellow_hi`,
+`blue_hi` and `cyan_hi` are for terminals, editors and GTK/Qt apps. hyppuccin's own
+UI doesn't use them.
 
 **The hyppuccin gradient** runs `magenta → accent → teal`. It's only on the lock
 screen (its password ring, the clock and the name) and the avatar ring, and it
 never shows a state.
 
 **Show one main action per view in accent.** Status colours (green, yellow, red)
-only ever show a status.
+only ever show a status, with one exception: a workspace button takes its tiling
+layout's colour (`rice.toml` `[tiling.colors]`: `accent` for dwindle, `magenta` for
+master, `green` for scrolling). There it names a layout, never a state.
 
 #### States
 
@@ -406,6 +481,10 @@ Some sizes are worked out from these, never typed:
 - A slider knob is `control / 2`, a switch knob `control − 2 × xs`.
 - Every slider in Settings and the volume pop-up is 20 em wide, so they line up.
 - The Settings sidebar is 16 em.
+- A rofi row's left inset is `m − 2`: with the 2 px keyboard-selection mark, its
+  text starts at `m`.
+- The notifications hang `gaps_out − xs` below the bar: swaync pads each one by
+  `xs`, so the first sits a window gap away, like the drawers.
 - The bar's buttons stand `xxs` in from its edges, so they're `bar.height − 2 − 2 × xxs` high. A workspace button is as wide as it's high, and the active one half as wide again.
 - The end islands (the launcher, the power button) are squares as high as the bar, `xs` from it. The launcher's mug is a glyph-sized picture (`type.large`), like the power button's glyph.
 
@@ -418,9 +497,12 @@ open in the middle of the screen, and the volume pop-up near its bottom.
 
 ### Shape, lines and glass
 
-- **One radius:** `shape.radius`, on every corner. Two exceptions only: 0 where
-  two shapes join (linked pills, the weather half of the clock), and fully round
-  for pictures of people and the lock screen's password dots.
+- **One radius:** `shape.radius`, on every corner. Three exceptions only: 0 where
+  two shapes join (linked pills, the weather half of the clock), 0 for windows in
+  focus mode, which takes the gaps away too, and fully round for pictures of
+  people and the lock screen's password dots. Hyprland eases its windows' corners
+  into the straight edges (`rounding_power = 3` in `hypr/hyprland.lua`); GTK draws
+  quarter circles.
 - **Lines are 1px:** outlines, hairlines and card edges. **Marks are 2px:** selection
   marks, focus rings, the notification urgency stripe. Window borders follow
   `layout.border_size`.
@@ -428,7 +510,7 @@ open in the middle of the screen, and the volume pop-up near its bottom.
 
   | Layer | Look |
   |---|---|
-  | surface (drawer, menu, tooltip, pop-up, notification) | `base` at `glass.opacity` + blur + 1px outline (`border` at `shape.border_opacity`) |
+  | surface (drawer, menu, tooltip, pop-up, notification) | `base` at `glass.opacity` + blur + 1px outline (`border` at `shape.border_opacity`; a tooltip's or menu's edge is `border_hi`) |
   | card | `header` at 0.5 + 1px `border` |
   | control | `header`, or `field` for text |
   | hover / chosen | `hover` / `accent` |
@@ -441,10 +523,12 @@ open in the middle of the screen, and the volume pop-up near its bottom.
 ### Motion
 
 - **One duration** (`motion.duration`, 0.25 s), ease, for every hover and state change.
-- Window and workspace animations are Hyprland's own (`hypr/hyprland.lua`).
+- Window and workspace animations are Hyprland's own (`hypr/hyprland.lua`), and so
+  are the drawers', menus' and notifications' (its layer animations). The lock
+  screen's fades and password dots keep hyprlock's own speeds.
 - `accessibility.reduce_motion` turns them all off (the duration becomes 0).
-- Nothing moves without a reason. A critical battery blinks; that's the only loop.
-  With reduce motion it doesn't blink: it stays filled red.
+- Nothing moves without a reason. A critical battery blinks, 1 s each way; that's
+  the only loop. With reduce motion it doesn't blink: it stays filled red.
 
 ### Icons
 
@@ -472,6 +556,9 @@ open in the middle of the screen, and the volume pop-up near its bottom.
   | a step, a row that opens | F0142 chevron-right |
   | hyppuccin itself | F0176 coffee |
   | search | F0349 magnify |
+
+  The weather's sun and moon are pictures of the sky, so night light may use the
+  same two for off and on.
 - **App icons** come from the Papirus-Crossing theme.
 
 ### Words
@@ -479,9 +566,11 @@ open in the middle of the screen, and the volume pop-up near its bottom.
 - Sentence case everywhere. Captions are the only capitals, apart from the
   won't-do list's NOT and a key's letter.
 - Keys are written as on the keyboard, joined with +: Super + Shift + Q.
+- A percentage has no space: 80%.
 - Labels: one to three words, no full stop. A subtitle fits on one line.
 - A tooltip names a button that shows only a glyph, or gives a button's key
-  (Undo: Ctrl + Z). Nothing else has one.
+  (Undo: Ctrl + Z). Nothing else has one. The bar's status items have none:
+  hovering one slides its text out, which names it.
 - Say what happened and what to do: "Couldn't reach wttr.in. Try again in a
   minute."
 - Describe what hyppuccin does in plain words. No comparisons with other
@@ -500,12 +589,13 @@ like its twin in the drawers.
 
 | Piece | Use it for | Where | Built from |
 |---|---|---|---|
-| Surface | anything floating | `.panel`, rofi `window`, bar `tooltip`/`menu`, swaync, swayosd | glass layer, radius, padding `l` |
+| Surface | anything floating | `.panel`, rofi `window`, bar `tooltip`/`menu`, swaync, swayosd | glass layer, radius, padding `l`; a tooltip has the Inset, a menu `xs` around its items |
 | Window | an app's window (Settings) | class `root` | `base` as glass, blur, the UI font at `body` |
 | Header | the top line of a drawer | `panel.header` | `teal` glyph, caption, `muted` text on the right |
 | Caption | naming a section or group | `panel.section`, `ui.group` | see [Type](#type) |
 | Card / group | a block that belongs together | `panel.card`, `ui.group` | card layer, inset |
 | Row / item | one thing: title, subtitle, value or control | `panel.item`, `ui.row` | `large` glyph, `body` title, `small` `muted` subtitle, right side; at least `row` high |
+| Hero row | the first row of a group, naming what it's about (a card, a connection, the battery, the firewall, you) | `ui.row(hero=True)` | a row with a `large` bold `bright` title |
 | List | rows of one kind | `panel.item_list` | card with `xs` padding, `xxs` between rows, empty state |
 | Hero | the one big value of a drawer | `panel.hero` | `display` bold `bright`, subtitle |
 | Key–value | facts | `panel.kv` | key `muted`, value right-aligned |
@@ -513,17 +603,22 @@ like its twin in the drawers.
 | Big glyph button | a player's controls | `button(…, "flat", "big")` | `title` glyph, `row` square |
 | Main action | the one main action of a view | class `primary` | `accent` fill, `crust` glyph |
 | Pill | a choice or an action | `panel.pill`, `panel.pill_row` | `control` high, `header` fill, 1px edge; chosen = accent |
+| Linked pills | one of a few views or modes, side by side (Settings' sub-pages, the bar's modes) | class `linked` around pills | pills joined edge to edge, only the outer corners rounded; chosen = accent |
+| Link | a web address or an email to open | `ui.link_button` | `teal` text; opens in the browser or the mail app |
 | Confirm pill | an action that can't be undone | `ui.confirm_button` | pill + second click within 3 s |
 | Keep or revert | a change that could leave the screen unusable (a display mode) | class `confirm` (Settings → Displays) | card with a 1px `yellow` edge and `yellow` text counting down, a Revert pill and Keep as the main action; it goes back by itself after 15 s |
 | Undo | putting back what was just changed or deleted | `say(text, undo=…)` of `ui.message`; `ui.in_place` | a status line with a flat `small` Undo after the text; Ctrl + Z does the same while it's on screen. A deleted row turns into it, in its place, with Undo on the right where the row's buttons were. It stays until the next change there |
-| Slider row | a level you set | `panel.slider_row`, `ui.volume_slider` | glyph, `track` with `accent` fill, `mono` value |
+| Slider row | a level you set | `panel.slider_row`, `ui.volume_slider` | glyph, `track` with `accent` fill (`warm`: `yellow` while night light warms the screen; `dim`: `black_hi` while what it sets is off, muted or paused), `mono` value |
 | Switch | on or off | `panel.switch`, `ui.toggle` | `accent` when on |
 | Meter | a level you read | `panel.meter` | `track`, `teal` (information) or a status colour |
 | Text field | typing | `entry`, `spinbutton`, rofi `inputbar` | `control` high, `m` side inset, `field`, 1px `border`, `accent` border on focus |
+| Form | fields that make one new thing together (Launcher's "Add your own", Security's "Allow a port") | `ui.group` with a main action | rows of fields and switches; nothing happens until the main action |
 | List row (GtkListBox) | a row you pick with the keyboard | `row` with class `item` | like an item; hover, and keyboard selection as in [States](#states) |
 | Dropdown | one of many | `ui.dropdown`, `ui.choice` | like a pill; a set width is in em (`em=`) |
 | Disclosure | rows shown on request | `ui.disclosure` | a row with a chevron |
+| Drawer in a page | a bar drawer's own view inside Settings (Brightness on Displays, the Night light page) | `ui.framed`, `ui.live_page(frame=True)` | the drawer's view as a group; its own header names it, so no caption; its sliders 20 em, at the right |
 | Status line | how something went | `ui.message`, `.note`, `.hint` | `small`; `green`, `red`, `yellow` or `muted`; hidden while it says nothing |
+| Sidebar status line | what Settings itself is doing: applying, switching the theme, a save that failed | `core.applier`, under Settings' sidebar | `small` `muted`; `red` when something failed |
 | Empty state | nothing to show | `panel.item_list`, `.empty` | `muted`, centred |
 | Footer | the rare actions of a drawer | `panel.footer` | flat buttons |
 | Picture | cover art, a picture | class `picture` | radius, `header` behind it, a `muted` `display` glyph while empty |
@@ -557,7 +652,11 @@ because it's downloaded and run on its own.
 - the live line: another program (pacman, makepkg, systemctl, `rice apply`) runs
   quietly. One `muted` line shows its latest output, and a result line replaces it
   ("Drew 64 files in oxocarbon"). It moves only when the program prints, so it
-  isn't a loop. If the program fails, its last lines follow
+  isn't a loop. If the program fails, its last lines follow. A program that asks
+  questions, like paru (the password, which package to pick), runs in full instead
+- a question: only where the answer can't be undone later (go ahead with the
+  install, update now). It lines up under the text above it, with the default in
+  brackets, which Enter takes; a yes or no shows it in capitals (`[Y/n]`)
 - a warning: a yellow alert
 - an error: a red close-circle with what happened and what to do, on stderr
 - the result: a bold line with a green check and a `muted` note (the version, how
@@ -607,8 +706,10 @@ Only these places may differ, and each has its reason:
   cursor previews) and the power menu's tiles. Each line carries the words
   `own size`, which is how `rice check` lets it through.
 - **Lock screen:** it's seen from further away, so it has its own sizes (the
-  128px clock, the 360 × 54 password field). Its colours, radius and fonts still
-  come from the shared values.
+  128px clock, the 360 × 54 password field). Its clock and wordmark sit on the
+  wallpaper, so they carry the only shadow: `shadow` at 0.4, 8px under the clock
+  and 4px under the wordmark, which keeps them readable on any picture. Its
+  colours, radius and fonts still come from the shared values.
 - **Wallpapers and the boot splash** are illustrations, so the UI rules don't
   apply to them.
 - **Terminal and editor colours** (the text, syntax highlighting, Markdown
@@ -617,6 +718,8 @@ Only these places may differ, and each has its reason:
   Their frame follows this page:
   - kitty's padding is a window gap, and its split borders are as wide as window borders
   - tmux's status line and the starship prompt use the colour meanings and Material Design icons
+  - tmux's islands end in two half circles (U+E0B6, U+E0B4): the radius drawn in
+    terminal cells, as Neovim's is a rounded box border. They're a shape, not an icon
   - hyppuccin's own pieces in Neovim (statusline, dashboard, cheatsheet, pickers,
     floats, diagnostics signs) follow the roles and states, drawn in terminal cells:
     - the radius is a rounded box border (`winborder = "rounded"`)
@@ -643,7 +746,7 @@ you read instead of a panel you glance at. They're at the top of
 | controls | `--control-sm` 32 (chips), `--control` 40 (fields, icon buttons), `--control-lg` 48 (buttons) | `[size]` |
 | corners | `--r`: 8 px, on every corner | `shape.radius` |
 | motion | `--motion`: 0.25 s | `motion.duration` |
-| glass | surfaces `base` at 70 %, cards `header` at 50 %, blur 12 px; the nav `base` at 90 % | `[glass]` |
+| glass | surfaces `base` at 70%, cards `header` at 50%, blur 12 px; the nav `base` at 90% | `[glass]` |
 
 The current page in the nav is the chosen state (accent fill). Icons that carry
 information are teal, and values are `bright`.
@@ -680,6 +783,24 @@ information are teal, and values are `bright`.
 
 ## Where hyppuccin doesn't follow this yet
 
-Checked on 2026-12-04, every file of the desktop and the website read against this
-page and the differences fixed. Nothing known is left; a difference found later
-goes here until it is fixed.
+A difference found goes here until it's fixed. On 2026-12-04 every file of the
+desktop and the website was read against this page and the differences found were
+fixed. The same evening the refactor's stage 1 read the bar, the drawers and
+Hyprland again, and stage 2 read Settings, Neovim, the menus, the notifications and
+the terminal configs; everything both found was fixed (`./test settings` now also
+measures every subtitle at a larger text size), and the owner settled the questions
+it raised on 2026-12-05. Settings, Neovim, the menus, the notifications and the
+terminal configs: nothing known. On 2026-12-05 stage 3 read the engine (`rice`,
+`hyppuccin`, the installers, `tools/`, the tests), and what it found was fixed the
+same day on the owner's yes. Still open there, waiting for the owner:
+
+- `hyppuccin update --help`, `hyppuccin source --help` and `hyppuccin doctor --help`
+  answer "Unknown option" (exit 2) instead of showing the help.
+- An unknown option of `hyppuccin update` says "See hyppuccin help."; the others say
+  "See hyppuccin --help."
+- Where this page is silent or says two things: how a step count runs when one
+  installer runs another (`install.sh`'s 1/8 … 8/8 inside `arch-install.sh`'s 5/5);
+  `arch-install.sh`'s setup questions (time zone, user…), which Programs allows
+  because the answer wasn't given while the kit keeps a question for what can't be
+  undone later; and whether "Sentence case everywhere" covers the capital
+  "GENERATED" note at the top of each generated file.

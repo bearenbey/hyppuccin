@@ -139,7 +139,7 @@ def _details(card):
         if (vbios := read(f"{card['path']}/vbios_version")):
             out.append(("VBIOS", vbios))
     else:
-        out.append(("Driver", card["driver"] or "none loaded"))
+        out.append(("Driver", card["driver"] or "None loaded"))
     # what the slot supports (the current speed drops while idle, to save power)
     speed, width = read(f"{card['path']}/max_link_speed"), read(f"{card['path']}/max_link_width")
     gen = {"2.5": "1.0", "5.0": "2.0", "8.0": "3.0", "16.0": "4.0", "32.0": "5.0", "64.0": "6.0"}

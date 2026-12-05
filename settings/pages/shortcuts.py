@@ -10,6 +10,7 @@ from core import lead, save_keys, submap
 from ui import clear, group, message, page, pill, row
 
 DONE = "\U000F012C"
+RESTORE = "\U000F099B"   # restore: back to the default
 MOD_MASKS = (("Super", Gdk.ModifierType.SUPER_MASK), ("Ctrl", Gdk.ModifierType.CONTROL_MASK),
              ("Alt", Gdk.ModifierType.ALT_MASK), ("Shift", Gdk.ModifierType.SHIFT_MASK))
 MODIFIER_KEYS = {"Super_L", "Super_R", "Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R",
@@ -22,7 +23,7 @@ SEQUENCE_WAIT = 1200   # ms: keys in a row (kitty, Neovim) are saved this long a
 SHOWN_ON = {"screen_reader": "a11y", "app_drawer": "launcher"}   # pages whose words name a desktop shortcut's keys
 SUBTITLES = {
     "desktop": "Click a shortcut, then press its new keys.",
-    "kitty": "Click a shortcut, then press its new keys; keys in a row are saved a second after the last.",
+    "kitty": "Click a shortcut, then press its new keys; keys in a row save a second after the last.",
     "tmux": "The keys you press after the prefix. Click a shortcut, then press its new key.",
     "nvim": "hyppuccin's commands have no key until you give one: click one, then press its keys.",
 }
@@ -57,7 +58,7 @@ def shortcuts_page(win, app):
         return s.desc.partition("|")[2]
 
     def is_changed(s):
-        return not sc._same_keys(app, st["vals"][s.name], default[s.name])
+        return not sc.same_keys(app, st["vals"][s.name], default[s.name])
 
     def commit(names):
         """Write these shortcuts' keys into rice.toml (in place: comments stay) and
@@ -102,7 +103,7 @@ def shortcuts_page(win, app):
 
     def where(s):
         """Where a shortcut's keys work: tmux's key table."""
-        return sc._table(sc._tmux_split(s.do)[0]) if app == "tmux" else ""
+        return sc.tmux_table(sc.tmux_split(s.do)[0]) if app == "tmux" else ""
 
     def owner(keys, skip, skip_i):
         """(shortcut, index) that already has these keys, or None."""
@@ -170,7 +171,7 @@ def shortcuts_page(win, app):
             st["timer"] = 0
             if st["capturing"] and st["capturing"][0] is s:
                 stop_capture()
-                say("")
+                say("Stopped waiting for keys. Click the shortcut to try again.", tone="muted")
             return False
         st["timer"] = GLib.timeout_add_seconds(15, timeout)
 
@@ -263,12 +264,12 @@ def shortcuts_page(win, app):
         widgets = []
         if changed:
             was = ", ".join(map(shown, default[s.name])) or "off"
-            widgets.append(button("\U000F0450", lambda s=s: back_to_default(s), tooltip=f"Back to {was}"))
+            widgets.append(button(RESTORE, lambda s=s: back_to_default(s), tooltip=f"Back to {was}"))
         widgets += [key_pill(s, i, k) for i, k in enumerate(keys or [""])]
         sub = f"Was {', '.join(map(shown, default[s.name])) or 'off'}" if changed else None
         if app == "nvim":
             sub = f":{s.do}"   # the command, as the cheatsheet names it (none has a key of its own)
-        r = row(title(s), sub, *widgets, active=changed)
+        r = row(title(s), sub, *widgets)
         r.search_text = (f"{s.desc} {s.name} {':' + s.do if app == 'nvim' else ''} "
                          f"{' '.join(shown(k) for k in keys)} {' '.join(keys)}").lower()
         return r
@@ -285,7 +286,7 @@ def shortcuts_page(win, app):
     def refresh():
         clear(holder)
         st["rows"] = {}
-        for cat, group_entries in sc._group(entries):
+        for cat, group_entries in sc.grouped(entries):
             rows = [shortcut_row(s) for s in group_entries]
             g = group(cat, *rows)
             st["rows"][g] = rows

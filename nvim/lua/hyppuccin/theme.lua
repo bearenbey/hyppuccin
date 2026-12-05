@@ -6,7 +6,6 @@
 local rice = require("hyppuccin.rice")
 
 local M = {
-  current = nil, -- the theme shown now: { name, variant, colors }
   previewing = nil, -- the theme picker's highlighted theme while it's open
   shown = nil, -- the shown theme's fingerprint: refresh() restyles when it changes
   watchers = nil, -- the folder watchers, once watch() has started them
@@ -56,7 +55,7 @@ end
 function M.load()
   local th, transparent = resolve()
   if not th then
-    vim.notify("hyppuccin: no theme found in " .. rice.themes, vim.log.levels.WARN)
+    vim.notify("hyppuccin: no theme found in " .. rice.themes .. ". Pick one with :Themes!", vim.log.levels.WARN)
     vim.cmd("hi clear")
     return
   end
@@ -78,7 +77,6 @@ function M.load()
     vim.api.nvim_set_hl(0, name, spec)
   end
   M.terminal_colors(th.colors, light)
-  M.current = th
   M.shown = fingerprint(th, transparent)
 end
 

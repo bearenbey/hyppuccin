@@ -8,21 +8,28 @@
 #                       once, at the top; NOTE in muted (the version, the folder);
 #                       ICON instead of hyppuccin's ("" for none)
 #   step TEXT           a step, counted (3/8) when STEPS is set
-#   did TEXT            done just now
+#   did TEXT            done just now; in a dry run (DRY=1) what it would do
+#                       ("Linked …" → "Would link …")
 #   each TEXT           done just now, one of many of a kind: in the log (VERBOSE=1
 #                       lists each); the script sums them up on one did line
 #   ok TEXT             already so (muted)
 #   same TEXT           already in place: counted into one line at the end of the step
 #                       (VERBOSE=1 lists each)
-#   warn TEXT           needs attention
+#   warn TEXT           needs attention (on stderr)
 #   error TEXT          went wrong (on stderr); the run goes on (a failed check)
-#   die TEXT            what happened, what to do (on stderr); exits
+#   die TEXT [STATUS]   what happened, what to do (on stderr); exits with STATUS: 1, or
+#                       2 for a mistake in the arguments (an unknown option)
 #   info TEXT           a detail line, lined up under the text above it
 #   note TEXT           the same in muted
 #   caption TEXT        names a group of lines
+#   yes_no TEXT y|n     a question, lined up like info; Enter takes the default, shown
+#                       in capitals ([Y/n]); 0 for yes. Only for what can't be undone
+#   status [TEXT]       a line the next one replaces (in a terminal): what's happening
+#                       now; with no TEXT it clears it (as term.py's status)
 #   run CMD…            runs it, or with DRY=1 shows it
 #   live CMD…           runs another program quietly: its output goes to LIVE_OUT and
 #                       the log, and a terminal shows its latest line meanwhile
+#                       (VERBOSE=1 shows all of it)
 #   last TEXT [NOTE]    the result, at the end
 #   took                how long the script has run ("2 min 41 s")
 #   on_screen           true while this terminal's window is on screen (on a shown
@@ -69,6 +76,14 @@ _log() {   # _log LINE…: into the log, without colours
     for l; do printf '%s\n' "${l//$'\e['*([0-9;])m/}"; done >> "$LOG"
 }
 _line() { printf '   %s%s%s  %s\n' "$1" "$2" "$R" "$3"; }   # an icon line under a step
+_stderr() {   # _stderr LINE: onto stderr. Colours and icons follow stdout, so when stdout
+             # is the terminal but stderr goes to a file or a pipe (`2>file`), it goes plain
+    local l=$1
+    if (( TERM_TTY )) && [[ ! -t 2 ]]; then
+        l=${l//$'\e['*([0-9;])m/}; l=${l//"$I_BAD"/error:}; l=${l//"$I_WARN"/! }
+    fi
+    printf '%s\n' "$l" >&2
+}
 _same() {   # the line that counts what was already in place
     if (( TERM_SAME )); then _line "$C_green" "$I_OK" "$C_muted$TERM_SAME already in place$R"; fi
     TERM_SAME=0
@@ -86,27 +101,46 @@ step() {
     printf '\n%s%s%s  %s%s%s%s\n' "$C_teal" "$I_STEP" "$R" "$B" "$1" "$R" "${n:+  $C_muted$n$R}"
     _log "" "==> $1${n:+  ($n)}"
 }
-did()  { _line "$C_green" "$I_OK" "$1"; _log "   ok  $1"; }
+_would() {   # WOULD = TEXT, or in a dry run (DRY=1) what it would do: "Linked 16 configs…"
+            # → "Would link 16 configs…". A line that starts with no verb here stays as it is
+    WOULD=$1
+    (( ${DRY:-0} )) || return 0
+    local verb=${1%% *} base
+    case $verb in
+        Added) base="add" ;; Built) base="build" ;; Copied) base="copy" ;; Downloaded) base="download" ;;
+        Drew) base="draw" ;; Filtered) base="filter" ;; Installed) base="install" ;; Linked) base="link" ;; Made) base="make" ;;
+        Rebuilt) base="rebuild" ;; Reloaded) base="reload" ;; Removed) base="remove" ;; Set) base="set" ;;
+        Turned) base="turn" ;; Wrote) base="write" ;;
+        *) return 0 ;;
+    esac
+    WOULD="Would $base${1:${#verb}}"
+}
+did()  { _would "$1"; _line "$C_green" "$I_OK" "$WOULD"; _log "   ok  $WOULD"; }
 each() {
-    _log "   ok  $1"
-    if (( VERBOSE )); then _line "$C_green" "$I_OK" "$1"; fi
+    _would "$1"; _log "   ok  $WOULD"
+    if (( VERBOSE )); then _line "$C_green" "$I_OK" "$WOULD"; fi
 }
 ok()   { _line "$C_green" "$I_OK" "$C_muted$1$R"; _log "   ok  $1"; }
 same() {
     _log "   ok  $1"
     if (( VERBOSE )); then _line "$C_green" "$I_OK" "$C_muted$1$R"; else TERM_SAME=$((TERM_SAME + 1)); fi
 }
-warn() { _line "$C_yellow" "$I_WARN" "$1"; _log "   !   $1"; }
-error() { _line "$C_red" "$I_BAD" "$1" >&2; _log "   error: $1"; }   # went wrong, the run goes on
+warn() { _stderr "$(_line "$C_yellow" "$I_WARN" "$1")"; _log "   !   $1"; }
+error() { _stderr "$(_line "$C_red" "$I_BAD" "$1")"; _log "   error: $1"; }   # went wrong, the run goes on
 info() { printf '%s%s\n' "$IN" "$1"; _log "      $1"; }
 note() { printf '%s%s%s%s\n' "$IN" "$C_muted" "$1" "$R"; _log "      $1"; }
 caption() { printf '%s%s%s%s%s\n' "$IN" "$B" "$C_teal" "${1^^}" "$R"; _log "      ${1^^}"; }
+yes_no() {   # yes_no "question" y|n → 0 for yes (arch-install.sh has the same)
+    local def=$2 ans
+    read -rp "$IN$1 [$([[ $def == y ]] && echo Y/n || echo y/N)]: " ans </dev/tty || true
+    [[ ${ans:-$def} =~ ^[Yy] ]]
+}
 die() {
     _same
-    printf '%s%s%s  %s\n' "$C_red" "$I_BAD" "$R" "$1" >&2
+    _stderr "$C_red$I_BAD$R  $1"
     _log "error: $1"
-    if [[ -s $LOG ]]; then printf '%s%s%s%s\n' "$IN" "$C_muted" "Everything it printed: $(tilde "$LOG")" "$R" >&2; fi
-    exit 1
+    if [[ -s $LOG ]]; then _stderr "$IN${C_muted}Everything it printed: $(tilde "$LOG")$R"; fi
+    exit "${2:-1}"
 }
 last() {
     _same
@@ -120,6 +154,16 @@ took() {
     else echo "$((s / 3600)) h $((s % 3600 / 60)) min"; fi
 }
 tilde() { printf '%s' "${1/#"$HOME"/\~}"; }
+TERM_COLS=
+status() {   # status [TEXT]: see the top. Without a terminal, only a TEXT is printed, as a line
+    if (( ! TERM_TTY )); then [[ -z ${1:-} ]] || printf '%s\n' "$1"; return 0; fi
+    if [[ -z $TERM_COLS ]]; then   # once: a scan calls this for every file
+        TERM_COLS=$(stty size </dev/tty 2>/dev/null) || TERM_COLS=
+        TERM_COLS=${TERM_COLS#* }; (( ${TERM_COLS:-0} > 20 )) || TERM_COLS=80
+    fi
+    if [[ -z ${1:-} ]]; then printf '\r\e[K'; return 0; fi
+    printf '\r\e[K%s%s%s' "$C_muted" "${1:0:TERM_COLS-1}" "$R"
+}
 on_screen() {
     [[ -n ${KITTY_PID:-} ]] && ! pidof -q hyprlock || return 1
     local shown
@@ -145,26 +189,30 @@ live() {   # live CMD…: run a program quietly (see the top). Returns its exit 
     set -o pipefail
     _log "\$ $*"
     : > "$LIVE_OUT"
-    if (( ! TERM_TTY || VERBOSE )); then   # no terminal to redraw, or asked for everything
+    if (( VERBOSE )); then   # asked for everything: all of it, as it comes
         "$@" 2>&1 </dev/null | tee "$LIVE_OUT" || status=$?
         _live_log
         return "$status"
     fi
-    cols=$(stty size </dev/tty 2>/dev/null) || cols=
-    cols=${cols#* }; (( ${cols:-0} > 0 )) || cols=80   # 0 where the size isn't known
-    width=$(( cols - ${#IN} - 1 )); (( width >= 20 )) || width=20
-    "$@" 2>&1 </dev/null | while IFS= read -r line || [[ -n $line ]]; do
-        printf '%s\n' "$line" >> "$LIVE_OUT"
-        _plain "$line"
-        [[ -n ${PLAIN//[[:space:]]/} ]] || continue
-        printf '\r\e[K%s%s%s%s' "$IN" "$C_muted" "${PLAIN:0:width}" "$R"
-    done || status=$?
-    printf '\r\e[K'
+    if (( TERM_TTY )); then
+        cols=$(stty size </dev/tty 2>/dev/null) || cols=
+        cols=${cols#* }; (( ${cols:-0} > 0 )) || cols=80   # 0 where the size isn't known
+        width=$(( cols - ${#IN} - 1 )); (( width >= 20 )) || width=20
+        "$@" 2>&1 </dev/null | while IFS= read -r line || [[ -n $line ]]; do
+            printf '%s\n' "$line" >> "$LIVE_OUT"
+            _plain "$line"
+            [[ -n ${PLAIN//[[:space:]]/} ]] || continue
+            printf '\r\e[K%s%s%s%s' "$IN" "$C_muted" "${PLAIN:0:width}" "$R"
+        done || status=$?
+        printf '\r\e[K'
+    else   # no line to redraw: only into LIVE_OUT and the log
+        "$@" >"$LIVE_OUT" 2>&1 </dev/null || status=$?
+    fi
     _live_log
     if (( status )); then
         tail -n 12 "$LIVE_OUT" | while IFS= read -r line; do
-            _plain "$line"; printf '%s%s%s%s\n' "$IN" "$C_muted" "${PLAIN:0:width}" "$R"
-        done >&2
+            _plain "$line"; _stderr "$IN$C_muted${PLAIN:0:${width:-${#PLAIN}}}$R"   # whole lines without a terminal
+        done
     fi
     return "$status"
 }

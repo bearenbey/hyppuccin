@@ -1,8 +1,8 @@
 -- The cheatsheet (:Cheatsheet): Neovim's own keys worth knowing, and the commands
 -- that open hyppuccin's parts and the plugins, as cards grouped by what they do.
 -- The keys are all Neovim's (DESIGN.md → Stock keys only); a command you gave a
--- key (Settings → Shortcuts → Neovim) shows that key. q or Esc closes it, /
--- searches it like any buffer.
+-- key (Settings → Shortcuts → Neovim) shows that key. Esc closes it, / searches
+-- it like any buffer.
 local M = {}
 
 local ns = vim.api.nvim_create_namespace("hyppuccin.cheatsheet")
@@ -96,7 +96,7 @@ local CARD_W = 40
 local GAP = 3
 local BLANK = string.rep(" ", CARD_W) -- an empty card row
 
-local function render(buf, win, origin)
+local function render(buf, win)
   local width = vim.api.nvim_win_get_width(win)
   local groups = collect()
   local names = card_order(groups)
@@ -152,7 +152,7 @@ local function render(buf, win, origin)
 
   local lines, marks = {}, {}
   local glyph, title = "\u{F030C}", "Cheatsheet" -- keyboard (Material Design)
-  local hint = "q close · / search"
+  local hint = "Esc close · / search"
   local head = glyph .. "  " .. title
   local tpad = string.rep(" ", math.max(0, math.floor((width - vim.fn.strdisplaywidth(head)) / 2)))
   lines[1] = ""
@@ -218,14 +218,13 @@ function M.open()
       vim.cmd.enew()
     end
   end
-  vim.keymap.set("n", "q", close, { buffer = buf, nowait = true })
   vim.keymap.set("n", "<Esc>", close, { buffer = buf, nowait = true })
-  render(buf, win, origin)
+  render(buf, win)
   vim.api.nvim_create_autocmd({ "WinResized", "VimResized" }, {
     buffer = buf,
     callback = function()
       if vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == buf then
-        render(buf, win, origin)
+        render(buf, win)
       end
     end,
   })

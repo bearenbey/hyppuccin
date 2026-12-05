@@ -104,3 +104,8 @@ if __name__ == "__main__":
         button(cmd)
     elif cmd == "ctl" and len(sys.argv) > 2:
         ctl(sys.argv[2])
+    elif cmd in ("-h", "--help"):
+        print(__doc__.strip())
+    else:   # an unknown command, or ctl without an action: the usage, exit status 2
+        print(__doc__.strip(), file=sys.stderr)
+        sys.exit(2)

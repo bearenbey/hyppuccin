@@ -17,6 +17,13 @@ sys.dont_write_bytecode = True   # importing themekit leaves no __pycache__ behi
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from themekit import BLACK, WHITE, THEMES as OUT, mix, render  # noqa: E402
 
+if sys.argv[1:] in (["-h"], ["--help"]):
+    print(__doc__.strip())
+    sys.exit(0)
+if sys.argv[1:]:   # it takes none: say so before rewriting anything (DESIGN.md → Programs)
+    print(f"make-themes.py: Unknown option {sys.argv[1]}. See tools/make-themes.py --help.", file=sys.stderr)
+    sys.exit(2)
+
 
 def write(name, title, url, variant, r):
     path, text = OUT / f"{name}.toml", render(title, url, variant, r)

@@ -366,7 +366,7 @@ def run(show, once=False):
     """bard.py: show(icon, text, class) every 3 s."""
     prev = cpu_times()
     time.sleep(0.5)
-    failed, failed_at = (0, 0), 0
+    failed, failed_at = (0, 0), float("-inf")   # not asked yet (monotonic time starts at boot)
     while True:
         cur = cpu_times()
         cpu = usage(prev, cur)["cpu"]

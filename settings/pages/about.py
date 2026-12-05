@@ -5,9 +5,10 @@ import time
 from pathlib import Path
 
 import gpu as G
+import updates as U
 from panel import S, Gtk, label, vbox
 
-from core import CACHE_HOME, ROOT, account, first_line, lead, plural, read_json, read_text
+from core import ROOT, account, first_line, lead, plural, read_text, time_of_day
 from source import REPO, current, short, web  # tools/source.py: hyppuccin's own repository, this copy's
 from ui import group, link_button, page, row, value
 
@@ -49,14 +50,32 @@ def human_bytes(n):
     return f"{n:.1f} PB"
 
 
+def disks_of(dev):
+    """The whole disks a block device is on: "/dev/nvme0n1p2" → {"nvme0n1"}, and through
+    device mapper (LUKS, LVM): "/dev/mapper/root" → the disks under it."""
+    name = os.path.basename(os.path.realpath(dev))   # /dev/mapper/root → dm-0
+    node = Path("/sys/class/block") / name
+    try:
+        under = [p.name for p in (node / "slaves").iterdir()]
+    except OSError:   # a partition has no slaves/
+        under = []
+    if under:
+        return set().union(*(disks_of(f"/dev/{u}") for u in under))
+    if (node / "partition").exists():
+        return {node.resolve().parent.name}   # …/nvme0n1/nvme0n1p2 → nvme0n1
+    return {name} if node.exists() else set()
+
+
 def disks():
-    """[(model, size, mounts summary)] for the built-in drives (no card readers or USB sticks)."""
+    """[(model, size, one mount's use)] for the built-in drives (no card readers or USB
+    sticks): a row per mount, so each subtitle fits on one line (DESIGN.md → Words)."""
     mounts = {}
     for line in read_text("/proc/self/mounts").splitlines():
         src, mnt = line.split()[:2]
         mnt = re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), mnt)   # "\040" = a space in the path
         if src.startswith("/dev/") and mnt not in mounts.values():
             mounts.setdefault(src, mnt)   # first mount point of each partition (btrfs subvolumes share one)
+    on = {src: disks_of(src) for src in mounts}
     out = []
     for blk in sorted(Path("/sys/block").iterdir()):
         try:
@@ -71,14 +90,14 @@ def disks():
             continue
         used = []
         for src, mnt in mounts.items():
-            if os.path.basename(src).startswith(blk.name):
+            if blk.name in on[src]:
                 try:
                     st = os.statvfs(mnt)
                     total, free = st.f_blocks * st.f_frsize, st.f_bavail * st.f_frsize
                     used.append(f"{mnt}: {human_bytes(total - free)} of {human_bytes(total)} used")
                 except OSError:
                     pass
-        out.append((model, f"{human_bytes(size)} {kind}", " · ".join(used) or "not mounted"))
+        out += [(model, f"{human_bytes(size)} {kind}", u) for u in used or ["Not mounted"]]
     return out
 
 
@@ -118,10 +137,10 @@ def last_upgrade():
     days = int((time.time() - t) // 86400)
     ago = "today" if days == 0 else "yesterday" if days == 1 else f"{days} days ago"
     sub = f"{ago} · {plural(count, 'package')}"
-    if (cache := read_json(CACHE_HOME / "waybar-updates.json")) is not None:
-        pending = len(cache.get("repo", [])) + len(cache.get("aur", []))
+    if (cache := U.load()) is not None:   # the bar's last update check
+        pending = len(cache["repo"]) + len(cache["aur"])
         sub += f" · {pending} pending" if pending else " · up to date"
-    return time.strftime("%-d %b %Y, %H:%M", time.localtime(t)), sub
+    return f"{time.strftime('%-d %b %Y', time.localtime(t))}, {time_of_day(t)}", sub
 
 
 def about_page(_win):
@@ -129,7 +148,7 @@ def about_page(_win):
     logo.set_can_shrink(True)
     logo.set_content_fit(Gtk.ContentFit.CONTAIN)
     logo.set_size_request(240, 180)   # the logo picture's own size (DESIGN.md → Exceptions)
-    head = vbox(logo, label(TAGLINE, "about-tag", xalign=0.5, wrap=True), spacing=S, halign=Gtk.Align.CENTER)
+    head = vbox(logo, label(TAGLINE, "subtle", xalign=0.5, wrap=True), spacing=S, halign=Gtk.Align.CENTER)
     head.add_css_class("about-head")
     m = re.search(r'^PRETTY_NAME="?([^"\n]+)', read_text("/etc/os-release"), re.M)
     os_name = m.group(1) if m else "Linux"
@@ -169,5 +188,6 @@ def about_page(_win):
               row("Processor", f"{os.cpu_count()} threads", value(cpu), icon="\U000F0EE0"),
               *[row("Graphics", sub, value(name), icon="\U000F08AE") for name, sub in gpus()],
               row("Memory", mem_sub, value(mem), icon="\U000F035B"),
-              *[row("Storage", sub, value(f"{model} · {size}"), icon="\U000F02CA") for model, size, sub in disks()]),
+              *[row("Storage", sub, value(f"{model} · {size}"), icon="\U000F02CA", cut=True)   # a long mount path: cut with …
+                for model, size, sub in disks()]),
     )

@@ -57,6 +57,7 @@ lua/hyppuccin/highlights.lua  colour roles → highlight groups (editor, syntax,
 lua/hyppuccin/statusline.lua, dashboard.lua, cheatsheet.lua, themepicker.lua, notes.lua
 lua/hyppuccin/lsp.lua       diagnostics, language servers
 lua/hyppuccin/autocmds.lua  what happens on its own, and the commands (:Themes, :Note …)
+lua/hyppuccin/shortcuts.lua the keys you gave the commands (keys.lua, drawn from keys.lua.tmpl)
 lua/hyppuccin/plugins.lua   telescope, nvim-tree, mason, blink.cmp, treesitter, render-markdown
 lazy-lock.json              plugin versions (`:Lazy` → update, restore)
 ```

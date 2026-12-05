@@ -4,6 +4,11 @@
 # history in ~/.cache. For A to Z and your own order, apps-filter.py keeps a history
 # in that order; rofi gets a fresh copy in a folder of its own every time, so
 # launching apps never reshuffles it and the real usage history stays as it was.
+case ${1-} in
+    "") ;;
+    -h|--help) sed -n '2,/^[^#]/ s/^# \{0,1\}//p' "$0"; exit 0 ;;   # the header comment
+    *) echo "launcher.sh: Unknown option $1. It takes none: see launcher.sh --help." >&2; exit 2 ;;
+esac
 order=${XDG_CACHE_HOME:-$HOME/.cache}/rice/launcher.druncache
 set -- -show drun -modi drun -theme "$HOME/.config/rofi/launcher.rasi"
 if [ -s "$order" ]; then

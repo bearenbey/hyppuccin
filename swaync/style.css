@@ -46,14 +46,28 @@
 .notification-row .notification-background .notification .notification-action:hover {
   background-color: @hover;
 }
+/* a surface's padding (DESIGN.md → The kit: Surface) */
+.notification-row .notification-background .notification .notification-default-action {
+  padding: 16px;
+}
+/* the app's icon over a picture: no shadow (the only shadow is the lock screen's),
+   s from the picture's edges so its rounded corner shows */
+.notification-row .notification-background .notification .notification-default-action .notification-content .app-icon {
+  -gtk-icon-shadow: none;
+  margin: 8px;
+}
 
 .notification-row .notification-background .notification .notification-default-action .notification-content .text-box .summary {
   color: @bright;
   font-weight: 700;
 }
+/* a time is small and regular (bold is for titles, values and the chosen item); the
+   margin keeps it clear of the close button (s from the corner, control wide) */
 .notification-row .notification-background .notification .notification-default-action .notification-content .text-box .time {
   color: @muted;
   font-size: 12px;
+  font-weight: 500;
+  margin-right: 24px;
 }
 .notification-row .notification-background .notification .notification-default-action .notification-content .text-box .body {
   color: @fg;
@@ -69,7 +83,7 @@
   min-height: 6px;
 }
 .notification-row .notification-background .notification .notification-default-action .notification-content progressbar progress {
-  background: @accent;
+  background: @teal;   /* information */
   border-radius: var(--radius);
   min-height: 6px;
 }
@@ -94,15 +108,26 @@
   color: @bright;
 }
 
-/* close is a flat button: a fill only on hover */
+/* close is a flat button: control square, a fill only on hover */
 .close-button {
   background: transparent;
   color: @subtle;
   box-shadow: none;
+  min-width: 28px;
+  min-height: 28px;
 }
 .close-button:hover {
   background: @hover;
   color: @bright;
+}
+/* a group's close button: over its top notification, in line with the group's
+   own buttons */
+.notification-group .notification-group-close-button .close-button {
+  margin: 12px 16px;
+}
+/* the one duration (DESIGN.md → Motion; 0 with reduce motion) */
+.notification-group {
+  transition: opacity 0.25s ease;
 }
 
 /* Popups float a window gap (gaps_out) from the screen edge and below the bar,
@@ -130,6 +155,7 @@
 
 .widget-dnd label {
   color: @fg;
+  font-size: 13px;
 }
 /* the switch (DESIGN.md → The kit) */
 .widget-dnd switch {

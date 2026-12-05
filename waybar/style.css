@@ -40,7 +40,7 @@ window#waybar {
 
 /* ── Left: workspaces ───────────────────────────────── */
 #left {
-  padding: 0 4px;
+  padding: 0 4px 0 2px;
 }
 
 /* workspace buttons (custom/ws#N, workspaces.py). Their layout colours
@@ -49,7 +49,7 @@ window#waybar {
   color: @muted;
   min-width: 24px;
   padding: 0 4px;
-  margin: 2px 1px;
+  margin: 2px 0 2px 2px;
   transition: all 0.25s ease;
 }
 #custom-ws.occupied {
@@ -89,14 +89,14 @@ window#waybar {
 
 /* weather sits beside the clock, split by a hairline */
 #custom-weather {
-  color: @teal;
+  color: @teal;   /* the glyph; weather.py draws the temperature in fg, like the other items' text */
   padding: 0 8px 0 12px;
   margin: 2px 0 2px 2px;
   border-left: 1px solid @border;
   transition: all 0.25s ease;
 }
-/* the weather is information (teal), whatever it is; status colours only show a
-   status: yellow while it shows old data (wttr.in out of reach), muted with none */
+/* the weather's glyph is information (teal), whatever it is; status colours only show
+   a status: yellow while it shows old data (wttr.in out of reach), muted with none */
 #custom-weather:hover        { background: @hover; color: @bright; }
 #custom-weather.stale        { color: @yellow; }
 #custom-weather.offline      { color: @muted; }
@@ -121,21 +121,23 @@ window#waybar {
 #custom-media.prev,
 #custom-media.play,
 #custom-media.next {
-  color: @teal;
+  color: @subtle;
   font-size: 15px;
   padding: 0 8px;
-  margin: 2px 1px;
+  margin: 2px 0 2px 2px;
   transition: all 0.25s ease;
 }
 #custom-media.prev:hover,
-#custom-media.play:hover,
 #custom-media.next:hover   { background: @hover; color: @bright; }
-#custom-media.play         { color: @accent; }
+/* play is the main action, as in the media drawer: an accent fill, a crust glyph */
+#custom-media.play         { background: @accent; color: @crust; }
+#custom-media.play:hover   { background: @accent_hi; color: @crust; }
 
 #status {
-  padding: 0 4px;
+  padding: 0 4px 0 2px;
 }
 
+#more,
 #health,
 #upd,
 #bright,
@@ -146,7 +148,7 @@ window#waybar {
 #notif,
 #idle,
 #night {
-  margin: 0 1px;
+  margin: 0 0 0 2px;
   transition: all 0.25s ease;
 }
 #health:hover,
@@ -208,7 +210,6 @@ window#waybar {
 #custom-night.text.off     { color: @muted; }
 
 #custom-bright             { color: @teal; }
-#custom-bright.low,
 #custom-bright.offline     { color: @muted; }
 
 #custom-audio              { color: @teal; }
@@ -247,13 +248,13 @@ window#waybar {
 #custom-more {
   padding: 0 8px;
   font-size: 15px;
-  color: @muted;
+  color: @subtle;
   transition: all 0.25s ease;
 }
 #custom-more:hover { background: @hover; color: @bright; }
 
 #custom-control {
-  margin: 0 4px;
+  margin: 2px 4px;
   padding: 0 8px;
   font-size: 15px;
   color: @subtle;

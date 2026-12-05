@@ -33,6 +33,7 @@ Templates use {{ … }} (Jinja2). In a template:
     <% for … %> … <% endfor %>   statements, if ever needed
 """
 import contextlib
+import hashlib
 import html
 import json
 import os
@@ -46,7 +47,7 @@ from pathlib import Path
 try:
     import jinja2
 except ImportError:
-    sys.exit("rice: needs python-jinja (pacman -S python-jinja)")
+    sys.exit("rice: needs python-jinja. Install it (sudo pacman -S python-jinja), then try again.")
 
 ROOT = Path(__file__).resolve().parent
 LEAD = ROOT / "rice.toml"
@@ -127,11 +128,11 @@ def theme_names():
 def load_theme(name):
     path = THEMES / f"{name}.toml"
     if not path.exists():
-        sys.exit(f"rice: no theme {name!r}; available: {', '.join(theme_names())}")
+        sys.exit(f"rice: there's no theme {name!r}. rice theme lists the {len(theme_names())} there are.")
     colors = load(path).get("colors", {})
     for k, v in colors.items():
         if not HEX.match(v):
-            sys.exit(f"rice: {path.name}: {k} = {v!r} is not a #rrggbb colour")
+            sys.exit(f"rice: {path.name}: {k} = {v!r} is not a #rrggbb colour. Fix it in themes/{path.name}, then try again.")
     return NS({k: Color(v) for k, v in colors.items()})
 
 
@@ -139,7 +140,7 @@ def theme_variant(name):
     """"dark" or "light": the theme file's top-level `variant` (default dark)."""
     v = load(THEMES / f"{name}.toml").get("variant", "dark")
     if v not in ("dark", "light"):
-        sys.exit(f"rice: {name}.toml: variant = {v!r}, expected \"dark\" or \"light\"")
+        sys.exit(f"rice: themes/{name}.toml has variant = {v!r}. Set it to \"dark\" or \"light\", then try again.")
     return v
 
 
@@ -237,7 +238,10 @@ def screen_wallpaper(path):
         return src
     if sw <= w and sh <= h:
         return src
-    out = CACHE / "wallpaper" / f"{Path(src).stem}-{w}x{h}.png"
+    # named by the whole path, not only the name: sky.png and sky.jpg, or two folders'
+    # sky.png, must never share a copy
+    tag = hashlib.sha1(src.encode()).hexdigest()[:8]
+    out = CACHE / "wallpaper" / f"{Path(src).stem}-{tag}-{w}x{h}.png"
     if not out.exists() or out.stat().st_mtime < os.path.getmtime(src):
         out.parent.mkdir(parents=True, exist_ok=True)
         tmp = out.with_suffix(".tmp.png")
@@ -251,9 +255,10 @@ def screen_wallpaper(path):
             tmp.unlink(missing_ok=True)
             return src
         tmp.replace(out)
-        # drop copies made for other screen sizes (each wallpaper keeps its one for this size)
+        # drop copies made for other screen sizes, and ones named before the tag (each
+        # wallpaper keeps its one for this size)
         for old in out.parent.glob("*.png"):
-            if not old.name.endswith(f"-{w}x{h}.png"):
+            if not re.search(rf"-[0-9a-f]{{8}}-{w}x{h}\.png$", old.name):
                 old.unlink(missing_ok=True)
     return str(out)
 
@@ -334,7 +339,7 @@ def render_all(ctx):
         try:
             text = env.get_template(rel(tmpl)).render(**ctx, generated=note)
         except jinja2.TemplateError as e:
-            sys.exit(f"rice: {rel(tmpl)}: {e}")
+            sys.exit(f"rice: {rel(tmpl)}: {e}. Fix the template, then run rice apply again.")
         if not out.exists() or out.read_text() != text:
             # atomic: Hyprland/Waybar must never read a half-written module
             leadfile.write_atomic(out, text, 0o755 if os.access(tmpl, os.X_OK) else 0o644)
@@ -345,18 +350,22 @@ def render_all(ctx):
 # ── Reloading what changed ───────────────────────────────────────────────
 
 def run(*cmd, quiet=False):
-    """Run a reload command; True if it worked. A failure is reported (to stderr), not
-    silently dropped, unless quiet: for commands that may fail harmlessly."""
+    """Run a reload command. → True if it worked; None if there was nothing to do (pkill
+    found no such program running, or a quiet command failed: one that may fail
+    harmlessly); False if it failed, which is reported on stderr."""
     try:
         r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired) as e:
-        if not quiet:
-            print(f"rice: {cmd[0]}: {e}", file=sys.stderr)
+        if quiet:
+            return None
+        print(f"rice: {cmd[0]}: {e}", file=sys.stderr)
         return False
-    nothing_running = cmd[0] == "pkill" and r.returncode == 1
-    if r.returncode and not quiet and not nothing_running:
-        print(f"rice: {' '.join(cmd)} failed: {r.stderr.strip()[:200]}", file=sys.stderr)
-    return r.returncode == 0
+    if r.returncode == 0:
+        return True
+    if quiet or (cmd[0] == "pkill" and r.returncode == 1):
+        return None
+    print(f"rice: {' '.join(cmd)} failed: {r.stderr.strip()[:200]}", file=sys.stderr)
+    return False
 
 
 # What reads its module only when it starts: (changed path prefix, what to tell)
@@ -371,52 +380,61 @@ ON_NEXT_START = [
 
 
 def reload(changed, ctx):
+    """Reload what's running and reads a file that changed. → True if a reload failed
+    (each failure is on stderr). "Reloaded:" names only what did."""
     def touched(prefix):
         return any(c.startswith(prefix) for c in changed)
 
-    done = []
-    # only the module hyprland.lua reads; hyprlock/hyprpaper/hypridle have their own
-    # reloads below (a full reload resets focus mode and other runtime state)
-    if touched("hypr/theme.lua"):
-        run("hyprctl", "reload")
-        done.append("Hyprland")
-    if touched("hypr/hypridle.conf"):   # hypridle doesn't reload its config
-        run("pkill", "-x", "hypridle")
-        run("hyprctl", "dispatch", 'hl.dsp.exec_cmd("hypridle")')
-        done.append("hypridle")
+    # outside a Hyprland session (a chroot, a TTY) nothing of the desktop runs to reload
+    session = bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"))
+    done, failed = [], []
+
+    def went(name, *results):   # the results of the commands that reload name
+        if False in results:
+            failed.append(name)
+        elif any(results):
+            done.append(name)
+
+    # only the module hyprland.lua reads: hyprpaper and hypridle have their own reloads
+    # below, and hyprlock and the password dialog read theirs when they start
+    # (ON_NEXT_START). A full reload resets focus mode and other runtime state
+    if touched("hypr/theme.lua") and session:
+        went("Hyprland", run("hyprctl", "reload"))
+    if touched("hypr/hypridle.conf") and session:   # hypridle doesn't reload its config
+        went("hypridle", run("pkill", "-x", "hypridle"), run("hyprctl", "dispatch", 'hl.dsp.exec_cmd("hypridle")'))
     if touched("hypr/hyprpaper.conf") and (mons := monitors()):
         m = re.search(r"fit_mode\s*=\s*(\S+)", (ROOT / "hypr/hyprpaper.conf").read_text())
         fit = m[1] if m else "stretch"
-        for mon in mons:
-            run("hyprctl", "hyprpaper", "wallpaper", f"{mon['name']},{ctx['wallpaper'].screen},{fit}")
-        done.append("wallpaper")
+        went("wallpaper", *[run("hyprctl", "hyprpaper", "wallpaper", f"{mon['name']},{ctx['wallpaper'].screen},{fit}")
+                            for mon in mons])
     if touched("waybar/"):
-        run("pkill", "-SIGUSR2", "-x", "waybar")
-        done.append("Waybar")
-    if touched("swaync/"):
-        if touched("swaync/config.json"):
-            run("swaync-client", "--reload-config")
-        run("swaync-client", "--reload-css")
-        done.append("swaync")
-    if touched("swayosd/"):   # no reload signal: restart it inside the session
-        run("pkill", "-x", "swayosd-server")
-        run("hyprctl", "dispatch", 'hl.dsp.exec_cmd("swayosd-server")')
-        done.append("swayosd")
+        went("Waybar", run("pkill", "-SIGUSR2", "-x", "waybar"))
+    if touched("swaync/") and session:
+        went("swaync", *([run("swaync-client", "--reload-config")] if touched("swaync/config.json") else []),
+             run("swaync-client", "--reload-css"))
+    if touched("swayosd/") and session:   # no reload signal: restart it inside the session
+        went("swayosd", run("pkill", "-x", "swayosd-server"), run("hyprctl", "dispatch", 'hl.dsp.exec_cmd("swayosd-server")'))
     if touched("kitty/"):
-        run("pkill", "-SIGUSR1", "-x", "kitty")
-        done.append("kitty")
+        went("kitty", run("pkill", "-SIGUSR1", "-x", "kitty"))
     tmux_conf = os.path.expanduser("~/.config/tmux/tmux.conf")
-    if touched("tmux/") and run("tmux", "source-file", tmux_conf, quiet=True):   # quiet: no server, nothing to reload
-        done.append("tmux")
+    if touched("tmux/"):   # quiet: no server, nothing to reload
+        went("tmux", run("tmux", "source-file", tmux_conf, quiet=True))
     if touched("nvim/"):   # the keys you gave its commands: an open Neovim watches keys.lua
         done.append("Neovim")
-    if touched("plymouth/") and run(str(ROOT / "plymouth/build.py")):
-        print("Boot splash redrawn; `rice plymouth` prints the commands that install it")
+    if touched("plymouth/"):
+        if (splash := run(str(ROOT / "plymouth/build.py"))):
+            print("Boot splash redrawn; `rice plymouth` prints the commands that install it")
+        elif splash is False:
+            failed.append("the boot splash")
+    if failed:   # each one's reason is above
+        print(f"rice: {', '.join(failed)} didn't take the new files. They're drawn, so logging in again "
+              "picks them up.", file=sys.stderr)
     if done:
         print("Reloaded: " + ", ".join(done))
     later = [name for prefix, name in ON_NEXT_START if touched(prefix)]
     if later:
         print("Picked up on next start: " + ", ".join(later))
+    return bool(failed)
 
 
 # ── Settings outside the project: GTK, Qt, GNOME, the cursor ─────────────
@@ -640,7 +658,8 @@ def cmd_apply(verbose=False):
         print(f"Drew {n} file{'s' * (n != 1)} in {ctx['theme']}")
         for c in changed if verbose else []:
             print(f"  wrote {c}")
-        reload(changed, ctx)
+        if reload(changed, ctx):   # what failed is on stderr; "Reloaded:" names the rest
+            sys.exit(1)
 
 
 def cmd_theme(args):
@@ -654,7 +673,8 @@ def cmd_theme(args):
     have = set(load_theme(active)) if active in theme_names() else set()
     missing = have - set(load_theme(name))
     if missing:
-        sys.exit(f"rice: {name} is missing colours: {', '.join(sorted(missing))}")
+        sys.exit(f"rice: {name} is missing colours: {', '.join(sorted(missing))}. "
+                 f"Add them to themes/{name}.toml, then try again.")
     leadfile.set_key(LEAD, None, "theme", name)
     print(f"Theme: {name}")
     cmd_apply()
@@ -673,23 +693,25 @@ def typed(text, current):
         return value
     if isinstance(current, float) and type(value) is int:
         return float(value)
-    kind = {bool: "true or false", int: "whole number", float: "number", list: "list"}.get(type(current), "value")
-    sys.exit(f"rice: {text!r} isn't a {kind} like the value it replaces")
+    kind = {bool: "true or false", int: "a whole number", float: "a number", list: "a list"}.get(type(current), "a value")
+    sys.exit(f"rice: {text!r} isn't {kind}, as the value it replaces ({json.dumps(current)}) is. Give {kind} instead.")
 
 
 def cmd_set(args):
     """rice set SECTION.KEY VALUE: change one value in rice.toml (scripts use it, e.g.
     setwall), keeping the key's type: `rice set shape.radius 6` writes a number."""
     if len(args) != 2 or "." not in args[0]:
-        sys.exit("usage: rice set SECTION.KEY VALUE")
+        usage("Use it as rice set SECTION.KEY VALUE.")
     section, key = args[0].rsplit(".", 1)
     table = leadfile.settings(LEAD)   # a deleted key keeps its default's type
     for part in section.split("."):
         table = table.get(part, {}) if isinstance(table, dict) else {}
     try:
         leadfile.set_key(LEAD, section, key, typed(args[1], table.get(key)))
-    except (KeyError, tomllib.TOMLDecodeError) as e:
-        sys.exit(f"rice: not saved: {e}")
+    except KeyError as e:   # its message, without the quotes a KeyError prints
+        sys.exit(f"rice: not saved: {e.args[0]}. Check the section's name in rice.toml, then try again.")
+    except tomllib.TOMLDecodeError as e:
+        sys.exit(f"rice: not saved: rice.toml wouldn't read with that value ({e}). Check the value, then try again.")
 
 
 def cmd_wallpaper(args):
@@ -701,7 +723,7 @@ def plymouth_hint():
     with leadfile.locked(leadfile.APPLY_LOCK):   # not while an apply redraws the same images
         failed = subprocess.run([str(ROOT / "plymouth/build.py")]).returncode
     if failed:
-        sys.exit("rice: plymouth/build.py failed; nothing to install")
+        sys.exit("rice: plymouth/build.py failed, so there's nothing to install. Fix what it says above, then run rice plymouth again.")
     src = ROOT / "plymouth/rice"
     print("Boot splash (needs sudo; rebuilds the initramfs):")
     print("  sudo install -d /usr/share/plymouth/themes/rice")
@@ -714,18 +736,22 @@ def plymouth_hint():
 
 # ── rice check ───────────────────────────────────────────────────────────
 
-# Colour literals that would bypass the theme: #rrggbb, Hyprland/Qt hex with
-# alpha, rgb()/rgba() with decimals, and ANSI truecolour escapes.
+# Colour literals that would bypass the theme: #rrggbb and #rrggbbaa (Qt: #aarrggbb),
+# rgb()/rgba() with hex or decimals, Hyprland's 0xaarrggbb (0X too: Lua and Python
+# take it), and ANSI truecolour escapes.
 COLOR_RE = re.compile(
     r"(?<![\w&])#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?(?![0-9a-fA-F])"
     r"|rgba?\((?:[0-9a-fA-F]{6,8}|\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3})"
-    r"|0x[0-9a-fA-F]{8}"
+    r"|0[xX][0-9a-fA-F]{8}"
     r"|[34]8;2;\d{1,3};\d{1,3};\d{1,3}")
 NEUTRAL = re.compile(r"(?i)#(?:ff)?(?:000000|ffffff)(?:[0-9a-f]{2})?\b"
                      r"|rgba?\((?:000000|ffffff)"
                      r"|rgba?\(\s*(?:0\s*,\s*0\s*,\s*0|255\s*,\s*255\s*,\s*255)\b"
                      r"|0x[0-9a-f]{2}(?:000000|ffffff)")
-TEXT_EXT = {".css", ".rasi", ".conf", ".lua", ".py", ".sh", ".jsonc", ".json", ".toml", ".theme", ".ini"}
+# "" = a script with no extension (rice-settings, hyppuccin…); a binary one doesn't read
+# as text. .svg: the bar's mug (waybar/mug.svg.tmpl)
+TEXT_EXT = {".css", ".rasi", ".conf", ".lua", ".py", ".sh", ".fish", ".jsonc", ".json", ".toml", ".theme", ".ini",
+            ".svg", ""}
 
 
 def cmd_check():
@@ -765,8 +791,8 @@ def cmd_check():
     for p in shortcuts.problems(leadfile.settings(LEAD)):
         print(f"  rice.toml {p}")
         problems += 1
-    print("  no hardcoded colours or sizes; themes complete; shortcuts fine" if not problems
-          else f"  {problems} problem(s)")
+    print("  No hardcoded colours or sizes; themes complete; shortcuts fine" if not problems
+          else f"  {problems} problem{'s' * (problems != 1)}")
     return 1 if problems else 0
 
 
@@ -833,9 +859,19 @@ def check_sizes(generated):
     return problems
 
 
+def usage(text):
+    """A mistake in the arguments: said on stderr, exit 2, before anything runs."""
+    print(f"rice: {text} See rice --help.", file=sys.stderr)
+    sys.exit(2)
+
+
 def main():
     args = sys.argv[1:]
     cmd = args[0] if args else "help"
+    if cmd in ("check", "plymouth") and args[1:]:
+        usage(f"rice {cmd} takes no options.")
+    if cmd == "theme" and (len(args) > 2 or args[1:2] and args[1].startswith("-")):
+        usage("Use it as rice theme, or rice theme NAME.")
     if cmd == "apply" and args[1:] in ([], ["-v"], ["--verbose"]):
         cmd_apply(verbose=len(args) > 1)
     elif cmd == "theme":
@@ -851,8 +887,7 @@ def main():
     elif cmd in ("help", "-h", "--help"):
         print(__doc__.strip())
     else:
-        print(__doc__.strip(), file=sys.stderr)
-        sys.exit(2)
+        usage(f"unknown command or option {' '.join(args)}.")
 
 
 if __name__ == "__main__":

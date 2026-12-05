@@ -9,8 +9,9 @@
 #   ./install.sh --no-packages   skip pacman/paru (links, settings, services only)
 #   ./install.sh --with-printing   also printing (CUPS + network printer discovery);
 #                             Settings shows a Printing page once it's installed
-#   ./install.sh --chroot     inside arch-chroot on a fresh install (arch-install.sh
-#                             runs it so; detected automatically): no running session needed
+#   ./install.sh --chroot     as part of arch-install.sh, inside arch-chroot: no running
+#                             session needed, and the title and the ending are
+#                             arch-install.sh's (a chroot is also detected by itself)
 #
 # Run it as your normal user from wherever this project folder lives; the
 # config links point at this folder, so keep it there afterwards. Safe to run
@@ -26,7 +27,7 @@
 #   4. icons         builds the Papirus-Crossing icon theme
 #   5. wallpaper     copies the hyppuccin wallpapers, makes sure the configured one exists
 #   6. rice apply    renders every theme module; sets app fonts, light/dark, accessibility
-#   7. services      rofi app filter, NetworkManager, Bluetooth, NTP, lid/sleep key to Hyprland
+#   7. services      rofi app filter, NetworkManager, Bluetooth, NTP, the lid to Hyprland
 #   8. login         login screen, quiet boot, fish as your shell (from bash; another
 #                    shell you chose stays)
 #
@@ -46,16 +47,17 @@ DRY=0
 VERBOSE=0
 PACKAGES=1
 CHROOT=0
+PART=0      # --chroot: a part of arch-install.sh, which prints the title and the ending
 WITH_PRINTING=0
 for arg in "$@"; do
     case $arg in
         --dry-run) DRY=1 ;;
         -v|--verbose) VERBOSE=1 ;;
         --no-packages) PACKAGES=0 ;;
-        --chroot) CHROOT=1 ;;
+        --chroot) CHROOT=1 PART=1 ;;
         --with-printing) WITH_PRINTING=1 ;;
         -h|--help) sed -n '2,/^set -euo/ { /^#/ s/^# \{0,1\}//p }' "$0"; exit 0 ;;   # the header comment
-        *) die "Unknown option $arg. See ./install.sh --help." ;;
+        *) die "Unknown option $arg. See ./install.sh --help." 2 ;;
     esac
 done
 : "${USER:=$(id -un)}"   # unset under `env -i` and some su/runuser setups
@@ -146,7 +148,7 @@ LINKED=()   # every link link() made, for link_each's line
 
 link() {   # link <project path> <target>
     local src="$ROOT/$1" dst=$2
-    [[ -e $src ]] || { warn "$1 is missing from the project, so it isn't linked"; return; }
+    [[ -e $src ]] || { warn "$1 is missing from the project, so it isn't linked. Copy it back from hyppuccin's repository, then run install.sh again."; return; }
     if [[ -L $dst && $(readlink -f "$dst") == "$(readlink -f "$src")" ]]; then
         same "$(tilde "$dst")"
         return
@@ -187,7 +189,14 @@ write_file() {   # write_file <path> <content> [ERE]; backs up a different exist
     fi
     make_room "$dst"
     if (( DRY )); then note "write $dst"; else printf '%s\n' "$content" > "$dst"; fi
-    did "Wrote $(tilde "$dst")"
+    if (( SUM )); then WROTE+=( "$dst" ); each "Wrote $(tilde "$dst")"; else did "Wrote $(tilde "$dst")"; fi
+}
+
+SUM=0 WROTE=()   # SUM=1: write_file's lines are summed up by wrote_line (--verbose lists each)
+wrote_line() {   # wrote_line <one> <many> <where>: "Wrote 10 app drawer entries in …"
+    local n=${#WROTE[@]}
+    SUM=0 WROTE=()
+    if (( n == 1 )); then did "Wrote 1 $1 in $3"; elif (( n )); then did "Wrote $n $2 in $3"; fi
 }
 
 write_once() {   # write_once <path> <content>: only if missing; after that the app owns it
@@ -214,7 +223,7 @@ if (( ! DRY )); then   # everything it prints, and the programs it runs: the las
     ls -1t "${LOG%/*}"/install-*.log 2>/dev/null | tail -n +5 | xargs -r rm -f -- || true   # none yet on a first run
     : > "$LOG"
 fi
-title "Set up hyppuccin" "$( [[ -f $ROOT/VERSION ]] && printf '%s · ' "$(<"$ROOT/VERSION")")$(tilde "$ROOT")"
+(( PART )) || title "Set up hyppuccin" "$( [[ -f $ROOT/VERSION ]] && printf '%s · ' "$(<"$ROOT/VERSION")")$(tilde "$ROOT")"
 [[ $EUID -ne 0 ]] || die "This was started as root. Run it as your normal user; it asks for sudo where it needs it."
 command -v pacman >/dev/null || die "pacman wasn't found. Run this on Arch Linux."
 [[ -f $ROOT/rice.toml ]] || die "rice.toml is missing from $(tilde "$ROOT"). Run install.sh from a complete copy of hyppuccin."
@@ -261,6 +270,7 @@ if (( PACKAGES )); then
         warn "Replacing ${conflicts//$'\n'/ } with PipeWire, which the bar's sound controls need"
         ask=( --ask 4 )                     # 4 = ALPM_QUESTION_CONFLICT_PKG: yes, replace
     fi
+    # base-devel and git: to build paru from the AUR (below), which the updates use
     PKGS=( base-devel git "${HYPRLAND[@]}" "${BAR[@]}" "${RICE[@]}" "${SH[@]}" "${PRINT[@]}" "${LOGIN[@]}" "${LOOK[@]}" )
     mapfile -t new < <(pacman -T "${PKGS[@]}" 2>/dev/null || true)   # the ones not installed yet
     live sudo pacman -Syu --needed --noconfirm "${ask[@]}" "${PKGS[@]}" ||
@@ -308,6 +318,7 @@ Icon=$5
 Categories=$6${7:+
 StartupWMClass=$7}"
 }
+SUM=1
 desktop_entry rice-settings Settings "Appearance, bar, weather, displays, night light, sound, Wi-Fi and Bluetooth" \
     "$HOME/.local/bin/rice-settings" preferences-system "Settings;" rice.settings
 # hyppuccin's tools (hypr/scripts): no keys of their own (DESIGN.md → Stock keys only),
@@ -330,6 +341,7 @@ desktop_entry hyppuccin-quick-note "Quick note" "Jot something down; it goes in 
     "$tools/quicknote.sh" accessories-notes "Utility;" quicknote
 desktop_entry hyppuccin-focus-mode "Focus mode" "Hides the bar, the gaps and notifications; again brings them back" \
     "$tools/focus.sh" weather-clear-night "Utility;"
+wrote_line "app drawer entry" "app drawer entries" "$(tilde "$HOME/.local/share/applications")"
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) warn "~/.local/bin isn't on your PATH. Add it so rice and hyppuccin work in a terminal." ;; esac
 
 # ── 3. Toolkit settings (files apps rewrite themselves, so written, not linked) ──
@@ -344,9 +356,10 @@ PT=12
 # The lines of settings.ini that `rice apply` keeps in sync (font, light/dark):
 # changes there are no reason to replace the file.
 GTK_SYNCED='^gtk-(font-name|application-prefer-dark-theme|theme-name|cursor-theme-name)='
-# Grayscale font smoothing (gtk-xft-rgba=none): subpixel (rgb) smoothing leaves blue
+# Greyscale font smoothing (gtk-xft-rgba=none): subpixel (rgb) smoothing leaves blue
 # and orange fringes on text and icons, which show on the frosted backgrounds.
 
+SUM=1
 write_file "$CONFIG/gtk-3.0/settings.ini" "[Settings]
 gtk-font-name=$UI_FONT $PT
 gtk-xft-antialias=1
@@ -406,6 +419,7 @@ fixed=$(qfont "$MONO_FAMILY" $PT)
 
 [Icons]
 Theme=$ICONS"
+wrote_line "settings file" "settings files" "$(tilde "$CONFIG")"
 
 # gsettings: only the icon theme here. `rice apply` sets the rest from rice.toml
 # (fonts, light/dark, cursor size); setting them here too would flip running apps
@@ -413,10 +427,10 @@ Theme=$ICONS"
 # `rice apply` only pushes accessibility values that changed in rice.toml.
 if command -v gsettings >/dev/null; then
     if [[ $(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null) == "'$ICONS'" ]]; then
-        same "gsettings: $ICONS icons"
+        same "The icon theme in gsettings: $ICONS"
     else
         run "${BUS[@]}" gsettings set org.gnome.desktop.interface icon-theme "$ICONS"
-        did "gsettings: $ICONS icons"
+        did "Set the icon theme in gsettings to $ICONS"
     fi
 fi
 
@@ -446,8 +460,12 @@ DEFAULT_WALL=hyppuccin-hacker-clean-catppuccin-mocha-4k.png
 shopt -s nullglob; shipped=("$ROOT"/wallpapers/*.png); shopt -u nullglob
 if (( ${#shipped[@]} )); then
     run mkdir -p "$WALLS"
+    missing=0
+    for w in "${shipped[@]}"; do [[ -e $WALLS/${w##*/} ]] || missing=$((missing + 1)); done
     run cp -n "${shipped[@]}" "$WALLS/"
-    ok "${#shipped[@]} hyppuccin wallpapers in $(tilde "$WALLS")"
+    if (( missing == 1 )); then did "Copied 1 new hyppuccin wallpaper to $(tilde "$WALLS")"
+    elif (( missing )); then did "Copied $missing hyppuccin wallpapers to $(tilde "$WALLS")"
+    else ok "${#shipped[@]} hyppuccin wallpapers in $(tilde "$WALLS")"; fi
 fi
 WP=$(toml_get wallpaper path); WP_ABS=${WP/#\~/$HOME}
 if [[ -n $WP && -f $WP_ABS ]]; then
@@ -455,7 +473,8 @@ if [[ -n $WP && -f $WP_ABS ]]; then
 elif [[ -f $ROOT/wallpapers/$DEFAULT_WALL ]]; then
     wall=\~/Pictures/wallpapers/$DEFAULT_WALL   # rice.toml keeps it as ~/…, like Super + W does
     run sed -i -E "/^\[wallpaper\]/,/^\[/ s|^(\s*path\s*=\s*)\"[^\"]*\"|\1\"$wall\"|" "$ROOT/rice.toml"
-    warn "${WP:-The wallpaper} wasn't found, so it's now $wall (change it with Super + W)"
+    if (( DRY )); then warn "${WP:-The wallpaper} wasn't found, so it would become $wall (change it with Super + W)"
+    else warn "${WP:-The wallpaper} wasn't found, so it's now $wall (change it with Super + W)"; fi
 else
     warn "${WP:-The wallpaper} wasn't found and the project has none, so the background stays plain. Pick one with Super + W."
 fi
@@ -482,6 +501,7 @@ live "${BUS[@]}" "$ROOT/rice" apply ||
 
 # ── 7. Services ─────────────────────────────────────────────────────────
 step "Services"
+copied=()   # summed up on one line (--verbose lists each)
 for unit in "$ROOT"/systemd/*; do
     dst="$CONFIG/systemd/user/$(basename "$unit")"
     if cmp -s "$unit" "$dst" 2>/dev/null; then
@@ -489,9 +509,11 @@ for unit in "$ROOT"/systemd/*; do
     else
         run mkdir -p "$CONFIG/systemd/user"
         run install -m644 "$unit" "$dst"
-        did "Copied $(basename "$unit")"
+        copied+=( "$(basename "$unit")" )
+        each "Copied $(tilde "$dst")"
     fi
 done
+if (( ${#copied[@]} )); then did "Copied $(names "${copied[@]}") into $(tilde "$CONFIG/systemd/user")"; fi
 if (( CHROOT )); then   # what `systemctl --user enable` does, without a user manager
     if [[ -L $CONFIG/systemd/user/default.target.wants/rofi-apps.path ]]; then
         same "rofi-apps.path"
@@ -510,30 +532,54 @@ else
         did "Turned on the rofi app filter"
     fi
 fi
-live "$CONFIG/rofi/scripts/apps-filter.py" || warn "The rofi app filter failed; it runs again when you next install an app"
-live xdg-user-dirs-update || warn "xdg-user-dirs-update failed, so folders like ~/Downloads may be missing"
+if live "$CONFIG/rofi/scripts/apps-filter.py"; then   # its line: "launcher: 12 shown, 240 hidden"
+    if (( ! DRY )) && [[ $(<"$LIVE_OUT") =~ launcher:\ ([0-9]+)\ shown,\ ([0-9]+)\ hidden ]]; then
+        did "Filtered the app drawer: ${BASH_REMATCH[1]} apps shown, ${BASH_REMATCH[2]} hidden"
+    else did "Filtered the app drawer"; fi
+else
+    warn "The rofi app filter failed; it runs again when you next install an app"
+fi
+dirs_file=$CONFIG/user-dirs.dirs; had_dirs=0; [[ -f $dirs_file ]] && had_dirs=1
+if ! live xdg-user-dirs-update; then
+    warn "xdg-user-dirs-update failed, so folders like ~/Downloads may be missing. Fix what it says above, then run xdg-user-dirs-update."
+elif (( had_dirs )); then same "$(tilde "$dirs_file")"
+else did "Made your home folders, like ~/Downloads"; fi
 
+TURNED_ON=() NOT_THERE=()   # what enable_units turned on, and what isn't installed: one line each
 enable_units() {   # turn on the units that are installed; with --no-packages some may not be
     local u
     for u in "$@"; do
         if ! systemctl cat "$u" &>/dev/null; then
-            warn "$u isn't installed, so it isn't turned on"
+            NOT_THERE+=( "${u%.service}" )
         elif systemctl is-enabled -q "$u" 2>/dev/null; then
             same "$u"
         else
             live sudo systemctl enable "$u" ||
                 die "systemctl couldn't turn on $u. Fix what it says above, then run install.sh again."
-            did "Turned on $u"
+            TURNED_ON+=( "${u%.service}" )
+            each "Turned on $u"
         fi
     done
+}
+not_there() {   # NOT_THERE on one warning, then empty
+    local n=${#NOT_THERE[@]} it=it
+    (( n > 1 )) && it=them
+    local how="Install $it, then run install.sh again."
+    (( PACKAGES )) || how="./install.sh without --no-packages installs $it."
+    if (( n == 1 )); then warn "${NOT_THERE[0]} isn't installed, so it isn't turned on. $how"
+    elif (( n )); then warn "$(names "${NOT_THERE[@]}") aren't installed, so they aren't turned on. $how"; fi
+    NOT_THERE=()
 }
 enable_units NetworkManager bluetooth power-profiles-daemon   # network, Bluetooth, battery drawers
 if (( WITH_PRINTING )); then   # CUPS starts on first use; avahi lets it find network printers
     enable_units cups.socket avahi-daemon.service
 fi
 enable_units paccache.timer   # weekly: keep the last 3 versions of each package
-if (( CHROOT )); then                            # clock synced over NTP (systemd-timesyncd)
-    enable_units systemd-timesyncd
+if (( CHROOT )); then enable_units systemd-timesyncd; fi   # clock synced over NTP
+if (( ${#TURNED_ON[@]} )); then did "Turned on $(names "${TURNED_ON[@]}")"; fi
+not_there   # what isn't installed, on one line
+if (( CHROOT )); then
+    :   # systemd-timesyncd above: timedatectl needs a running systemd
 elif [[ $(timedatectl show -p NTP --value 2>/dev/null) == yes ]]; then
     same "Clock sync (NTP)"
 else
@@ -541,13 +587,13 @@ else
         die "timedatectl couldn't turn on clock sync. Fix what it says above, then run install.sh again."
     did "Turned on clock sync (NTP)"
 fi
-# logind leaves the lid and the sleep key to Hyprland, which locks or (rice.toml [power]) suspends
+# logind leaves the lid to Hyprland, which locks or (rice.toml [power]) suspends, and ignores the sleep key
 if cmp -s "$ROOT/logind/rice.conf" /etc/systemd/logind.conf.d/rice.conf; then
     same /etc/systemd/logind.conf.d/rice.conf
 else
     run sudo install -Dm644 "$ROOT/logind/rice.conf" /etc/systemd/logind.conf.d/rice.conf
-    did "The lid and sleep key are left to Hyprland"
-    warn "The lid and sleep-key settings take effect after a reboot"
+    did "Turned the sleep key off, with the lid left to Hyprland"
+    (( DRY )) || warn "The lid and sleep key settings take effect after a reboot"
 fi
 
 # ── 8. Login screen and shell ───────────────────────────────────────────
@@ -565,7 +611,7 @@ else
     fi
     if (( DRY )); then note "write /etc/greetd/config.toml (autologin $USER)"
     else printf '%s\n' "$greetd_conf" | sudo tee /etc/greetd/config.toml >/dev/null; fi
-    did "greetd logs you in as $USER, then hyprlock asks for your password"
+    did "Set greetd to log you in as $USER, then hyprlock asks for your password"
 fi
 # Only one display manager can own the login screen
 current=
@@ -574,9 +620,10 @@ current=
 if [[ -n $current && $current != */greetd.service ]]; then
     live sudo systemctl disable "$(basename "$current")" ||
         die "systemctl couldn't turn off $(basename "$current"). Fix what it says above, then run install.sh again."
-    did "Turned off $(basename "$current"): greetd shows the login screen now"
+    did "Turned off $(basename "$current"), so greetd shows the login screen"
 fi
 enable_units greetd
+not_there
 
 # Quiet boot: no boot text or cursor on the console while greetd starts Hyprland.
 # Only systemd-boot entries are handled; on GRUB add them by hand. Listed with
@@ -594,7 +641,7 @@ for entry in "${entries[@]}"; do
     for o in "${QUIET_BOOT[@]}"; do [[ $opts == *" $o "* ]] || missing+=( "$o" ); done
     if (( ${#missing[@]} )); then
         run sudo sed -i "/^options/ s/\$/ ${missing[*]}/" "$entry"
-        did "Quiet boot: added ${missing[*]} to $(basename "$entry")"
+        did "Added ${missing[*]} to $(basename "$entry"), for a quiet boot"
     else
         same "$entry"
     fi
@@ -608,7 +655,7 @@ case $login_shell in
     */bash|*/sh|"")
         if [[ -x /usr/bin/fish ]] || (( DRY )); then
             run sudo usermod -s /usr/bin/fish "$USER"
-            did "fish is your shell from your next login (back to bash: chsh -s /bin/bash)"
+            did "Made fish your shell from your next login (back to bash: chsh -s /bin/bash)"
         else
             warn "fish isn't installed, so your shell stays $login_shell (sudo pacman -S fish starship)"
         fi ;;
@@ -616,6 +663,11 @@ case $login_shell in
 esac
 
 # ── Done ────────────────────────────────────────────────────────────────
+if (( DRY )); then printf '\n'; note "Dry run: nothing was changed"; exit 0; fi   # as hyppuccin update --dry-run
+if (( PART )); then   # arch-install.sh says it's done, and what next
+    if [[ -n $LOG ]]; then note "Everything the desktop's setup printed: $(tilde "$LOG")"; fi
+    exit 0
+fi
 last "Done" "$(took)"
 if (( CHROOT )); then info "Leave the chroot and reboot: Hyprland starts locked, so type your password and you're home."
 else info "Reboot: Hyprland starts locked, so type your password and you're home."; fi

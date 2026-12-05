@@ -31,9 +31,17 @@
                      Hyprland's example config (but hyppuccin's three), kitty's and
                      tmux's own maps, read from the apps where they're installed
   Shortcut keys      the keys read right in each app's words (a moved one frees its old
-                     key), and the drawn keys.conf files load in tmux and kitty
+                     key), the drawn keys.conf files load in tmux and kitty, and Neovim
+                     maps the keys you give at once
   App drawer tools   the tools without a key are in the app drawer, their scripts run
-                     the right commands (stand-ins for hyprshot, rofi, cliphist…)"""
+                     the right commands (stand-ins for hyprshot, rofi, cliphist…)
+  Bar facts          what the bar's scripts work out from what they read (the Wi-Fi band)
+  Design rules       DESIGN.md rules a reading of the files can check: the notification
+                     centre's one subject, the power menu's keys, the glyphs (search,
+                     coffee, Neovim's and the prompt's dots and arrows), no window shadow,
+                     the apps' own keys, kitty's bell with reduce motion, every program's
+                     --help and unknown option (stderr, exit 2), rice's subcommands, and
+                     a time of day as the bar's clock shows it"""
 import hashlib
 import importlib.machinery
 import importlib.util
@@ -51,29 +59,32 @@ from pathlib import Path
 import doctor as checks   # tools/doctor.py: its JSONC reader
 import leadfile
 import shortcuts
-from lib import NOT_COPIED, ROOT, gtk_script, has_display, in_hyprland, own_dirs, scratch_tree
+from lib import NOT_COPIED, OWN_TABLES, ROOT, gtk_script, has_display, in_hyprland, own_dirs, scratch_tree, shipped_lead
+from term import listed   # tools/term.py: "a, b and c"
 
 
-def doctor(g, _ctx):
-    r = subprocess.run([str(ROOT / "hyppuccin"), "doctor"], capture_output=True, text=True, timeout=180,
-                       stdin=subprocess.DEVNULL)
-    ran = re.search(r"ran (\d+) module scripts", r.stdout)
+def doctor(g, ctx):
+    # on a scratch copy, so it reads rice.toml as shipped (rice check reads its shortcuts):
+    # your own keys never fail it. The installed desktop it looks at is the same.
+    # stderr into stdout, in order: each problem (an error line, on stderr) under its step
+    tree = scratch_tree(ctx.base / "tree", stub_rice=False)
+    r = subprocess.run([str(tree / "hyppuccin"), "doctor"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                       text=True, timeout=180, stdin=subprocess.DEVNULL)
+    ran = re.search(r"Each of the (\d+) module scripts", r.stdout)
     # Outside a Hyprland session (GitHub's tests, a TTY) there's no installed desktop to
     # look at: the bar scripts it runs and the ~/.config paths it looks for aren't there,
     # so only what it reads from the project counts
     live = in_hyprland()
     section, left_out = "", 0
-    for line in r.stdout.splitlines():
-        if not line.startswith(" "):
-            section = line.rstrip(":")
-        elif line.strip() in ("ok", "") or line.strip().startswith(("ran ", "no hardcoded")):
-            continue
-        elif not live and (section.startswith("Bar modules")
-                           or re.search(r": ~/\.config/\S+ doesn't exist$", line)):
-            left_out += 1
-        else:
-            g.check(section, False, line.strip())
-    last = ((r.stderr or r.stdout).strip().splitlines() or [""])[-1]   # its last line, for a failure's detail
+    for line in r.stdout.splitlines():   # not a terminal: plain marks (==>, ok, error:)
+        if m := re.match(r"==>\s+(.*?)(?:\s+\d+/\d+)?$", line):
+            section = m[1]
+        elif m := re.match(r"\s+error:\s+(.*)", line):   # a problem under a step (the result isn't indented)
+            if not live and (section.startswith("Bar modules") or re.search(r": ~/\.config/\S+ doesn't exist$", m[1])):
+                left_out += 1
+            else:
+                g.check(section, False, m[1])
+    last = (r.stdout.strip().splitlines() or [""])[-1]   # its result, for a failure's detail
     if live:
         g.summary = "colours and sizes, themes, Hyprland config, " + \
                     (f"{ran[1]} bar scripts" if ran else "bar scripts") + ", drawers, shell scripts"
@@ -81,7 +92,7 @@ def doctor(g, _ctx):
     else:
         g.summary = "colours and sizes, themes, drawers, shell scripts " \
                     "(no Hyprland session: not the bar scripts or ~/.config paths)"
-        total = re.search(r"^(\d+) problem\(s\)\.$", r.stdout, re.M)   # it ran to the end
+        total = re.search(r"^error:\s+(\d+) problems? \(", r.stdout, re.M)   # it ran to the end
         g.check("hyppuccin doctor", r.returncode == 0 or (total and int(total[1]) == left_out), last)
 
 
@@ -114,37 +125,40 @@ def python(g, _ctx):
     g.summary = f"{len(files)} files compile"
 
 
-OWN_TABLES = {("input", "mice")}   # tables of your own: no defaults
-
-
-def same_kind(a, b):
-    number = (int, float)
-    if isinstance(a, bool) or isinstance(b, bool):
-        return type(a) is type(b)
-    return (isinstance(a, number) and isinstance(b, number)) or type(a) is type(b)
-
-
 def defaults(g, _ctx):
-    """Every setting in rice.toml has a default in leadfile.DEFAULTS, of its type."""
-    count = 0
+    """Every setting in rice.toml (as shipped: shipped_lead) has a default in
+    leadfile.DEFAULTS, and the tests' copy of it holds those defaults, so your own
+    settings never fail a test (DESIGN.md → Tests in seconds). On GitHub, where
+    rice.toml is the shipped file itself, each of its values is that default."""
+    count, off = 0, []
 
     def walk(table, d, path):
         nonlocal count
         for k, v in table.items():
             here = path + (k,)
-            if here in OWN_TABLES:
+            if ".".join(here) in OWN_TABLES:
                 continue
             if isinstance(v, dict):
                 walk(v, d.get(k) if isinstance(d.get(k), dict) else {}, here)
                 continue
             count += 1
             name = ".".join(here)
-            if k not in d:
-                g.check(name, False, "has no default: add it to DEFAULTS in tools/leadfile.py")
-            else:
-                g.check(name, same_kind(v, d[k]),
-                        f"is a {type(v).__name__} in rice.toml, its default a {type(d[k]).__name__}")
-    walk(tomllib.loads((ROOT / "rice.toml").read_text()), leadfile.DEFAULTS, ())
+            g.check(f"{name} has a default", k in d, "add it to DEFAULTS in tools/leadfile.py")
+            if k in d and v != d[k]:
+                off.append(f"{name} = {v!r}")
+    shipped = tomllib.loads(shipped_lead())
+    walk(shipped, leadfile.DEFAULTS, ())
+    for table in OWN_TABLES:   # [input.mice]: in the file, empty
+        t = shipped
+        for k in table.split("."):
+            t = t.get(k, {}) if isinstance(t, dict) else {}
+        if t:
+            off.append(f"[{table}] {', '.join(t)}")
+    g.check("the tests' rice.toml has every setting at its default, and your own tables empty", not off, off[:6])
+    if os.environ.get("GITHUB_ACTIONS") == "true":   # there rice.toml is the file hyppuccin ships
+        yours = tomllib.loads((ROOT / "rice.toml").read_text())
+        g.check("rice.toml has every setting at its default (leadfile.DEFAULTS)", yours == shipped,
+                sorted({k for k in yours if yours[k] != shipped.get(k)} | {k for k in shipped if k not in yours}))
     g.summary = f"each of the {count} settings in rice.toml has one"
 
 
@@ -172,7 +186,7 @@ def braces(text):
     return "" if depth == 0 else f"{depth} {{ not closed"
 
 
-def problem(rice, out):
+def problem(out):
     """Why a drawn file isn't what its name says it is, or ""."""
     text = out.read_text()
     kind = out.suffix
@@ -221,9 +235,10 @@ def templates(g, ctx):
             continue
         for t in tmpls:
             out = t.with_suffix("")
-            why = problem(rice, out)
+            why = problem(out)
             g.check(f"{out.relative_to(tree)} {how}", not why, why)
-    g.summary = f"{len(tmpls)} templates in {current}, in {other} and from an empty rice.toml, each read back"
+    g.summary = (f"{len(tmpls)} templates in {current}, in {other}, from an empty rice.toml and with reduce "
+                 "motion, each read back")
 
 
 def pages(g, ctx, empty=False):
@@ -265,11 +280,17 @@ def install(g, ctx):
                            env=env, capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
         out = re.sub(r"\x1b\[[0-9;]*m", "", r.stdout + r.stderr)
         how = " (--verbose)" if verbose else ""
-        g.check(f"runs to the end{how}", r.returncode == 0 and re.search(r"^ok\s+Done", out, re.M),
+        g.check(f"runs to the end{how}", r.returncode == 0 and re.search(r"^\s+Dry run: nothing was changed$", out, re.M),
                 f"exit {r.returncode}: " + " / ".join(out.strip().splitlines()[-4:]))
+        # DESIGN.md: everything it says is true today. A done line says what it would do
+        # ("Would link …"); "ok" also marks what's already so ("fish is your shell")
+        done = [m[1] for m in re.finditer(r"^\s*ok\s+(.*)$", out, re.M)]
+        said_done = [d for d in done if re.match(r"(?!Skipped\b)(\w+ed|Wrote|Made|Set|Built|Drew|Rebuilt|Left|Done)\b", d)]
+        g.check(f"says nothing as done: each done line is what it would do{how}",
+                not said_done and any(d.startswith("Would ") for d in done), said_done[:3])
         g.check(f"changes nothing in the home{how}", not any(home.iterdir()), sorted(map(str, home.rglob("*")))[:5])
-        total = re.findall(r"Linked (\d+) configs into ~/\.config and (\d+) commands into ~/\.local/bin", out)
-        each = re.findall(r"Linked ~/\S+ → ", out)
+        total = re.findall(r"Would link (\d+) configs into ~/\.config and (\d+) commands into ~/\.local/bin", out)
+        each = re.findall(r"Would link ~/\S+ → ", out)
         if verbose:
             g.check("--verbose lists each config link, then sums them up",
                     total and len(each) == sum(map(int, total[0])), f"{len(each)} listed, {total}")
@@ -298,7 +319,7 @@ def file_manager(g, ctx):
         (bins / name).write_text(f'#!/bin/sh\necho "{name} $*" >> "{calls}"\n')
         (bins / name).chmod(0o755)
     cases = [   # (check, installed apps, default for folders, what runs: start of the line)
-        ("with no file manager, a notification says so", ["kitty-open"], None, "notify-send -a File manager"),
+        ("with no file manager, a notification says so, and stderr and exit status 1", ["kitty-open"], None, "notify-send -a File manager"),
         ("opens dolphin, not kitty (which opens folders too)", ["kitty-open", "org.kde.dolphin"], None, "dolphin HOME"),
         ("a file manager for the terminal opens in kitty, at home", ["kitty-open", "yazi"], None, "kitty --directory HOME -e yazi"),
         ("your default for folders comes first", ["org.kde.dolphin", "thunar"], "thunar", "thunar HOME"),
@@ -326,7 +347,10 @@ def file_manager(g, ctx):
                 break
             time.sleep(0.05)
         ran = calls.read_text().strip() if calls.exists() else ""
-        g.check(what, r.returncode == 0 and ran.startswith(want.replace("HOME", str(home))),
+        # none installed is a problem: stderr and exit status 1 say it too (DESIGN.md → Programs)
+        problem = want.startswith("notify-send")
+        said = not problem or "no file manager installed" in r.stderr
+        g.check(what, r.returncode == (1 if problem else 0) and said and ran.startswith(want.replace("HOME", str(home))),
                 f"exit {r.returncode}, ran: {ran or 'nothing'} {r.stderr.strip()[-300:]}")
     g.summary = "opens the file manager that's installed, or says there's none"
 
@@ -417,13 +441,14 @@ def drawer_tools(g, ctx):
 
 
 def shortcut_names(g, _ctx):
-    """The names in tools/shortcuts.py are the ones hyprland.lua binds, and rice.toml's."""
-    shipped = tomllib.loads((ROOT / "rice.toml").read_text()).get("shortcuts", {})
+    """The names in tools/shortcuts.py are the ones hyprland.lua binds, and rice.toml's
+    (as shipped: shipped_lead, so the keys you gave never fail it)."""
+    shipped = tomllib.loads(shipped_lead()).get("shortcuts", {})
     g.check("rice.toml has [shortcuts.*] for the desktop, kitty, tmux and Neovim only",
             set(shipped) == set(shortcuts.APPS), sorted(shipped))
     for app in shortcuts.APPS:
         want = shortcuts.defaults()[app]
-        g.check(f"rice.toml [shortcuts.{app}] has every shortcut at its default", shipped.get(app) == want,
+        g.check(f"rice.toml [shortcuts.{app}] lists every shortcut, and no other", shipped.get(app) == want,
                 {k: (shipped.get(app, {}).get(k), v) for k, v in want.items() if shipped.get(app, {}).get(k) != v}
                 | {k: "not in tools/shortcuts.py" for k in shipped.get(app, {}) if k not in want})
     g.check("the defaults clash nowhere and are all keys", not shortcuts.problems({"shortcuts": shipped}),
@@ -449,37 +474,130 @@ def shortcut_names(g, _ctx):
     g.summary = f"{sum(len(e) for e in shortcuts.CATALOGUE.values())} shortcuts, bound by name in step with rice.toml"
 
 
-def stock_keys(g, _ctx):
+def lua_calls(text, call, consts=None):
+    """[(first argument, the others…)] of each `call(…)` in Lua text. Loops are unrolled
+    (`for _, d in ipairs({…})`, `for i = a, b`, a `local k = i % n` in them), and the loop's
+    variables and consts put in; the first argument's `..` joined, the others' spaces
+    dropped, so two configs' actions compare."""
+    start = re.compile(r"(?<![\w.])" + re.escape(call) + r"\(")
+
+    def put(s, env):
+        for k, v in env.items():
+            s = re.sub(rf"(?<![\w\"]){k}(?![\w\"])", v, s)
+        return s
+
+    def args(line, env):
+        parts, cur, depth, quote, esc = [], "", 0, "", False
+        for ch in line[start.search(line).end():]:
+            if quote:
+                cur += ch
+                esc, quote = (False, quote) if esc else (ch == "\\", "" if ch == quote else quote)
+                continue
+            if ch in "\"'":
+                quote = ch
+            elif ch in "({[":
+                depth += 1
+            elif ch in ")}]":
+                if not depth:
+                    parts.append(cur)
+                    break
+                depth -= 1
+            elif ch == "," and not depth:
+                parts.append(cur)
+                cur = ""
+                continue
+            cur += ch
+        first = "".join(p.strip().strip('"') for p in put(parts[0], env).split(".."))
+        return (first, *(re.sub(r"\s+", "", put(p, env)) for p in parts[1:]))
+
+    out, lines, n = [], text.splitlines(), 0
+    while n < len(lines):
+        line = lines[n].split("--")[0] if not start.search(lines[n]) else lines[n]
+        each = re.match(r"\s*for _, (\w+) in ipairs\(\{(.*)\}\) do", line)
+        count = re.match(r"\s*for (\w+) = (\d+), (\d+) do", line)
+        if each or count:
+            body = []
+            n += 1
+            while lines[n].strip() != "end":
+                body.append(lines[n])
+                n += 1
+            var = (each or count)[1]
+            values = re.findall(r'"[^"]*"', each[2]) if each else [str(i) for i in range(int(count[2]), int(count[3]) + 1)]
+            for v in values:
+                env = dict(consts or {}, **{var: v})
+                for b in body:
+                    if (m := re.match(r"\s*local (\w+) = (\w+) % (\d+)", b)) and m[2] == var:
+                        env[m[1]] = str(int(v) % int(m[3]))
+                    elif start.search(b):
+                        out.append(args(b, env))
+        elif start.search(line):
+            out.append(args(line, consts or {}))
+        n += 1
+    return out
+
+
+def left_out(summary, left):
+    """A group's summary, saying what wasn't there to check (CI has none of the apps)."""
+    return summary + (f"; {listed(left)} not installed, so left out" if left else "")
+
+
+# A job hyppuccin does its own way, on the example's key: what the example's action and
+# ours must each match (regular expressions, on actions with their spaces dropped), and why
+SAME_JOB = {
+    "volume_up": (r"set-volume.*%\+", r"--output-volumeraise", "through swayosd, so the volume pop-up shows"),
+    "volume_down": (r"set-volume.*%-", r"--output-volumelower", "through swayosd, so the volume pop-up shows"),
+    "mute": (r"set-mute@DEFAULT_AUDIO_SINK@", r"--output-volumemute-toggle", "through swayosd, so the volume pop-up shows"),
+    "mute_mic": (r"set-mute@DEFAULT_AUDIO_SOURCE@", r"--input-volumemute-toggle", "through swayosd, so the pop-up shows"),
+    "brightness_up": (r"brightnessctl.*%\+", r'brightness\.\."up"', "brightness.py: an external screen too, over DDC/CI"),
+    "brightness_down": (r"brightnessctl.*%-", r'brightness\.\."down"', "brightness.py: an external screen too, over DDC/CI"),
+    "log_out": (r"hyprshutdown|exit\(\)", r"powermenu\.shlogout", "through the power menu, which asks first"),
+}
+
+
+def same_job(name, theirs, mine):
+    """mine does what theirs does: the same action, or the same job hyppuccin's way (SAME_JOB)."""
+    if mine == theirs:
+        return True
+    want = SAME_JOB.get(name)
+    return bool(want and mine and re.search(want[0], theirs) and re.search(want[1], mine))
+
+
+def stock_keys(g, ctx):
     """Every default is the app's own key for its own job (DESIGN.md → Stock keys only):
     Hyprland's example config, kitty's and tmux's defaults, read from the apps."""
+    read, left = [], []
     example = Path("/usr/share/hypr/hyprland.lua")
     if example.is_file():
-        text = example.read_text()
-        keys = {m.upper() for m in re.findall(r'mainMod \.\. " \+ ([^"]+)"', text)}
-        keys = {"SUPER + " + k for k in keys} | {k.upper() for k in re.findall(r'hl\.bind\("(XF86\w+)"', text)}
-        if re.search(r'mainMod \.\. " \+ " \.\. key', text):   # the workspace loop: 1 … 9, 0
-            keys |= {f"SUPER + {i}" for i in range(10)} | {f"SUPER + SHIFT + {i}" for i in range(10)}
+        read.append("Hyprland's example config")
+        theirs = {k.upper(): a[0] for k, *a in lua_calls(example.read_text(), "hl.bind", {"mainMod": '"SUPER"'})}
+        mine = {name: a[0] for name, *a in lua_calls((ROOT / "hypr/hyprland.lua").read_text(), "bind")}
         ours = {"wallpaper", "vpn_check", "screen_reader"}   # hyppuccin's three (DESIGN.md)
         off = [(s.name, k) for s in shortcuts.DESKTOP if s.name not in ours
-               for k in shortcuts.as_list(s.keys) if shortcuts.hypr(k).upper() not in keys]
+               for k in shortcuts.as_list(s.keys) if shortcuts.hypr(k).upper() not in theirs]
         g.check("every desktop default is a key of Hyprland's example config (but hyppuccin's three)", not off, off)
+        jobs = [(s.name, k, theirs[hk], mine.get(s.name)) for s in shortcuts.DESKTOP if s.name not in ours
+                for k in shortcuts.as_list(s.keys) if (hk := shortcuts.hypr(k).upper()) in theirs
+                and not same_job(s.name, theirs[hk], mine.get(s.name))]
+        g.check("…each doing the job it does there (or that job hyppuccin's way, SAME_JOB)", not jobs, jobs)
         taken = [s.name for s in shortcuts.DESKTOP if s.name in ours
-                 and any(shortcuts.hypr(k).upper() in keys for k in shortcuts.as_list(s.keys))]
+                 and any(shortcuts.hypr(k).upper() in theirs for k in shortcuts.as_list(s.keys))]
         g.check("…and hyppuccin's three are on keys it leaves free", not taken, taken)
+    else:
+        left.append("Hyprland's example config")
     if shutil.which("kitty"):
         # kitty +runpy exec()s this: names reach the lambda as defaults
         code = ("import sys, json; from kitty.config import load_config\n"
                 "maps = lambda *a, lc=load_config: sorted(repr((str(k), sorted({str((d.rest, d.definition)) for d in v})))"
                 " for k, v in lc(*a).keyboard_modes[''].keymap.items())\n"
                 "print(json.dumps(maps() == maps(sys.argv[-1])))")
-        conf = ROOT / "tests" / ".kitty-stock.conf"
+        conf = ctx.base / "kitty-stock.conf"   # the scratch folder: nothing written into the project
         conf.write_text("".join(f"map {shortcuts.kitty(s.keys)} {s.do}\n" for s in shortcuts.KITTY))
-        try:
-            r = subprocess.run(["kitty", "+runpy", code, str(conf)], capture_output=True, text=True, timeout=20)
-        finally:
-            conf.unlink()
+        r = subprocess.run(["kitty", "+runpy", code, str(conf)], capture_output=True, text=True, timeout=20)
         g.check("every kitty default is kitty's own map (mapped again, nothing changes)",
                 r.stdout.strip() == "true", (r.stdout + r.stderr).strip()[-300:])
+        read.append("kitty")
+    else:
+        left.append("kitty")
     if shutil.which("tmux"):
         sock = f"rice-stock-{os.getpid()}"
         r = subprocess.run(["tmux", "-L", sock, "-f", "/dev/null", "start-server", ";", "list-keys"],
@@ -495,16 +613,20 @@ def stock_keys(g, _ctx):
             stock[(parts[i + 1], key)] = ("-r" in w[1:i], parts[-1].strip())
         off = []
         for s in shortcuts.TMUX[1:]:
-            opts, cmd = shortcuts._tmux_split(s.do)
-            if stock.get((shortcuts._table(opts), shortcuts.tmux(s.keys))) != ("-r" in opts, cmd):
+            opts, cmd = shortcuts.tmux_split(s.do)
+            if stock.get((shortcuts.tmux_table(opts), shortcuts.tmux(s.keys))) != ("-r" in opts, cmd):
                 off.append(s.name)
         g.check("every tmux default is tmux's own bind", stock and not off, off)
+        read.append("tmux")
+    else:
+        left.append("tmux")
     g.check("Neovim: none of hyppuccin's commands has a key out of the box (its keys are all its own)",
             all(s.keys == "" for s in shortcuts.NVIM), [s.name for s in shortcuts.NVIM if s.keys])
-    g.summary = "every default is the app's own key, read from the apps"
+    g.summary = left_out(f"every default is the app's own key, read from {listed(read)}" if read
+                         else "Neovim's commands have no keys", left)
 
 
-def shortcut_keys(g, _ctx):
+def shortcut_keys(g, ctx):
     """Keys in each app's words, and the drawn files in tmux and kitty themselves."""
     for app, keys, want in (("desktop", "Super + Shift + Left", "SUPER + SHIFT + left"),
                             ("desktop", "super+.", "SUPER + period"), ("kitty", "Ctrl + Shift + A M", "ctrl+shift+a>m"),
@@ -514,7 +636,7 @@ def shortcut_keys(g, _ctx):
                             ("nvim", "Space f f", "<Space>ff"), ("nvim", "Ctrl + W v", "<C-w>v"), ("nvim", "< x", "<lt>x")):
         got = {"desktop": shortcuts.hypr, "kitty": shortcuts.kitty, "tmux": shortcuts.tmux, "nvim": shortcuts.nvim}[app](keys)
         g.check(f"{app}: {keys} → {want}", got == want, got)
-    g.check("Hyprland's keys read back (rice.toml [keybinds] before 2.2)",
+    g.check("Hyprland's keys read back (rice.toml [keybinds] before 2.1)",
             shortcuts.from_hypr("SUPER + SHIFT + left") == "Super + Shift + Left"
             and shortcuts.from_hypr("SUPER + Return") == "Super + Enter")
     g.check("at their defaults, kitty, tmux and Neovim get nothing of ours",
@@ -536,14 +658,17 @@ def shortcut_keys(g, _ctx):
     hy = shortcuts.hypr_table(lead, warn=said.append)
     g.check("a key that isn't one is left out, and said", "close_window = { desc = \"Windows|Close window\", keys = {  } }"
             in hy and said and "Hyper" in said[0], said)
+    loaded, left = [], []
     if shutil.which("tmux"):
         sock = f"rice-test-{os.getpid()}"
+        # the whole prefix table: send-prefix is on your prefix, whichever key you gave it
         r = subprocess.run(["tmux", "-L", sock, "-f", "/dev/null", "start-server", ";", "source-file",
-                            str(ROOT / "tmux/keys.conf"), ";", "list-keys", "-T", "prefix", "C-b"],
+                            str(ROOT / "tmux/keys.conf"), ";", "list-keys", "-T", "prefix"],
                            capture_output=True, text=True, timeout=10)
         subprocess.run(["tmux", "-L", sock, "kill-server"], capture_output=True)
         g.check("tmux/keys.conf loads in tmux", r.returncode == 0 and "send-prefix" in r.stdout,
                 (r.stdout + r.stderr).strip()[-300:])
+    (loaded if shutil.which("tmux") else left).append("tmux")
     if shutil.which("kitty"):
         code = ("import sys; from kitty.config import load_config; "
                 "o = load_config(sys.argv[-1]); print(len(o.keyboard_modes[''].keymap))")
@@ -551,9 +676,11 @@ def shortcut_keys(g, _ctx):
                            capture_output=True, text=True, timeout=20)
         g.check("kitty.conf (with keys.conf) loads in kitty, without complaints", r.returncode == 0 and not r.stderr.strip(),
                 (r.stdout + r.stderr).strip()[-300:])
+    (loaded if shutil.which("kitty") else left).append("kitty")
     if shutil.which("nvim"):
-        g.check("Neovim maps the keys you give, and follows keys.lua when it changes", *nvim_follows(_ctx))
-    g.summary = "keys in each app's words; the drawn files load in tmux, kitty and Neovim"
+        g.check("Neovim maps the keys you give, and follows keys.lua when it changes", *nvim_follows(ctx))
+    (loaded if shutil.which("nvim") else left).append("Neovim")
+    g.summary = left_out("keys in each app's words" + (f"; the drawn files load in {listed(loaded)}" if loaded else ""), left)
 
 
 def nvim_follows(ctx):
@@ -562,6 +689,7 @@ def nvim_follows(ctx):
     cfg = ctx.base / "nvim-config"
     shutil.copytree(ROOT / "nvim", cfg / "nvim", ignore=shutil.ignore_patterns("lazy-lock.json"))
     keys = cfg / "nvim/lua/hyppuccin/keys.lua"
+    keys.write_text("return {\n\n}\n")   # as shipped, no keys: the ones you gave never fail it
     given = shortcuts.nvim_lines({"shortcuts": {"nvim": {"new_note": "\\ n"}}})
     script = cfg / "follow.lua"
     script.write_text(f"""
@@ -593,7 +721,7 @@ io.stdout:write(vim.json.encode(out))
     return got == ["", "<Cmd>Note<CR> \\ n", ""], got
 
 
-def design_rules(g, _ctx):
+def design_rules(g, ctx):
     """DESIGN.md rules a reading of the files can check, beyond rice check's colours
     and sizes: what the 2026-12-04 review fixed stays fixed."""
     widgets = re.search(r'"widgets":\s*(\[[^\]]*\])', (ROOT / "swaync/config.json.tmpl").read_text())
@@ -630,15 +758,63 @@ def design_rules(g, _ctx):
     typed = sorted(str(p.relative_to(ROOT)) for p in [*(ROOT / "nvim").rglob("*.lua"), ROOT / "starship/starship.toml.tmpl"]
                    if re.search(r"\\u\{25CF\}|\\u\{25CC\}|[●❯❮]", p.read_text()))
     g.check("Neovim and the prompt draw their dots and arrows from Material Design (Icons)", not typed, typed)
-    # Programs: help on stdout (exit 0), an unknown option on stderr (exit 2)
+    # Programs (tools/ and rofi/scripts/ too, the owner said on 2026-12-05): help on stdout
+    # (exit 0), an unknown option on stderr (exit 2). In a scratch copy with a home of its
+    # own, so a program that ignored the option would change nothing real
+    tree = scratch_tree(ctx.base / "programs", stub_rice=False)
+    env = own_dirs(ctx.base / "programs-home", home=True)
     off = []
-    for cmd in (["./rice"], ["./hyppuccin"], ["hypr/scripts/setwall.sh"], ["hypr/scripts/vpncheck.sh"]):
-        h = subprocess.run([*cmd, "--help"], cwd=ROOT, capture_output=True, text=True, timeout=10)
-        u = subprocess.run([*cmd, "--no-such-option"], cwd=ROOT, capture_output=True, text=True, timeout=10)
+    for cmd in (["./rice"], ["./hyppuccin"], ["./install.sh"], ["bash", "arch-install.sh"], ["./test"],
+                ["hypr/scripts/setwall.sh"], ["hypr/scripts/vpncheck.sh"], ["tools/wallpaper.py"],
+                ["tools/make-themes.py"], ["tools/icon-folders.sh"], ["rofi/scripts/apps-filter.py"],
+                ["rofi/scripts/launcher.sh"], ["rofi/scripts/powermenu.sh"]):
+        h = subprocess.run([*cmd, "--help"], cwd=tree, env=env, capture_output=True, text=True, timeout=10)
+        u = subprocess.run([*cmd, "--no-such-option"], cwd=tree, env=env, capture_output=True, text=True, timeout=10)
         if not (h.returncode == 0 and h.stdout.strip() and u.returncode == 2 and u.stderr.strip() and not u.stdout.strip()):
-            off.append((cmd[0], h.returncode, u.returncode))
+            off.append((cmd[-1], h.returncode, u.returncode))
     g.check("--help prints how to use it; an unknown option says so on stderr, exit 2 (Programs)", not off, off)
-    g.summary = "notification centre, power menu keys, search glyph, coffee glyph, shadow, tmux, Neovim, kitty, glyphs, help"
+    # a subcommand refuses what it doesn't take, before it runs (rice plymouth --help
+    # once redrew the boot splash)
+    off = []
+    for args in (["plymouth", "--help"], ["check", "--nope"], ["theme", "a", "b"], ["theme", "--help"],
+                 ["set", "x"], ["apply", "--nope"]):
+        r = subprocess.run(["./rice", *args], cwd=tree, env=env, capture_output=True, text=True, timeout=10)
+        if not (r.returncode == 2 and r.stderr.strip() and not r.stdout.strip()):
+            off.append((" ".join(args), r.returncode))
+    g.check("rice's subcommands refuse what they don't take: stderr, exit 2, nothing run (Programs)", not off, off)
+
+    # a time of day is shown as the bar's clock shows it ([bar] clock_24h): through
+    # common.time_format (Settings: core.time_of_day), never a typed %H:%M
+    typed = [f"{p.relative_to(ROOT)}:{n}" for p in sorted({*(ROOT / "waybar/scripts").glob("*.py"),
+             *(ROOT / "settings").rglob("*.py"), *(ROOT / "hypr/scripts").glob("*.py")}) if p.name != "common.py"
+             for n, line in enumerate(p.read_text().splitlines(), 1) if re.search(r"strftime\([^)]*%[HI]:%M", line)]
+    g.check("a time of day follows the bar's 12- or 24-hour clock (common.time_format)", not typed, typed)
+
+    # the live line without a terminal (a pipe, a file, CI): a program that works says
+    # nothing (its output is for the log and --verbose); one that fails shows its last lines
+    py = ("import sys; sys.path.insert(0, 'tools'); import term; "
+          "term.live(['sh', '-c', 'echo working; exit ' + sys.argv[1]])")
+    sh = '. tools/term.sh; DRY=0 VERBOSE=0 LOG=; LIVE_OUT=$(mktemp); live sh -c "echo working; exit $1"; rm -f "$LIVE_OUT"'
+    quiet = {}
+    for name, cmd in (("term.py", [sys.executable, "-I", "-B", "-c", py]), ("term.sh", ["bash", "-c", sh, "-"])):
+        ok_run, bad_run = (subprocess.run([*cmd, code], cwd=ROOT, capture_output=True, text=True, timeout=10)
+                           for code in ("0", "3"))
+        quiet[name] = (ok_run.stdout + ok_run.stderr == "" and "working" in bad_run.stderr
+                       and "working" not in bad_run.stdout)
+    g.check("the live line runs quietly without a terminal, and a failure shows its last lines", all(quiet.values()), quiet)
+    g.summary = ("notification centre, power menu keys, search glyph, coffee glyph, shadow, tmux, Neovim, kitty, "
+                 "glyphs, help, subcommands, time of day, live line")
+
+
+def bar_facts(g, _ctx):
+    """What the bar's scripts work out from what they read, without a desktop: each fact
+    a bug once got wrong."""
+    sys.path.insert(0, str(ROOT / "waybar/scripts"))
+    import wifi
+    bands = {f: wifi.band(f) for f in ("5955 MHz", "5925 MHz", "5180 MHz", "2437 MHz")}
+    g.check("Wi-Fi: 6 GHz from 5925 MHz, not 5 GHz by its first digit", bands == {
+        "5955 MHz": "6 GHz", "5925 MHz": "6 GHz", "5180 MHz": "5 GHz", "2437 MHz": "2.4 GHz"}, bands)
+    g.summary = "the Wi-Fi band"
 
 
 GROUPS = [("hyppuccin doctor", doctor), ("Python", python), ("Defaults", defaults), ("Templates", templates),
@@ -646,4 +822,4 @@ GROUPS = [("hyppuccin doctor", doctor), ("Python", python), ("Defaults", default
           ("Settings pages, from an empty rice.toml", lambda g, ctx: pages(g, ctx, empty=True)),
           ("install.sh", install), ("Super + E", file_manager), ("Pop-up quiet", on_screen),
           ("Shortcuts", shortcut_names), ("Stock keys", stock_keys), ("Shortcut keys", shortcut_keys),
-          ("App drawer tools", drawer_tools), ("Design rules", design_rules)]
+          ("App drawer tools", drawer_tools), ("Bar facts", bar_facts), ("Design rules", design_rules)]

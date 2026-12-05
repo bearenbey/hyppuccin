@@ -1,7 +1,7 @@
 #!/usr/bin/env -S python3 -B
 """Draw the hyppuccin wallpaper from the active rice theme.
 
-    tools/wallpaper.py [--lofi | --space | --hacker | --hacker-clean] [--theme NAME] [OUT.png] [WIDTH HEIGHT]
+    tools/wallpaper.py [--lofi | --space | --hacker | --hacker-clean] [--theme NAME] [OUT.png [WIDTH HEIGHT]]
 
 Default: ~/Pictures/wallpapers/hyppuccin[-lofi|-space|-hacker[-clean]]-<theme>-4k.png at 3840x2160.
 --theme NAME draws in themes/NAME.toml's colours instead of the active theme's (nothing
@@ -12,7 +12,7 @@ its three wisps of steam (the same hues as the boot splash) rise and spread
 into ribbons across the sky. Drawn as SVG at 3840x2160 and rasterised with
 rsvg-convert, so any output size stays sharp.
 
---lofi: a cozy desk by a rainy window at night, in the main scene's palette with
+--lofi: a cosy desk by a rainy window at night, in the main scene's palette with
 grain and a vignette: city lights and rain through the glass, a sleeping cat
 and a plant on the sill, a warm desk lamp, books, a hyppuccin cassette and
 the mug.
@@ -74,7 +74,8 @@ def vignette(vid, c, start, alpha):
 
 
 def steam_y(y, s):
-    """Where the steam leaves a mug(c, x, y, s): 62 of its 134 units up from the saucer's foot."""
+    """Where the steam leaves a mug(c, x, y, s): y 62 of its 134-unit drawing, just above
+    the rim (72 units up from the saucer's foot)."""
     return y - 134 * s + 62 * s
 
 
@@ -622,21 +623,42 @@ def hacker_scene(c, font, radius, terminal=True):
     return svg(body)
 
 
+SCENES = ("--lofi", "--space", "--hacker", "--hacker-clean")
+
+
+def usage_error(text):
+    """A mistake in the arguments: said on stderr, exit status 2 (DESIGN.md → Programs)."""
+    print(f"wallpaper.py: {text} See tools/wallpaper.py --help.", file=sys.stderr)
+    sys.exit(2)
+
+
 def main():
-    ctx = rice.context()
     args = sys.argv[1:]
+    if any(a in ("-h", "--help") for a in args):
+        print(__doc__.strip())
+        return
+    theme = None
     if "--theme" in args:   # another theme's colours; fonts and shapes stay rice.toml's
         i = args.index("--theme")
-        if i + 1 >= len(args):
-            sys.exit("--theme needs a theme name. `rice theme` lists them.")
-        ctx["theme"] = args[i + 1]
-        ctx["c"] = rice.load_theme(ctx["theme"])   # exits with a clear message if it's missing
+        if i + 1 >= len(args) or args[i + 1].startswith("-"):
+            usage_error("--theme needs a theme name: `rice theme` lists them.")
+        theme = args[i + 1]
         del args[i:i + 2]
-    style = next((a[2:] for a in args if a in ("--lofi", "--space", "--hacker", "--hacker-clean")), "")
-    args = [a for a in args if not a.startswith("--")]
+    if (unknown := [a for a in args if a.startswith("-") and a not in SCENES]):
+        usage_error(f"Unknown option {unknown[0]}.")
+    if len(scenes := [a for a in args if a in SCENES]) > 1:
+        usage_error(f"Pick one scene, not {' and '.join(scenes)}.")
+    args = [a for a in args if a not in SCENES]
+    if len(args) not in (0, 1, 3) or not all(a.isdigit() and int(a) > 0 for a in args[1:]):
+        usage_error("Give OUT.png, or OUT.png WIDTH HEIGHT (in pixels), or neither.")
+    ctx = rice.context()
+    if theme:
+        ctx["theme"] = theme
+        ctx["c"] = rice.load_theme(theme)   # exits with a clear message if it's missing
+    style = scenes[0][2:] if scenes else ""
     name = f"hyppuccin{'-' + style if style else ''}-{ctx['theme']}-4k.png"
     out = Path(args[0]).expanduser() if args else Path.home() / "Pictures/wallpapers" / name
-    w, h = (int(args[1]), int(args[2])) if len(args) >= 3 else (W, H)
+    w, h = (int(args[1]), int(args[2])) if len(args) == 3 else (W, H)
     out.parent.mkdir(parents=True, exist_ok=True)
     svg = {"lofi": lambda: lofi_room(ctx["c"], ctx["font"].mono),
            "space": lambda: space_scene(ctx["c"], ctx["font"].ui),
@@ -646,9 +668,15 @@ def main():
     # via a temp file: the old image (maybe the current wallpaper) is never half-overwritten
     tmp = out.with_name(f".{out.name}.tmp")
     try:
-        subprocess.run(["rsvg-convert", "-w", str(w), "-h", str(h), "-o", str(tmp)],
-                       input=svg.encode(), check=True)
+        r = subprocess.run(["rsvg-convert", "-w", str(w), "-h", str(h), "-o", str(tmp)],
+                           input=svg.encode(), stderr=subprocess.PIPE)
+        if r.returncode:
+            sys.exit(f"wallpaper.py: rsvg-convert couldn't draw it: {r.stderr.decode(errors='replace').strip()[:200]}. "
+                     "Fix that, then run this again.")
         tmp.replace(out)
+    except FileNotFoundError:
+        sys.exit("wallpaper.py: rsvg-convert isn't installed. It comes with the librsvg package: "
+                 "install that, then run this again.")
     finally:
         tmp.unlink(missing_ok=True)
     print(out)

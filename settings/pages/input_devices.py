@@ -125,7 +125,7 @@ def cursor_group(i):
     show(state["theme"])
     shown = [themes[n][0] if n in themes else n for n in names]
     shown = [f"{s} ({n})" if shown.count(s) > 1 else s for s, n in zip(shown, names, strict=True)]   # two "Adwaita"s
-    return group("Cursor", row("Theme", "Some apps follow on restart",
+    return group("Cursor", row("Theme", "Some on restart",
                                preview, dropdown(names, state["theme"], pick, names=shown, search=True, em=15)))
 
 
@@ -168,12 +168,12 @@ def layouts_group(i):
                 button("\U000F0737", lambda c=code: set_layouts([c] + [x for x in ls if x != c]),
                        tooltip="Make it the default") if n > 0 else None,
                 button("\U000F0156", lambda c=code: remove(c), tooltip="Remove") if len(ls) > 1 else None,
-                icon="\U000F030C", active=n == 0))
+                icon="\U000F030C"))
         if state["gone_at"] is not None:
             rows.insert(state["gone_at"], reuse(gone_row))
         for r in rows:
             lay_box.append(r)
-        lay_box.append(row("Add a layout", "Type to search, e.g. “turkish” or “german”", add_dd))
+        lay_box.append(row("Add a layout", "Type a language to search", add_dd))
         switch_row.set_visible(len(ls) > 1)
 
     add_dd = dropdown(["", *(c for c, _ in known)], "", add_layout, names=["Choose…"] + [f"{d}  ({c})" for c, d in known],

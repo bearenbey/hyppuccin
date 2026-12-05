@@ -7,7 +7,9 @@ from panel import (live, run_live, header, section, switch, hero, kv, vbox, pill
 
 import time
 import idle as I
+from common import time_format
 
+TIME = time_format()   # a time of day as the bar's clock shows it
 DURATIONS = (("30 min", 1800), ("1 hour", 3600), ("2 hours", 7200), ("4 hours", 14400), ("Until off", None))
 
 
@@ -38,11 +40,11 @@ def build(d):
     box = vbox(header(I.ON if active else I.OFF, "Keep awake", switch(active, toggle)))
     if active:
         left = (end - time.time()) / 60 if end else None
-        sub = (f"until {time.strftime('%H:%M', time.localtime(end))} · {left:.0f} min left"
-               if end else "until turned off")
+        sub = (f"Until {time.strftime(TIME, time.localtime(end))} · {left:.0f} min left"
+               if end else "Until turned off")
         box.append(hero("Awake", sub, C["yellow"]))
     else:
-        box.append(hero("Off", "normal idle timers", C["muted"]))
+        box.append(hero("Off", "Normal idle timers", C["muted"]))
 
     box.append(section("Stay awake for"))
     pills = [pill(name, lambda s=secs: start(s), active and (secs == d["duration"] if secs else not end))
@@ -53,7 +55,7 @@ def build(d):
     if d["stages"]:
         box.append(section("Idle timers"))
         for name, mins in d["stages"]:
-            box.append(kv(name, "paused" if active else f"after {mins} min",
+            box.append(kv(name, "Paused" if active else f"After {mins} min",
                           C["muted"] if active else None))
     if d["others"]:
         box.append(section("Also held by"))

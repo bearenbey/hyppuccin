@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TESTS = ROOT / "tests"
 # Left out of a scratch copy: large, or not part of the desktop
 NOT_COPIED = {"distro", "qemu", "web", "wallpapers", ".git", "__pycache__", "node_modules"}
+OWN_TABLES = ("input.mice",)   # tables of your own in rice.toml: no defaults, shipped empty
 STUB_RICE = "#!/bin/sh\n# the tests' stand-in: draws nothing, reloads nothing\nexit 0\n"
 
 
@@ -47,12 +48,35 @@ def run_group(title, fn, *args):
     return g
 
 
+def shipped_lead():
+    """rice.toml as hyppuccin ships it, which the tests read instead of yours (the owner,
+    2026-12-05), so your own settings never fail them: your file with every setting back
+    at its default (leadfile.DEFAULTS, which the shipped file matches) and your own tables
+    emptied. Its comments, order and keys stay, so a setting the file lacks, or one with
+    no default, still shows. On GitHub the file is the shipped one, so nothing changes."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import leadfile
+    text = (ROOT / "rice.toml").read_text()
+    for sec, key in leadfile.key_values(text):
+        if sec in OWN_TABLES:
+            text = leadfile.without_key(text, sec, key)
+            continue
+        d = leadfile.DEFAULTS
+        for k in [*(sec.split(".") if sec else []), key]:
+            d = d.get(k, KeyError) if isinstance(d, dict) else KeyError
+        if d is not KeyError and not isinstance(d, dict):
+            text = leadfile.with_key(text, sec, key, d)
+    return text
+
+
 def scratch_tree(dest, stub_rice=True):
-    """A copy of the project in dest, without NOT_COPIED. stub_rice: `rice` is a stand-in
-    (Settings runs `rice apply` after a save, which would reload the live desktop)."""
+    """A copy of the project in dest, without NOT_COPIED, with rice.toml as shipped
+    (shipped_lead). stub_rice: `rice` is a stand-in (Settings runs `rice apply` after a
+    save, which would reload the live desktop)."""
     def ignore(_d, names):
         return [n for n in names if n in NOT_COPIED]
     shutil.copytree(ROOT, dest, ignore=ignore, symlinks=False, ignore_dangling_symlinks=True)
+    (dest / "rice.toml").write_text(shipped_lead())
     if stub_rice:
         (dest / "rice").write_text(STUB_RICE)
         (dest / "rice").chmod(0o755)
@@ -107,6 +131,8 @@ def gtk_script(g, script, tree, env, *args, timeout=120, log=None):
             g.check(name, line.startswith("PASS"), detail)
     if code is None:
         g.check(f"{script} finished", False, err)
-    elif code and len(g.results) == n:   # it died before reporting anything
+    elif len(g.results) == n or (code and all(ok for _, ok, _ in g.results[n:])):
+        # it reported nothing (an error while its window starts is only printed, and it
+        # exits 0), or it failed without a FAIL line (a crash after a PASS): it didn't finish
         last = [ln for ln in err.splitlines() if ln.strip()][-1:] or [f"exit {code}"]
-        g.check(f"{script} ran", False, last[0])
+        g.check(f"{script} ran to the end", False, last[0])

@@ -6,7 +6,13 @@
 # Suspend only when it's turned on (rice.toml [power], Settings → Power): on some
 # computers the screen stays black after waking.
 
-# Toggle: pressing the key again closes it
+case ${1-} in
+    ""|logout) ;;
+    -h|--help) sed -n '2,/^$/ s/^# \{0,1\}//p' "$0"; exit 0 ;;   # the header comment
+    *) echo "powermenu.sh: Unknown option $1. See powermenu.sh --help." >&2; exit 2 ;;
+esac
+
+# Toggle: opened while a rofi menu is open, it closes that menu instead
 pkill -x rofi && exit 0
 
 THEME="$HOME/.config/rofi/powermenu.rasi"
@@ -40,13 +46,14 @@ ITEMS=("${I_LOCK}|Lock")
 ITEMS+=("${I_LOGOUT}|Log out" "${I_REBOOT}|Reboot" "${I_POWER}|Shut down")
 
 menu() { # prints the chosen tile's label
-    local i glyph label choice
+    local i glyph label choice up
+    up=$(uptime -p)   # "up 6 hours", in sentence case: "Up 6 hours"
     # 100 px a tile, space.s between them, space.l padding each side (as powermenu.rasi)
     choice=$(for i in "${!ITEMS[@]}"; do
                  IFS='|' read -r glyph label <<<"${ITEMS[$i]}"
                  (( i )) && printf '|'
                  tile "$glyph" "$label"
-             done | pick "$(uptime -p)" \
+             done | pick "${up^}" \
                  -theme-str "window { width: $(( ${#ITEMS[@]} * (100 + SPACE_S) - SPACE_S + 2 * SPACE_L ))px; } listview { columns: ${#ITEMS[@]}; }")   # own size: the power menu's tiles
     [[ -n $choice ]] || return
     IFS='|' read -r _ label <<<"${ITEMS[$choice]}"

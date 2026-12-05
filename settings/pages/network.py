@@ -6,7 +6,7 @@ import wifi as NET
 from panel import C, S, Gtk, hbox, in_terminal, label, sh, switch, vbox
 
 from core import live_refresh
-from ui import errors, group, live_page, pill, row, value
+from ui import empty, errors, group, live_page, pill, row, value
 
 
 def wifi_build(d):
@@ -19,15 +19,14 @@ def wifi_build(d):
     elif d["eth"]:
         state = (active[3] or "Wired", f"Ethernet · {active[0]}")
     else:
-        band = ("5 GHz" if cur[3].startswith("5") else "6 GHz" if cur[3].startswith("6") else "2.4 GHz") if cur else ""
-        state = (active[3], f"Wi-Fi · {band} · {cur[2]}% · {cur[5]}" if cur else "Wi-Fi")
+        state = (active[3], f"Wi-Fi · {NET.band(cur[3])} · {cur[2]}% · {cur[5]}" if cur else "Wi-Fi")
     rows = [row(state[0], state[1], switch(d["radio"], netpanel.set_radio),
                 icon="\U000F05A9" if active else "\U000F05AA", icon_color=C["teal"] if active else C["red"], hero=True)]
     if info:
         rows += [row("IP address", None, value(info["ip"])), row("Gateway", None, value(info["gw"]))]
         if info["dns"]:
             rows.append(row("DNS", None, value(info["dns"])))
-        rows.append(row("Speed", None, value(f"{netpanel.DOWN} {info['down']}   {netpanel.UP} {info['up']}")))
+        rows.append(row("Speed", None, value(f"{netpanel.DOWN} {info['down']}   {netpanel.UP} {info['up']}", mono=True)))
     box.append(group("Connection", *rows))
 
     if d["vpn_profiles"]:
@@ -37,9 +36,9 @@ def wifi_build(d):
             v, pend = up.get(name), p.get(name)
             sub = pend or (f"{v['kind']} · {v['ip']}" if v and v.get("ip") else (v["kind"] if v else "Off"))
             sw = switch(bool(v), lambda on, n=name: netpanel.nm(n, "connection", "up" if on else "down", "id", n,
-                                                                done_msg="connecting…" if on else "disconnecting…"))
+                                                                done_msg="Connecting…" if on else "Disconnecting…"))
             sw.set_sensitive(not pend)
-            rows.append(row(name, sub, sw, icon="\U000F0582", icon_color=C["green"] if v else None, active=bool(v)))
+            rows.append(row(name, sub, sw, icon="\U000F0582", icon_color=C["teal"] if v else None, active=bool(v)))
         box.append(group("VPN", *rows))
 
     if d["radio"]:
@@ -51,12 +50,13 @@ def wifi_build(d):
             pend = p.get(ssid)
             sub = pend or " · ".join(x for x in ("Connected" if on else "Saved" if known else "",
                                                  "secured" if secured else "open", f"{sig}%") if x)
+            sub = sub[:1].upper() + sub[1:]   # sentence case: "Secured · 80%" when it's first
             action = label("Connected", "ok") if on else pill(
                 "Connect", lambda s_=ssid, sec=secured, k=known: netpanel.connect(s_, sec, k, d["saved"].get(s_)),
                 sensitive=not pend)
             rows.append(row(ssid, sub, action, icon=NET.sig_icon(sig), icon_color=C["teal"] if on else None,
                             active=on))
-        box.append(group("Networks", *(rows or [label("No networks found", "empty")])))
+        box.append(group("Networks", *(rows or [empty("No networks found")])))
     box.append(hbox(pill("\U000F0450  Rescan", lambda: (sh("nmcli", "dev", "wifi", "rescan"),
                                                        live_refresh(delay=3000))),
                     Gtk.Box(hexpand=True), pill("Advanced (nmtui)", lambda: in_terminal("nmtui")),
@@ -82,13 +82,14 @@ def bt_build(d):
         pend = d["pending"].get(x["mac"])
         sub = pend or " · ".join(s_ for s_ in ("Connected" if x["connected"] else "", x["kind"],
                                                f"battery {x['battery']}%" if x["battery"] is not None else "") if s_)
+        sub = sub[:1].upper() + sub[1:]   # sentence case: "Keyboard · battery 80%" when it's first
         act = pill("Disconnect" if x["connected"] else "Connect",
                    lambda m=x["mac"], c=x["connected"]: btpanel.bt(m, "disconnect" if c else "connect", m,
-                                                                  msg="disconnecting…" if c else "connecting…"),
+                                                                  msg="Disconnecting…" if c else "Connecting…"),
                    sensitive=on and not pend)
         rows.append(row(x["name"], sub, act, icon=x["icon"], icon_color=C["teal"] if x["connected"] else None,
                         active=x["connected"]))
-    box.append(group("Paired devices", *(rows or [label("No paired devices", "empty")])))
+    box.append(group("Paired devices", *(rows or [empty("No paired devices")])))
     box.append(hbox(Gtk.Box(hexpand=True), pill("\U000F0415  Pair a device…", btpanel.pair), margin_top=S))
     if (e := errors(d)):
         box.append(e)

@@ -14,7 +14,8 @@ def fonts(mono=False):
 
 
 def font_sample(lab, family):
-    lab.set_markup(f"<span font_family='{GLib.markup_escape_text(family)}'>The quick brown fox · 0123</span>")
+    """Short, so the row keeps room for its subtitle at a larger text size"""
+    lab.set_markup(f"<span font_family='{GLib.markup_escape_text(family)}'>Aa 0123</span>")
 
 
 def appearance_page(win):
@@ -42,22 +43,22 @@ def appearance_page(win):
     return page(
         "Appearance", "Colours, fonts, shapes and glass for the whole desktop (rice.toml).",
         group("Theme",
-              row("Colour theme", "Every app, the bar, menus, lock and login screen",
+              row("Colour theme", "The whole desktop; Qt apps on restart",
                   dropdown(theme_names(), L["theme"], pick_theme, search=True, em=17)),
               row("Make your own", "Theme maker: pick ten colours, preview, save",
                   pill("Open…", lambda: win.show_page("thememaker"))),
               row("Wallpaper", None, wp_label, pill("Choose…", lambda: sh(str(RICE), "wallpaper")))),
         group("Fonts",
-              font_row("Interface", None, "ui", fonts()),
-              font_row("Monospace", "Terminals and live numbers", "mono", fonts(mono=True)),
-              row("GTK apps", "Text size in px (16 px = 12 pt). Most GTK apps follow straight away",
+              font_row("Interface", "Qt apps on restart", "ui", fonts()),   # rice: qt6ct.conf, kdeglobals
+              font_row("Monospace", "Qt apps on restart", "mono", fonts(mono=True)),
+              row("GTK apps", "Text size in px (16 px = 12 pt). Most GTK apps follow at once",
                   spin("font", "gtk_size", L["font"].get("gtk_size", 16), 8, 32)),
               row("Qt apps", "Text size in px. Qt and KDE apps pick it up when restarted",
                   spin("font", "qt_size", L["font"].get("qt_size", 16), 8, 32))),
         group("Shape and spacing",
               row("Corner radius", "Windows, bar, menus, notifications, lock (px)",
                   spin("shape", "radius", L["shape"]["radius"], 0, 20)),
-              row("Outline opacity", "Lower blends edges in, for smoother corners",
+              row("Outline opacity", "Lower blends edges in",
                   fraction("shape", "border_opacity", L["shape"].get("border_opacity", 1), 0.2, 1)),
               row("Gaps between windows", "px; Hyprland doubles it between two windows",
                   spin("layout", "gaps_in", L["layout"]["gaps_in"], 0, 30)),
@@ -65,11 +66,11 @@ def appearance_page(win):
                   spin("layout", "gaps_out", L["layout"]["gaps_out"], 0, 40)),
               row("Window border", "px", spin("layout", "border_size", L["layout"]["border_size"], 0, 6))),
         group("Glass",
-              row("Opacity", "Drawers, menus, kitty: lower is more see-through",
+              row("Opacity", "Drawers, menus, kitty",
                   fraction("glass", "opacity", g["opacity"], 0.3, 1)),
-              row("Bar opacity", "More solid keeps the theme's colour",
+              row("Bar opacity", "Solid keeps the colour",
                   fraction("glass", "bar", g.get("bar", g["opacity"]), 0.3, 1)),
-              row("Notification opacity", "Cards pop up over anything, so usually more solid",
+              row("Notification opacity", "Usually more solid",
                   fraction("glass", "notifications", g["notifications"], 0.5, 1)),
               row("Blur radius", None, spin("glass", "blur_size", g["blur_size"], 0, 30)),
               row("Blur passes", "More passes: smoother, stronger blur",

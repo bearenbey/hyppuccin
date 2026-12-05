@@ -1,5 +1,5 @@
 """Real key presses, sent by Hyprland to this test's window only: typing in a text
-field and Ctrl+Z undoes the typing first; the next Ctrl+Z is the page's Undo.
+field and Ctrl + Z undoes the typing first; the next Ctrl + Z is the page's Undo.
 A harmless F24 goes first; nothing else is sent unless it reached this window.
 argv: TREE. Part of ./test settings."""
 import json
@@ -14,7 +14,7 @@ TREE = G.TREE
 seen = []   # keys this window received
 
 
-def keybinds():
+def desktop_keys():
     """The desktop's two shortcuts the test changed (tests/settings.py CUSTOM)."""
     d = tomllib.loads((TREE / "rice.toml").read_text())["shortcuts"]["desktop"]
     return d["terminal"], d["file_manager"]
@@ -48,7 +48,7 @@ def steps(win):
     page = win.stack.get_visible_child()
     reset = next(w for w in walk(page) if isinstance(w, Gtk.Button) and w.get_label() == "Reset all")
     search = next(w for w in walk(page) if isinstance(w, Gtk.SearchEntry))
-    before = keybinds()
+    before = desktop_keys()
     if not check("there are changed shortcuts to reset (else the rest proves nothing)", before != DEFAULT, before):
         return
     reset.emit("clicked")
@@ -65,22 +65,22 @@ def steps(win):
     check("typing reaches the search field", search.get_text() == "ab", repr(search.get_text()))
     send("CTRL", "z")
     yield 400
-    check("Ctrl+Z in the field undoes the typing", search.get_text() == "", repr(search.get_text()))
-    check("…and leaves the reset alone", keybinds() == DEFAULT, keybinds())
+    check("Ctrl + Z in the field undoes the typing", search.get_text() == "", repr(search.get_text()))
+    check("…and leaves the reset alone", desktop_keys() == DEFAULT, desktop_keys())
     send("CTRL", "z")
     yield 500
-    check("the next Ctrl+Z, with nothing left to undo in the field, is the page's Undo",
-          keybinds() == before, keybinds())
+    check("the next Ctrl + Z, with nothing left to undo in the field, is the page's Undo",
+          desktop_keys() == before, desktop_keys())
     check("…and the Undo offer is gone", not G.undo_offered(page))
     reset.emit("clicked")
     yield 300
     reset.grab_focus()
     send("CTRL", "z")
     yield 400
-    check("off the field, Ctrl+Z is the page's Undo at once", keybinds() == before, keybinds())
+    check("off the field, Ctrl + Z is the page's Undo at once", desktop_keys() == before, desktop_keys())
     send("CTRL", "z")
     yield 400
-    check("Ctrl+Z with nothing to undo changes nothing", keybinds() == before and search.get_text() == "")
+    check("Ctrl + Z with nothing to undo changes nothing", desktop_keys() == before and search.get_text() == "")
 
 
 G.app(steps)

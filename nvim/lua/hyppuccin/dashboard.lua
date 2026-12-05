@@ -104,7 +104,7 @@ local function render()
     add("")
     for i, t in ipairs(todos) do
       if i > TODOS then
-        local more = "… more: :Todos"
+        local more = "… more: " .. (given.Todos or ":Todos")
         add(left .. more, { { #left, #left + #more, "HyDashTodoFile" } })
         break
       end
@@ -260,7 +260,6 @@ function M.open()
   end
   map("<CR>", activate)
   map("<2-LeftMouse>", activate)
-  map("q", "<cmd>enew<cr>")
   map("<Esc>", "<cmd>enew<cr>")
   for _, k in ipairs({ "gg", "<Home>" }) do
     map(k, function() M.select(1) end)
@@ -283,8 +282,11 @@ function M.open()
     group = group,
     buffer = buf,
     callback = function()
-      vim.api.nvim_clear_autocmds({ group = group })
-      state.buf = nil
+      -- :Dashboard over a dashboard wipes the old one after open() made the new one
+      if state.buf == buf then
+        vim.api.nvim_clear_autocmds({ group = group })
+        state.buf = nil
+      end
     end,
   })
   render()

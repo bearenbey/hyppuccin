@@ -10,10 +10,13 @@ import re
 import select
 import signal
 import subprocess
+import time
 from pathlib import Path
 
+import term   # tools/term.py: DESIGN.md → Terminal output
+
 ROOT = Path(__file__).resolve().parent.parent
-SKIP_DIRS = {".git", "__pycache__", "node_modules"}
+SKIP_DIRS = {".git", "__pycache__", "node_modules", "distro"}   # distro/ builds the ISO: no installed hyppuccin has it
 
 
 def project_files():
@@ -79,8 +82,11 @@ def doctor_hypr():
     out = subprocess.run(["hyprctl", "configerrors"], capture_output=True, text=True,
                          timeout=10).stdout.strip()
     if out and out != "no errors":
-        print("  " + out.replace("\n", "\n  "))
-        return 1
+        lines = [line.strip() for line in out.splitlines() if line.strip()]
+        for line in lines:
+            term.error(line)
+        return len(lines)
+    term.did("No config errors")
     return 0
 
 
@@ -90,7 +96,7 @@ def doctor_bar():
     try:
         conf = json.loads(strip_jsonc((ROOT / "waybar/config.jsonc").read_text()))
     except (OSError, ValueError) as e:
-        print(f"  waybar/config.jsonc: doesn't parse: {e}")
+        term.error(f"waybar/config.jsonc doesn't parse: {e}")
         return 1
     mods = conf[0] if isinstance(conf, list) else conf
     checked = 0
@@ -103,10 +109,10 @@ def doctor_bar():
             cmd += " workspaces"    # which leaves the running bard's pid file alone
         res = first_line(cmd)
         if isinstance(res, Exception):
-            print(f"  {name}: failed: {res}")
+            term.error(f"{name} failed: {res}")
             problems += 1
         elif res is None:
-            print(f"  {name}: no output within 10 s")
+            term.error(f"{name} printed nothing within 10 s")
             problems += 1
         elif m.get("return-type") == "json":
             try:
@@ -114,9 +120,10 @@ def doctor_bar():
                 if not isinstance(update, dict) or "text" not in update:
                     raise ValueError("no \"text\"")
             except ValueError as e:
-                print(f"  {name}: bad JSON ({e}): {res.strip()[:80]}")
+                term.error(f"{name} printed bad JSON ({e}): {res.strip()[:80]}")
                 problems += 1
-    print(f"  ran {checked} module scripts")
+    if not problems:
+        term.did(f"Each of the {checked} module scripts printed its update")
     return problems
 
 
@@ -154,7 +161,7 @@ def doctor_drawers():
         try:
             tree = ast.parse(path.read_text(), str(path))
         except SyntaxError as e:
-            print(f"  waybar/scripts/{path.name}:{e.lineno}: syntax error: {e.msg}")
+            term.error(f"waybar/scripts/{path.name}:{e.lineno}: syntax error: {e.msg}")
             problems += 1
             continue
         aliases = {}
@@ -162,7 +169,7 @@ def doctor_drawers():
             if isinstance(node, ast.ImportFrom) and node.module and names(node.module) is not None:
                 for a in node.names:
                     if a.name != "*" and a.name not in names(node.module):
-                        print(f"  waybar/scripts/{path.name}:{node.lineno}: {node.module} has no {a.name}")
+                        term.error(f"waybar/scripts/{path.name}:{node.lineno}: {node.module} has no {a.name}")
                         problems += 1
             elif isinstance(node, ast.Import):
                 for a in node.names:
@@ -171,9 +178,11 @@ def doctor_drawers():
         for node in ast.walk(tree):
             if (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
                     and node.value.id in aliases and node.attr not in names(aliases[node.value.id])):
-                print(f"  waybar/scripts/{path.name}:{node.lineno}: "
-                      f"{aliases[node.value.id]} has no {node.attr}")
+                term.error(f"waybar/scripts/{path.name}:{node.lineno}: "
+                           f"{aliases[node.value.id]} has no {node.attr}")
                 problems += 1
+    if not problems:
+        term.did("Every name they use exists")
     return problems
 
 
@@ -183,10 +192,10 @@ def doctor_scripts():
     for path in sorted(p for p in project_files() if p.name.endswith(".sh")):
         r = subprocess.run(["bash", "-n", str(path)], capture_output=True, text=True)
         if r.returncode:
-            print(f"  {rel(path)}: {r.stderr.strip().splitlines()[-1]}")
+            term.error(f"{rel(path)}: {r.stderr.strip().splitlines()[-1]}")
             problems += 1
         if not os.access(path, os.X_OK) and path.read_text().startswith("#!"):   # sourced files may skip it
-            print(f"  {rel(path)}: not executable")
+            term.error(f"{rel(path)} isn't executable")
             problems += 1
     refs = re.compile(r"~/\.config/[\w./-]+")
     config_home = Path.home() / ".config"
@@ -200,34 +209,45 @@ def doctor_scripts():
         for ref in sorted(set(refs.findall(text))):
             target = config_home / ref[len("~/.config/"):].rstrip(".")
             if not target.exists():
-                print(f"  {rel(p)}: {ref} doesn't exist")
+                term.error(f"{rel(p)}: {ref} doesn't exist")
                 problems += 1
+    if not problems:
+        term.did("Every script reads, and every ~/.config path exists")
     return problems
 
 
 def rice_check():
-    """`rice check`, as its own program: its lines, indented as it prints them."""
+    """`rice check`, as its own program: each problem it prints, then its result line."""
     r = subprocess.run([str(ROOT / "rice"), "check"], capture_output=True, text=True)
-    out = (r.stdout + r.stderr).rstrip("\n")
-    if r.returncode and out:
-        print(out)
-    return 1 if r.returncode else 0
+    lines = [line.strip() for line in (r.stdout + r.stderr).splitlines() if line.strip()]
+    if not r.returncode:
+        term.did(lines[-1] if lines else "No problems")
+        return 0
+    problems = lines[:-1] if lines and re.fullmatch(r"\d+ problems?", lines[-1]) else lines
+    for line in problems:
+        term.error(line)
+    return len(problems) or 1
 
 
 def run():
-    """`hyppuccin doctor`: every check, step by step. → the exit status (1: problems)."""
-    total = 0
+    """`hyppuccin doctor`: every check, step by step, in hyppuccin's terminal pieces.
+    → the exit status (1: problems). Each check says its own result."""
+    started, total = time.time(), 0
     steps = [("Theme and hardcoded colours (rice check)", rice_check)]
     if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
         steps.append(("Hyprland config", doctor_hypr))
     steps += [("Bar modules (each script run once)", doctor_bar),
               ("Drawers (names they use from panel.py and module scripts)", doctor_drawers),
               ("Shell scripts and ~/.config paths", doctor_scripts)]
+    term.STEPS = len(steps)
+    term.title("Check the desktop", f"hyppuccin doctor · {term.home(ROOT)}")
     for title, fn in steps:
-        print(f"{title}:")
-        n = fn()
-        if not n:
-            print("  ok")
-        total += n
-    print("All good." if not total else f"{total} problem(s).")
-    return 1 if total else 0
+        term.step(title)
+        total += fn()
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        term.note("Hyprland's config was left out: it's read only inside a Hyprland session")
+    if total:
+        term.die(f"{total} problem{'s' * (total != 1)} ({term.took(started)}). Each is listed above "
+                 "with where it is; fix them, then run hyppuccin doctor again.")
+    term.last("No problems", term.took(started))
+    return 0

@@ -65,26 +65,28 @@ def printing_page(_win):
             holder.append(group("Printing service", row(
                 "Printing is off", d["error"],
                 pill("Start it", lambda: in_popup("rice-popup", "Start printing",
-                                                  "sudo systemctl enable --now cups.socket avahi-daemon.service")),
+                                                  "sudo systemctl enable --now cups.socket avahi-daemon.service",
+                                                  on_done=refresh)),
                 icon=WARN, icon_color=C["yellow"])))
             return
         rows = []
         for p in d["printers"]:
             n, is_def = p["name"], p["name"] == d["default"]
-            rows.append(row(n, f"{p['state'] or '?'} · {p['uri']}",
+            state = p["state"] or "?"
+            rows.append(row(n, f"{state[:1].upper()}{state[1:]} · {p['uri']}",   # sentence case: "Idle · ipp://…"
                             pill("Default", lambda n=n: act(["lpoptions", "-d", n], f"\U000F012C  {n} is the default"),
                                  on=is_def),
                             pill("Test page", lambda n=n: act(
                                 ["lp", "-d", n, "/usr/share/cups/data/testprint"], f"\U000F012C  Test page sent to {n}")),
                             confirm_button("Remove", lambda n=n: act(["lpadmin", "-x", n], f"\U000F012C  Removed {n}")),
-                            icon=PRINTER_ICON, active=is_def))
+                            icon=PRINTER_ICON))
         holder.append(group(f"Printers ({len(rows)})", *rows) if rows else
                       group("Printers", row("No printers yet", "Search the network below, or add one by its address")))
         jobs = d["jobs"]
         holder.append(group("Print queue", row(
             f"{plural(len(jobs), 'job')} waiting" if jobs else "Nothing waiting",
             ", ".join(jobs[:6]) or None,
-            pill("Cancel all", lambda: act(["cancel", "-a"], "\U000F012C  Queue cleared")) if jobs else None)))
+            confirm_button("Cancel all", lambda: act(["cancel", "-a"], "\U000F012C  Queue cleared")) if jobs else None)))
 
     def search():
         say("Searching the network and USB… (this takes about 15 s)", tone="muted")

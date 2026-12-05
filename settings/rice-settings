@@ -3,8 +3,8 @@
 
   rice-settings [PAGE]    open (or raise) it on PAGE, or on a tab's first page. Pages:
                           appearance thememaker bar launcher weather input shortcuts kitty
-                          tmux a11y displays graphics nightlight sound wifi bluetooth power
-                          security repos printing (with CUPS) user about
+                          tmux nvim a11y displays graphics nightlight sound wifi bluetooth
+                          power security repos printing (with CUPS) user about
                           Tabs that aren't also a page: desktop network system
                           An unknown PAGE prints the usage to stderr and exits 2.
   rice-settings --help    the usage, with the pages and tabs there are (window.py)
@@ -34,11 +34,9 @@ import panel  # noqa: E402  (first: layer-shell preload for the drawers' kit; cl
 from gi.repository import Gdk, Gio  # noqa: E402
 from panel import GLib, Gtk  # noqa: E402
 
-from core import STATE_HOME, GLibUnix  # noqa: E402
+from core import LOG, GLibUnix  # noqa: E402
 from ui import css  # noqa: E402
 from window import PAGE, PAGES, TAB, TABS, Window, cleanup  # noqa: E402
-
-LOG = STATE_HOME / "rice/settings.log"
 
 
 def detach_console():

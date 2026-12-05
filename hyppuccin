@@ -35,6 +35,7 @@ arch-install.sh and the ISO all make one. It updates from the repository it was
 cloned from, until `hyppuccin source` says otherwise. Theming and settings: `rice`.
 """
 import fcntl
+import getpass
 import os
 import re
 import shutil
@@ -54,6 +55,8 @@ import source  # noqa: E402  (hyppuccin's own repository; addresses as you'd say
 
 STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "rice"
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir())
+# the installed login screen (`hyppuccin greeter` puts it there; ./test update points elsewhere)
+GREETD = Path(os.environ.get("HYPPUCCIN_GREETD") or "/etc/greetd/config.toml")
 LEAD = "rice.toml"
 UNION = {"rofi/apps.txt"}     # lists of names: where you both added lines, keep both
 UPDATE_AVAILABLE = 10         # `update --check`'s exit status when there is one
@@ -67,7 +70,7 @@ MOVED_TIP = "refs/hyppuccin/moved-from"
 
 # ── Look: DESIGN.md → Terminal output, shared with install.sh (tools/term.sh) ──
 import term  # noqa: E402
-from term import GREEN, MUTED, R, YELLOW, did, die, home, warn  # noqa: E402
+from term import MUTED, R, YELLOW, did, die, home, warn  # noqa: E402
 
 
 def git(*args, raw=False, stdin=None, timeout=60, check=True):
@@ -80,7 +83,7 @@ def git(*args, raw=False, stdin=None, timeout=60, check=True):
         die(f"git {args[0]} took too long. Check your internet connection, then try again.")
     if check and r.returncode:
         err = r.stderr.decode(errors="replace").strip()
-        die(f"git {args[0]} failed: {err[:400]}")
+        die(f"git {args[0]} failed: {err[:400]}. Fix what it says, then try again.")
     return r.stdout if raw else r.stdout.decode(errors="surrogateescape")
 
 
@@ -201,7 +204,8 @@ def merge_settings(base, ours, theirs):
     Per setting: a value you changed (or added) stays yours; one you never changed
     follows hyppuccin (its new default, or gone if hyppuccin dropped it); one you
     deleted stays deleted, which keeps it at hyppuccin's default (tools/leadfile.py
-    DEFAULTS). Starting from hyppuccin's file keeps its new comments."""
+    DEFAULTS), unless hyppuccin changed its value: then it's back, at the new one.
+    Starting from hyppuccin's file keeps its new comments."""
     b, o, t = leadfile.key_values(base), leadfile.key_values(ours), leadfile.key_values(theirs)
     text, kept, dropped = theirs, [], []
     for (sec, key), val in o.items():
@@ -238,7 +242,8 @@ def merge_file(ours, base, theirs, union):
 
 
 class Step:
-    """One file of the update. kind: update | delete | chmod | merge | settings | keep | redraw."""
+    """One file of the update. kind: update | delete | chmod | merge | settings | keep | redraw.
+    An update step has new=True for a file the old version didn't have."""
     def __init__(self, kind, path, data=None, mode=None, why="", **extra):
         self.kind, self.path, self.data, self.mode, self.why = kind, path, data, mode, why
         self.__dict__.update(extra)
@@ -258,7 +263,7 @@ def plan(head, target):
 
         def take():   # hyppuccin's version (or its deletion)
             if t:
-                steps.append(Step("update", p, t_data, t_mode))
+                steps.append(Step("update", p, t_data, t_mode, new=b is None))
             elif o:
                 steps.append(Step("delete", p))
 
@@ -396,7 +401,8 @@ def keep_copies(old):
                 link.unlink()
                 new.rename(link)
         except OSError as e:
-            warn(f"{home(link)} points at a file hyppuccin removed, and copying it failed ({e.strerror})")
+            warn(f"{home(link)} points at a file hyppuccin removed, and copying it failed ({e.strerror}). "
+                 f"Its last version is in git: git -C {home(ROOT)} show {old[:12]}:{rel}")
         else:
             did(f"{home(link)} is now your own copy {MUTED}(hyppuccin removed it){R}")
 
@@ -451,36 +457,43 @@ def report(steps, backup, dry):
     if plain:
         n = len(plain)
         did(f"{'Would update' if dry else 'Updated'} {n} file{'s' * (n != 1)} you hadn't changed")
-        label = {"update": "new    ", "delete": "removed", "chmod": "mode   "}
+        label = {"delete": "Removed", "chmod": "Mode   "}
         for s in plain:
+            what = label.get(s.kind) or ("New    " if getattr(s, "new", False) else "Updated")
             if dry:
-                term.info(f"{MUTED}{label[s.kind]}{R} {s.path}")
+                term.info(f"{MUTED}{what}{R} {s.path}")
             else:
-                term.each(f"{label[s.kind].strip()} {s.path}")
+                term.each(f"{what.strip()} {s.path}")   # "New …", "Updated …", "Removed …", "Mode …"
     if by.get("merge"):
         n = len(by["merge"])
         did(f"{'Would merge' if dry else 'Merged'} hyppuccin's changes into {n} file{'s' * (n != 1)} you edited")
-        for s in by["merge"]:
-            term.info(f"{GREEN}merged{R}  {s.path}")
+        for s in by["merge"]:   # listed in a dry run, else with --verbose and in the log
+            if dry:
+                term.info(f"{MUTED}Merged{R}  {s.path}")
+            else:
+                term.each(f"Merged {s.path}")
     if by.get("keep"):
         n = len(by["keep"])
         warn(f"{'Would keep' if dry else 'Kept'} your version of {n} file{'s' * (n != 1)}")
-        for s in by["keep"]:
-            term.info(f"{YELLOW}kept{R}    {s.path} {MUTED}— {s.why}{R}")
+        for s in by["keep"]:   # the warning's lines: on stderr with it
+            term.info(f"{YELLOW}Kept{R}    {s.path} {MUTED}— {s.why}{R}", err=True)
         if not dry and any(s.data is not None for s in by["keep"]):
-            term.info(f"{MUTED}hyppuccin's versions are in {home(backup / 'hyppuccin')}{R}")
+            term.info(f"{MUTED}hyppuccin's versions are in {home(backup / 'hyppuccin')}{R}", err=True)
     for s in by.get("settings", []):
         did(f"rice.toml: {'would keep' if dry else 'kept'} your {len(s.kept)} "
            f"setting{'s' * (len(s.kept) != 1)}" + (f", {len(s.new)} new" if s.new else ""))
         for sec, key, val, new in s.kept:   # all of them in a dry run, else the ones whose default moved
             if new is not MISSING:
-                term.info(f"{YELLOW}yours{R}   {setting(sec, key)} = {shown(val)} {MUTED}(hyppuccin's default is now {shown(new)}){R}")
+                term.info(f"{YELLOW}Yours{R}   {setting(sec, key)} = {shown(val)} {MUTED}(hyppuccin's default is now {shown(new)}){R}")
             elif dry:
-                term.info(f"yours   {setting(sec, key)} = {shown(val)}")
+                term.info(f"Yours   {setting(sec, key)} = {shown(val)}")
         for sec, key, val in s.dropped:
-            term.info(f"{YELLOW}gone{R}    {setting(sec, key)} {MUTED}is no longer a setting (yours was {shown(val)}){R}")
-        for sec, key, val in s.new:
-            term.info(f"{GREEN}new{R}     {setting(sec, key)} = {shown(val)}")
+            term.info(f"{YELLOW}Gone{R}    {setting(sec, key)} {MUTED}is no longer a setting (yours was {shown(val)}){R}")
+        for sec, key, val in s.new:   # counted above; listed in a dry run, else with --verbose and in the log
+            if dry:
+                term.info(f"{MUTED}New{R}     {setting(sec, key)} = {shown(val)}")
+            else:
+                term.each(f"New {setting(sec, key)} = {shown(val)}")
     if by.get("redraw"):
         k = len(by["redraw"])
         term.info(f"{MUTED}{k} theme file{'s' * (k != 1)} {'would be' if dry else 'will be'} redrawn from your theme{R}")
@@ -569,8 +582,13 @@ def number(v):
 
 
 def keys_shown(keys):
-    """"SUPER + SHIFT + Q" as DESIGN.md writes keys: "Super + Shift + Q"."""
-    return " + ".join(k.capitalize() if len(k) > 1 else k for k in keys.split(" + "))
+    """"SUPER + SHIFT + Q" as DESIGN.md writes keys: "Super + Shift + Q" (shortcuts.py's
+    names: XF86AudioPlay is "Play", period is "."); as it was if it can't be read."""
+    import shortcuts   # tools/shortcuts.py, from this hyppuccin
+    try:
+        return shortcuts.shown("desktop", shortcuts.from_hypr(keys))
+    except ValueError:
+        return keys
 
 
 def notices(old):
@@ -630,7 +648,7 @@ def keybinds_to_shortcuts():
         for line in said:
             term.info(line)
     for why in left:
-        warn(f"{why}, so your change to it was left out")
+        warn(f"{why}, so your change to it was left out. Set it again in Settings → Shortcuts.")
 
 
 def theme():
@@ -645,7 +663,7 @@ def drew(out):
     reloaded = []
     for line in out:
         if line.startswith("  wrote "):
-            term.each(f"drew {line[len('  wrote '):]}")
+            term.each(f"Drew {line[len('  wrote '):]}")
             continue
         if not line.strip():
             continue
@@ -665,9 +683,8 @@ def drew(out):
 def check_checkout():
     """This folder must be a clean-ish git clone of hyppuccin on a branch that follows a
     repository (GitHub's, or the one `hyppuccin source` set)."""
-    top = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--show-toplevel"],
-                         capture_output=True, text=True, env=GIT_ENV)
-    if top.returncode or Path(top.stdout.strip()).resolve() != ROOT:
+    top = git("rev-parse", "--show-toplevel", check=False).strip()   # git(): says so if git isn't installed
+    if not top or Path(top).resolve() != ROOT:
         die(f"{home(ROOT)} isn't a git clone of hyppuccin, so it can't be updated from GitHub. "
             "A copy without its .git folder is updated by hand.")
     branch = git("symbolic-ref", "-q", "--short", "HEAD", check=False).strip()
@@ -702,7 +719,7 @@ def cmd_update(args):
     term.VERBOSE = bool({"-v", "--verbose"} & set(args))
     unknown = [a for a in args if a not in ("--dry-run", "--check", "-v", "--verbose")]
     if unknown:
-        die(f"Unknown option {unknown[0]}. See hyppuccin help.")
+        die(f"Unknown option {unknown[0]}. See hyppuccin help.", 2)
     _, remote, merge = check_checkout()
     lock = hold_lock()
 
@@ -731,8 +748,8 @@ def cmd_update(args):
         before = [f"^{MOVED_TIP}"] if moved and git_ok("rev-parse", "-q", "--verify", MOVED_TIP) else []
         own = unique_commits([head, f"^{target}", *before], target)
         if own:
-            for c in own[:10]:
-                term.info(c)
+            for c in own[:10]:   # the error's "(above)": on stderr with it
+                term.info(c, err=True)
             keep = (f"rebase --autostash --onto @{{upstream}} {MOVED_TIP}" if before else "pull --rebase --autostash")
             die(f"This clone has {len(own)} commit{'s' * (len(own) != 1)} of your own that {where} doesn't have "
                 f"(above), so it isn't updated. Update it yourself, keeping them: git -C {home(ROOT)} {keep}")
@@ -813,7 +830,7 @@ def finish(old):
     started = os.environ.pop("HYPPUCCIN_STARTED", "")
     if os.environ.get("HYPPUCCIN_LOG"):
         term.LOG = Path(os.environ.pop("HYPPUCCIN_LOG"))
-        term.STEPS, term._count["step"] = 2, 1
+        term.steps(2, done=1)
     term.VERBOSE = bool(os.environ.pop("HYPPUCCIN_VERBOSE", ""))
     term.step("Theme")
     keep_copies(old)
@@ -857,15 +874,15 @@ def finish(old):
         flags = " --with-printing" if run("systemctl", "is-enabled", "-q", "cups.socket") else ""
         todo.append(f"{home(ROOT)}/install.sh{flags}   {MUTED}new packages, links, services or app drawer entries; "
                     f"it skips what's done{R}")
-    if touched("greetd/"):
+    if touched("greetd/") and login_screen_differs():
         todo.append(f"hyppuccin greeter   {MUTED}the login screen changed; it prints the sudo commands{R}")
     if touched("plymouth/") and Path("/usr/share/plymouth/themes/rice").is_dir():
-        todo.append(f"rice plymouth  {MUTED}the boot splash changed; it prints the sudo commands{R}")
+        todo.append(f"rice plymouth   {MUTED}the boot splash changed; it prints the sudo commands{R}")
     if todo:
         print()
         warn("To finish, run in a terminal:", top=True)
-        for t in todo:
-            term.info(t)
+        for t in todo:   # the warning's lines: on stderr with it
+            term.info(t, err=True)
     if not applied:
         die(f"hyppuccin {version()} is in, but it isn't drawn in your theme yet: fix what rice apply says above, "
             "then run rice apply")
@@ -877,10 +894,24 @@ def finish(old):
 
 # ── The login screen ────────────────────────────────────────────────────
 
+def greeter_config(user):
+    """greetd/config.toml as `hyppuccin greeter` installs it: with user as the login."""
+    return re.sub(r"(?m)^user = .*", f'user = "{user}"', (ROOT / "greetd/config.toml").read_text())
+
+
+def login_screen_differs():
+    """Whether the installed login screen's settings differ from what `hyppuccin
+    greeter` would install now. A changed comment doesn't count; a file it can't read
+    does (it might need installing)."""
+    try:
+        return tomllib.loads(GREETD.read_text()) != tomllib.loads(greeter_config(getpass.getuser()))
+    except (OSError, ValueError):   # TOMLDecodeError and UnicodeDecodeError are ValueErrors
+        return True
+
+
 def greeter():
     """/etc/greetd needs root, so only print the commands. The autologin user is
     filled in, so the file in the project needn't match this machine's user."""
-    import getpass
     user = getpass.getuser()
     print("Login screen (needs sudo):")
     print(f"  sed 's/^user = .*/user = \"{user}\"/' {ROOT / 'greetd/config.toml'} | sudo tee /etc/greetd/config.toml >/dev/null")
@@ -908,9 +939,9 @@ def reach(where, *args):
 
 def cmd_source(args):
     """Say where updates come from, or (ADDRESS [BRANCH] | --reset) change it."""
-    if len(args) > 2 or (args[:1] == ["--reset"] and len(args) > 1) or any(
+    if len(args) > 2 or ("--reset" in args and len(args) > 1) or any(
             a.startswith("-") and a != "--reset" for a in args):
-        die("Use it as hyppuccin source, hyppuccin source ADDRESS [BRANCH] or hyppuccin source --reset.")
+        die("Use it as hyppuccin source, hyppuccin source ADDRESS [BRANCH] or hyppuccin source --reset.", 2)
     branch, remote, merge = check_checkout()
     url = git("config", "--get", f"remote.{remote}.url", check=False).strip() or remote
     follows = merge.removeprefix("refs/heads/")
@@ -939,7 +970,8 @@ def cmd_source(args):
     term.status()
     missing = [f for f in ("hyppuccin", "rice.toml") if not git_ok("cat-file", "-e", f"{tip}:{f}")]
     if missing:
-        die(f"{where} doesn't look like hyppuccin: it has no {term.listed(missing)}. Nothing was changed.")
+        die(f"{where} doesn't look like hyppuccin: it has no {term.listed(missing)}. Nothing was changed. "
+            "Check the address, then run hyppuccin source again.")
 
     # Remember where this clone's files came from, until an update moves them: what
     # only that source had isn't a commit of yours (cmd_update). Changing again before
@@ -978,8 +1010,7 @@ def main():
     if args[:1] in ([], ["help"], ["-h"], ["--help"]):
         print(__doc__.strip())
         sys.exit(0)
-    print(__doc__.strip(), file=sys.stderr)
-    sys.exit(2)
+    die(f"Unknown command or option {' '.join(args)}. See hyppuccin --help.", 2)
 
 
 if __name__ == "__main__":

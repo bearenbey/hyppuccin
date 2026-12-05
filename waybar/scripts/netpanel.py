@@ -4,7 +4,7 @@ Wi-Fi on/off and nearby networks (click to connect).
 Opened by clicking the bar's network module; run again (or Esc) to close."""
 import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
 from panel import (live, run_live, Jobs, header, section, hero, kv, vbox, item, item_list, scrolled,
-                   button, footer, switch, label, sh, in_terminal, C, S, SIZE)
+                   button, footer, switch, label, colored, sh, in_terminal, C, S, SIZE)
 
 from common import cmd_out
 import wifi as N  # links(), networks(), vpns() … are shared with the bar module
@@ -44,16 +44,16 @@ def get():
             "vpn_profiles": vpn_profiles, "vpns": N.vpns(), "info": info, **jobs.state()}
 
 
-def nm(name, *args, done_msg="working…"):
+def nm(name, *args, done_msg="Working…"):
     """Run nmcli in the background, marking `name` as pending until it finishes."""
     jobs.run(name, ["nmcli", *args], done_msg)
 
 
 def connect(ssid, secured, known, profile=None):
     if known:
-        nm(ssid, "connection", "up", "id", profile or ssid, done_msg="connecting…")
+        nm(ssid, "connection", "up", "id", profile or ssid, done_msg="Connecting…")
     elif not secured:
-        nm(ssid, "device", "wifi", "connect", ssid, done_msg="connecting…")
+        nm(ssid, "device", "wifi", "connect", ssid, done_msg="Connecting…")
     else:  # needs a password: nmtui asks for it
         in_terminal("nmtui-connect", ssid)
 
@@ -67,15 +67,14 @@ def current(d):
     """The hero for the connection in use."""
     active = d["active"]
     if not active:
-        return hero("Offline", "Wi-Fi off" if not d["radio"] else "not connected", C["red"])
+        return hero("Offline", "Wi-Fi off" if not d["radio"] else "Not connected", C["red"])
     if d["eth"]:
-        return hero(active[3] or "Wired", f"Ethernet · {active[0]}", C["teal"])
+        return hero(active[3] or "Wired", f"Ethernet · {active[0]}")
     sub = "Wi-Fi"
     cur = next((n for n in d["nets"] if n[0] == "yes"), None)
     if cur:
-        band = "5 GHz" if cur[3].startswith("5") else "6 GHz" if cur[3].startswith("6") else "2.4 GHz"
-        sub = f"Wi-Fi · {band} · {cur[2]}% · {cur[5]}"
-    return hero(active[3], sub, C["teal"])
+        sub = f"Wi-Fi · {N.band(cur[3])} · {cur[2]}% · {cur[5]}"
+    return hero(active[3], sub)
 
 
 def vpn_rows(d):
@@ -84,11 +83,12 @@ def vpn_rows(d):
     for name in d["vpn_profiles"]:
         v = up.get(name)
         p = d["pending"].get(name)
-        sub = p or (f"{v['kind']} · {v['ip']}" if v and v["ip"] else (v["kind"] if v else "off"))
-        rows.append(item("\U000F0582", name, sub, "connected" if v else "", active=bool(v),
+        sub = p or (f"{v['kind']} · {v['ip']}" if v and v["ip"] else (v["kind"] if v else "Off"))
+        state = colored("Connected", C["green"], "right", xalign=1) if v else ""   # good: green
+        rows.append(item("\U000F0582", name, sub, state, active=bool(v),
                          on_click=None if p else (lambda n=name, on=bool(v):
                                                   nm(n, "connection", "down" if on else "up", "id", n,
-                                                     done_msg="disconnecting…" if on else "connecting…"))))
+                                                     done_msg="Disconnecting…" if on else "Connecting…"))))
     return rows
 
 
@@ -100,7 +100,7 @@ def wifi_rows(d):
         known = n[1] in d["known"]
         sig = int(n[2] or 0)
         p = d["pending"].get(n[1])
-        sub = p or ("connected" if on else ("saved" if known else ("secured" if secured else "open")))
+        sub = p or ("Connected" if on else ("Saved" if known else ("Secured" if secured else "Open")))
         right = ("\U000F033E  " if secured else "") + f"{sig}%"
         rows.append(item(N.sig_icon(sig), n[1], sub, right, active=on,
                          on_click=None if on or p else (lambda s=n[1], sec=secured, k=known:
@@ -114,7 +114,7 @@ def build(d):
     if info:
         box.append(vbox(kv("IP address", info["ip"]), kv("Gateway", info["gw"]),
                         kv("DNS", info["dns"]) if info["dns"] else None,
-                        kv("Speed", f"{DOWN} {info['down']}   {UP} {info['up']}"), margin_top=S))
+                        kv("Speed", f"{DOWN} {info['down']}   {UP} {info['up']}", mono=True), margin_top=S))
     if d["vpn_profiles"]:
         box.append(section("VPN"))
         box.append(item_list(vpn_rows(d)))
@@ -122,7 +122,7 @@ def build(d):
         box.append(section("Wi-Fi networks"))
         box.append(scrolled(item_list(wifi_rows(d), "No networks found"), SIZE["row"] * 7))
     if d["error"]:
-        box.append(label(d["error"], "note", wrap=True))
+        box.append(label(d["error"], "note", "bad", wrap=True))
 
     box.append(footer(button("\U000F0450  Rescan", lambda: (sh("nmcli", "dev", "wifi", "rescan"),
                                                            live.refresh(delay=3000))),

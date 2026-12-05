@@ -52,12 +52,12 @@ def view():
     st = state()
     sink, src = st["sink"], st["src"]
     if not sink:
-        return "\U000F075F", "no audio", "muted"
+        return "\U000F075F", "No audio", "muted"
     v, muted = vol(sink), sink["mute"]
     icon = "\U000F075F" if muted else out_icon(v)
     if "bluez" in sink["name"]:
         icon += "\U000F00AF"
-    text = ("muted" if muted else f"{v}%") + ("  \U000F036D" if src and src["mute"] else "")
+    text = ("Muted" if muted else f"{v}%") + ("  \U000F036D" if src and src["mute"] else "")
     return icon, text, "muted" if muted else ""
 
 

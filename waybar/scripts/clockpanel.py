@@ -32,9 +32,7 @@ CSS = f"""
 
 
 def fmt_offset(tz):
-    """'+2h' / '−1h30' relative to local time, 'same time', or 'local' (tz None)."""
-    if tz is None:
-        return "local"
+    """'+2h' / '−1h30' relative to local time, or 'same time'."""
     local = datetime.now().astimezone().utcoffset()
     diff = int((datetime.now(tz).utcoffset() - local).total_seconds() // 60)
     if diff == 0:

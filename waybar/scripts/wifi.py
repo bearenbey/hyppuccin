@@ -20,6 +20,13 @@ def sig_icon(s):
     return ICONS[min(4, int(s) // 20)]
 
 
+def band(freq):
+    """nmcli's FREQ ("5955 MHz") as the band people know. 6 GHz starts at 5925 MHz, so
+    the first digit can't tell 5 from 6 GHz."""
+    mhz = int(m[0]) if (m := re.match(r"\d+", freq)) else 0
+    return "6 GHz" if mhz >= 5925 else "5 GHz" if mhz >= 4900 else "2.4 GHz"
+
+
 def human(bps):
     for unit in ("B/s", "kB/s", "MB/s", "GB/s"):
         if bps < 1000:

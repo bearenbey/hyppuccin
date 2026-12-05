@@ -5,10 +5,11 @@
    Every size is a design value from rice.toml (DESIGN.md): Waybar is GTK3, which
    has no CSS variables, so this file is a template. */
 <#- Things in the bar stand `inset` px in from its top and bottom edge, so they're
-    `item` px high; a workspace button is that wide, the active one half as wide again. #>
+    `item` px high; a workspace button is that wide, the active one half as wide again.
+    Buttons side by side are `xxs` apart: each has it on its left, and its section's
+    padding on that side is `xxs` less, so the ends stay `xs` in. #>
 <%- set inset = space.xxs %>
 <%- set item = bar.height - 2 - 2 * inset %>
-<%- set apart = space.xxs // 2 %>
 
 @import "theme.css";
 
@@ -45,7 +46,7 @@ window#waybar {
 
 /* ── Left: workspaces ───────────────────────────────── */
 #left {
-  padding: 0 {{ space.xs }}px;
+  padding: 0 {{ space.xs }}px 0 {{ space.xxs }}px;
 }
 
 /* workspace buttons (custom/ws#N, workspaces.py). Their layout colours
@@ -54,7 +55,7 @@ window#waybar {
   color: @muted;
   min-width: {{ item }}px;
   padding: 0 {{ space.xs }}px;
-  margin: {{ inset }}px {{ apart }}px;
+  margin: {{ inset }}px 0 {{ inset }}px {{ space.xxs }}px;
   transition: all {{ motion.duration }}s ease;
 }
 #custom-ws.occupied {
@@ -94,14 +95,14 @@ window#waybar {
 
 /* weather sits beside the clock, split by a hairline */
 #custom-weather {
-  color: @teal;
+  color: @teal;   /* the glyph; weather.py draws the temperature in fg, like the other items' text */
   padding: 0 {{ space.s }}px 0 {{ space.m }}px;
   margin: {{ inset }}px 0 {{ inset }}px {{ space.xxs }}px;
   border-left: 1px solid @border;
   transition: all {{ motion.duration }}s ease;
 }
-/* the weather is information (teal), whatever it is; status colours only show a
-   status: yellow while it shows old data (wttr.in out of reach), muted with none */
+/* the weather's glyph is information (teal), whatever it is; status colours only show
+   a status: yellow while it shows old data (wttr.in out of reach), muted with none */
 #custom-weather:hover        { background: @hover; color: @bright; }
 #custom-weather.stale        { color: @yellow; }
 #custom-weather.offline      { color: @muted; }
@@ -126,21 +127,23 @@ window#waybar {
 #custom-media.prev,
 #custom-media.play,
 #custom-media.next {
-  color: @teal;
+  color: @subtle;
   font-size: {{ type.large }}px;
   padding: 0 {{ space.s }}px;
-  margin: {{ inset }}px {{ apart }}px;
+  margin: {{ inset }}px 0 {{ inset }}px {{ space.xxs }}px;
   transition: all {{ motion.duration }}s ease;
 }
 #custom-media.prev:hover,
-#custom-media.play:hover,
 #custom-media.next:hover   { background: @hover; color: @bright; }
-#custom-media.play         { color: @accent; }
+/* play is the main action, as in the media drawer: an accent fill, a crust glyph */
+#custom-media.play         { background: @accent; color: @crust; }
+#custom-media.play:hover   { background: @accent_hi; color: @crust; }
 
 #status {
-  padding: 0 {{ space.xs }}px;
+  padding: 0 {{ space.xs }}px 0 {{ space.xxs }}px;
 }
 
+#more,
 #health,
 #upd,
 #bright,
@@ -151,7 +154,7 @@ window#waybar {
 #notif,
 #idle,
 #night {
-  margin: 0 {{ apart }}px;
+  margin: 0 0 0 {{ space.xxs }}px;
   transition: all {{ motion.duration }}s ease;
 }
 #health:hover,
@@ -213,7 +216,6 @@ window#waybar {
 #custom-night.text.off     { color: @muted; }
 
 #custom-bright             { color: @teal; }
-#custom-bright.low,
 #custom-bright.offline     { color: @muted; }
 
 #custom-audio              { color: @teal; }
@@ -259,13 +261,13 @@ window#waybar {
 #custom-more {
   padding: 0 {{ space.s }}px;
   font-size: {{ type.large }}px;
-  color: @muted;
+  color: @subtle;
   transition: all {{ motion.duration }}s ease;
 }
 #custom-more:hover { background: @hover; color: @bright; }
 
 #custom-control {
-  margin: 0 {{ space.xs }}px;
+  margin: {{ inset }}px {{ space.xs }}px;
   padding: 0 {{ space.s }}px;
   font-size: {{ type.large }}px;
   color: @subtle;

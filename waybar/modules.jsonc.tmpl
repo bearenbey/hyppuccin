@@ -3,9 +3,9 @@
 // {{ generated }}
 // config.jsonc includes this; each half `cat`s the file bard.py publishes for it.
 <%- set out = {} %>
-<#- Workspace buttons #>
+<#- Workspace buttons; the scratchpad's shows only a glyph, so it has a tooltip #>
 <%- set WS = {"return-type": "json", "interval": "once", "signal": 13, "tooltip": false, "on-scroll-up": "hyprctl dispatch \"hl.dsp.focus({ workspace = 'e-1' })\"", "on-scroll-down": "hyprctl dispatch \"hl.dsp.focus({ workspace = 'e+1' })\""} %>
-<%- for n in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "special"] %><% set _ = out.update({"custom/ws#" ~ n: merge(WS, {"exec": "cat $XDG_RUNTIME_DIR/rice-ws/" ~ n ~ ".json 2>/dev/null", "on-click": "~/.config/waybar/scripts/workspaces.py " ~ ("special" if n == "special" else "click " ~ n)})}) %><% endfor %>
+<%- for n in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "special"] %><% set _ = out.update({"custom/ws#" ~ n: merge(WS, {"exec": "cat $XDG_RUNTIME_DIR/rice-ws/" ~ n ~ ".json 2>/dev/null", "on-click": "~/.config/waybar/scripts/workspaces.py " ~ ("special" if n == "special" else "click " ~ n), "tooltip": n == "special"})}) %><% endfor %>
 <#- Status items: icon + text halves with the same handlers (bard.py writes both files).
   idle    Keep awake: a systemd idle inhibitor that hypridle honours (scripts/idle.py)
   night   Night light via hyprsunset (scripts/nightlight.py)

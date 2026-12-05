@@ -9,15 +9,16 @@
 # Whether they start at login is Settings → Accessibility (rice.toml [accessibility]).
 set -u
 
-need() {   # need <command> <package>
+need() {   # need <command> <package> <what it is>: a "needs the X package" line (DESIGN.md → Prevent mistakes)
     command -v "$1" >/dev/null && return 0
-    notify-send -a Accessibility "$2 isn't installed" "sudo pacman -S $2"
+    echo "a11y: $3 needs the $2 package: sudo pacman -S $2" >&2
+    notify-send -a Accessibility "$3 needs the $2 package" "sudo pacman -S $2"
     exit 1
 }
 
 case ${1:-} in
     reader)
-        need orca orca
+        need orca orca "The screen reader"
         if pgrep -x orca >/dev/null; then
             pkill -x orca
             gsettings set org.gnome.desktop.a11y.applications screen-reader-enabled false
@@ -27,7 +28,7 @@ case ${1:-} in
             setsid -f orca --replace >/dev/null 2>&1
         fi ;;
     keyboard)
-        need squeekboard squeekboard
+        need squeekboard squeekboard "The on-screen keyboard"
         if ! busctl --user status sm.puri.OSK0 >/dev/null 2>&1; then
             setsid -f squeekboard >/dev/null 2>&1
             for _ in 1 2 3 4 5 6 7 8 9 10; do

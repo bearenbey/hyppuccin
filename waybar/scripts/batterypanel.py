@@ -24,9 +24,9 @@ def set_profile(name):
 
 def build(st):
     if not st:
-        return vbox(header(B.NONE, "Battery"), hero("None", "no battery found", C["muted"]))
+        return vbox(header(B.NONE, "Battery"), hero("None", "No battery found", C["muted"]))
     icon, role, _cls, sub = B.look(st)
-    color = C[role]
+    color = C[role] if role != "teal" else None   # a colour only for a status (charging, low)
     cap, watts = st["cap"], st["watts"]
     now, full, design = st["now"], st["full"], st["design"]
 
@@ -40,9 +40,9 @@ def build(st):
     elif not st["ac"] and watts > 0.1:
         box.append(kv("Time left", B.hm(now / watts), color))
     elif st["holding"] and st["status"] == "Not charging":
-        box.append(kv("Charging", f"paused at {st['limit'] or cap}%", C["muted"]))
-    box.append(kv("Power", "plugged in" if st["ac"] else "on battery"))
-    box.append(kv("Power draw", f"{watts:.1f} W" if watts > 0.1 else "—"))
+        box.append(kv("Charging", f"Paused at {st['limit'] or cap}%", C["muted"]))
+    box.append(kv("Power", "Plugged in" if st["ac"] else "On battery"))
+    box.append(kv("Power draw", f"{watts:.1f} W" if watts > 0.1 else "—", mono=True))
     box.append(kv("Stored", f"{now:.0f} / {full:.0f} Wh"))
     if st["limit"]:
         box.append(kv("Charge limit", f"{st['limit']}%"))
