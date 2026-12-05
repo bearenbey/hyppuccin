@@ -4,14 +4,16 @@ Everything hyppuccin draws itself follows this page: the bar and its drawers,
 Settings, the rofi menus, notifications, the volume pop-up, the lock screen and
 the website (hyppuccin.org), and so do the programs behind them. First comes
 what hyppuccin won't do, which overrules the rest, and who changes hyppuccin.
-After that: the principles, the rules for its programs, the values, and the kit
-of pieces built from them.
+Then the principles, the rules for its programs, the values, icons and words, and
+the kit of pieces built from them; the places that differ, and why; how to build
+something new; the website; and, last, what doesn't follow this page yet.
 
 **The rule:** build new things from what's on this page. If a piece is missing,
 add it here and to the kit first, then use it. If a rule gets in the way, only
 the owner changes it, for a reason that holds for everyone who uses hyppuccin
-(won't-do #2), and everything that follows it changes with it. An exception
-exists only in [Exceptions](#exceptions), with its reason.
+(won't-do #2), and everything that follows it changes with it. A rule that allows
+an exception names it in place; any other place that differs is listed in
+[Exceptions](#exceptions), with its reason.
 
 ```mermaid
 flowchart TD
@@ -31,9 +33,9 @@ flowchart TD
     build --> check["Check it: rice check, the tests, and pictures<br>in a dark and a light theme, at two text sizes"]
 ```
 
-> Agreed on 2026-12-01. The values live in `rice.toml` and the pieces in the
-> kit. `rice check` catches most colours and sizes typed in by hand; the rest
-> takes a read against this page.
+> The owner agreed to everything on this page on 2026-12-05. A change to it is
+> the owner's decision and moves this date. Only the last section, what doesn't
+> follow this page yet, changes as differences are found and fixed.
 
 
 ## What hyppuccin won't do
@@ -79,8 +81,6 @@ it breaks one of the ten, it doesn't go in.
     today. When something changes, every page that mentions it gets fixed at the
     same time. Known problems get written down. This one is locked.
 
-> Agreed on 2026-12-02.
-
 
 ## Who changes hyppuccin
 
@@ -116,8 +116,6 @@ flowchart LR
     you -- "bugs and questions" --> issue["An issue"]
     you -. "a pull request: not taken" .-x repo
 ```
-
-> Decided on 2026-12-02.
 
 
 ## Principles
@@ -168,7 +166,11 @@ flowchart TD
   is tmux's prefix, \ is Neovim's leader, and a plugin's own keys count as stock
   too. hyppuccin adds three shortcuts of its own: the wallpaper picker (Super + W),
   the VPN check (Super + D) and the screen reader (Super + Alt + S), which someone
-  who can't see the screen needs before anything else. Everything else it brings
+  who can't see the screen needs before anything else. Two more keys serve one case
+  each: Super + Ctrl + Alt + Esc gets out of Settings' key capture, should Settings
+  stop while it waits for a key, and the keyboard layout switch (Alt + Shift, set in
+  Settings → Input devices) does nothing until a second layout is added.
+  Everything else it brings
   opens from the bar, its drawers and menus, the app drawer (the tools:
   screenshots, clipboard history, emoji…), Settings or a command, and is listed in
   Settings → Shortcuts with no key, for anyone who wants one (hyppuccin's Neovim
@@ -182,11 +184,7 @@ flowchart TD
   undoes. Nothing else gets a letter key of its own. An app's windows keep their
   stock keys, letter keys included: Neovim's pickers are Telescope's, where the
   first Esc leaves the search field and the second closes, and the notification
-  centre keeps swaync's D, Shift + C and 1–9. Two more keys exist,
-  each for one case: Super + Ctrl + Alt + Esc gets out of Settings' key capture,
-  should Settings stop while it waits for a key, and the keyboard layout switch
-  (Alt + Shift, set in Settings → Input devices) does nothing until a second layout
-  is added.
+  centre keeps swaync's D, Shift + C and 1–9.
 - **Remember what people chose.** The app drawer can put the apps
   you use most first, each workspace keeps its layout, and each monitor keeps
   its mode wherever it's plugged in. Nothing asks twice.
@@ -256,7 +254,7 @@ Ritchie, Ken Thompson and Doug McIlroy.
   new theme reaches every app in place. Where an app reads a change only when it
   starts, like Qt apps, the row says so.
 - **Long jobs show where they are.** An install or an update shows its step and
-  the latest line of the program it runs ([Terminal output](#the-kit)), never a
+  the latest line of the program it runs ([Terminal output](#terminal-output)), never a
   silent wait.
 - **Try before you keep.** A new display mode goes back after 15 seconds unless
   you keep it, and the theme maker shows its theme live.
@@ -297,7 +295,7 @@ Ritchie, Ken Thompson and Doug McIlroy.
   stderr, and the exit status says how it went: `rice check` exits 1 when it finds
   something, `hyppuccin update --check` exits 10 when an update is waiting. In a
   pipe or a log, the output has no colours or icons
-  ([Terminal output](#the-kit)).
+  ([Terminal output](#terminal-output)).
 - **Say only what's needed.** The result, once, as in
   [Be quiet by default](#be-considerate). The details wait for `--verbose` or the
   log.
@@ -330,16 +328,14 @@ Ritchie, Ken Thompson and Doug McIlroy.
 - **A job done by hand twice gets a tool.** 98 of the 100 themes come from
   `tools/make-themes.py` (two were tuned by hand), the wallpaper in ten themes' colours from
   `tools/wallpaper.py`, the boot splash from `plymouth/build.py`, and every
-  shortcut's keys in three apps from `tools/shortcuts.py`.
+  shortcut's keys in four apps (Hyprland, kitty, tmux and Neovim) from
+  `tools/shortcuts.py`.
 - **A rule a program can check gets a check.** `rice check` finds colours and
   sizes typed in by hand, and the tests (`./test all`) check what else they can:
   subtitles that fit on one line, each app's stock keys, Undo, the updater against
   a stand-in GitHub. What no program can see yet takes a read against this page.
 - **A tool may be thrown away.** One built for a single job, like a one-off
   migration, is used and deleted. Only tools worth keeping go in `tools/`.
-
-> Added on 2026-12-04. On 2026-12-05 the owner added `rofi/scripts/` and `tools/`
-> to its programs, and `rice.toml` as shipped to the tests.
 
 
 ## Values
@@ -401,8 +397,8 @@ theme stays readable.
 UI doesn't use them.
 
 **The hyppuccin gradient** runs `magenta → accent → teal`. It's only on the lock
-screen (its password ring, the clock and the name) and the avatar ring, and it
-never shows a state.
+screen (the password ring, the ring round your picture, the clock and the name),
+and it never shows a state.
 
 **Show one main action per view in accent.** Status colours (green, yellow, red)
 only ever show a status, with one exception: a workspace button takes its tiling
@@ -450,7 +446,7 @@ titles, values and the chosen item. There's no italic.
 ### Space and size
 
 **Six spacing steps** (`[space]`). Every padding, margin and gap in hyppuccin's
-own UI is one of them:
+own UI is one of them, or worked out from them (below):
 
 | Step | px | For |
 |---|---|---|
@@ -499,8 +495,8 @@ open in the middle of the screen, and the volume pop-up near its bottom.
 
 - **One radius:** `shape.radius`, on every corner. Three exceptions only: 0 where
   two shapes join (linked pills, the weather half of the clock), 0 for windows in
-  focus mode, which takes the gaps away too, and fully round for pictures of
-  people and the lock screen's password dots. Hyprland eases its windows' corners
+  focus mode, which takes the gaps away too, and fully round for your picture on
+  the lock screen and its password dots. Hyprland eases its windows' corners
   into the straight edges (`rounding_power = 3` in `hypr/hyprland.lua`); GTK draws
   quarter circles.
 - **Lines are 1px:** outlines, hairlines and card edges. **Marks are 2px:** selection
@@ -530,7 +526,8 @@ open in the middle of the screen, and the volume pop-up near its bottom.
 - Nothing moves without a reason. A critical battery blinks, 1 s each way; that's
   the only loop. With reduce motion it doesn't blink: it stays filled red.
 
-### Icons
+
+## Icons
 
 - **Glyphs** come from one set: Material Design in Symbols Nerd Font (U+F0000 and up), so
   they share one drawing style. Never type the character itself. Write it as an escape:
@@ -561,7 +558,8 @@ open in the middle of the screen, and the volume pop-up near its bottom.
   same two for off and on.
 - **App icons** come from the Papirus-Crossing theme.
 
-### Words
+
+## Words
 
 - Sentence case everywhere. Captions are the only capitals, apart from the
   won't-do list's NOT and a key's letter.
@@ -635,8 +633,14 @@ like its twin in the drawers.
 The calendar's "today" is `chosen`, and the clock's time is
 `text-display bold bright mono`.
 
-**Terminal output** (`install.sh`, `arch-install.sh`, `hyppuccin`, the pop-up
-scripts in `hypr/scripts/`) has the same pieces in text. For bash they're in
+**A drawer adds no CSS of its own**, with one exception: the layout of content
+only it has (the calendar grid, the forecast columns). Even then, every value
+comes from the design values or is in em.
+
+### Terminal output
+
+`install.sh`, `arch-install.sh`, `hyppuccin`, `./test` and the pop-up scripts in
+`hypr/scripts/` have the same pieces in text. For bash they're in
 `tools/term.sh`, for Python in `tools/term.py`. arch-install.sh keeps a copy,
 because it's downloaded and run on its own.
 
@@ -671,34 +675,11 @@ pop-up shows its result in its window and keeps no log. Colours come from the ge
 elsewhere (`muted` is bright black) and none in a log. Icons fall back to plain
 marks (`==>`, `ok`, `!`, `error:`) on the Linux console.
 
-**A drawer adds no CSS of its own**, with one exception: the layout of content
-only it has (the calendar grid, the forecast columns). Even then, every value
-comes from the design values or is in em.
-
-
-## Building something new
-
-1. **Check it against [the won't-do list](#what-hyppuccin-wont-do).** If it
-   breaks one, it doesn't get built.
-2. **Pick the surface** by its job: bar, drawer, Settings or a rofi menu.
-3. **Write its program by [the rules for programs](#programs):** one job, output
-   another program can read, arguments before questions.
-4. **Build it from kit pieces.**
-5. **Missing a piece?** Add it to the kit and to the table above first, then use it.
-   A new look needs a yes from the owner before it goes in.
-6. **Use only named values:** colour roles and the shared values in `rice.toml`.
-   `rice check` must pass.
-7. **Keep the words short,** in sentence case.
-8. **Check it:** screenshot in one dark and one light theme, at the normal text
-   size and a larger one (Settings → Accessibility).
-9. **Run the tests:** `./test` (a few seconds) after any change must pass; `./test all`
-   (about a minute) after a change to Settings or `hyppuccin update`. A new kit piece
-   or Settings feature gets its checks in `tests/` (see `./test --help`).
-
 
 ## Exceptions
 
-Only these places may differ, and each has its reason:
+Apart from what a rule allows itself, only these places may differ, and each has
+its reason:
 
 - **Own sizes:** a menu's width (each rofi menu has its own), an app window's
   first size, a dialog's size (the password dialog), a picture (cover art,
@@ -729,6 +710,26 @@ Only these places may differ, and each has its reason:
     - diagnostics are red for errors, yellow for warnings, and teal for info and hints
 - **Other people's apps** (Firefox, Qt and GTK apps) get colours, fonts and
   sizes through their own theming. Their layout is their own.
+
+
+## Building something new
+
+1. **Check it against [the won't-do list](#what-hyppuccin-wont-do).** If it
+   breaks one, it doesn't get built.
+2. **Pick the surface** by its job: bar, drawer, Settings or a rofi menu.
+3. **Write its program by [the rules for programs](#programs):** one job, output
+   another program can read, arguments before questions.
+4. **Build it from kit pieces.**
+5. **Missing a piece?** Add it to the kit and to the table above first, then use it.
+   A new look needs a yes from the owner before it goes in.
+6. **Use only named values:** colour roles and the shared values in `rice.toml`.
+   `rice check` must pass.
+7. **Keep the words short,** in sentence case.
+8. **Check it:** screenshot in one dark and one light theme, at the normal text
+   size and a larger one (Settings → Accessibility).
+9. **Run the tests:** `./test` (a few seconds) after any change must pass; `./test all`
+   (about a minute) after a change to Settings or `hyppuccin update`. A new kit piece
+   or Settings feature gets its checks in `tests/` (see `./test --help`).
 
 
 ## The website
@@ -783,24 +784,23 @@ information are teal, and values are `bright`.
 
 ## Where hyppuccin doesn't follow this yet
 
-A difference found goes here until it's fixed. On 2026-12-04 every file of the
-desktop and the website was read against this page and the differences found were
-fixed. The same evening the refactor's stage 1 read the bar, the drawers and
-Hyprland again, and stage 2 read Settings, Neovim, the menus, the notifications and
-the terminal configs; everything both found was fixed (`./test settings` now also
-measures every subtitle at a larger text size), and the owner settled the questions
-it raised on 2026-12-05. Settings, Neovim, the menus, the notifications and the
-terminal configs: nothing known. On 2026-12-05 stage 3 read the engine (`rice`,
-`hyppuccin`, the installers, `tools/`, the tests), and what it found was fixed the
-same day on the owner's yes. Still open there, waiting for the owner:
+A difference found goes here until it's fixed. The desktop was last read against
+this page on 2026-12-05 (the refactor's three stages) and the website on
+2026-12-04. What they found is fixed, apart from these, which wait for the owner:
 
 - `hyppuccin update --help`, `hyppuccin source --help` and `hyppuccin doctor --help`
   answer "Unknown option" (exit 2) instead of showing the help.
 - An unknown option of `hyppuccin update` says "See hyppuccin help."; the others say
   "See hyppuccin --help."
-- Where this page is silent or says two things: how a step count runs when one
-  installer runs another (`install.sh`'s 1/8 … 8/8 inside `arch-install.sh`'s 5/5);
-  `arch-install.sh`'s setup questions (time zone, user…), which Programs allows
-  because the answer wasn't given while the kit keeps a question for what can't be
-  undone later; and whether "Sentence case everywhere" covers the capital
-  "GENERATED" note at the top of each generated file.
+
+Where this page is silent or says two things:
+
+- How a step count runs when one installer runs another: `install.sh`'s 1/8 … 8/8
+  inside `arch-install.sh`'s 5/5.
+- `arch-install.sh`'s setup questions (time zone, user…): Programs allows them,
+  because the answer wasn't given, while the kit keeps a question for what can't be
+  undone later.
+- Whether "Sentence case everywhere" covers the capital "GENERATED" note at the
+  top of each generated file.
+- How a dry run's lines look: they say what would be done ("Would link 16 configs…")
+  with the green check that marks what was just done.
