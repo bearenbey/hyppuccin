@@ -45,6 +45,10 @@
                      the right commands (stand-ins for hyprshot, rofi, cliphist…)
   Bar facts          what the bar's scripts work out from what they read (the Wi-Fi band);
                      the bar's signal reaches only the Waybar of its own session
+  Home cleanup       tools/cleanup.py on a stand-in home, pacman.log and package list:
+                     what a removed app left is found (folders, rc files, dotfiles,
+                     reverse-DNS ids, Flatpaks), and nothing an app still uses or
+                     hyppuccin links; the Trash takes it and gives it back; the command
   Fixed bugs         each bug a refactor fixed, with a check that fails if it comes back:
                      the health check after boot, setwall's picker and previews, drawers
                      on a scaled screen, Neovim's tab after a resize and :Yesterday across
@@ -196,6 +200,102 @@ def fetch(g, ctx):
     g.check("in a narrow terminal: the facts alone, each cut to fit",
             not set("█▀▄") & set(narrow) and "Kernel" in narrow and widest <= 50, f"widest {widest}")
     g.summary = "in a pipe, in a terminal, in a narrow terminal"
+
+
+def home_cleanup(g, ctx):
+    """tools/cleanup.py on a stand-in home, pacman.log and package list: it finds what a
+    removed app left, and nothing else; the Trash takes it and gives it back."""
+    base = ctx.base / "cleanup"
+    h, log, local, bin_, apps = base / "home", base / "pacman.log", base / "local", base / "bin", base / "apps"
+    for d in (h / ".config", h / ".cache", h / ".local/share", h / ".local/state", local, bin_, apps):
+        d.mkdir(parents=True)
+    stamp = "[2026-12-01T10:00:00+0000] [ALPM]"
+    log.write_text("".join(f"{stamp} {what}\n" for what in (
+        "installed hyppuccin-gone (1.0-1)", "removed hyppuccin-gone (1.0-1)",
+        "removed hyppuccin-back (1.0-1)", "installed hyppuccin-back (1.0-1)",   # removed, then back
+        "removed hyppuccin-kept (1.0-1)", "removed hyppuccin-cmd (1.0-1)", "removed hyppuccin-link (1.0-1)",
+        "removed hyppuccin-app (1.0-1)", "removed hyppuccin-stale (1.0-1)", "removed pulse (1.0-1)",
+        "removed hyppuccin-other-bin (1.0-1)")))   # -bin: its files have the app's name
+    (local / "hyppuccin-kept-1.0-1").mkdir()   # installed again by other means: pacman has it
+    (bin_ / "hyppuccin-cmd").write_text("")    # a command by that name
+    (apps / "hyppuccin-app.desktop").write_text("[Desktop Entry]\nExec=sh %U\n")   # an app that runs
+    (apps / "hyppuccin-stale.desktop").write_text("[Desktop Entry]\nExec=/nowhere/hyppuccin-stale\n")   # left behind
+    left = [h / ".config/hyppuccin-gone/settings.ini", h / ".cache/hyppuccin-gone/x",
+            h / ".local/state/hyppuccin-gonestaterc", h / ".hyppuccin-gonerc",
+            h / ".local/share/org.example.hyppuccin-gone/x", h / ".config/hyppuccin-stale.conf",
+            h / ".config/hyppuccin-other/x"]
+    kept = [h / ".config/hyppuccin-back/x", h / ".config/hyppuccin-kept/x", h / ".config/hyppuccin-cmd/x",
+            h / ".config/hyppuccin-app/x", h / ".config/pulse/x", h / "hyppuccin-gone/x"]   # no dot: not a dotfile
+    for f in left + kept:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(f.name)
+    (h / ".config/hyppuccin-link").symlink_to(ROOT / "kitty")   # hyppuccin's own config, by a removed name
+    (h / ".var/app/org.example.Gone").mkdir(parents=True)
+    (h / ".var/app/org.example.Here").mkdir(parents=True)
+    (base / "flatpak/app/org.example.Here").mkdir(parents=True)
+    setup = f"""
+        import os, sys
+        from pathlib import Path
+        import cleanup
+        os.environ.update(HOME={str(h)!r}, PATH={str(bin_)!r} + ":/usr/bin")
+        for k in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"):
+            os.environ.pop(k, None)
+        cleanup.LOG, cleanup.LOCAL_DB = Path({str(log)!r}), Path({str(local)!r})
+        cleanup.FLATPAK, cleanup.APPS = Path({str(base / "flatpak")!r}), (Path({str(apps)!r}),)
+    """
+    out = probe(setup + """
+        for app, when, path in cleanup.leftovers():
+            print(app, when or "-", path.relative_to(os.environ["HOME"]))
+    """, paths=("tools",))
+    found = out.splitlines()
+    shown = {line.split()[-1] for line in found}
+    expect = {".config/hyppuccin-gone", ".cache/hyppuccin-gone", ".local/state/hyppuccin-gonestaterc",
+              ".hyppuccin-gonerc", ".local/share/org.example.hyppuccin-gone", ".config/hyppuccin-stale.conf",
+              ".var/app/org.example.Gone", ".config/hyppuccin-other"}
+    g.check("it finds what a removed app left: its folders, an rc file, a dotfile, a reverse-DNS id, a Flatpak",
+            expect <= shown, sorted(expect - shown) or out[-300:])
+    g.check("…and nothing else: an app back again, one pacman has, a command, an app that runs, a shared name, "
+            "hyppuccin's own link, a Flatpak that's there", shown <= expect, sorted(shown - expect))
+    g.check("each under its package's name, with the day it went (hyppuccin-other-bin's: hyppuccin-other)",
+            {"hyppuccin-gone 1 Dec 2026 .config/hyppuccin-gone",
+             "hyppuccin-other-bin 1 Dec 2026 .config/hyppuccin-other"} <= set(found), found[:4])
+
+    # the Trash: as file managers keep it (a .trashinfo with where it was), a second
+    # thing of the same name beside the first, and back where it was
+    out = probe(setup + """
+        a, b = Path(os.environ["HOME"]) / ".config/hyppuccin-gone", Path(os.environ["HOME"]) / ".cache/hyppuccin-gone"
+        ta, tb = cleanup.trash(a), cleanup.trash(b)
+        info = (cleanup.trash_dir() / "info" / (ta.name + ".trashinfo")).read_text()
+        print(ta.name, tb.name, a.exists(), "Path=" + str(a) in info, "DeletionDate=" in info)
+        a.mkdir()
+        try:
+            cleanup.put_back(a, ta)
+        except OSError:
+            print("refused")
+        a.rmdir()
+        cleanup.put_back(a, ta); cleanup.put_back(b, tb)
+        print((a / "settings.ini").read_text(), sorted(os.listdir(cleanup.trash_dir() / "files")),
+              sorted(os.listdir(cleanup.trash_dir() / "info")))
+    """, paths=("tools",))
+    g.check("the Trash takes it, says where it was, and gives it back; never over something new there",
+            out == "hyppuccin-gone hyppuccin-gone.2 False True True\nrefused\nsettings.ini [] []", out)
+
+    # the command: in a pipe, a line for each; --trash APP moves only what APP left
+    out = probe(setup + """
+        import contextlib, io
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            cleanup.main([])
+        lines = buf.getvalue().splitlines()
+        print(len(lines), all(l.split(" ", 1)[1].startswith("/") for l in lines))
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = cleanup.main(["--trash", "ORG.EXAMPLE.GONE"])   # as the list's captions show it
+        print(code, (Path(os.environ["HOME"]) / ".var/app/org.example.Gone").exists(),
+              (Path(os.environ["HOME"]) / ".config/hyppuccin-gone").exists())
+    """, paths=("tools",))
+    g.check("the command: one line for each in a pipe; --trash APP moves only what APP left",
+            out == f"{len(expect)} True\n0 False True", out)
+    g.summary = "what a removed app left and nothing else, the Trash and back, the command"
 
 
 def python_files(root=ROOT):
@@ -885,7 +985,8 @@ def design_rules(g, ctx):
     off = []
     for cmd in (["./rice"], ["./hyppuccin"], ["./install.sh"], ["bash", "arch-install.sh"], ["./test"],
                 ["hypr/scripts/setwall.sh"], ["hypr/scripts/vpncheck.sh"], ["tools/wallpaper.py"],
-                ["tools/make-themes.py"], ["tools/icon-folders.sh"], ["rofi/scripts/apps-filter.py"],
+                ["tools/make-themes.py"], ["tools/icon-folders.sh"], ["tools/cleanup.py"],
+                ["rofi/scripts/apps-filter.py"],
                 ["rofi/scripts/launcher.sh"], ["rofi/scripts/powermenu.sh"]):
         h = subprocess.run([*cmd, "--help"], cwd=tree, env=env, capture_output=True, text=True, timeout=10)
         u = subprocess.run([*cmd, "--no-such-option"], cwd=tree, env=env, capture_output=True, text=True, timeout=10)
@@ -1209,5 +1310,5 @@ GROUPS = [("hyppuccin doctor", doctor), ("hyppuccin fetch", fetch), ("Python", p
           ("Settings pages, from an empty rice.toml", lambda g, ctx: pages(g, ctx, empty=True)),
           ("install.sh", install), ("Super + E", file_manager), ("Pop-up quiet", on_screen),
           ("Shortcuts", shortcut_names), ("Stock keys", stock_keys), ("Shortcut keys", shortcut_keys),
-          ("App drawer tools", drawer_tools), ("Bar facts", bar_facts), ("Fixed bugs", fixed_bugs),
+          ("App drawer tools", drawer_tools), ("Bar facts", bar_facts), ("Home cleanup", home_cleanup), ("Fixed bugs", fixed_bugs),
           ("Design rules", design_rules)]

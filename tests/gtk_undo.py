@@ -31,6 +31,23 @@ def account():
 
 user_page.account = account
 
+# Home cleanup reads a stand-in home, pacman.log and package list: two removed apps,
+# each with what it left. Your own home folder is never looked at, let alone moved.
+import cleanup  # noqa: E402  (tools/cleanup.py, as the page has it)
+CLEAN = DATA.parent / "cleanup"
+CLEAN_HOME = CLEAN / "home"
+CLEANED = [CLEAN_HOME / ".config/hyppuccin-test-app/settings.ini", CLEAN_HOME / ".cache/hyppuccin-test-app/cache",
+           CLEAN_HOME / ".local/state/hyppuccin-test-apprc"]
+for f in [*CLEANED, CLEAN_HOME / ".config/hyppuccin-test-old/x"]:
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(f"{f.name}\n")
+(CLEAN / "local").mkdir(exist_ok=True)
+(CLEAN / "pacman.log").write_text("[2026-12-01T10:00:00+0000] [ALPM] removed hyppuccin-test-app (1.0-1)\n"
+                                  "[2026-12-01T10:00:00+0000] [ALPM] removed hyppuccin-test-old (1.0-1)\n")
+cleanup.LOG, cleanup.LOCAL_DB = CLEAN / "pacman.log", CLEAN / "local"
+cleanup.home = lambda: CLEAN_HOME
+cleanup.places = lambda: [CLEAN_HOME / d for d in (".config", ".cache", ".local/share", ".local/state")]
+
 
 def lead():
     return tomllib.loads((TREE / "rice.toml").read_text())
@@ -341,6 +358,31 @@ def steps(win):
         check("user: Remove is offered again, the line gone", button(page(win), "Remove")
               and not lines_shown(page(win)))
 
+    # ── Home cleanup: what a removed app left goes to the Trash, and comes back ──
+    win.show_page("cleanup")
+    yield 1500   # it looks in the background
+    r = row_titled(win, "hyppuccin-test-app")
+    check("cleanup: the removed app is listed, with the day it went",
+          r and any(isinstance(w, Gtk.Label) and w.get_label() == "Removed on 1 Dec 2026" for w in walk(r)))
+    before = {f: sha(f) for f in CLEANED}
+    if check("cleanup: the app's row has Move to Trash", r and button(r, tooltip="Move to Trash")):
+        button(r, tooltip="Move to Trash").emit("clicked")
+        yield 1500
+        trashed = sorted(os.listdir(DATA / "Trash/files")) if (DATA / "Trash/files").is_dir() else []
+        check("cleanup: what it left is in the Trash, nothing of it where it was",
+              not any(f.exists() for f in CLEANED) and len(trashed) == 3, trashed)
+        check("cleanup: the line takes the app's place, above the other app",
+              line_row(win) and neighbours(line_row(win)) == (None, "hyppuccin-test-old")
+              and not row_titled(win, "hyppuccin-test-app"), line_row(win) and neighbours(line_row(win)))
+        check("cleanup: the line offers Undo", G.undo_offered(page(win)), lines_shown(page(win)))
+        yield from shot(win, "cleanup-moved", line_label(win))
+        check("cleanup: Ctrl + Z is handled", ctrl_z(win) is True)
+        yield 1500
+        check("cleanup: everything is back, the same bytes, the Trash empty again",
+              {f: sha(f) for f in CLEANED} == before and not os.listdir(DATA / "Trash/files"))
+        check("cleanup: listed again, the line gone", row_titled(win, "hyppuccin-test-app")
+              and not any(t for t, _ in lines_shown(page(win))))
+
     # ── With --shots: a light theme and larger text ──
     if SHOTS:
         import panel
@@ -360,6 +402,9 @@ def steps(win):
         G.larger_text(win)   # as ./test settings measures it: 125%
         yield 300
         yield from shot(win, "light-larger-text")
+        win.show_page("cleanup")
+        yield 1500
+        yield from shot(win, "light-larger-cleanup")
 
 
 G.app(steps)

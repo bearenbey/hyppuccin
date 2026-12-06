@@ -3,7 +3,8 @@
 Each group gets a scratch copy of the project with its own state, a stand-in `rice`,
 and a few things to work on (two changed shortcuts, a second keyboard layout, a
 theme made in Settings, a launcher entry made in Settings, a remembered display, two
-mice that aren't connected, two bar icons behind ‹, a picture standing in for ~/.face).
+mice that aren't connected, two bar icons behind ‹, a picture standing in for ~/.face,
+a stand-in home folder with what two removed apps left).
 A Settings window opens nearly invisible and floating, and the clicks are real
 button clicks; Ctrl + Z goes through the window's key handler. Each page is also shown
 at the window's first size, where every subtitle must fit on one line. Needs Hyprland."""

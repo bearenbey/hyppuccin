@@ -4,7 +4,7 @@
   rice-settings [PAGE]    open (or raise) it on PAGE, or on a tab's first page. Pages:
                           appearance thememaker bar launcher weather input shortcuts kitty
                           tmux nvim a11y displays graphics nightlight sound wifi bluetooth
-                          power security repos printing (with CUPS) user about
+                          power security repos cleanup printing (with CUPS) user about
                           Tabs that aren't also a page: desktop network system
                           An unknown PAGE prints the usage to stderr and exits 2.
   rice-settings --help    the usage, with the pages and tabs there are (window.py)

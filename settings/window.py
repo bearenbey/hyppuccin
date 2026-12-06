@@ -9,8 +9,8 @@ from panel import MOTION, TYPE, XXS, S, Gtk, Live, hbox, label, sh, vbox
 from term import home   # tools/term.py: a path as people type it (~/…)
 
 from core import LOG, applier, later, submap
-from pages import (a11y, about, appearance, bar, displays, graphics, input_devices, launcher, network, power,
-                   printing, repos, security, shortcuts, sound, thememaker, user, weather)
+from pages import (a11y, about, appearance, bar, displays, graphics, home_cleanup, input_devices, launcher,
+                   network, power, printing, repos, security, shortcuts, sound, thememaker, user, weather)
 from ui import clear, css, page, pill, undo
 
 
@@ -41,6 +41,7 @@ PAGES = [
     Page("power", "Power", power.power_page),
     Page("security", "Security", security.security_page),
     Page("repos", "Repositories", repos.repos_page),
+    Page("cleanup", "Home cleanup", home_cleanup.home_cleanup_page),
     *([Page("printing", "Printing", printing.printing_page)] if printing.PRINT_INSTALLED else []),
     Page("nightlight", "Night light", displays.nightlight_page),
     Page("sound", "Sound", sound.sound_page),
@@ -65,7 +66,7 @@ TABS = [Tab(tid, icon, title, [p for p in pages if p in PAGE]) for tid, icon, ti
     ("sound", "\U000F057E", "Sound", ["sound"]),
     ("network", "\U000F05A9", "Network", ["wifi", "bluetooth"]),
     ("power", "\U000F0425", "Power", ["power"]),
-    ("system", "\U000F08BB", "System", ["security", "repos", "printing"]),
+    ("system", "\U000F08BB", "System", ["security", "repos", "cleanup", "printing"]),
     ("user", "\U000F0009", "User", ["user"]),
     ("about", "\U000F02FD", "About", ["about"]),
 ) if any(p in PAGE for p in pages)]
