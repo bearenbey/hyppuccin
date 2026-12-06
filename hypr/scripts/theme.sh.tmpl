@@ -5,9 +5,10 @@
 #   rofi/scripts/powermenu.sh  its tiles' font and sizes, and whether it offers Suspend
 # {{ generated }}
 #
-# C_<role> is a foreground escape for each colour terminal output uses. Quiet text is
-# the muted colour: ANSI dim doesn't show in every terminal.
-<% for name in ["accent", "teal", "green", "yellow", "red", "muted"] %>C_{{ name }}=$'\e[38;2;{{ c[name].ansi }}m'
+# C_<role> is a foreground escape for each colour terminal output uses (magenta only
+# for the mug's heart, in `hyppuccin fetch`). Quiet text is the muted colour: ANSI dim
+# doesn't show in every terminal.
+<% for name in ["accent", "teal", "green", "yellow", "red", "magenta", "muted"] %>C_{{ name }}=$'\e[38;2;{{ c[name].ansi }}m'
 <% endfor %>
 # The power menu's: the UI font, WEIGHT (the regular weight's name for Pango) and the
 # design values its tiles use (rice.toml, DESIGN.md), px

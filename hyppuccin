@@ -1,6 +1,6 @@
 #!/usr/bin/env -S python3 -I
 """hyppuccin brings the desktop up to date, and leaves your settings yours. It also
-checks the desktop, and sets up its login screen.
+checks the desktop, shows what it runs on, and sets up its login screen.
 
     hyppuccin update            get the newest hyppuccin, merge it in, then `rice apply`
     hyppuccin update --check    only say whether there's an update (exit status 10 if there is)
@@ -18,6 +18,8 @@ checks the desktop, and sets up its login screen.
                                 (exit status 1 when it finds something)
     hyppuccin greeter           print the sudo commands that install the login screen
                                 (greetd/config.toml)
+    hyppuccin fetch             this desktop and the computer it runs on, beside the mug
+                                (in a pipe, one "Label: value" line for each fact)
 
 What an update leaves yours:
     rice.toml          every setting you changed keeps your value. The ones you never
@@ -999,7 +1001,7 @@ def cmd_source(args):
 def main():
     args = sys.argv[1:]
     if args[:1] in ([], ["help"], ["-h"], ["--help"]) or (
-            args[0] in ("update", "source", "doctor", "greeter") and {"-h", "--help"} & set(args[1:])):
+            args[0] in ("update", "source", "doctor", "greeter", "fetch") and {"-h", "--help"} & set(args[1:])):
         print(__doc__.strip())   # every subcommand's help is this one page
         sys.exit(0)
     if args[:1] == ["update"]:
@@ -1013,6 +1015,9 @@ def main():
         sys.exit(doctor.run())
     if args == ["greeter"]:
         sys.exit(greeter())
+    if args[:1] == ["fetch"]:
+        import fetch   # tools/fetch.py
+        sys.exit(fetch.run(args[1:]))
     die(f"Unknown command or option {' '.join(args)}. See hyppuccin --help.", 2)
 
 

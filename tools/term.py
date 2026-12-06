@@ -37,7 +37,7 @@ def _colours():
     terminal that shows them, plain ANSI colours in other terminals, none in a log.
     Quiet text is muted, never ANSI dim, which some terminals don't show."""
     c = {"accent": "\033[34m", "teal": "\033[36m", "green": "\033[32m", "yellow": "\033[33m",
-         "red": "\033[31m", "muted": "\033[90m"}
+         "red": "\033[31m", "magenta": "\033[35m", "muted": "\033[90m"}
     if not TTY:
         return dict.fromkeys(c, "")
     if os.environ.get("COLORTERM") in ("truecolor", "24bit") and os.environ.get("TERM") != "linux":
@@ -54,7 +54,8 @@ def _colours():
 I_HYPPUCCIN, I_UPDATE, I_STEP, I_OK, I_WARN, I_BAD = _glyphs()
 IN = " " * (3 + len(I_OK) + 2)   # detail lines line up with the text after an icon
 _c = _colours()
-ACCENT, TEAL, GREEN, YELLOW, RED, MUTED = (_c[k] for k in ("accent", "teal", "green", "yellow", "red", "muted"))
+ACCENT, TEAL, GREEN, YELLOW, RED, MAGENTA, MUTED = (
+    _c[k] for k in ("accent", "teal", "green", "yellow", "red", "magenta", "muted"))   # magenta: the mug's heart
 B, R = ("\033[1m", "\033[0m") if TTY else ("", "")
 
 

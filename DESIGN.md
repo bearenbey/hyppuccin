@@ -292,8 +292,8 @@ Dennis Ritchie, Ken Thompson and Doug McIlroy.
   `vpncheck.sh` checks the VPN, and `screenshot.sh` takes screenshots. A command
   with subcommands keeps to one subject: `rice` is the look and the shared
   settings, `hyppuccin` is the desktop's own code (its updates,
-  `hyppuccin doctor`, the login screen). Settings is one app, with a file for
-  each subject in `settings/pages/`.
+  `hyppuccin doctor`, `hyppuccin fetch`, the login screen). Settings is one app,
+  with a file for each subject in `settings/pages/`.
 - **A new job gets a new program.** It doesn't become an option of an old one
   that happens to be close by. Surfaces work the same way: a new subject gets its
   own drawer or page ([Make it simple](#make-it-simple)).
@@ -696,6 +696,11 @@ because it's downloaded and run by itself.
 - an error: a red close-circle with what happened and what to do, on stderr
 - the result: a bold line with a green check and a `muted` note (the version,
   how long it took), then where the log is
+- the mug and its facts (`hyppuccin fetch`): the bar's mug in half blocks, its
+  cup `accent` and its heart `magenta`, with the facts beside it. You@computer on
+  top, in accent and bold, then one fact to a line, its label `muted` and its
+  value after it, as in the kit's Key–value. In a pipe the mug and the colours
+  stay out, and each fact is a `Label: value` line
 
 Quiet text is `muted`, never ANSI dim, which some terminals don't show. The
 installers and the updater also write every line, and the programs' full output,

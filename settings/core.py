@@ -3,7 +3,6 @@ the `rice apply` that follows a change, and floating-kitty popups. Imported afte
 rice-settings has set up sys.path and loaded panel (the drawers' kit)."""
 import json
 import os
-import pwd
 import shlex
 import subprocess
 import time
@@ -13,6 +12,7 @@ import gi
 import leadfile  # tools/leadfile.py: locked, atomic, comment-keeping rice.toml edits
 import panel
 import shortcuts as sc  # tools/shortcuts.py: every shortcut, its keys and how people read them
+from sysinfo import account, read_text  # tools/sysinfo.py: this computer, for About and hyppuccin fetch
 from common import time_format
 from panel import GLib, background, sh
 
@@ -52,21 +52,7 @@ def shortcut_keys(name, app="desktop"):
     return " or ".join(sc.shown(app, k) for k in sc.values(lead(), app).get(name, []))
 
 
-def account():
-    """This user: (passwd entry, full name or "", ~/.face)."""
-    pw = pwd.getpwuid(os.getuid())
-    return pw, pw.pw_gecos.split(",")[0].strip(), Path(pw.pw_dir) / ".face"
-
-
 # ── files and commands ──────────────────────────────────
-
-def read_text(path):
-    """A small system file's text, "" if it can't be read."""
-    try:
-        return Path(path).read_text(errors="replace")
-    except OSError:
-        return ""
-
 
 def read_json(path, default=None):
     """A JSON file's data, default if it's missing or not JSON."""

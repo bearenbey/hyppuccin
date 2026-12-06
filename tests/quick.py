@@ -4,6 +4,10 @@
                      theme complete, Hyprland's config errors, each bar script run
                      once, the drawers' names, shell scripts, ~/.config paths;
                      outside Hyprland (GitHub's tests) not the bar scripts or paths
+  hyppuccin fetch    in a scratch copy with a home of its own: in a pipe, who@computer
+                     and one "Label: value" line for each fact, nothing drawn; in a
+                     terminal, the mug in the theme's magenta and accent beside the
+                     facts; in a narrow one the facts alone, no line wider than it
   Python             every Python file in the project compiles
   Defaults           every setting in rice.toml has a default of its type, so a
                      deleted one is at hyppuccin's value (tools/leadfile.py DEFAULTS)
@@ -123,6 +127,75 @@ def doctor(g, ctx):
     except subprocess.TimeoutExpired:
         ok, detail = False, "still waiting after 8 s"
     g.check("doctor gives up on a bar script that stops half way through its line", ok, detail)
+
+
+FETCH_LABELS = {"Desktop", "Theme", "Operating system", "Kernel", "Compositor", "Shell", "Uptime", "Packages",
+                "Device", "Processor", "Graphics", "Memory", "Storage", "Battery"}
+
+
+def in_terminal(cmd, cwd, env, cols):
+    """What cmd prints in a terminal cols wide (a pty), as text."""
+    import fcntl
+    import pty
+    import struct
+    import termios
+    master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 40, cols, 0, 0))
+    env = {k: v for k, v in env.items() if k not in ("COLUMNS", "LINES")}
+    p = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=slave, stdout=slave, stderr=slave)
+    os.close(slave)
+    out = b""
+    while True:
+        try:
+            chunk = os.read(master, 65536)
+        except OSError:   # the program has finished: the pty is closed
+            break
+        if not chunk:
+            break
+        out += chunk
+    os.close(master)
+    p.wait(timeout=20)
+    return out.decode(errors="replace")
+
+
+def fetch(g, ctx):
+    """hyppuccin fetch, in a scratch copy with a home of its own: in a pipe, a line for
+    each fact; in a terminal, the mug beside them; in a narrow one, the facts alone."""
+    tree = scratch_tree(ctx.base / "fetch", stub_rice=False)
+    env = own_dirs(ctx.base / "fetch-home", home=True)
+    r = subprocess.run(["./hyppuccin", "fetch"], cwd=tree, env=env, capture_output=True, text=True, timeout=20,
+                       stdin=subprocess.DEVNULL)
+    lines = r.stdout.splitlines()
+    pairs = [line.split(": ", 1) for line in lines[1:]]
+    odd = [line for line, pair in zip(lines[1:], pairs) if len(pair) != 2 or pair[0] not in FETCH_LABELS or not pair[1]]
+    g.check("in a pipe: who@computer, then one \"Label: value\" line for each fact, no colours or mug (Programs)",
+            r.returncode == 0 and not r.stderr and lines and re.fullmatch(r"\S+@\S+", lines[0]) and not odd
+            and "\x1b" not in r.stdout and not set("█▀▄") & set(r.stdout), odd or r.stderr.strip()[-200:])
+    facts = {pair[0]: pair[1] for pair in pairs if len(pair) == 2}
+    with open(tree / "rice.toml", "rb") as f:
+        theme = tomllib.load(f)["theme"]
+    want = {"Desktop": f"hyppuccin {(ROOT / 'VERSION').read_text().strip()}", "Theme": theme,
+            "Kernel": os.uname().release}
+    g.check("the facts are this desktop's: its version, its theme, the kernel",
+            all(facts.get(k) == v for k, v in want.items()), {k: facts.get(k) for k in want})
+
+    # in a terminal: the mug's heart in the theme's magenta, its cup in accent (the
+    # copy's theme.sh, as rice apply drew it), and no line wider than the terminal
+    colours = dict(re.findall(r"^C_(\w+)=\$'\\e\[([\d;]+)m'", (tree / "hypr/scripts/theme.sh").read_text(), re.M))
+    term_env = {**env, "TERM": "xterm-256color", "COLORTERM": "truecolor"}
+    plain = re.compile(r"\x1b\[[0-9;?]*[a-zA-Z]")
+    wide = in_terminal(["./hyppuccin", "fetch"], tree, term_env, 100)
+    drawn = [line for line in wide.splitlines() if set("█▀▄") & set(line)]
+    heart, cup = (f"\x1b[{colours.get(k, '')}m" for k in ("magenta", "accent"))
+    widest = max((len(plain.sub("", line)) for line in wide.splitlines()), default=0)
+    g.check("in a terminal: the mug beside the facts, its heart magenta and its cup accent (Terminal output)",
+            len(drawn) == 9 and "magenta" in colours and f"{heart}▄" in wide and f"{cup}█" in wide
+            and "Kernel" in wide and widest <= 100, f"{len(drawn)} lines drawn, widest {widest}")
+    narrow = in_terminal(["./hyppuccin", "fetch"], tree, term_env, 50)
+    widest = max((len(plain.sub("", line)) for line in narrow.splitlines()), default=0)
+    g.check("in a narrow terminal: the facts alone, each cut to fit",
+            not set("█▀▄") & set(narrow) and "Kernel" in narrow and widest <= 50, f"widest {widest}")
+    g.summary = "in a pipe, in a terminal, in a narrow terminal"
 
 
 def python_files(root=ROOT):
@@ -840,7 +913,7 @@ def design_rules(g, ctx):
     # hyppuccin's subcommands: --help shows the help; an unknown option is refused before
     # anything runs (update fetches, doctor checks), and points at the help
     off = []
-    for sub in ("update", "source", "doctor", "greeter"):
+    for sub in ("update", "source", "doctor", "greeter", "fetch"):
         h = subprocess.run(["./hyppuccin", sub, "--help"], cwd=tree, env=env, capture_output=True, text=True, timeout=10)
         u = subprocess.run(["./hyppuccin", sub, "--no-such-option"], cwd=tree, env=env, capture_output=True,
                            text=True, timeout=10)
@@ -1110,8 +1183,8 @@ io.stdout:write(vim.json.encode(out))
 
 
 def about_disks(g, ctx):
-    """About → Storage names the disk under an encrypted (LUKS) or LVM root: a stand-in
-    /sys/class/block with LVM in LUKS on nvme0n1p2."""
+    """About → Storage (and hyppuccin fetch) names the disk under an encrypted (LUKS) or
+    LVM root: tools/sysinfo.py with a stand-in /sys/class/block, LVM in LUKS on nvme0n1p2."""
     fake = ctx.base / "sys-block"
     part = fake / "devices/nvme0n1/nvme0n1p2"
     part.mkdir(parents=True)
@@ -1123,15 +1196,15 @@ def about_disks(g, ctx):
         (fake / dm / "slaves" / under).symlink_to(fake / under)
     out = probe(f"""
         from pathlib import Path
-        import pages.about as about
-        about.SYS_BLOCK = Path({str(fake)!r})
-        print(sorted(about.disks_of("/dev/dm-1")), sorted(about.disks_of("/dev/dm-0")),
-              sorted(about.disks_of("/dev/nvme0n1p2")))
-    """, paths=("waybar/scripts", "tools", "settings"))
+        import sysinfo
+        sysinfo.SYS_BLOCK = Path({str(fake)!r})
+        print(sorted(sysinfo.disks_of("/dev/dm-1")), sorted(sysinfo.disks_of("/dev/dm-0")),
+              sorted(sysinfo.disks_of("/dev/nvme0n1p2")))
+    """, paths=("tools",))
     g.check("About → Storage finds the disk under LUKS and LVM", out == "['nvme0n1'] ['nvme0n1'] ['nvme0n1']", out)
 
 
-GROUPS = [("hyppuccin doctor", doctor), ("Python", python), ("Defaults", defaults), ("Templates", templates),
+GROUPS = [("hyppuccin doctor", doctor), ("hyppuccin fetch", fetch), ("Python", python), ("Defaults", defaults), ("Templates", templates),
           ("Settings pages", pages),
           ("Settings pages, from an empty rice.toml", lambda g, ctx: pages(g, ctx, empty=True)),
           ("install.sh", install), ("Super + E", file_manager), ("Pop-up quiet", on_screen),
