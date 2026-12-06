@@ -1,6 +1,8 @@
 # kitty colours, font, tab icons and cursor ({{ theme }}). {{ generated }}
 
 font_family {{ font.mono }}
+# [font] term_size (px) times the accessibility text size, in the points kitty takes
+font_size   {{ (font.term_size * a11y.text_scale) | pt }}
 
 # the frame around the terminal: design values from rice.toml (DESIGN.md). The text
 # sits a window gap (gaps_out) from the edge; split borders are as wide as window borders.

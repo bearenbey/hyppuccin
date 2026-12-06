@@ -47,7 +47,7 @@ HEADER_RE = re.compile(r"\s*\[\s*([^\]\[]+?)\s*\]\s*(#.*)?$")
 DEFAULTS = {
     "theme": "catppuccin-mocha",
     "font": {"ui": "Ubuntu Nerd Font", "mono": "UbuntuMono Nerd Font Mono", "size": 13,
-             "gtk_size": 16, "qt_size": 16, "weight": 500},
+             "gtk_size": 16, "qt_size": 16, "term_size": 16, "weight": 500},
     "shape": {"radius": 4, "border_opacity": 0.6},
     "space": {"xxs": 2, "xs": 4, "s": 8, "m": 12, "l": 16, "xl": 24},
     "size": {"control": 28, "row": 32, "track": 6, "icon": 24, "icon_lg": 48, "drawer": 360},

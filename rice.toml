@@ -25,6 +25,7 @@ mono = "UbuntuMono Nerd Font Mono"         # terminal, numbers that change
 size = 13                            # px, hyppuccin's own text: the bar, drawers, menus, Settings
 gtk_size = 16                        # px, text in GTK apps (16 px = 12 pt)
 qt_size  = 16                        # px, text in Qt/KDE apps (restart them to see it)
+term_size = 16                       # px, text in kitty (16 px = 12 pt); open windows follow at once
 weight   = 500                       # regular text in the bar, drawers, Settings, menus and pop-ups (bold is 700)
 # The five text sizes come from `size` (DESIGN.md → Type): small = size − 1, body = size,
 # large = size + 2, title = size × 1.5, display = size × 2.
@@ -158,7 +159,7 @@ scroll_factor        = 1.0               # scroll speed
 
 [accessibility]
 # Settings → Accessibility. `rice apply` also sets the GNOME settings GTK/Qt apps read.
-text_scale    = 1.0     # scales all text: hyppuccin's ([font] size) and the apps' (gtk_size / qt_size); 1.25 = 125%
+text_scale    = 1.0     # scales all text: hyppuccin's ([font] size) and the apps' (gtk_size / qt_size / term_size); 1.25 = 125%
 cursor_size   = 18      # px
 reduce_motion = false   # turns off hyppuccin's animations (windows, lock screen, kitty's cursor) and tells apps to cut theirs
 screen_reader = false   # Orca, started at login (Super + Alt + S turns it on or off now)

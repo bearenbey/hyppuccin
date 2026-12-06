@@ -22,7 +22,7 @@ def a11y_page(_win):
         return dropdown(options, cur, lambda v: save("accessibility", key, v), names=[fmt(o) for o in options])
 
     seeing = group("Seeing",
-                   row("Text size", "hyppuccin and GTK apps follow at once, Qt apps when they restart",
+                   row("Text size", "hyppuccin, kitty and GTK apps at once, Qt apps on restart",
                        pick("text_scale", [0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0], 1.0,
                             lambda s: f"{round(s * 100)}%")),
                    row("Cursor size", None, pick("cursor_size", [18, 24, 32, 48, 64], 18, lambda s: f"{s} px")),

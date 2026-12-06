@@ -331,6 +331,7 @@ def render_all(ctx):
     env.filters["lua"] = lambda v: json.dumps(str(v), ensure_ascii=False)       # a "quoted" Lua string
     env.filters["hyprlang"] = lambda v: str(v).replace("#", "##").replace("\n", " ")  # # starts a comment
     env.filters["markup"] = lambda v: html.escape(str(v), quote=False)               # text inside Pango markup
+    env.filters["pt"] = lambda px: pt(float(px))                                     # px → pt, for apps that take points (kitty)
     changed = []
     for tmpl in sorted(templates()):
         out = tmpl.with_suffix("")
