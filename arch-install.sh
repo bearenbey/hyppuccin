@@ -15,7 +15,7 @@
 #   1. system      time zone, locale, console keymap, hostname
 #   2. packages    kernel + firmware (if missing), CPU microcode, GPU driver, NetworkManager, sudo, git
 #   3. users       your user (sudo through the wheel group), optional root password
-#   4. boot        systemd-boot (UEFI) or GRUB (BIOS); LUKS, LVM and btrfs subvolume roots detected
+#   4. boot        systemd-boot (UEFI) or GRUB (BIOS). It finds LUKS, LVM and btrfs subvolume roots
 #   5. hyppuccin   cloned into ~/.hyppuccin, install.sh run as you
 #
 # Every step checks first and skips what's already done, so it's safe to run
@@ -24,8 +24,8 @@
 #   RICE_TZ=Europe/London RICE_LOCALE=en_GB.UTF-8 RICE_KEYMAP=uk RICE_HOST=hyppuccin \
 #   RICE_USER=alice RICE_GPU=auto RICE_ROOT=locked bash arch-install.sh
 #
-#   RICE_GPU     auto (default: found on the PCI bus; NVIDIA's open driver for GeForce 16 /
-#                RTX 20 and newer), amd, intel, nvidia or none
+#   RICE_GPU     auto (default: found on the PCI bus, with NVIDIA's open driver for GeForce
+#                16 / RTX 20 and newer), amd, intel, nvidia or none
 #   RICE_ROOT    when root has no password yet: locked (it stays so, and you use sudo) or
 #                password (you type one for root). Unset, it asks
 #   RICE_REPO    the repository to clone (default: github.com/bearenbey/hyppuccin), like a

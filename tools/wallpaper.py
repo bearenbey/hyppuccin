@@ -7,7 +7,7 @@ Default: ~/Pictures/wallpapers/hyppuccin[-lofi|-space|-hacker[-clean]]-<theme>-4
 --theme NAME draws in themes/NAME.toml's colours instead of the active theme's (nothing
 is switched: the desktop keeps its theme).
 
-Default scene: a night sky over layered hills; the hyppuccin mug sits on the front hill and
+Default scene: a night sky over layered hills. The hyppuccin mug sits on the front hill, and
 its three wisps of steam (the same hues as the boot splash) rise and spread
 into ribbons across the sky. Drawn as SVG at 3840x2160 and rasterised with
 rsvg-convert, so any output size stays sharp.

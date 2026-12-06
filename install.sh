@@ -27,10 +27,10 @@
 #   3. settings      GTK / Qt / KDE settings files (first-run fonts), icon theme
 #   4. icons         builds the Papirus-Crossing icon theme
 #   5. wallpaper     copies the hyppuccin wallpapers, makes sure the configured one exists
-#   6. rice apply    renders every theme module; sets app fonts, light/dark, accessibility
+#   6. rice apply    renders every theme module, and sets app fonts, light/dark, accessibility
 #   7. services      rofi app filter, NetworkManager, Bluetooth, NTP, the lid to Hyprland
-#   8. login         login screen, quiet boot, fish as your shell (from bash; another
-#                    shell you chose stays)
+#   8. login         login screen, quiet boot, fish as your shell in place of bash
+#                    (a shell you chose stays)
 #
 # Your other apps and personal files stay as they are.
 set -euo pipefail

@@ -1,5 +1,5 @@
 #!/bin/bash
-# vpncheck — is the VPN up, does traffic go through it, and does DNS leak?
+# vpncheck asks three things: is the VPN up, does traffic go through it, and does DNS leak?
 #
 #   vpncheck.sh            print the report (and a notification if its window
 #                          isn't on screen when it's done)

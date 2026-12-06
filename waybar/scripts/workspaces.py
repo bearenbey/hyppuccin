@@ -4,7 +4,7 @@
   workspaces.py watch     -> follow Hyprland's event socket and keep one JSON file per
                              button up to date in $XDG_RUNTIME_DIR/rice-ws/ (1..10,
                              special), signalling Waybar when one changes. bard.py runs
-                             this (run()); the command is for testing.
+                             this (run()). The command is for testing.
   workspaces.py click N   -> another workspace: go there. The active one: move it to
                              the next layout in rice.toml [tiling.colors] and save it.
   workspaces.py next      -> move the active workspace to its next layout

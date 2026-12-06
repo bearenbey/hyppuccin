@@ -9,7 +9,7 @@ import those modules, so they never hold a colour or a shared size of their own.
     rice apply [--verbose]  render all modules, then reload running apps (--verbose lists each file)
     rice theme              list themes (* = active)
     rice theme NAME         switch to themes/NAME.toml and apply
-    rice set SECTION.KEY V  set one value in rice.toml, keeping its type (locked, atomic; e.g. wallpaper.path)
+    rice set SECTION.KEY V  set one value in rice.toml, like wallpaper.path, keeping its type (locked, atomic)
     rice wallpaper [IMAGE]  set the wallpaper (picker without IMAGE)
     rice check              find hardcoded colours and sizes (DESIGN.md) outside themes/ and
                             modules, themes missing colours and shortcut problems (exit status 1)
@@ -725,7 +725,7 @@ def plymouth_hint():
     if failed:
         sys.exit("rice: plymouth/build.py failed, so there's nothing to install. Fix what it says above, then run rice plymouth again.")
     src = ROOT / "plymouth/rice"
-    print("Boot splash (needs sudo; rebuilds the initramfs):")
+    print("Boot splash (it needs sudo, and rebuilds the initramfs):")
     print("  sudo install -d /usr/share/plymouth/themes/rice")
     print(f"  sudo install -m644 {src}/rice.plymouth {src}/rice.script {src}/*.png /usr/share/plymouth/themes/rice/")
     print("  sudo plymouth-set-default-theme -R rice")
