@@ -10,7 +10,9 @@ custom one — build(window) returns the panel's content widget. Background
 commands with a "pending…" state go through Jobs. The settings app builds its
 pages from the same kit (and some drawers' get() / build()).
 Panels close on Esc, on running the script again, or on a click outside the panel.
-Each opens under the mouse pointer (i.e. under the bar item that was clicked).
+Each opens under the mouse pointer (i.e. under the bar item that was clicked), as a
+layer only as big as the panel, over a still see-through layer that catches the
+clicks outside it (Panel, Outside).
 """
 import importlib
 import json
@@ -291,8 +293,24 @@ def slider_row(icon, value, on_change, lo=0, hi=100, step=1, classes=(), fmt=lam
     return row
 
 
+def _marks_shown():
+    """Whether GTK shows a switch's on/off marks: only when high contrast is asked for.
+    Otherwise it draws them see-through, yet loading them loads the whole icon theme
+    (Papirus: ~175 ms before a drawer shows). Unknown: shown, as GTK would."""
+    try:
+        return Gtk.Settings.get_default().props.gtk_interface_contrast == Gtk.InterfaceContrast.MORE
+    except (AttributeError, TypeError):
+        return True
+
+
 def switch(active, on_toggle):
     sw = Gtk.Switch(active=active, valign=Gtk.Align.CENTER)
+    if _drawer[0] and not _marks_shown():   # Settings loads the icon theme anyway (its app id)
+        mark = sw.get_first_child()
+        while mark:
+            if isinstance(mark, Gtk.Image):
+                mark.set_visible(False)
+            mark = mark.get_next_sibling()
 
     def state_set(_w, state):
         touched()
@@ -381,9 +399,12 @@ class Live(Gtk.Box):
     the widget. Unchanged data isn't rebuilt, and nothing is rebuilt right after
     user input."""
 
-    def __init__(self, get, build, interval=2000, first_sync=True):
+    NOTHING = object()   # no first fetch handed in
+
+    def __init__(self, get, build, interval=2000, first_sync=True, fetched=NOTHING):
         """first_sync: fetch before showing (a drawer opens at its final size); False
-        shows "Loading…" and fetches in the background (Settings pages: no freeze)."""
+        shows "Loading…" and fetches in the background (Settings pages: no freeze).
+        fetched: the first fetch's result, already in (run_live fetches while GTK starts)."""
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.get, self.build, self.interval = get, build, interval
         self.data = object()
@@ -395,7 +416,9 @@ class Live(Gtk.Box):
         self.connect("map", self._start)
         self.connect("unmap", self._stop)
         self.loading = None   # the "Loading…" note while there's no view yet
-        if first_sync:
+        if fetched is not Live.NOTHING:
+            self._apply(fetched, True)
+        elif first_sync:
             self.refresh(force=True, sync=True)
         else:
             self.loading = label("Loading…", "hint")
@@ -436,8 +459,13 @@ class Live(Gtk.Box):
         threading.Thread(target=work, daemon=True).start()
 
     def _get(self):
+        return Live.fetch(self.get)
+
+    @staticmethod
+    def fetch(get):
+        """get()'s result, or a Live.Error if it failed."""
         try:
-            return self.get()
+            return get()
         except Exception as e:  # keep the panel alive
             return Live.Error(e)
 
@@ -466,70 +494,165 @@ class Live(Gtk.Box):
 
 
 _app = [None]
+_drawer = [False]   # this process is a drawer (run() was called), not Settings
 
 
-def _pointer():
-    """Cursor x on the focused monitor (logical px), or None. Hyprland gives both
-    positions in logical px (only a monitor's width and height are physical)."""
+def _where():
+    """(cursor x on the focused monitor in logical px, that monitor's name such as
+    DP-3); None for what Hyprland can't say. Hyprland gives both positions in logical
+    px (only a monitor's width and height are physical)."""
     try:
         cur = json.loads(sh("hyprctl", "cursorpos", "-j", wait=True))
         mon = next(m for m in json.loads(sh("hyprctl", "monitors", "-j", wait=True)) if m["focused"])
-        return cur["x"] - mon["x"]
+        return cur["x"] - mon["x"], mon.get("name")
     except (ValueError, KeyError, TypeError, StopIteration):
-        return None
+        return None, None
+
+
+def _pointer():
+    """Cursor x on the focused monitor (logical px), or None."""
+    return _where()[0]
+
+
+def _monitor(name):
+    """The Gdk.Monitor called `name`, else the first one there is (or None)."""
+    monitors = Gdk.Display.get_default().get_monitors()
+    found = [monitors.get_item(i) for i in range(monitors.get_n_items())]
+    return next((m for m in found if m.get_connector() == name), found[0] if found else None)
+
+
+class Outside(Gtk.Window):
+    """The rest of the screen while a drawer is open: a see-through layer under it
+    (it stops at the bar's exclusive zone, so the bar stays clickable). A click on it
+    is a click outside the drawer, which closes it. It's drawn once and never again:
+    while the drawer changes (a hover, a live update), the compositor redraws and
+    blurs only the drawer's own layer. A drawer that was itself one full-screen
+    layer made every such frame cost a full-screen one."""
+
+    def __init__(self, app, monitor, on_size):
+        super().__init__(application=app, title=f"{NAME} outside")
+        LS.init_for_window(self)
+        LS.set_namespace(self, f"{NAME}-outside")
+        LS.set_layer(self, LS.Layer.TOP)
+        if monitor:
+            LS.set_monitor(self, monitor)
+        for edge in (LS.Edge.TOP, LS.Edge.BOTTOM, LS.Edge.LEFT, LS.Edge.RIGHT):
+            LS.set_anchor(self, edge, True)
+        LS.set_keyboard_mode(self, LS.KeyboardMode.NONE)   # the keys go to the drawer
+        # A see-through mark (1px, kit.py .outside-mark): a window with nothing to draw
+        # sends no picture at all, and the compositor never shows it (nor gives it clicks)
+        mark = Gtk.DrawingArea(halign=Gtk.Align.START, valign=Gtk.Align.START, css_classes=["outside-mark"])
+        mark.set_draw_func(lambda _a, cr, _w, _h: (cr.set_source_rgba(0, 0, 0, 0), cr.paint()))
+        self.set_child(mark)
+        self.on_size = on_size
+        click = Gtk.GestureClick(button=0)
+        click.connect("pressed", lambda *_: app.quit())
+        self.add_controller(click)
+
+    def do_size_allocate(self, width, height, baseline):
+        Gtk.Window.do_size_allocate(self, width, height, baseline)
+        GLib.idle_add(lambda: self.on_size(width, height) or False)
+
+
+class _Fit(Gtk.Widget):
+    """Holds the panel at its natural width, and its natural height at that width, each
+    kept inside `room` (the screen under the bar). A layer window alone would take the
+    height at the narrowest width, which for wrapping text is taller."""
+
+    def __init__(self, child):
+        super().__init__()
+        self.room = None
+        self.child = child
+        child.set_parent(self)
+
+    def do_get_request_mode(self):
+        return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
+
+    def width(self):
+        w = self.child.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
+        return min(w, self.room[0] - 2 * GAPS_OUT) if self.room else w
+
+    def do_measure(self, orientation, for_size):
+        if orientation == Gtk.Orientation.HORIZONTAL:
+            w = self.width()
+            return w, w, -1, -1
+        h = self.child.measure(Gtk.Orientation.VERTICAL, for_size if for_size >= 0 else self.width())[1]
+        if self.room:
+            h = min(h, self.room[1] - TOP_MARGIN)
+        return max(h, 1), max(h, 1), -1, -1
+
+    def do_size_allocate(self, width, height, baseline):
+        self.child.allocate(width, height, baseline, None)
+
+    def do_dispose(self):
+        if self.child:
+            self.child.unparent()
+            self.child = None
+        Gtk.Widget.do_dispose(self)
 
 
 class Panel(Gtk.ApplicationWindow):
-    """A transparent layer covering the screen below the bar, with the panel drawn
-    under the item that was clicked. Clicking anywhere outside the panel closes it
-    (the bar itself stays clickable: the layer stops at its exclusive zone)."""
+    """The drawer: a layer only as big as its panel, under the item that was clicked,
+    over an Outside layer that closes it on a click anywhere else. Esc closes it too."""
 
     def __init__(self, app, content, on_key=None):
         super().__init__(application=app, title=NAME)
+        self.cx, name = _where()
+        self.monitor = _monitor(name)
+        self.room = None   # the screen under the bar, once Outside knows it
+        self.outside = Outside(app, self.monitor, self._room_known)
         LS.init_for_window(self)
         LS.set_namespace(self, NAME)
         LS.set_layer(self, LS.Layer.TOP)
-        for edge in (LS.Edge.TOP, LS.Edge.BOTTOM, LS.Edge.LEFT, LS.Edge.RIGHT):
-            LS.set_anchor(self, edge, True)
+        if self.monitor:
+            LS.set_monitor(self, self.monitor)
+        LS.set_anchor(self, LS.Edge.TOP, True)    # under the bar (its exclusive zone) …
+        LS.set_anchor(self, LS.Edge.LEFT, True)   # … and across by the left margin (_place)
+        LS.set_margin(self, LS.Edge.TOP, TOP_MARGIN)
         LS.set_keyboard_mode(self, LS.KeyboardMode.ON_DEMAND)
         self.extra_key = on_key
+        self.x = None
 
         self.panel = content
-        self.cx = _pointer()
-        # The panel floats in an overlay that places it itself (_place), so it never
-        # adds to the window's size; with a margin in a plain box, a panel that grew
-        # after opening pushed the window, and itself, past the edge of the screen.
-        outer = Gtk.Overlay()
-        outer.set_child(Gtk.Box(hexpand=True, vexpand=True))
-        outer.add_overlay(content)
-        outer.connect("get-child-position", self._place)
-        self.outer = outer
-        self.set_child(outer)
-
-        click = Gtk.GestureClick(button=0)
-        click.connect("pressed", self._on_click)
-        outer.add_controller(click)
+        self.fit = _Fit(content)
+        self.set_child(self.fit)
+        geo = self.monitor.get_geometry() if self.monitor else None
+        if geo:   # until Outside is in: the whole monitor (it then takes off the bar)
+            self._limit(geo.width, geo.height)
 
         keys = Gtk.EventControllerKey()
         keys.connect("key-pressed", self._on_key)
         self.add_controller(keys)
 
-    def _place(self, overlay, child, rect):
-        """Centre the panel under the pointer at its natural size, kept inside the
-        screen edges. Runs on every layout, so it follows the panel as it grows."""
-        total, height = overlay.get_width(), overlay.get_height()
-        w = min(child.measure(Gtk.Orientation.HORIZONTAL, -1)[1], total - 2 * GAPS_OUT)
-        h = min(child.measure(Gtk.Orientation.VERTICAL, w)[1], height - TOP_MARGIN)
-        cx = self.cx if self.cx is not None else total / 2
-        x = int(min(max(cx - w / 2, GAPS_OUT), total - w - GAPS_OUT))
-        rect.x, rect.y, rect.width, rect.height = max(0, x), TOP_MARGIN, w, max(h, 1)
-        return True
+    def open(self):
+        """Show Outside, then the drawer over it (layers stack in the order they open)."""
+        self.outside.present()
+        self.present()
 
-    def _on_click(self, _gesture, _n, x, y):
-        ok, b = self.panel.compute_bounds(self.outer)
-        if ok and not (b.get_x() <= x <= b.get_x() + b.get_width()
-                       and b.get_y() <= y <= b.get_y() + b.get_height()):
-            self.get_application().quit()
+    def _limit(self, width, height):
+        self.room = self.fit.room = (width, height)
+        self.fit.queue_resize()
+
+    def _room_known(self, width, height):
+        if (width, height) != self.room:
+            self._limit(width, height)
+            self._place(self.get_width())
+
+    def do_size_allocate(self, width, height, baseline):
+        Gtk.ApplicationWindow.do_size_allocate(self, width, height, baseline)
+        self._place(width)
+
+    def _place(self, width):
+        """Centre the drawer under the pointer, kept inside the screen edges. Runs on
+        every size change, so it follows the panel as it grows."""
+        if not self.room or not width:
+            return
+        total = self.room[0]
+        cx = self.cx if self.cx is not None else total / 2
+        x = max(0, int(min(max(cx - width / 2, GAPS_OUT), total - width - GAPS_OUT)))
+        if x != self.x:
+            self.x = x
+            LS.set_margin(self, LS.Edge.LEFT, x)
 
     def _on_key(self, _c, keyval, _code, _state):
         if keyval == Gdk.KEY_Escape:
@@ -553,8 +676,15 @@ def run_live(get, build, interval=2000, width=SIZE["drawer"], css="", on_key=Non
     """Run a drawer whose content is a Live(get, build, interval), `width` px wide
     (rice.toml size.drawer; a wide drawer is two drawers wide).
     Callbacks reach it as panel.live (live.refresh(), live.data)."""
+    # The first fetch runs while GTK starts up: a drawer that asks a command
+    # (nmcli, bluetoothctl …) shows that much sooner, still at its final size.
+    first = {}
+    fetching = threading.Thread(target=lambda: first.update(data=Live.fetch(get)), daemon=True)
+    fetching.start()
+
     def main(_win):
-        _LiveRef.obj = Live(get, build, interval)
+        fetching.join()
+        _LiveRef.obj = Live(get, build, interval, fetched=first.get("data", Live.NOTHING))
         _LiveRef.obj.set_size_request(width, -1)
         return _LiveRef.obj
     run(main, css, on_key)
@@ -563,7 +693,11 @@ def run_live(get, build, interval=2000, width=SIZE["drawer"], css="", on_key=Non
 def run(build, css="", on_key=None):
     """build(window) -> widget placed inside the .panel box."""
     write_atomic(PIDFILE, f"{os.getpid()} {NAME}")
-    app = Gtk.Application(application_id=f"local.rice.{NAME}")
+    _drawer[0] = True
+    # No application id: one drawer at a time is the pidfile's job. With an id, GTK
+    # looks for an icon of that name, which loads the whole icon theme first
+    # (Papirus: ~175 ms before the drawer shows).
+    app = Gtk.Application()
     _app[0] = app
 
     def activate(app):
@@ -575,7 +709,7 @@ def run(build, css="", on_key=None):
         box.add_css_class("panel")
         win = Panel(app, box, on_key)
         box.append(build(win))
-        win.present()
+        win.open()
 
     app.connect("activate", activate)
     try:

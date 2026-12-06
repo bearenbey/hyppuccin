@@ -25,6 +25,8 @@ def base_css():
     knob = z["control"] // 2                 # a slider's knob
     return f"""
 window {{ background: transparent; }}
+/* the see-through mark that makes a drawer's Outside layer show at all (panel.py) */
+.outside-mark {{ min-width: 1px; min-height: 1px; }}
 .panel {{
   background: {glass('base')};
   /* GTK4 asks Hyprland for blur itself (ext-background-effect): only the areas

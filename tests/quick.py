@@ -1156,6 +1156,122 @@ def probe(code, paths=("waybar/scripts",), env=None):
     return r.stdout.strip() or r.stderr.strip()[-300:]
 
 
+def drawer_speed(g, ctx):
+    """A drawer was one full-screen layer: every frame it changed (a hover) cost the
+    compositor a full-screen one, ~48 fps on a 144 Hz screen. It's now a layer as big
+    as its panel over a still Outside layer that catches the clicks outside it. It also
+    took ~450 ms to show: its app id made GTK load the whole icon theme, and so did its
+    switches' on/off marks (see-through unless high contrast), and its first fetch
+    waited for GTK to start."""
+    out = probe(f"""
+        import json
+        import panel
+        from panel import Gtk, Gdk, LS
+        H, V = Gtk.Orientation.HORIZONTAL, Gtk.Orientation.VERTICAL
+        spots = {{"cursorpos": {{"x": 1900, "y": 10}}, "monitors": [{{"focused": True, "x": 0, "name": "none"}}]}}
+        panel.sh = lambda *a, **_k: json.dumps(spots[a[1]])
+        style = Gtk.CssProvider()
+        style.load_from_string(panel.BASE_CSS)
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), style, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+        app = Gtk.Application()
+        app.register(None)
+        box = Gtk.Box()
+        box.add_css_class("panel")
+        box.append(Gtk.Label(label="a line of text that wraps " * 8, wrap=True, max_width_chars=40))
+        win = panel.Panel(app, box)
+        out, edges = win.outside, (LS.Edge.TOP, LS.Edge.BOTTOM, LS.Edge.LEFT, LS.Edge.RIGHT)
+        res = {{}}
+        res["Outside covers the screen under the bar"] = all(LS.get_anchor(out, e) for e in edges)
+        res["…on the drawer's layer, made before it (so it stacks under it)"] = (
+            LS.get_layer(out) == LS.get_layer(win) == LS.Layer.TOP)
+        res["…takes no keys (Esc goes to the drawer)"] = LS.get_keyboard_mode(out) == LS.KeyboardMode.NONE
+        mark = out.get_child()
+        res["…draws a see-through mark, or it never shows at all"] = (
+            mark is not None and mark.measure(H, -1)[1] == 1 and mark.measure(V, -1)[1] == 1)
+        res["the drawer's layer hangs from the top left only (as big as its panel)"] = (
+            [LS.get_anchor(win, e) for e in edges] == [True, False, True, False])
+        res["…as tall as its panel at its own width (wrapping text isn't measured narrow)"] = (
+            win.fit.measure(V, -1)[1] == box.measure(V, box.measure(H, -1)[1])[1])
+        win._limit(1920, 1040)
+        margins = []
+        LS.set_margin = lambda _w, _e, v: margins.append(v)
+        for cx in (1900, 960, 5):
+            win.cx, win.x = cx, None
+            win._place(400)
+        g = panel.GAPS_OUT
+        res["…centred under the pointer, kept inside the screen edges"] = margins == [1920 - 400 - g, 760, g]
+        print(json.dumps(res))
+    """)
+    try:
+        for name, ok in json.loads(out).items():
+            g.check(name, ok)
+    except ValueError:
+        g.check("the drawer's layers", False, out)
+
+    out = probe("""
+        import json
+        import panel
+        from panel import Gtk
+        Gtk.init()
+        def marks():
+            sw, shown = panel.switch(True, lambda _on: None), []
+            child = sw.get_first_child()
+            while child:
+                if isinstance(child, Gtk.Image):
+                    shown.append(child.get_visible())
+                child = child.get_next_sibling()
+            return shown
+        seen = [marks()]                    # Settings
+        panel._drawer[0] = True
+        seen.append(marks())                # a drawer
+        panel._marks_shown = lambda: True   # high contrast asked for
+        seen.append(marks())
+        print(json.dumps(seen))
+    """)
+    g.check("a drawer's switch doesn't load its see-through on/off marks (the icon theme); "
+            "Settings and high contrast keep them", out == "[[true, true], [false, false], [true, true]]", out)
+
+    pidfile = ctx.base / "drawer-speed.pid"
+    out = probe(f"""
+        import json, threading
+        import panel
+        from panel import Gtk
+        panel.PIDFILE = {str(pidfile)!r}
+        seen, started, calls = {{}}, threading.Event(), []
+
+        class App(Gtk.Application):
+            def __init__(self, **kw):
+                seen["id"] = kw.get("application_id")
+                super().__init__(**kw)
+
+            def run(self, _argv):   # GTK starting up: is the first fetch already under way?
+                seen["fetch first"] = started.wait(2)
+                return 0
+        Gtk.Application = App
+
+        def get():
+            calls.append(1)
+            started.set()
+            return 7
+        caught = {{}}
+        real_run = panel.run
+        panel.run = lambda main, css="", on_key=None: (caught.update(main=main), real_run(main, css, on_key))
+        panel.run_live(get, lambda d: Gtk.Label(label=str(d)))
+        Gtk.init()
+        caught["main"](None)
+        seen["fetches"], seen["data"] = len(calls), panel.live.data
+        print(json.dumps(seen))
+    """)
+    try:
+        seen = json.loads(out)
+        g.check("a drawer has no app id (with one, GTK loads the whole icon theme before it shows)",
+                seen["id"] is None, seen)
+        g.check("a drawer's first fetch runs while GTK starts, and isn't run twice",
+                seen["fetch first"] and seen["fetches"] == 1 and seen["data"] == 7, seen)
+    except (ValueError, KeyError):
+        g.check("a drawer's app id and first fetch", False, out)
+
+
 def fixed_bugs(g, ctx):
     left = []
     # health.py asked about failed services only once a minute had gone by since an
@@ -1187,6 +1303,10 @@ def fixed_bugs(g, ctx):
                 out == "180", out)
     else:
         left.append("drawers")
+    if GTK_HERE and has_display():
+        drawer_speed(g, ctx)
+    else:
+        left.append("drawer speed")
 
     if shutil.which("nvim"):
         nvim_fixes(g, ctx)
