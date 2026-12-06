@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# install.sh — set up this Hyprland desktop (Hyprland, Waybar + drawers, rofi,
-# swaync, kitty, theming, greetd autologin + hyprlock as the login screen) on an Arch install.
+# install.sh sets up the hyppuccin desktop on an Arch install: Hyprland, Waybar
+# and its drawers, rofi, swaync, kitty, the theming, and greetd, which logs you
+# in with hyprlock as the login screen.
 #
 #   ./install.sh              do everything (asks for your sudo password)
 #   ./install.sh --dry-run    only print what would be done
@@ -13,11 +14,11 @@
 #                             session needed, and the title and the ending are
 #                             arch-install.sh's (a chroot is also detected by itself)
 #
-# Run it as your normal user from wherever this project folder lives; the
-# config links point at this folder, so keep it there afterwards. Safe to run
-# again: installed packages are skipped, correct links are left alone, and
-# anything it would replace is moved to ~/.local/state/rice-install-backup-<date>/.
-# Everything it and the programs it runs print is kept in
+# Run it as your normal user, from wherever this project folder lives. The config
+# links point at this folder, so keep it there afterwards. It's safe to run again:
+# installed packages are skipped, correct links are left alone, and anything it
+# would replace is moved to ~/.local/state/rice-install-backup-<date>/.
+# Everything it prints, and everything the programs it runs print, is kept in
 # ~/.local/state/rice/install-<date>.log (the last five).
 #
 # What it does:
@@ -225,7 +226,7 @@ if (( ! DRY )); then   # everything it prints, and the programs it runs: the las
     : > "$LOG"
 fi
 (( PART )) || title "Set up hyppuccin" "$( [[ -f $ROOT/VERSION ]] && printf '%s · ' "$(<"$ROOT/VERSION")")$(tilde "$ROOT")"
-[[ $EUID -ne 0 ]] || die "This was started as root. Run it as your normal user; it asks for sudo where it needs it."
+[[ $EUID -ne 0 ]] || die "This was started as root. Run it as your normal user, and it asks for sudo where it needs it."
 command -v pacman >/dev/null || die "pacman wasn't found. Run this on Arch Linux."
 [[ -f $ROOT/rice.toml ]] || die "rice.toml is missing from $(tilde "$ROOT"). Run install.sh from a complete copy of hyppuccin."
 (( DRY )) && warn "Dry run: nothing is changed"
@@ -325,25 +326,25 @@ desktop_entry rice-settings Settings "Appearance, bar, weather, displays, night 
 # hyppuccin's tools (hypr/scripts): no keys of their own (DESIGN.md → Stock keys only),
 # so they open from here; Settings → Shortcuts gives them keys
 tools="$HOME/.config/hypr/scripts"
-desktop_entry hyppuccin-screenshot-region "Region screenshot" "Drag over it; saved to Pictures/Screenshots and copied" \
+desktop_entry hyppuccin-screenshot-region "Region screenshot" "Drag over it, and it's saved to Pictures/Screenshots and copied" \
     "$tools/screenshot.sh region" accessories-screenshot "Utility;"
-desktop_entry hyppuccin-screenshot-window "Window screenshot" "Click it; saved to Pictures/Screenshots and copied" \
+desktop_entry hyppuccin-screenshot-window "Window screenshot" "Click it, and it's saved to Pictures/Screenshots and copied" \
     "$tools/screenshot.sh window" accessories-screenshot "Utility;"
-desktop_entry hyppuccin-screenshot-screen "Full screenshot" "The screen in use; saved to Pictures/Screenshots and copied" \
+desktop_entry hyppuccin-screenshot-screen "Full screenshot" "The screen in use, saved to Pictures/Screenshots and copied" \
     "$tools/screenshot.sh screen" accessories-screenshot "Utility;"
-desktop_entry hyppuccin-screenshot-draw "Draw on screenshot" "Drag over a region, then draw on it; Enter saves and copies" \
+desktop_entry hyppuccin-screenshot-draw "Draw on screenshot" "Drag over a region, then draw on it. Enter saves and copies" \
     "$tools/screenshot.sh draw" accessories-screenshot "Utility;"
-desktop_entry hyppuccin-clipboard "Clipboard history" "What you copied since you logged in; pick one to copy it again" \
+desktop_entry hyppuccin-clipboard "Clipboard history" "What you copied since you logged in. Pick one to copy it again" \
     "$tools/pick.sh clipboard" diodon "Utility;"
 desktop_entry hyppuccin-emoji Emoji "Pick one to copy it" "$tools/pick.sh emoji" face-smile-big "Utility;"
-desktop_entry hyppuccin-calculator Calculator "Type a sum; Enter copies the result" \
+desktop_entry hyppuccin-calculator Calculator "Type a sum, and Enter copies the result" \
     "$tools/pick.sh calculator" accessories-calculator "Utility;"
-desktop_entry hyppuccin-quick-note "Quick note" "Jot something down; it goes in quicknotes.md in your notes" \
+desktop_entry hyppuccin-quick-note "Quick note" "Write something down. It goes in quicknotes.md, in your notes" \
     "$tools/quicknote.sh" accessories-notes "Utility;" quicknote
-desktop_entry hyppuccin-focus-mode "Focus mode" "Hides the bar, the gaps and notifications; again brings them back" \
+desktop_entry hyppuccin-focus-mode "Focus mode" "Hides the bar and the gaps, and silences notifications. Open it again, and they come back" \
     "$tools/focus.sh" weather-clear-night "Utility;"
 wrote_line "app drawer entry" "app drawer entries" "$(tilde "$HOME/.local/share/applications")"
-case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) warn "~/.local/bin isn't on your PATH. Add it so rice and hyppuccin work in a terminal." ;; esac
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) warn "~/.local/bin isn't on your PATH. Add it, so rice and hyppuccin work in a terminal." ;; esac
 
 # ── 3. Toolkit settings (files apps rewrite themselves, so written, not linked) ──
 step "GTK, Qt and KDE settings"
@@ -477,7 +478,7 @@ elif [[ -f $ROOT/wallpapers/$DEFAULT_WALL ]]; then
     if (( DRY )); then warn "${WP:-The wallpaper} wasn't found, so it would become $wall (change it with Super + W)"
     else warn "${WP:-The wallpaper} wasn't found, so it's now $wall (change it with Super + W)"; fi
 else
-    warn "${WP:-The wallpaper} wasn't found and the project has none, so the background stays plain. Pick one with Super + W."
+    warn "${WP:-The wallpaper} wasn't found, and the project has none, so the background stays plain. Pick one with Super + W."
 fi
 
 # ── 6. Render theme modules ─────────────────────────────────────────────
@@ -539,7 +540,7 @@ if live "$CONFIG/rofi/scripts/apps-filter.py"; then   # its line: "launcher: 12 
         did "Filtered the app drawer: $drawer_shown app$( (( drawer_shown == 1 )) || echo s) shown, ${BASH_REMATCH[2]} hidden"
     else did "Filtered the app drawer"; fi
 else
-    warn "The rofi app filter failed; it runs again when you next install an app"
+    warn "The rofi app filter failed, but it runs again when you next install an app"
 fi
 dirs_file=$CONFIG/user-dirs.dirs; had_dirs=0; [[ -f $dirs_file ]] && had_dirs=1
 if ! live xdg-user-dirs-update; then

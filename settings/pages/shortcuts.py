@@ -23,7 +23,7 @@ SEQUENCE_WAIT = 1200   # ms: keys in a row (kitty, Neovim) are saved this long a
 SHOWN_ON = {"screen_reader": "a11y", "app_drawer": "launcher"}   # pages whose words name a desktop shortcut's keys
 SUBTITLES = {
     "desktop": "Click a shortcut, then press its new keys.",
-    "kitty": "Click a shortcut, then press its new keys; keys in a row save a second after the last.",
+    "kitty": "Click a shortcut, then press its new keys. Keys in a row save a second after the last.",
     "tmux": "The keys you press after the prefix. Click a shortcut, then press its new key.",
     "nvim": "hyppuccin's commands have no key until you give one: click one, then press its keys.",
 }

@@ -260,9 +260,9 @@ def run():
         term.step(title)
         total += fn()
     if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        term.note("Hyprland's config was left out: it's read only inside a Hyprland session")
+        term.note("Hyprland's config was left out: only a Hyprland session can read it")
     if total:
-        term.die(f"{total} problem{'s' * (total != 1)} ({term.took(started)}). Each is listed above "
-                 "with where it is; fix them, then run hyppuccin doctor again.")
+        term.die(f"{total} problem{'s' * (total != 1)} ({term.took(started)}). Each one is listed above, "
+                 "with where it is. Fix them, then run hyppuccin doctor again.")
     term.last("No problems", term.took(started))
     return 0

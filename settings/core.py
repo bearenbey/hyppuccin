@@ -196,7 +196,7 @@ class Applier:
             self.again = False
             self._start()
         elif r.returncode:
-            self.show(f"Saved, not applied: {last_line(r)}. Run rice apply in a terminal to see why.", "bad")
+            self.show(f"Saved, but rice apply failed: {last_line(r)}. Run rice apply in a terminal to see why.", "bad")
         else:
             self.show("Applied " + time_of_day(seconds=True))
 

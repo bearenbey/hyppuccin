@@ -58,9 +58,9 @@ if paru -Syu; then
     # the running kernel's modules disappear when the kernel package is upgraded
     if [ ! -d "/usr/lib/modules/$(uname -r)" ]; then
         warn "Reboot to use the new kernel"
-        on_screen || notify-send -a sysupdate -i system-reboot "System update" "Done — reboot to use the new kernel" 2>/dev/null
+        on_screen || notify-send -a sysupdate -i system-reboot "System update" "Done. Reboot to use the new kernel" 2>/dev/null
     else
-        on_screen || notify-send -a sysupdate -i system-software-update "System update" "Done — system is up to date" 2>/dev/null
+        on_screen || notify-send -a sysupdate -i system-software-update "System update" "Done. The system is up to date" 2>/dev/null
     fi
     last "Up to date" "$(took)"
 else

@@ -1,10 +1,10 @@
 #!/usr/bin/env -S python3 -I
-"""hyppuccin — the desktop's own code: update it keeping your settings, check it, and
-set up its login screen.
+"""hyppuccin brings the desktop up to date, and leaves your settings yours. It also
+checks the desktop, and sets up its login screen.
 
     hyppuccin update            get the newest hyppuccin, merge it in, then `rice apply`
     hyppuccin update --check    only say whether there's an update (exit status 10 if there is)
-    hyppuccin update --dry-run  show what an update would change; change nothing
+    hyppuccin update --dry-run  show what an update would change, and change nothing
     hyppuccin update --verbose  also list each file it updated and drew
 
     hyppuccin source            say where updates come from
@@ -20,19 +20,20 @@ set up its login screen.
                                 (greetd/config.toml)
 
 What an update leaves yours:
-    rice.toml          every setting you changed keeps your value. Settings you never
-                       changed follow hyppuccin's new defaults; new settings arrive.
+    rice.toml          every setting you changed keeps your value. The ones you never
+                       changed follow hyppuccin's new defaults, and new ones arrive.
     files you edited   merged with hyppuccin's new version. Where you both changed the
                        same lines, your file stays as it is and hyppuccin's is set aside.
     files you added    your own themes and the like are left alone.
-Theme modules (what `rice apply` renders from *.tmpl) and the boot-splash images
-aren't merged: they're redrawn from your theme afterwards. Your old version of every
-file an update rewrites, and hyppuccin's version of every file it leaves alone, are
-kept in ~/.local/state/rice/update-<date>/, with everything it printed (output.log).
+Theme modules (what `rice apply` renders from *.tmpl) and the boot-splash images are
+never merged: they're redrawn from your theme afterwards. And nothing is lost. Your
+old version of every file an update rewrites, and hyppuccin's version of every file
+it leaves alone, wait in ~/.local/state/rice/update-<date>/, with everything it
+printed (output.log).
 
-This folder has to be a git clone of hyppuccin; the README's install steps,
-arch-install.sh and the ISO all make one. It updates from the repository it was
-cloned from, until `hyppuccin source` says otherwise. Theming and settings: `rice`.
+This folder has to be a git clone of hyppuccin. The README's install steps,
+arch-install.sh and the ISO all make one. It updates from the repository it came
+from, until `hyppuccin source` says otherwise. For themes and settings, there's `rice`.
 """
 import fcntl
 import getpass
@@ -291,11 +292,11 @@ def plan(head, target):
         elif o is None:
             steps.append(Step("keep", p, t_data, t_mode, "you deleted it"))
         elif t is None:
-            steps.append(Step("keep", p, None, None, "hyppuccin removed it; yours stays"))
+            steps.append(Step("keep", p, None, None, "hyppuccin removed it, and yours stays"))
         elif b is None:
             steps.append(Step("keep", p, t_data, t_mode, "you have a file of your own there"))
         elif b"\0" in o_data + b_data + t_data:
-            steps.append(Step("keep", p, t_data, t_mode, "you changed it and it's not text"))
+            steps.append(Step("keep", p, t_data, t_mode, "you changed it, and it isn't text"))
         else:
             merged, conflicts = merge_file(o_data, b_data, t_data, union=p in UNION)
             if conflicts:
@@ -476,7 +477,7 @@ def report(steps, backup, dry):
         n = len(by["keep"])
         warn(f"{'Would keep' if dry else 'Kept'} your version of {n} file{'s' * (n != 1)}")
         for s in by["keep"]:   # the warning's lines: on stderr with it
-            term.info(f"{YELLOW}Kept{R}    {s.path} {MUTED}— {s.why}{R}", err=True)
+            term.info(f"{YELLOW}Kept{R}    {s.path} {MUTED}({s.why}){R}", err=True)
         if not dry and any(s.data is not None for s in by["keep"]):
             term.info(f"{MUTED}hyppuccin's versions are in {home(backup / 'hyppuccin')}{R}", err=True)
     for s in by.get("settings", []):
@@ -530,10 +531,10 @@ def version(rev="HEAD"):
 # What to know about a version you update across: said once, by the update that
 # crosses it (version, text).
 NOTICES = [
-    ("2.1", "Every key is the app's own now: Hyprland's example config, kitty's, tmux's and Neovim's, "
-            "so Super + C closes a window and Super + Q opens a terminal. hyppuccin keeps three of its own: "
+    ("2.1", "Every key belongs to its app now, as Hyprland's example config, kitty, tmux and Neovim have them. "
+            "So Super + C closes a window, and Super + Q opens a terminal. hyppuccin keeps three of its own: "
             "the wallpaper picker (Super + W), the VPN check (Super + D) and the screen reader (Super + Alt + S). "
-            "Its tools (screenshots, clipboard history, emoji…) are in the app drawer once install.sh has run, "
+            "Its tools (screenshots, clipboard history, emoji…) wait in the app drawer once install.sh has run, "
             "and Settings → Shortcuts gives anything a key."),
 ]
 
@@ -644,7 +645,7 @@ def keybinds_to_shortcuts():
             leadfile.set_section(lead, "shortcuts.desktop", values)
     leadfile.drop_section(lead, "keybinds")
     if new:
-        did("Your changed shortcuts are in rice.toml [shortcuts.desktop] now, by name")
+        did("Your changed shortcuts moved to rice.toml [shortcuts.desktop], by name")
         for line in said:
             term.info(line)
     for why in left:
@@ -685,8 +686,8 @@ def check_checkout():
     repository (GitHub's, or the one `hyppuccin source` set)."""
     top = git("rev-parse", "--show-toplevel", check=False).strip()   # git(): says so if git isn't installed
     if not top or Path(top).resolve() != ROOT:
-        die(f"{home(ROOT)} isn't a git clone of hyppuccin, so it can't be updated from GitHub. "
-            "A copy without its .git folder is updated by hand.")
+        die(f"{home(ROOT)} isn't a git clone of hyppuccin, so GitHub can't update it. "
+            "Without its .git folder, a copy is updated by hand.")
     branch = git("symbolic-ref", "-q", "--short", "HEAD", check=False).strip()
     if not branch:
         die("This clone isn't on a branch (detached HEAD). Run git switch main, then update again.")
@@ -752,7 +753,7 @@ def cmd_update(args):
                 term.info(c, err=True)
             keep = (f"rebase --autostash --onto @{{upstream}} {MOVED_TIP}" if before else "pull --rebase --autostash")
             die(f"This clone has {len(own)} commit{'s' * (len(own) != 1)} of your own that {where} doesn't have "
-                f"(above), so it isn't updated. Update it yourself, keeping them: git -C {home(ROOT)} {keep}")
+                f"(above), so the update stops here. To keep them, update it yourself: git -C {home(ROOT)} {keep}")
         rewritten = not moved
         if moved:   # what the old source had and this one doesn't
             lost = len(unique_commits([head, f"^{target}"], target))
@@ -773,7 +774,7 @@ def cmd_update(args):
     print()
     show_news(lines)
     if lost:
-        term.note(f"It doesn't have {lost} of the changes you have now: your files follow its version")
+        term.note(f"It doesn't have {lost} of the changes you have now, and your files follow its version")
     if check:
         return UPDATE_AVAILABLE
 
@@ -872,20 +873,20 @@ def finish(old):
     todo = []
     if touched("install.sh", "systemd/", "logind/"):
         flags = " --with-printing" if run("systemctl", "is-enabled", "-q", "cups.socket") else ""
-        todo.append(f"{home(ROOT)}/install.sh{flags}   {MUTED}new packages, links, services or app drawer entries; "
-                    f"it skips what's done{R}")
+        todo.append(f"{home(ROOT)}/install.sh{flags}   {MUTED}new packages, links, services or app drawer entries, "
+                    f"and it skips what's done{R}")
     if touched("greetd/") and login_screen_differs():
-        todo.append(f"hyppuccin greeter   {MUTED}the login screen changed; it prints the sudo commands{R}")
+        todo.append(f"hyppuccin greeter   {MUTED}the login screen changed, and it prints the sudo commands{R}")
     if touched("plymouth/") and Path("/usr/share/plymouth/themes/rice").is_dir():
-        todo.append(f"rice plymouth   {MUTED}the boot splash changed; it prints the sudo commands{R}")
+        todo.append(f"rice plymouth   {MUTED}the boot splash changed, and it prints the sudo commands{R}")
     if todo:
         print()
         warn("To finish, run in a terminal:", top=True)
         for t in todo:   # the warning's lines: on stderr with it
             term.info(t, err=True)
     if not applied:
-        die(f"hyppuccin {version()} is in, but it isn't drawn in your theme yet: fix what rice apply says above, "
-            "then run rice apply")
+        die(f"hyppuccin {version()} is in, but it isn't drawn in your theme yet. Fix what rice apply says above, "
+            "then run rice apply again.")
     term.last("hyppuccin is up to date", " · ".join(filter(None, (version(), started and term.took(float(started))))))
     if term.LOG:
         term.note(f"Everything it printed: {home(term.LOG)}")
@@ -915,7 +916,7 @@ def greeter():
     user = getpass.getuser()
     print("Login screen (needs sudo):")
     print(f"  sed 's/^user = .*/user = \"{user}\"/' {ROOT / 'greetd/config.toml'} | sudo tee /etc/greetd/config.toml >/dev/null")
-    print("greetd reads it only when it starts (a logout reuses the old config): reboot, or")
+    print("greetd reads it only when it starts, and a logout keeps the old one. Reboot, or")
     print("  sudo systemctl restart greetd   (ends the running session)")
     return 0
 
@@ -991,7 +992,7 @@ def cmd_source(args):
               gap=False)
     if not source.same(new, source.REPO):
         warn("An update runs its code on this computer. Follow only someone you trust.")
-    term.note("hyppuccin update brings its version (--dry-run first shows what it changes)")
+    term.note("hyppuccin update brings its version, and --dry-run shows first what it changes")
     return 0
 
 

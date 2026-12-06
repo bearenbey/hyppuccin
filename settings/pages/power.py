@@ -102,11 +102,11 @@ def power_page(win):
         save("power", "suspend", state)
         later(win.reload, "power", ms=150)   # the rows below follow the switch
 
-    timers = [row("Dim screen after", "Minutes without input; 0 = never", minutes("dim")),
-              row("Lock after", "Minutes; 0 = never", minutes("lock")),
-              row("Screens off after", "Minutes; 0 = never", minutes("screen_off"))]
+    timers = [row("Dim screen after", "Minutes without input, 0 for never", minutes("dim")),
+              row("Lock after", "Minutes, 0 for never", minutes("lock")),
+              row("Screens off after", "Minutes, 0 for never", minutes("screen_off"))]
     if on:
-        timers.append(row("Suspend after", "Minutes; 0 = never",
+        timers.append(row("Suspend after", "Minutes, 0 for never",
                           spin("power", "suspend_after", suspend["suspend_after"], 0, 240)))
     session = [pill("Lock", lambda: sh(str(ROOT / "hypr/scripts/lock.sh")))]
     if on:

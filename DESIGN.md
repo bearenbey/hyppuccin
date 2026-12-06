@@ -581,6 +581,9 @@ open in the middle of the screen, and the volume pop-up near its bottom.
 
 Few words, and plain ones.
 
+- hyppuccin speaks in one voice, on the website and in every line a program
+  prints: short sentences in plain words, with an end that lands. It talks as
+  itself, never as "we".
 - Sentence case everywhere. Captions are the only capitals, apart from the
   won't-do list's NOT and a key's letter.
 - Keys are written as they are on the keyboard, joined with +: Super + Shift + Q.

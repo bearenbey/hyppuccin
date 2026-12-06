@@ -2,7 +2,7 @@
 # The app drawer (Super + R, the bar's launcher button), in the order picked in
 # Settings → Launcher (rice.toml [launcher] sort). "Most used first" is rofi's own
 # history in ~/.cache. For A to Z and your own order, apps-filter.py keeps a history
-# in that order; rofi gets a fresh copy in a folder of its own every time, so
+# in that order. rofi gets a fresh copy in a folder of its own every time, so
 # launching apps never reshuffles it and the real usage history stays as it was.
 case ${1-} in
     "") ;;

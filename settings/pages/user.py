@@ -146,7 +146,7 @@ def user_page(win):
         "User", "Your account on this computer.",
         group("", hero),
         group("Name and picture",
-              row("Full name", "Lock screen and apps; asks for your password", name),
+              row("Full name", "Lock screen and apps. Asks for your password", name),
               row("Picture", f"The middle square of any image, saved as {home(face)}",
                   pill("Choose…", choose_picture), pill("Remove", remove_picture) if face.is_file() else None),
               reuse(removed["row"])),

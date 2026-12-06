@@ -26,7 +26,7 @@ def a11y_page(_win):
                        pick("text_scale", [0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0], 1.0,
                             lambda s: f"{round(s * 100)}%")),
                    row("Cursor size", None, pick("cursor_size", [18, 24, 32, 48, 64], 18, lambda s: f"{s} px")),
-                   row("Reduce motion", "No window or workspace animations; apps are asked to cut theirs too",
+                   row("Reduce motion", "Turns off window and workspace animations, and asks apps to do the same",
                        toggle("accessibility", "reduce_motion", a.get("reduce_motion", False))))
 
     def tool(key, title, sub, exe, pkg, start, stop):

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Closing the lid with suspend turned on (rice.toml [power], Settings → Power;
 # hyprland.lua binds the lid here only then): suspend, unless another screen is
-# connected. Then the desktop carries on there, and the lid only locks.
+# connected. Then the desktop stays on that screen, and the lid only locks.
 #
 #   lid.sh suspend    what the lid runs
 #   lid.sh --help     this text

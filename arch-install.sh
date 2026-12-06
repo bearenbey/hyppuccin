@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# arch-install.sh — turn a fresh Arch base into hyppuccin, from inside arch-chroot.
+# arch-install.sh turns a fresh Arch base into hyppuccin, from inside arch-chroot.
 #
 # On the Arch ISO, after partitioning, mounting at /mnt and installing the base:
 #
@@ -18,18 +18,18 @@
 #   4. boot        systemd-boot (UEFI) or GRUB (BIOS); LUKS, LVM and btrfs subvolume roots detected
 #   5. hyppuccin   cloned into ~/.hyppuccin, install.sh run as you
 #
-# Every step checks first and skips what is already done, so it is safe to run
-# again. Answers can be preset to skip the questions (passwords are always asked):
+# Every step checks first and skips what's already done, so it's safe to run
+# again. Answers can be preset to skip the questions, but passwords are always asked:
 #
 #   RICE_TZ=Europe/London RICE_LOCALE=en_GB.UTF-8 RICE_KEYMAP=uk RICE_HOST=hyppuccin \
 #   RICE_USER=alice RICE_GPU=auto RICE_ROOT=locked bash arch-install.sh
 #
 #   RICE_GPU     auto (default: found on the PCI bus; NVIDIA's open driver for GeForce 16 /
 #                RTX 20 and newer), amd, intel, nvidia or none
-#   RICE_ROOT    when root has no password yet: locked (it stays so; you use sudo) or
+#   RICE_ROOT    when root has no password yet: locked (it stays so, and you use sudo) or
 #                password (you type one for root). Unset, it asks
-#   RICE_REPO    the repository to clone (default: github.com/bearenbey/hyppuccin), say a
-#                fork or a spin; `hyppuccin update` then updates from it
+#   RICE_REPO    the repository to clone (default: github.com/bearenbey/hyppuccin), like a
+#                fork or a spin. `hyppuccin update` then updates from it
 #   --dry-run    only print what would be done
 #   --verbose    also list what was already in place (otherwise counted on one line)
 set -euo pipefail
@@ -365,11 +365,11 @@ write_file /etc/sudoers.d/10-wheel "%wheel ALL=(ALL:ALL) ALL"
 if has_password root; then
     same "root has a password"
 elif [[ $RICE_ROOT == password ]] ||
-     { [[ -z $RICE_ROOT ]] && (( ! DRY )) && yes_no "Set a root password too? (No keeps root locked; you use sudo)" n; }; then
+     { [[ -z $RICE_ROOT ]] && (( ! DRY )) && yes_no "Set a root password too? (No keeps root locked, and you use sudo)" n; }; then
     info "Password for root:"
     set_password root
 else
-    ok "root stays locked; you use sudo"
+    ok "root stays locked, and you use sudo"
 fi
 
 # ── 4. Boot loader ──────────────────────────────────────────────────────

@@ -217,7 +217,7 @@ def allow_port_group(refresh, no_undo):
             say("A port is a number from 1 to 65535 (or a range like 6000:6007).", bad=True)
             return
         if ":" in p and state["proto"] == "both":
-            say("A port range needs TCP or UDP, not both.", bad=True)
+            say("A port range can't take both TCP and UDP. Pick one.", bad=True)
             return
         say("")
         no_undo()
@@ -290,7 +290,7 @@ def antivirus_build(d, refresh):
                  head,
                  row("Automatic updates", "freshclam checks for new signatures through the day",
                      switch(d["freshclam"], toggle(FRESHCLAM))),
-                 row("Scanner daemon", "Keeps the signatures in memory (about 1 GB) so scans start at once",
+                 row("Scanner daemon", "Keeps the signatures in memory (about 1 GB), so scans start at once",
                      switch(d["clamd"], toggle(CLAMD))))
 
 

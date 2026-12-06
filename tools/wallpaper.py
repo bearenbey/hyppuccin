@@ -647,7 +647,7 @@ def main():
     if (unknown := [a for a in args if a.startswith("-") and a not in SCENES]):
         usage_error(f"Unknown option {unknown[0]}.")
     if len(scenes := [a for a in args if a in SCENES]) > 1:
-        usage_error(f"Pick one scene, not {' and '.join(scenes)}.")
+        usage_error(f"One scene at a time: pick {' or '.join(scenes)}.")
     args = [a for a in args if a not in SCENES]
     if len(args) not in (0, 1, 3) or not all(a.isdigit() and int(a) > 0 for a in args[1:]):
         usage_error("Give OUT.png, or OUT.png WIDTH HEIGHT (in pixels), or neither.")

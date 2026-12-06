@@ -50,7 +50,7 @@ def printing_page(_win):
     def acted(r, done_text):
         if r.returncode:
             why = ((r.stderr or r.stdout).strip() or "no reason given").rstrip(".")
-            say(f"CUPS couldn't do it: {why}. Check that the printer is on; localhost:631 has the details.",
+            say(f"CUPS couldn't do it: {why}. Check that the printer is on. The details are at localhost:631.",
                 bad=True)
         else:
             say(done_text)
@@ -134,6 +134,6 @@ def printing_page(_win):
                       row("Search for printers", "On the network and USB: most printers announce themselves",
                           main_action("Search", search), icon="\U000F0349"),
                       form,
-                      row("Everything else", "Older printers may need a driver (e.g. the gutenprint package); "
+                      row("Everything else", "Older printers may need a driver, like the gutenprint package. "
                           "CUPS's own pages handle those", link_button("localhost:631", "http://localhost:631"))),
                 msg, found)

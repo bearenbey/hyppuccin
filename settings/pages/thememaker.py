@@ -69,7 +69,7 @@ def draw_preview(r, cr, w, h, font):
     rect(wx, wy, ww, wh); col("base"); cr.fill_preserve(); col("border_hi"); cr.stroke()
     cr.rectangle(wx + 1, wy + 1, ww - 2, 26); col("header"); cr.fill()
     text(wx + 12, wy + 18, "Window title", "bright", 12, True)
-    text(wx + 12, wy + 48, "Main text — the quick brown fox", "fg", 13)
+    text(wx + 12, wy + 48, "Main text: the quick brown fox", "fg", 13)
     text(wx + 12, wy + 68, "Secondary text", "subtle", 12)
     text(wx + 140, wy + 68, "comment", "comment", 12)
     text(wx + 220, wy + 68, "faint / inactive", "muted", 12)
@@ -219,7 +219,7 @@ def theme_maker_page(win):
     color_rows = [color_row(k, t, sub) for k, t, sub in TK.SEEDS]
     update()
     return page(
-        "Theme maker", "Pick ten colours; every other shade is mixed from them, as in the bundled themes.",
+        "Theme maker", "Pick ten colours, and every other shade is mixed from them, as in the bundled themes.",
         group("Start",
               row("Start from", "Loads that theme's main colours", pick),
               row("Name", None, name),

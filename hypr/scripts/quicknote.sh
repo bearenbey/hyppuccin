@@ -27,7 +27,7 @@ if grep -q '[^[:space:]]' "$tmp"; then
     if ! { [ -s "$NOTES" ] || printf '# Quick notes\n' > "$NOTES"; } ||
        ! { printf '\n## %s\n\n' "$(date '+%Y-%m-%d %a %H:%M')"; cat "$tmp"; } >> "$NOTES"; then
         cp "$tmp" "${XDG_RUNTIME_DIR:-/tmp}/quicknote-unsaved.md" 2>/dev/null
-        echo "quicknote: couldn't save the note to $NOTES; the text is in ${XDG_RUNTIME_DIR:-/tmp}/quicknote-unsaved.md" >&2
+        echo "quicknote: couldn't save the note to $NOTES. The text is in ${XDG_RUNTIME_DIR:-/tmp}/quicknote-unsaved.md" >&2
         notify-send -a quicknote -u critical -i dialog-error "Couldn't save the note" \
             "${NOTES/#"$HOME"/\~} can't be written to. Your text is in ${XDG_RUNTIME_DIR:-/tmp}/quicknote-unsaved.md" 2>/dev/null || true
         exit 1

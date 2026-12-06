@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Build the "Papirus-Crossing" icon theme in ~/.local/share/icons:
-# Papirus-Dark with recoloured folder icons. No root needed; survives Papirus updates.
+# Build the "Papirus-Crossing" icon theme in ~/.local/share/icons: Papirus with
+# recoloured folder icons, dark or light to match the theme. It needs no root, and
+# it keeps working after Papirus updates.
 #
 #   icon-folders.sh            build with the default colour (bluegrey)
 #   icon-folders.sh teal       any Papirus folder colour: bluegrey grey nordic teal darkcyan

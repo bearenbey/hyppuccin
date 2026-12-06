@@ -13,7 +13,7 @@ files without that marker are never touched.
 
 The order: rice.toml [launcher] sort = "name" (A to Z) or "custom" ([launcher] order
 first, then A to Z) is written as a rofi history, highest count first, to
-~/.cache/rice/launcher.druncache; rofi/scripts/launcher.sh hands rofi a fresh copy
+~/.cache/rice/launcher.druncache, and rofi/scripts/launcher.sh hands rofi a fresh copy
 each time. sort = "used" (rofi's own history) needs none, so the file goes.
 
 Run by the rofi-apps.path user unit whenever apps are installed/updated or

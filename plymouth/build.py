@@ -112,7 +112,7 @@ def entry(c, radius):
 
 def main():
     if sys.argv[1:]:
-        print("usage: plymouth/build.py   (draws from the active theme; takes no arguments)", file=sys.stderr)
+        print("usage: plymouth/build.py   (it draws from the active theme, and takes no arguments)", file=sys.stderr)
         sys.exit(2)
     ctx = rice.context()
     OUT.mkdir(exist_ok=True)

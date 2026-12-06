@@ -97,5 +97,5 @@ def bt_build(d):
 
 
 wifi_page = live_page("Wi-Fi & VPN", "NetworkManager connections.", netpanel.get, wifi_build)
-bluetooth_page = live_page("Bluetooth", "Paired devices; connect, disconnect or pair a new one.", btpanel.get,
+bluetooth_page = live_page("Bluetooth", "Paired devices. Connect, disconnect or pair a new one.", btpanel.get,
                            bt_build, 3000)

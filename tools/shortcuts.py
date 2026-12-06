@@ -403,7 +403,7 @@ TMUX_KEYS = {"Esc": "Escape", "Backspace": "BSpace", "Delete": "DC", "Insert": "
 def _one_step(app, keys):
     steps = steps_of(app, keys)
     if len(steps) != 1:
-        raise ValueError(f"“{keys}”: {TITLES[app]} takes one key with its modifiers, not keys in a row")
+        raise ValueError(f"“{keys}”: {TITLES[app]} takes just one key, with its modifiers")
     return steps[0]
 
 
@@ -611,7 +611,7 @@ def nvim_lines(lead, warn=_warn):
             try:
                 lhs = nvim(k)
             except ValueError as e:
-                warn(f"[shortcuts.nvim] {s.name}: {e}; left out")
+                warn(f"[shortcuts.nvim] {s.name}: {e}, so that key is left out. Change it in Settings → Shortcuts.")
                 continue
             lines.append(f"  {{ lhs = {_lua(lhs)}, cmd = {_lua(s.do)}, desc = {_lua(s.desc.partition('|')[2])}, "
                          f"shown = {_lua(shown('nvim', k))} }},")

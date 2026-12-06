@@ -206,13 +206,13 @@ def mice_group(i):
         forgot = state["forgot"] if state["forgot"] not in own else None
         gone = sorted([m for m in own if m not in connected] + ([forgot] if forgot else []))
         if not shown:
-            box.append(empty("Move your mouse and it shows up here."))
+            box.append(empty("Move your mouse, and it shows up here."))
         for model in shown + gone:
             for r in ([reuse(forgot_row)] if model == forgot else rows(model)):
                 box.append(r)
         if others:
             box.append(disclosure(f"Other pointer devices ({len(others)})",
-                                  "Mice that haven't moved the pointer yet: move one and it moves up",
+                                  "Mice that haven't moved the pointer yet: move one, and it moves up",
                                   [r for model in others for r in rows(model)]))
 
     def moved(model):

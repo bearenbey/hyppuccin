@@ -53,7 +53,7 @@ def second_clock(b):
                   search=True, em=16)
     dd.set_search_match_mode(Gtk.StringFilterMatchMode.SUBSTRING)   # "okyo" finds Tokyo
     return (row("Second clock", "Under your time in the clock drawer", dd),
-            row("Its name", "Press Enter to save; empty: its city", name))
+            row("Its name", "Press Enter to save. Left empty, it takes the city's name", name))
 
 
 def bar_page(_win):
@@ -157,7 +157,7 @@ def bar_page(_win):
               row("Show seconds", None, toggle("bar", "clock_seconds", b["clock_seconds"])),
               *second_clock(b)),
         group("Status icons", quick, *status_rows),
-        label("“Behind ‹” icons wait behind a ‹ button in the bar; click it to slide them out, "
-              "click again to tuck them away.", "hint", wrap=True),
+        label("“Behind ‹” icons wait behind a ‹ button in the bar. Click it to slide them out, "
+              "and again to hide them.", "hint", wrap=True),
         group("Other items", *others),
     )

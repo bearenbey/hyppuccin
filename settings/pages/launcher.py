@@ -320,7 +320,7 @@ def launcher_page(_win):
         slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "app"
         path = USER_APPS / f"rice-custom-{slug}.desktop"
         if path.exists():
-            say(f"There's already an entry called “{name}”: delete it first or pick another name.", bad=True)
+            say(f"There's already an entry called “{name}”: delete it first, or pick another name.", bad=True)
             return
         try:
             USER_APPS.mkdir(parents=True, exist_ok=True)
@@ -331,7 +331,7 @@ def launcher_page(_win):
         except OSError as e:
             say(f"Not saved: {e}", bad=True)
             return
-        say(f"\U000F012C  Added {name}; it's in the launcher now.")
+        say(f"\U000F012C  Added {name}. It's in the launcher now.")
         for e in (name_e, cmd_e, icon_e):
             e.set_text("")
         rebuild()
@@ -348,5 +348,5 @@ def launcher_page(_win):
     rebuild()
     key = shortcut_keys("app_drawer")   # as set in Settings → Shortcuts
     return page("Launcher", "The apps in the app drawer" + (f" ({key})" if key else "")
-                + ". Apps you install later show once added here.",
+                + ". New apps show once you add them here.",
                 group("Add your own", form, in_terminal), holder)

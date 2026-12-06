@@ -7,11 +7,11 @@
 #                          Super + D unless changed, which runs it in a floating kitty)
 #   vpncheck.sh --help     this text
 #
-# It exits 1 when a check fails. The DNS leak test uses bash.ws (same service as the
-# well-known dnsleaktest.sh): it hands out a random id, we resolve 10 unique names
-# under <id>.bash.ws through the normal system resolver, and bash.ws reports which
-# DNS servers asked it for them, plus our public IP. Those servers should belong to
-# the VPN, not the ISP.
+# It exits 1 when a check fails. The DNS leak test uses bash.ws (the same service as
+# the well-known dnsleaktest.sh): it hands out a random id, this script looks up 10
+# unique names under <id>.bash.ws through the normal system resolver, and bash.ws
+# reports which DNS servers asked it for them, and your public IP. Those servers
+# should belong to the VPN. If they belong to your internet provider, your DNS leaks.
 
 usage() { echo "usage: vpncheck.sh [--popup | --help]"; }
 popup=false
@@ -38,7 +38,7 @@ route_dev() { ip route get "$1" 2>/dev/null | grep -oP 'dev \K\S+' | head -1; } 
 finish() {
     if   (( problems )); then urg=critical; nicon=security-low; msg="Not safe: $problems problem(s)"
     elif (( warnings )); then urg=normal; nicon=security-medium; msg="Protected, $warnings warning(s)"
-    else urg=low; nicon=security-high; msg="Protected — VPN up, no DNS leak"; fi
+    else urg=low; nicon=security-high; msg="Protected: VPN up, no DNS leak"; fi
     on_screen || notify-send -a vpncheck -u "$urg" -i "$nicon" "VPN check" "$msg${exit_line:+\n$exit_line}" 2>/dev/null || true
     if (( problems )); then
         echo >&2

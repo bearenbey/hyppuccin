@@ -1,5 +1,5 @@
 #!/bin/bash
-# setwall — change the wallpaper everywhere in one go (also: `rice wallpaper`).
+# setwall changes the wallpaper everywhere in one go (it's also `rice wallpaper`).
 #
 #   setwall IMAGE        IMAGE is a path, or a file name in ~/Pictures/wallpapers
 #   setwall              pick one from ~/Pictures/wallpapers with rofi

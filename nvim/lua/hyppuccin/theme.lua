@@ -110,7 +110,7 @@ function M.choose(name)
   M.previewing = nil
   local ok, msg = rice.run({ "set", "nvim.theme", name })
   if not ok then
-    vim.notify("hyppuccin: theme not saved: " .. msg, vim.log.levels.ERROR)
+    vim.notify("Couldn't save the Neovim theme: " .. msg, vim.log.levels.ERROR)
   end
   M.apply()
 end

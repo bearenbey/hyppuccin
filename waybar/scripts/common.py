@@ -122,7 +122,7 @@ def follow(*cmd):
     which isn't safe in a multi-threaded process like bard.py. A missing tool raises
     FileNotFoundError here instead of a stream that ends at once."""
     if not shutil.which(cmd[0]):
-        raise FileNotFoundError(f"{cmd[0]} is not installed")
+        raise FileNotFoundError(f"{cmd[0]} isn't installed")
     return subprocess.Popen(["setpriv", "--pdeathsig", "TERM", "--", *cmd],
                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)
 

@@ -335,9 +335,9 @@ def moved_keys(g, base):
     g.check("a change to a shortcut that's gone is left out, and said by name (a warning: stderr)",
             "The shortcut list isn't a shortcut any more" in r.stderr
             and "Super + K wasn't one of the desktop's shortcuts" in r.stderr and "Super + B" not in str(desk), said(r))
-    g.check("…and what to know about 2.1", "Every key is the app's own now" in r.stderr
+    g.check("…and what to know about 2.1", "Every key belongs to its app now" in r.stderr
             and "Super + C closes a window" in r.stderr, said(r))
-    g.check("…also in output.log", "Every key is the app's own now" in you.log(), you.log()[-300:])
+    g.check("…also in output.log", "Every key belongs to its app now" in you.log(), you.log()[-300:])
     hub.publish("Later", {"README.md": "later\n"}, version="2.2")
     r = you.update()
     ran(g, r, what="the next update finished")
@@ -352,7 +352,7 @@ def keys_notice(g, base):
     hub.publish("Stock keys only", {"README.md": "keys\n"}, version="2.1")
     r = you.update()
     ran(g, r)
-    g.check("someone who changed no key is told about 2.1 too", "Every key is the app's own now" in r.stderr, said(r))
+    g.check("someone who changed no key is told about 2.1 too", "Every key belongs to its app now" in r.stderr, said(r))
     g.check("…and nothing is said to have moved", "[shortcuts.desktop]" not in r.stdout
             and desktop_keys(you)[0] is None, said(r))
 
