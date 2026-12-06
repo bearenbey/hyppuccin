@@ -2,7 +2,7 @@
 
 # 🌸 hyppuccin
 
-**A frosted Hyprland desktop for Arch Linux. It's Catppuccin Mocha by default, with 99 more themes and a theme maker, and one file, `rice.toml`, sets the look of every app.**
+**A frosted Hyprland desktop for Arch Linux. It starts in Catppuccin Mocha, with 99 more themes and a theme maker. And one file, `rice.toml`, sets the look of every app.**
 
 <a href="https://hypr.land"><img src="https://img.shields.io/badge/Hyprland-Lua_config-89b4fa?style=for-the-badge&labelColor=1e1e2e&logo=hyprland&logoColor=89b4fa" alt="Hyprland"></a>
 <a href="https://catppuccin.com"><img src="https://img.shields.io/badge/Catppuccin-Mocha-cba6f7?style=for-the-badge&labelColor=1e1e2e&logo=catppuccin&logoColor=cba6f7" alt="Catppuccin Mocha"></a>
@@ -39,22 +39,22 @@
 ## ✨ Features
 
 - 🧊 **Frosted glass.** The bar, drawers, menus, notifications, volume pop-up and kitty are see-through, with Hyprland's blur behind them.
-- 🎨 **Themed from one file.** Change `rice.toml` or switch themes with `rice theme NAME`. Every app follows: Hyprland, Waybar, rofi, swaync, swayosd, kitty, tmux, fish, starship, Neovim, btop, GTK 3/4, Qt, hyprlock and the boot splash.
-- 🧭 **One design language.** [`DESIGN.md`](DESIGN.md) sets the principles, the rules for programs, the values (six spacing steps, five text sizes, colours by what they mean, one icon set) and the kit every part is built from. Change `font.size` and every text size follows. `rice check` catches a size or colour typed in by hand.
+- 🎨 **Themed from one file.** Change `rice.toml`, or switch themes with `rice theme NAME`, and every app follows: Hyprland, Waybar, rofi, swaync, swayosd, kitty, tmux, fish, starship, Neovim, btop, GTK 3/4, Qt, hyprlock and the boot splash.
+- 🧭 **One design language.** [`DESIGN.md`](DESIGN.md) sets the principles, the rules for programs, the values (six spacing steps, five text sizes, colours by what they mean, one icon set) and the kit every part is built from. Change `font.size`, and every text size follows. `rice check` catches a size or a colour typed in by hand.
 - 📝 **A Neovim that matches.** hyppuccin's own setup (`nvim/`): a dashboard with the mug and your open todos, a statusline, a cheatsheet, and notes and todos in `~/Notes`. It follows the desktop's theme live.
 - 🐟 **fish, starship and tmux in the same look.** fish is the shell, with a starship prompt (time, folder, git, the project's language). tmux gets an island status bar and btop a theme of its own.
 - 🪟 **Three tiling layouts per workspace.** Switch between **dwindle**, **master** and **scrolling** with one click on the bar. Each layout has its own colour.
 - 🗂️ **Click-to-open drawers.** Wi-Fi, Bluetooth, audio, media, battery, brightness, night light, weather, clock, updates and system health, all built in GTK4.
-- 🔒 **A hyppuccin lock screen that doubles as the login screen.** The bar's mug, a heart rising from it, over a clock in mauve, pink and teal, with a gradient-bordered password field. greetd autologins into it, so you only ever type your password once.
+- 🔒 **A hyppuccin lock screen that doubles as the login screen.** The bar's mug, a heart rising from it, over a clock in mauve, pink and teal, with a gradient-bordered password field. greetd logs you straight into it, so you type your password only once.
 - 🌙 **Themed from power-on.** A Plymouth boot splash with a steaming hyppuccin mug and a rainbow wave of dots.
 - ⚙️ **A settings app.** The tune icon in the bar opens one page each for appearance, a theme maker, the bar, launcher apps, shortcuts, input devices, accessibility, weather, displays, power, night light, sound, Wi-Fi and Bluetooth. Changes are saved to `rice.toml` and applied right away.
 - 🔄 **Updates that keep your settings.** `hyppuccin update` brings in what's new here and merges it with your own changes: every setting you changed stays yours, and your theme is redrawn afterwards.
-- 🩺 **`hyppuccin doctor`.** Lints themes, drawers, scripts and config paths in one go.
+- 🩺 **`hyppuccin doctor`.** Checks themes, drawers, scripts and config paths in one go.
 - 🖼️ **The hyppuccin wallpaper in ten themes' colours.** Digital rain over a glowing grid floor, in 4K, drawn by `tools/wallpaper.py`, which can draw it in any theme's colours (`--theme NAME`).
 - 🎀 **100 themes, dark and light.** All four Catppuccin flavours, Tokyo Night, Kanagawa, Rosé Pine and the Nightfox family, plus Dracula, Nord, Gruvbox, Everforest, Solarized, Flexoki, GitHub, Monokai, Ayu, Material, Modus, Iceberg, Doom One, Darcula, Synthwave '84, Cyberdream and more. Light themes switch GTK, Qt and the icon set to light too.
-- ⌨️ **Each app's own keys.** Hyprland's, kitty's, tmux's and Neovim's stock keys do their stock job; hyppuccin adds only three. Settings → Shortcuts changes any key of the desktop, kitty or tmux, and gives Neovim's commands keys of your own: click one, press the new keys. Taken combos are caught before they clash.
+- ⌨️ **Each app's own keys.** Hyprland, kitty, tmux and Neovim keep the keys they came with, each doing its own job, and hyppuccin adds only three. Settings → Shortcuts changes any key of the desktop, kitty or tmux, and gives Neovim's commands keys of your own: click one, then press the new keys. A combo that's taken is caught before it clashes.
 - 🧪 **A theme maker.** Pick ten colours in Settings, watch a live preview, save. Every other shade is mixed for you, the same way the bundled themes are made.
-- 🪶 **Light on memory.** One bar daemon of about 13 MB follows audio, network, Bluetooth, battery, notifications, media, health and workspaces, where there used to be 15 Python processes. The wallpaper is kept in memory at your screen's size, not at 4K.
+- 🪶 **Light on memory.** One bar daemon of about 13 MB follows audio, network, Bluetooth, battery, notifications, media, health and workspaces, where there used to be 15 Python processes. The 4K wallpaper is kept in memory at your screen's size.
 
 <p align="center"><img src="screenshots/lockscreen.png" alt="The hyppuccin lock screen: the bar's mug over the clock, the date and the password field" width="100%"><br><sub>The lock screen, which is also the login screen.</sub></p>
 
@@ -92,9 +92,9 @@
 | Vivid | Synthwave '84 · Cyberdream · Shades of Purple · Cobalt2 · Andromeda · Aura · Panda · Snazzy · Hardhacker |  |
 | Calm | Oxocarbon · Horizon · Poimandres · Embark · Challenger Deep · Oceanic Next · Srcery |  |
 
-Switch in **Settings → Appearance** or with `rice theme NAME` (`rice theme` lists them). A theme file that says `variant = "light"` also sets the GTK/Qt colour scheme to light and makes the icons inherit Papirus instead of Papirus-Dark; switching back to a dark theme undoes it.
+Switch in **Settings → Appearance** or with `rice theme NAME` (`rice theme` lists them). A theme file that says `variant = "light"` also sets the GTK/Qt colour scheme to light, and makes the icons inherit Papirus instead of Papirus-Dark. Switching back to a dark theme undoes it.
 
-**Make your own** in **Settings → Appearance → Theme maker**: start from any theme, pick a background, text, accent and seven hues, and the preview shows the bar, a window, every text level, selections, buttons and the terminal colours as you go. It warns when text gets hard to read, decides dark or light from the background, and saves `themes/<name>.toml`. It only ever replaces or deletes themes it made itself.
+**Make your own** in **Settings → Appearance → Theme maker**: start from any theme, pick a background, text, accent and seven hues, and the preview shows the bar, a window, every text level, selections, buttons and the terminal colours as you go. It warns when text gets hard to read, decides dark or light from the background, and saves `themes/<name>.toml`. It only ever replaces or deletes the themes it made itself.
 
 ## 🖼️ Wallpapers
 
@@ -131,14 +131,14 @@ tools/wallpaper.py --hacker-clean --theme nord        # in another theme's, with
 tools/wallpaper.py --hacker-clean out.png 2560 1440   # any file name and size
 ```
 
-The tool can draw a few other scenes too (`--hacker` with a terminal breaking into the mainframe, `--space`, `--lofi`, and the plain steam one without a flag); they don't ship as files.
+The tool can draw a few other scenes too (`--hacker` with a terminal breaking into the mainframe, `--space`, `--lofi`, and the plain steam one without a flag). They don't ship as files.
 
 By default each one is written to `~/Pictures/wallpapers/hyppuccin[-style]-<theme>-4k.png`. hyprpaper and hyprlock load a copy scaled to your biggest monitor (cached in `~/.cache/rice/wallpaper/`, made by `rice apply`), so a 4K image costs 8 MB of memory on a 1080p screen instead of 33 MB. Run `rice apply` after connecting a bigger screen.
 
 ## 📦 Install
 
 > [!NOTE]
-> Made for **Arch Linux**. The installer is idempotent: run it as often as you like. Anything it replaces is backed up to `~/.local/state/rice-install-backup-<date>/`.
+> Made for **Arch Linux**. Run the installer as often as you like: it only does what isn't done yet. Anything it replaces is backed up to `~/.local/state/rice-install-backup-<date>/`.
 
 ### 💿 From a fresh Arch ISO
 
@@ -176,7 +176,7 @@ cd ~/.hyppuccin
 
 It installs what the desktop needs: Hyprland, Waybar and its drawers, rofi, swaync, kitty, fonts and icons, and greetd. It links the configs into `~/.config` (symlinks, so the project folder is the single copy of every config), writes the GTK/Qt settings and builds the icon theme. It then runs `rice apply` and enables NetworkManager, Bluetooth and the login screen.
 
-It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without overwriting anything already there. Add `--with-printing` for printing (CUPS, plus avahi to find network printers); Settings shows a Printing page once it's installed. If your shell is bash, it switches you to fish with the hyppuccin prompt; a shell you chose yourself stays. Your other apps, drivers and your own wallpapers stay as they are.
+It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without overwriting anything already there. Add `--with-printing` for printing (CUPS, plus avahi to find network printers); Settings shows a Printing page once it's installed. If your shell is bash, it switches you to fish with the hyppuccin prompt. A shell you chose yourself stays. Your other apps, your drivers and your own wallpapers stay as they are.
 
 It's quiet while it works: what's already in place is counted on one line per step, the config links it makes are summed up on one line, and pacman's output passes by on a single line. `--verbose` shows all of it, and everything it printed is kept in `~/.local/state/rice/install-<date>.log`.
 
@@ -211,7 +211,7 @@ Updates come from the repository you installed from. `hyppuccin source` says whi
 
 ## ⌨️ Keybindings
 
-Every key is the app's own: the desktop has the keys of Hyprland's example config (`Super` + `C` closes a window), and kitty, tmux and Neovim keep theirs (Neovim's leader is `\`). hyppuccin adds three. Everything else it brings opens from the bar or the app drawer, and **Settings → Shortcuts** lists it with no key, for anyone who wants one (fullscreen, moving windows, the screenshots…): click a shortcut, press the new keys. Its Neovim page lists hyppuccin's commands and the plugins' (`:Note`, `:Themes`, `:Telescope find_files`…) with no key too. `rice.toml` holds them by name (`[shortcuts.desktop]`, `[shortcuts.kitty]`, `[shortcuts.tmux]`, `[shortcuts.nvim]`). In Neovim, `:Cheatsheet` lists its keys worth knowing and hyppuccin's commands.
+Every key belongs to its app. The desktop has the keys of Hyprland's example config (`Super` + `C` closes a window), and kitty, tmux and Neovim keep their own (Neovim's leader is `\`). hyppuccin adds three. Everything else it brings opens from the bar or the app drawer, and **Settings → Shortcuts** lists it with no key, for anyone who wants one (fullscreen, moving windows, the screenshots…): click a shortcut, then press the new keys. Its Neovim page lists hyppuccin's commands and the plugins' (`:Note`, `:Themes`, `:Telescope find_files`…) with no key too. `rice.toml` holds them by name (`[shortcuts.desktop]`, `[shortcuts.kitty]`, `[shortcuts.tmux]`, `[shortcuts.nvim]`). In Neovim, `:Cheatsheet` lists its keys worth knowing and hyppuccin's commands.
 
 <table>
 <tr><td valign="top">
@@ -235,7 +235,7 @@ Every key is the app's own: the desktop has the keys of Hyprland's example confi
 | Draw on screenshot | A region, opened in satty |
 | Clipboard history, Emoji, Calculator | Copy what you pick |
 | Quick note | A floating Neovim, into `quicknotes.md` |
-| Focus mode | No bar, gaps or notifications |
+| Focus mode | Hides the bar and the gaps, and silences notifications |
 
 </td><td valign="top">
 
@@ -264,7 +264,7 @@ Every key is the app's own: the desktop has the keys of Hyprland's example confi
 
 ## ⚙️ Settings
 
-The tune icon in the bar or **Settings** in the app drawer opens it. The sidebar has a tab per area; a tab with more than one page switches between them with the pills at the top, and remembers the one you used last.
+The tune icon in the bar opens it, and so does **Settings** in the app drawer. The sidebar has a tab for each area. A tab with more than one page switches between them with the pills at the top, and remembers the one you used last.
 
 <table>
 <tr>
@@ -355,7 +355,7 @@ Changing hyppuccin itself? Run **`./test`** from the hyppuccin folder. It checks
 
 ## 🍴 Forks and spins
 
-hyppuccin doesn't take pull requests, and only hyppuccin pushes to this repository ([why](DESIGN.md#who-changes-hyppuccin)). **Want to push something? Push it to a fork of your own, and run your hyppuccin from there.** hyppuccin is [MIT licensed](LICENSE), so your fork is yours to change and share, as long as the licence goes with it. Bugs and questions go in an [issue](https://github.com/bearenbey/hyppuccin/issues).
+hyppuccin doesn't take pull requests, and only hyppuccin pushes to this repository ([why](DESIGN.md#who-changes-hyppuccin)). **Want to push something? Push it to a fork of your own, and run your hyppuccin from there.** hyppuccin is [MIT licensed](LICENSE), so your fork is yours, to change and to share, as long as the licence goes with it. Bugs and questions go in an [issue](https://github.com/bearenbey/hyppuccin/issues).
 
 **Your own fork, step by step:**
 
@@ -448,7 +448,7 @@ The stylesheets of what hyppuccin draws itself are templates too, because every 
 <summary><b>🧊 Frosted glass: how each surface gets its blur</b></summary>
 <br>
 
-The bar and its tooltips, the drawers, rofi menus, notifications, the volume pop-up and kitty have see-through backgrounds (`rice.toml` `[glass]` `opacity`). The bar has its own `bar` opacity (0.90): it sits on the wallpaper, not on windows, so at the drawers' opacity a bright wallpaper would tint it. Hyprland blurs what's behind them (`blur_size`, `blur_passes`).
+The bar and its tooltips, the drawers, rofi menus, notifications, the volume pop-up and kitty have see-through backgrounds (`rice.toml` `[glass]` `opacity`). The bar has its own `bar` opacity (0.90). It sits on the wallpaper, and at the drawers' opacity a bright wallpaper would tint it. Hyprland blurs what's behind them (`blur_size`, `blur_passes`).
 
 - **Waybar (GTK3) and rofi**: Hyprland layer rules `glass-waybar` and `glass-rofi` in `hypr/hyprland.lua`. rofi's layer covers the screen, so its rule has `ignore_alpha`. Waybar's rule must not have it, or GTK3 gets no blur.
 - **GTK4 apps (drawers, swaync, swayosd)**: they request blur themselves through the `ext-background-effect` protocol, and only for areas whose CSS has `backdrop-filter: blur(…)`. A layer rule can't add blur to them. So `.panel` in `panel.py`, swaync's notifications and control centre, and swayosd's window all have `backdrop-filter: blur(var(--glass-blur))`. Without it they stay see-through but sharp.
@@ -525,7 +525,7 @@ After a logout, logind treats the new session as a "greeter" session and won't l
 <summary><b>💤 Suspend: off unless you turn it on</b></summary>
 <br>
 
-Suspend is a setting, off by default (Settings → Power, or `rice.toml` `[power]`). On the machine hyppuccin was made on, with the NVIDIA driver and a dock, it sleeps and wakes fine but the screen stays black on resume.
+Suspend is a setting, and it starts off (Settings → Power, or `rice.toml` `[power]`). It starts off for a reason: on the machine hyppuccin was made on, with the NVIDIA driver and a dock, it sleeps and wakes fine, but the screen stays black on resume.
 
 - **Off:** idle dims, locks and turns the screens off (`[idle]`), closing the lid locks (a `switch:on:Lid Switch` bind in `hypr/hyprland.lua`) and the sleep key does nothing.
 - **On:** the power menu and Settings → Power get a Suspend button, the sleep key suspends, closing the lid suspends unless another screen is connected (`hypr/scripts/lid.sh`), and `suspend_after` adds an idle timer. The screen locks before every suspend.
