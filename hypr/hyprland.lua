@@ -156,6 +156,9 @@ local menu        = "~/.config/rofi/scripts/launcher.sh"   -- app drawer, in the
 -------------------
 
 hl.on("hyprland.start", function()
+    -- the text setting (ENVIRONMENT VARIABLES below) for what systemd starts: first, and
+    -- waited for (~4 ms), as waybar may D-Bus-start swaync before the line below does
+    shell_output("systemctl --user import-environment FREETYPE_PROPERTIES")
     hl.exec_cmd("waybar")
     hl.exec_cmd("hyprpaper")
     hl.exec_cmd("hypridle")
@@ -205,6 +208,16 @@ hl.env("HYPRCURSOR_SIZE", cursor_size)
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
+
+-- Text: FreeType's stem darkening thickens thin strokes a little before smoothing,
+-- so light text on the dark glass reads fuller at ~90 DPI (GTK, Qt, kitty, browsers).
+-- darkening-parameters: stem width → how much darker, in 1/1000 px; a little more than
+-- FreeType's own (500,400,1000,275,1667,275,2333,0), for the weight macOS gives text.
+-- It needs slight hinting (fonts.conf): with none, FreeType skips the darkening.
+-- The services systemd starts (swaync, the password pop-up) get it at login (AUTOSTART).
+local darken = "darkening-parameters=500,500,1000,450,1667,400,2333,100"
+hl.env("FREETYPE_PROPERTIES", "autofitter:no-stem-darkening=0 cff:no-stem-darkening=0"
+    .. " autofitter:" .. darken .. " cff:" .. darken)
 
 -- The graphics card that runs the desktop (the one the boot screen came up on).
 -- NVIDIA's own driver needs a few variables, see https://wiki.hypr.land/nvidia/;

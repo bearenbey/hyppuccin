@@ -360,6 +360,8 @@ PT=12
 GTK_SYNCED='^gtk-(font-name|application-prefer-dark-theme|theme-name|cursor-theme-name)='
 # Greyscale font smoothing (gtk-xft-rgba=none): subpixel (rgb) smoothing leaves blue
 # and orange fringes on text and icons, which show on the frosted backgrounds.
+# GTK 4 places letters between pixels (gtk-hint-font-metrics=false), as Qt and macOS do:
+# the spacing the font was drawn with, not rounded to whole pixels.
 
 SUM=1
 write_file "$CONFIG/gtk-3.0/settings.ini" "[Settings]
@@ -379,7 +381,7 @@ gtk-xft-hinting=1
 gtk-xft-hintstyle=hintslight
 gtk-xft-rgba=none
 gtk-font-rendering=manual
-gtk-hint-font-metrics=true
+gtk-hint-font-metrics=false
 gtk-application-prefer-dark-theme=1
 gtk-icon-theme-name=$ICONS" "$GTK_SYNCED"
 
