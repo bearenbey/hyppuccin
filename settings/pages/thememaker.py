@@ -219,7 +219,7 @@ def theme_maker_page(win):
     color_rows = [color_row(k, t, sub) for k, t, sub in TK.SEEDS]
     update()
     return page(
-        "Theme maker", "Pick ten colours; every other shade is mixed from them, as in the bundled themes.",
+        "Theme maker", "Pick ten colours. Every other shade is mixed from them, as in the bundled themes.",
         group("Start",
               row("Start from", "Loads that theme's main colours", pick),
               row("Name", None, name),
