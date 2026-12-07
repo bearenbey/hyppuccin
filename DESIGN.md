@@ -98,9 +98,8 @@ Why:
 - **Every change runs on every install.** `hyppuccin update` brings what's in
   the repository to every install that runs it, and runs it there: the updater
   itself, `rice`, `install.sh`, the login screen. Code someone hands in can hide
-  what it does, and reading it only makes that less likely. Taking none keeps
-  that risk out of the repository. Arch's packages and the apps carry their own,
-  and their own projects answer for them.
+  what it does, and reading only lowers the odds. Arch and the apps answer for
+  their own. This repository takes none, so nothing in it is a stranger's.
 - **hyppuccin answers for all of it.** When something breaks, or a promise on
   this page isn't kept, hyppuccin answers for it, because every change was
   hyppuccin's to decide. A merge would have it answer for a decision someone else
@@ -170,8 +169,8 @@ flowchart TD
   (won't-do #8).
 - **Changes apply at once.** A switch, a slider, a pill, a dropdown: each one
   works the moment it's touched. There's no Apply button. A text field saves on
-  Enter. A form, which makes one new thing from several fields, waits for its
-  main action.
+  Enter. A form waits for its main action, because its fields make one new
+  thing together.
 - **Stock keys only.** Every app keeps exactly the keys it came with, doing the
   job they do there, so what people already know keeps working. Hyprland's are
   those of its example config (Super + C closes a window), Ctrl + B is tmux's
@@ -245,11 +244,10 @@ Behind every surface is a program: the scripts in `hypr/scripts/`,
 installers, Settings and the tests. Eight rules shape them, and the rules are
 older than all of it: the
 [Unix philosophy](https://en.wikipedia.org/wiki/Unix_philosophy). The first four
-come from the three design considerations Dennis Ritchie and Ken Thompson gave in
-their 1974 paper, *The UNIX Time-Sharing System*, with the first split in two:
-easy to write, test and run, and interactive use. The other four are Doug
-McIlroy's summary, from the foreword to the Bell System Technical Journal's Unix
-issue (1978), which he wrote with E. N. Pinson and B. A. Tague.
+come from Dennis Ritchie and Ken Thompson's 1974 paper, *The UNIX Time-Sharing
+System*: its three design considerations, the first in two parts. The other four
+are Doug McIlroy's summary, from the foreword he wrote with E. N. Pinson and
+B. A. Tague for the Bell System Technical Journal's Unix issue (1978).
 They're here in hyppuccin's words, each with what it means here. Thank you,
 Dennis Ritchie, Ken Thompson and Doug McIlroy.
 
@@ -683,9 +681,9 @@ comes from the design values, or is in em.
 `install.sh`, `arch-install.sh`, `hyppuccin`, `./test` and the pop-up scripts in
 `hypr/scripts/` have the same pieces, in text. For bash they're in
 `tools/term.sh`, for Python in `tools/term.py`. arch-install.sh keeps a copy,
-because it's downloaded and run by itself. `rice` prints plain lines, and a
-problem as `rice: …` on stderr: other programs run it (Settings, `setwall`, the
-installers and the updater) and show its output their own way.
+because it's downloaded and run by itself. `rice` keeps to plain lines, with
+`rice:` before a problem on stderr. Settings, `setwall`, the installers and the
+updater run it, and each shows its lines its own way.
 
 - a title in accent, once, with a `muted` note: the version, the folder
 - a step: a teal chevron, bold text and a `muted` count (`3/8`). When one
@@ -831,9 +829,9 @@ quiet. The website is visited, so it has a face of its own:
 **The website follows the rule at the top and the won't-do list too.** For a
 page, that means:
 
-- **Leave the design alone (the rule).** New content goes into what's already there, like a
-  sentence or a FAQ answer. Anything that would look new needs hyppuccin's yes
-  first.
+- **Leave the design alone (the rule).** New content goes into what's already
+  there, like a sentence or a FAQ answer. Anything that would look new needs
+  hyppuccin's yes first.
 - **Be easy to find (5).** The website's build writes what search engines and AI
   tools read, and its README explains how. Nothing on the site asks anyone to
   recommend hyppuccin.
