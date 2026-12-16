@@ -3,7 +3,8 @@
 
   updates.py icon|text   -> JSON for Waybar (reads the cache; one older than
                             30 min starts a check in the background)
-  updates.py check       -> check now, write the cache, refresh Waybar
+  updates.py check       -> check now, write the cache, refresh Waybar; a check that
+                            failed is said on stderr, and the exit status is 1
 
 Repo updates come from `checkupdates` (pacman-contrib: syncs a private copy of
 the database, so no root and no partial-upgrade risk); AUR updates from
@@ -46,12 +47,13 @@ def _run(*cmd):
 
 
 def check():
-    """Run the (slow, network) checks under a lock and write the cache."""
+    """Run the (slow, network) checks under a lock and write the cache. The problems
+    found (the cache's "errors"), or [] when it went well."""
     with open(LOCK, "w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
-            return                                    # another check is running
+            return []                                 # another check is running
         data = {"time": time.time(), "repo": [], "aur": [], "errors": []}
         if shutil.which("checkupdates"):
             code, out = _run("checkupdates", "--nocolor")
@@ -60,11 +62,12 @@ def check():
                 data["errors"].append("Couldn't check the official repos. Try again in a minute.")
             data["repo"] = parse(out, "repo")
         else:
-            data["errors"].append("Checking the official repos needs the pacman-contrib package")
+            data["errors"].append("Checking the official repos needs the pacman-contrib package.")
         if shutil.which("paru"):
             data["aur"] = parse(_run("paru", "-Qua")[1], "aur")
         write_atomic(CACHE, json.dumps(data))
     bar_signal(SIGNAL)
+    return data["errors"]
 
 
 def load():
@@ -95,6 +98,9 @@ def view():
 
 if __name__ == "__main__":
     if arg() == "check":
-        check()
+        problems = check()   # the drawer shows them from the cache
+        for p in problems:
+            print(f"updates.py: {p[:1].lower()}{p[1:]}", file=sys.stderr)
+        sys.exit(1 if problems else 0)
     else:
         emit(arg(), *view())

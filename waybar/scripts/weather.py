@@ -45,7 +45,7 @@ def cache_path(city):
 CACHE = cache_path(CITY)
 
 # wttr.in (WorldWeatherOnline) condition codes → Material Design nerd-font glyphs, all
-# drawn in teal, as information (the bar: style.css.tmpl; the drawer: weatherpanel.py)
+# drawn in teal, as information (the bar: main() below; the drawer: weatherpanel.py)
 CODES = {
     "clear":   (113,),
     "partly":  (116,),
@@ -64,7 +64,7 @@ ICON = {
     "drizzle": "\U000F0597", "rain": "\U000F0596",
     "sleet": "\U000F067F", "snow": "\U000F0598", "storm": "\U000F067E",
 }
-OFFLINE = "\U000F0590"
+OFFLINE = "\U000F0164"   # md-cloud_off_outline: no weather to show (F0590 is cloudy)
 
 
 def kind(code):
@@ -146,9 +146,12 @@ def main():
         cur = data["current_condition"][0]
         night = sun(days(data)[0]["astronomy"][0])[2]
         code = cur["weatherCode"]
-        text = f"{icon_for(code, night)}  {span(temp(cur, 'temp_'), COLORS['fg'])}"   # the glyph takes the CSS colour
+        # the glyph keeps its status colour (teal; yellow while it shows old data, wttr.in
+        # out of reach); the temperature takes the CSS colour, which turns bright on hover
+        glyph = span(icon_for(code, night), COLORS["yellow" if stale else "teal"])
+        text = f"{glyph}  {temp(cur, 'temp_')}"
     except (TypeError, KeyError, IndexError, ValueError):   # no data, or not what wttr.in sends
-        emit("text", "", f"{OFFLINE}  --", "offline")
+        emit("text", "", f"{span(OFFLINE, COLORS['muted'])}  --", "offline")
         return
     emit("text", "", text, [kind(code), "stale"] if stale else kind(code))
 

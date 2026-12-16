@@ -1,0 +1,55 @@
+# Atelier Dune — https://github.com/atelierbram/syntax-highlighting
+# Colour roles are the same in every theme; each app's module maps them to its own settings.
+# What each role means: DESIGN.md → Colour.
+# Values don't have to be unique.
+
+variant = "dark"   # dark | light: GTK/Qt colour scheme and icon set follow it
+
+[colors]
+
+# ── Backgrounds, darkest → lightest ───────────────────
+shadow      = "#0b0b0a"   # text shadows on the wallpaper (lock screen)
+crust       = "#121210"   # text on an accent fill; the deepest background
+field       = "#161614"   # text fields
+sidebar     = "#1c1c19"   # sidebars (Settings, GTK)
+base        = "#20201d"   # surfaces, as glass: bar, drawers, menus, terminal
+header      = "#242420"   # cards (as glass) and controls; GTK header bars
+hover       = "#292824"   # hovered things
+border      = "#3e3c35"   # hairlines, card edges, outlines
+surface     = "#46443c"   # inactive window borders; Qt mid tone
+selection   = "#2f3648"   # the keyboard-selected row, selected text
+border_hi   = "#4f4d44"   # hovered edges; tooltip and popover edges
+black_hi    = "#6e6b5e"   # disabled text; terminal bright black
+overlay     = "#888572"   # terminal and editor: faint text
+
+# ── Text, dimmest → brightest ─────────────────────────
+muted       = "#7d7a68"   # meta text, placeholders, things that are off
+comment     = "#999580"   # terminal and editor: comments
+subtle      = "#a6a28c"   # secondary text: dates, details
+fg          = "#e8e4cf"   # body text
+bright      = "#f0ede0"   # titles, values, hovered text
+white       = "#f9f8f3"   # terminal bright white; text on GTK/Qt selections
+
+# ── Accent ────────────────────────────────────────────
+accent      = "#6684e1"   # the current choice and the main action (terminal blue)
+accent_hi   = "#8ca3e8"   # a hovered accent fill (terminal bright blue)
+accent_bg   = "#384362"   # selected background in GTK/Qt
+accent_dim  = "#32394e"   # terminal cursor trail
+critical_bg = "#2f221f"   # a critical notification's background
+urgent_bg   = "#3a2321"   # terminal: urgent tab, bell flash
+
+# ── Hues ──────────────────────────────────────────────
+teal        = "#1fad83"   # information: status icons, captions, the item in use
+yellow      = "#ae9513"   # attention: warnings, stale data, night light on
+yellow_hi   = "#b65611"   # terminal bright yellow
+green       = "#60ac39"   # good: connected, charging, done
+green_hi    = "#88c16a"   # terminal bright green
+blue        = "#6684e1"   # btop graphs
+blue_hi     = "#8ca3e8"   # btop graphs
+magenta     = "#b854d4"   # tiling layouts, the hyppuccin gradient (terminal magenta)
+magenta_hi  = "#d43552"   # terminal bright magenta
+cyan        = "#1fad83"   # terminal cyan
+cyan_hi     = "#57c2a2"   # terminal bright cyan
+red         = "#d73737"   # error, critical, disconnected
+red_hi      = "#df5f5f"   # error text (terminal bright red)
+red_dark    = "#b72f2f"   # destructive buttons

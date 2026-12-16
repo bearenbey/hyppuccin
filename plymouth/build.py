@@ -111,8 +111,12 @@ def entry(c, radius):
 
 
 def main():
+    if sys.argv[1:] in (["-h"], ["--help"]):   # before anything is drawn
+        print("plymouth/build.py draws the boot splash and the lock screen's mug from the active theme.\n"
+              "It takes no arguments.")
+        sys.exit(0)
     if sys.argv[1:]:
-        print("usage: plymouth/build.py   (it draws from the active theme, and takes no arguments)", file=sys.stderr)
+        print("build.py: it takes no arguments. See plymouth/build.py --help.", file=sys.stderr)
         sys.exit(2)
     ctx = rice.context()
     OUT.mkdir(exist_ok=True)

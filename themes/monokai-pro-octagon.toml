@@ -1,0 +1,55 @@
+# Monokai Pro Octagon — https://monokai.pro/
+# Colour roles are the same in every theme; each app's module maps them to its own settings.
+# What each role means: DESIGN.md → Colour.
+# Values don't have to be unique.
+
+variant = "dark"   # dark | light: GTK/Qt colour scheme and icon set follow it
+
+[colors]
+
+# ── Backgrounds, darkest → lightest ───────────────────
+shadow      = "#0f1016"   # text shadows on the wallpaper (lock screen)
+crust       = "#181922"   # text on an accent fill; the deepest background
+field       = "#1e1f2b"   # text fields
+sidebar     = "#242634"   # sidebars (Settings, GTK)
+base        = "#282a3a"   # surfaces, as glass: bar, drawers, menus, terminal
+header      = "#2c2f3e"   # cards (as glass) and controls; GTK header bars
+hover       = "#313442"   # hovered things
+border      = "#3a3d4b"   # hairlines, card edges, outlines
+surface     = "#464a57"   # inactive window borders; Qt mid tone
+selection   = "#3a3d4b"   # the keyboard-selected row, selected text
+border_hi   = "#535763"   # hovered edges; tooltip and popover edges
+black_hi    = "#696d77"   # disabled text; terminal bright black
+overlay     = "#757a83"   # terminal and editor: faint text
+
+# ── Text, dimmest → brightest ─────────────────────────
+muted       = "#696d77"   # meta text, placeholders, things that are off
+comment     = "#888d94"   # terminal and editor: comments
+subtle      = "#b2b9bd"   # secondary text: dates, details
+fg          = "#eaf2f1"   # body text
+bright      = "#f1f7f6"   # titles, values, hovered text
+white       = "#fafcfc"   # terminal bright white; text on GTK/Qt selections
+
+# ── Accent ────────────────────────────────────────────
+accent      = "#ffd76d"   # the current choice and the main action (terminal blue)
+accent_hi   = "#ffe192"   # a hovered accent fill (terminal bright blue)
+accent_bg   = "#73674c"   # selected background in GTK/Qt
+accent_dim  = "#5e5547"   # terminal cursor trail
+critical_bg = "#392f3f"   # a critical notification's background
+urgent_bg   = "#463243"   # terminal: urgent tab, bell flash
+
+# ── Hues ──────────────────────────────────────────────
+teal        = "#9cd1bb"   # information: status icons, captions, the item in use
+yellow      = "#ffd76d"   # attention: warnings, stale data, night light on
+yellow_hi   = "#ff9b5e"   # terminal bright yellow
+green       = "#bad761"   # good: connected, charging, done
+green_hi    = "#cbe188"   # terminal bright green
+blue        = "#9cd1bb"   # btop graphs
+blue_hi     = "#b5dccc"   # btop graphs
+magenta     = "#c39ac9"   # tiling layouts, the hyppuccin gradient (terminal magenta)
+magenta_hi  = "#ff657a"   # terminal bright magenta
+cyan        = "#9cd1bb"   # terminal cyan
+cyan_hi     = "#b5dccc"   # terminal bright cyan
+red         = "#ff657a"   # error, critical, disconnected
+red_hi      = "#ff8495"   # error text (terminal bright red)
+red_dark    = "#d95668"   # destructive buttons

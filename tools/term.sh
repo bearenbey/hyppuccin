@@ -18,6 +18,7 @@
 #   ok TEXT             already so (muted)
 #   same TEXT           already in place: counted into one line at the end of the step
 #                       (VERBOSE=1 lists each)
+#   fact TEXT           what a check found that asks nothing of you
 #   warn TEXT           needs attention (on stderr)
 #   error TEXT          went wrong (on stderr); the run goes on (a failed check)
 #   die TEXT [STATUS]   what happened, what to do (on stderr); exits with STATUS: 1, or
@@ -29,7 +30,7 @@
 #                       in capitals ([Y/n]); 0 for yes. Only for what can't be undone
 #   status [TEXT]       a line the next one replaces (in a terminal): what's happening
 #                       now; with no TEXT it clears it (as term.py's status)
-#   run CMD…            runs it, or with DRY=1 shows it
+#   run CMD…            runs it; with DRY=1 only logs it (VERBOSE=1 shows it)
 #   live CMD…           runs another program quietly: its output goes to LIVE_OUT and
 #                       the log, and a terminal shows its latest line meanwhile
 #                       (VERBOSE=1 shows all of it)
@@ -52,10 +53,11 @@ LIVE_OUT=${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/hyppuccin-live.$$
 # Icons: Material Design glyphs, where a font has them; on the console, or
 # without a terminal (a log), plain marks instead.
 I_HYPPUCCIN=$'\U000F0176' I_UPDATE=$'\U000F06B0' I_STEP=$'\U000F0142'
-I_OK=$'\U000F012C' I_WARN=$'\U000F0026' I_BAD=$'\U000F0159'
+I_OK=$'\U000F012C' I_FACT=$'\U000F02FD' I_WARN=$'\U000F0026' I_BAD=$'\U000F0159'
 IN='      '                 # detail lines line up with the text after an icon
 if (( ! TERM_TTY )) || [[ ${TERM:-} == linux ]] || ! fc-list -q ':charset=f0026' 2>/dev/null; then
-    I_HYPPUCCIN='' I_UPDATE='==>' I_STEP='==>' I_OK='ok' I_WARN='! ' I_BAD='error:' IN='       '
+    I_HYPPUCCIN='' I_UPDATE='==>' I_STEP='==>' I_OK='ok' I_FACT='i ' I_WARN='! ' I_BAD='error:'
+    IN='       '
 fi
 
 # Colours by meaning: the theme's (hypr/scripts/theme.sh, written by `rice apply`) in a
@@ -132,6 +134,8 @@ same() {
     _log "   ok  $1"
     if (( VERBOSE )); then _line "$C_green" "$I_OK" "$C_muted$1$R"; else TERM_SAME=$((TERM_SAME + 1)); fi
 }
+# fact: what a check found that asks nothing of you
+fact() { _line "$C_teal" "$I_FACT" "$1"; _log "   i   $1"; }
 warn() { _stderr "$(_line "$C_yellow" "$I_WARN" "$1")"; _log "   !   $1"; }
 error() { _stderr "$(_line "$C_red" "$I_BAD" "$1")"; _log "   error: $1"; }   # went wrong, the run goes on
 info() { printf '%s%s\n' "$IN" "$1"; _log "      $1"; }
@@ -180,13 +184,16 @@ on_screen() {
             'any(.[]; .pid == $pid and (.workspace.id as $w | any($shown[]; . == $w)))' >/dev/null
 }
 
-run() {   # run CMD…, or with DRY=1 show it (quoted where needed, so it can be pasted)
-    if (( ! DRY )); then "$@"; return; fi
+run() {   # run CMD…, or with DRY=1 put it in the log (quoted where needed, so it can be
+    # pasted), and show it with VERBOSE=1: the done line says what it would do.
+    # A failure stops the script, as set -e would, but says so (DESIGN.md → Terminal output)
+    if (( ! DRY )); then "$@" || die "$1 failed, with the message above. Fix that, then run ${0##*/} again." "$?"; return; fi
     local a shown=()
     for a; do
         if [[ $a =~ ^[[:alnum:]_./:=@%+,-]+$ ]]; then shown+=( "$a" ); else shown+=( "${a@Q}" ); fi
     done
-    printf '%s%s$ %s%s\n' "$IN" "$C_muted" "${shown[*]}" "$R"
+    _log "      \$ ${shown[*]}"
+    if (( VERBOSE )); then printf '%s%s$ %s%s\n' "$IN" "$C_muted" "${shown[*]}" "$R"; fi
 }
 
 live() {   # live CMD…: run a program quietly (see the top). Returns its exit status;

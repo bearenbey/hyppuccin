@@ -13,7 +13,7 @@ from ui import group, link_button, page, row, value
 NAME = "hyppuccin"
 TAGLINE = "A soft, frosted Hyprland desktop. One rice.toml themes it all."
 DEVELOPER, EMAIL = "Eren Öğrül", "eren@posteo.nl"
-LOGO = ROOT / "plymouth/rice/logo.png"   # drawn from the theme by plymouth/build.py
+LOGO = ROOT / "hypr/lock-mug.png"   # the bar's mug, drawn from the theme by plymouth/build.py for the lock screen
 
 
 def memory():
@@ -39,13 +39,13 @@ def last_upgrade():
     except OSError:
         return "?", None
     if not when:
-        return "never", None
+        return "Never", None
     try:
         t = time.mktime(time.strptime(when[:19], "%Y-%m-%dT%H:%M:%S"))
     except ValueError:
         return when, None
     days = int((time.time() - t) // 86400)
-    ago = "today" if days == 0 else "yesterday" if days == 1 else f"{days} days ago"
+    ago = "Today" if days == 0 else "Yesterday" if days == 1 else f"{days} days ago"   # sentence case: it starts the subtitle
     sub = f"{ago} · {plural(count, 'package')}"
     if (cache := U.load()) is not None:   # the bar's last update check
         pending = len(cache["repo"]) + len(cache["aur"])
@@ -54,11 +54,12 @@ def last_upgrade():
 
 
 def about_page(_win):
-    logo = Gtk.Picture.new_for_filename(str(LOGO))
-    logo.set_can_shrink(True)
-    logo.set_content_fit(Gtk.ContentFit.CONTAIN)
-    logo.set_size_request(240, 180)   # the logo picture's own size (DESIGN.md → Exceptions)
-    head = vbox(logo, label(TAGLINE, "subtle", xalign=0.5, wrap=True), spacing=S, halign=Gtk.Align.CENTER)
+    # the mark without the boot splash's gradient, which lives only there and on the lock
+    # screen (DESIGN.md → Colour): the bar's mug over the name, a title that leads
+    logo = Gtk.Image.new_from_file(str(LOGO))
+    logo.set_pixel_size(96)   # own size: the About logo, as tall as the lock screen's mug (DESIGN.md → Exceptions)
+    head = vbox(logo, label(NAME, "text-large", "bold", "bright", xalign=0.5),
+                label(TAGLINE, "subtle", xalign=0.5, wrap=True), spacing=S, halign=Gtk.Align.CENTER)
     head.add_css_class("about-head")
     device = sysinfo.device()
     mem, mem_sub = memory()

@@ -43,7 +43,7 @@ def build(d):
         return box
 
     how = "DDC/CI" if s["kind"] == "ddc" else "backlight"
-    box.append(hero(f"{v}%", "idle-dimmed right now" if d["dimmed"] else f"{s['port']} · {how}"))
+    box.append(hero(f"{v}%", "Idle-dimmed right now" if d["dimmed"] else f"{s['port']} · {how}"))
     box.append(section("Level"))
     box.append(slider_row(icon, v, lambda x: set_to(s, x), 0, 100, 5, icon_color=C["teal"]))
     box.append(pill_row(*[pill(f"{p}%", lambda p=p: (set_to(s, p), live.refresh(delay=300)), p == v)
@@ -55,7 +55,7 @@ def build(d):
     if d["dim_after"]:
         box.append(kv("Idle dim", f"{B.DIM_LEVEL}% after {d['dim_after']} min"))
     if s["kind"] == "ddc":
-        box.append(label("Changes take a moment: DDC/CI is slow.", "hint"))
+        box.append(label("Changes take a moment: DDC/CI is slow.", "hint", wrap=True))
     box.append(look_again())
     return box
 

@@ -1,5 +1,5 @@
 """./test update: `hyppuccin update` and `hyppuccin source` against a stand-in GitHub
-(a few seconds).
+(about 10 s).
 
 Each scenario makes a bare repository (GitHub), a developers' clone that publishes
 hyppuccin 1.8 and then a change, and a user's clone with its own HOME, XDG folders
@@ -226,6 +226,10 @@ def untouched_follow(g, base):
     ran(g, r)
     g.check("changed file follows", you.text("conf/a.conf") == lines("a2"))
     g.check("deleted file goes", not you.path("conf/b.conf").exists())
+    g.check("the changed file's old version is set aside", you.backup("yours", "conf/a.conf").is_file()
+            and you.backup("yours", "conf/a.conf").read_text() == lines("a"))
+    g.check("…and the deleted file's", you.backup("yours", "conf/b.conf").is_file()
+            and you.backup("yours", "conf/b.conf").read_text() == lines("b"))
     g.check("new file arrives", you.path("conf/c.conf").exists())
     g.check("mode follows", os.access(you.path("conf/d.sh"), os.X_OK))
     g.check("the clone is on the new version", you.head() == target)
@@ -342,7 +346,8 @@ def moved_keys(g, base):
     r = you.update()
     ran(g, r, what="the next update finished")
     g.check("the next update leaves them where they are, and doesn't say it again",
-            desktop_keys(you) == (None, desk) and "Every key is the app's own" not in r.stdout, said(r))
+            desktop_keys(you) == (None, desk) and "Every key belongs to its app now" not in r.stdout + r.stderr,
+            said(r))
 
 
 def keys_notice(g, base):

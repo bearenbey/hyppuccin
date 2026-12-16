@@ -52,11 +52,11 @@ def build(d):
             box.append(hero("Up to date", "Nothing to install", C["green"]))
         box.append(vbox(kv("Official repos", str(len(repo))), kv("AUR", str(len(aur))), margin_top=S))
         for e in errors:
-            box.append(label(e, "note", "bad"))
+            box.append(label(e, "note", "bad", wrap=True))
         # the drawer's main action, near the top (DESIGN.md → Keep frequent things close);
         # with nothing waiting there's nothing to do, so it isn't shown
         if n or errors:
-            box.append(pill_row(button("\U000F06B0  Update now", update_now, "pill", "primary"), margin_top=S))
+            box.append(pill_row(button(f"{U.ICON}  Update now", update_now, "pill", "primary"), margin_top=S))
         if n:
             box.append(section("Packages"))
             rows = [item("\U000F03D3" if p["src"] == "repo" else "\U000F0AB8", p["name"],

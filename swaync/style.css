@@ -30,6 +30,16 @@
 .notification-row .notification-background .notification {
   background-color: @glass_noti;   /* rice.toml glass.notifications */
 }
+/* a collapsed group's too: swaync's own stylesheet makes them solid (same selector,
+   so this later one wins; a critical one's colour below still wins over it) */
+.notification-group.collapsed .notification-row .notification {
+  background-color: @glass_noti;
+}
+/* and a collapsed group doesn't dim while another is open (swaync's own 0.4): the
+   only see-through values are the glass settings (DESIGN.md → Shape, lines and glass) */
+.notification-group.collapsed.not-expanded {
+  opacity: 1;
+}
 .control-center .control-center-list .notification {
   box-shadow: none;
 }

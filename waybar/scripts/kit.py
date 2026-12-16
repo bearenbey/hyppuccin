@@ -124,6 +124,7 @@ button.pill.primary:hover {{ border-color: {C['accent_hi']}; }}
 .section    {{ margin: {L}px 0 {XS}px {XXS}px; }}
 .kv         {{ padding: {XXS}px 0; }}
 .kv .k      {{ color: {C['muted']}; }}
+.kv .v      {{ color: {C['bright']}; }}   /* a value (a status colour, when it has one, is its own) */
 .list       {{ background: {glass('header', 0.5)}; border: 1px solid {C['border']}; border-radius: {RADIUS}px; padding: {XS}px; }}
 .item       {{ padding: {XS}px {S}px; border-radius: {RADIUS}px; min-height: {z['row']}px; }}
 button.item {{ background: none; border: none; box-shadow: none; color: {C['fg']}; }}

@@ -63,7 +63,7 @@ def look(st):
     if st["charging"]:
         return CHARGING, "green", "charging", "Charging"
     if st["holding"]:
-        return PLUGGED, "green", "plugged", ("Plugged in · full" if st["status"] == "Full" else "Plugged in · holding")
+        return PLUGGED, "green", "plugged", ("Plugged in · full" if st["status"] == "Full" else "Plugged in · not charging")
     color = "red" if cap <= CRIT else "yellow" if cap <= WARN else "teal"
     cls = "critical" if cap <= CRIT else "warning" if cap <= WARN else "discharging"
     return ICONS[min(10, cap // 10)], color, cls, "On battery"

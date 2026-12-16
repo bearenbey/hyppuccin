@@ -1,7 +1,7 @@
 """tools/term.py — hyppuccin's look in a terminal (DESIGN.md → Terminal output), for
-Python: `hyppuccin` (its doctor too) and ./test import it, and Settings takes home()
-from it. tools/term.sh is the same for bash, and lists the pieces; arch-install.sh
-keeps a copy of that one.
+Python: `hyppuccin` (its doctor and fetch too), tools/checkup.py, tools/cleanup.py
+and ./test import it, and Settings takes home() from it. tools/term.sh is the same
+for bash, and lists the pieces; arch-install.sh keeps a copy of that one.
 
 LOG (a Path, or None) gets every line in plain text, and everything the programs
 live() runs print. VERBOSE lists what's already in place and shows the programs'
@@ -28,8 +28,8 @@ def _glyphs():
     terminal (a log), plain marks."""
     if TTY and os.environ.get("TERM") != "linux" and shutil.which("fc-list"):
         if subprocess.run(["fc-list", "-q", ":charset=f0026"]).returncode == 0:
-            return "\U000F0176", "\U000F06B0", "\U000F0142", "\U000F012C", "\U000F0026", "\U000F0159"
-    return "", "==>", "==>", "ok", "! ", "error:"
+            return "\U000F0176", "\U000F06B0", "\U000F0142", "\U000F012C", "\U000F02FD", "\U000F0026", "\U000F0159"
+    return "", "==>", "==>", "ok", "i ", "! ", "error:"
 
 
 def _colours():
@@ -51,7 +51,7 @@ def _colours():
     return c
 
 
-I_HYPPUCCIN, I_UPDATE, I_STEP, I_OK, I_WARN, I_BAD = _glyphs()
+I_HYPPUCCIN, I_UPDATE, I_STEP, I_OK, I_FACT, I_WARN, I_BAD = _glyphs()
 IN = " " * (3 + len(I_OK) + 2)   # detail lines line up with the text after an icon
 _c = _colours()
 ACCENT, TEAL, GREEN, YELLOW, RED, MAGENTA, MUTED = (
@@ -164,6 +164,12 @@ def same(text):
         _line(GREEN, I_OK, f"{MUTED}{text}{R}")
     else:
         _count["same"] += 1
+
+
+def fact(text):
+    """What a check found that asks nothing of you: teal, as information is."""
+    _line(TEAL, I_FACT, text)
+    log(f"   i   {text}")
 
 
 def warn(text, top=False):

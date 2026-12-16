@@ -100,7 +100,8 @@ def keep_running(name, fn):
             delay, streak = 3, 0
         streak += 1
         if err and streak == 1:
-            sys.stderr.write(f"bard: {name} failed (retrying with backoff):\n{err}")
+            sys.stderr.write(f"bard.py: the {name} watcher failed. It tries again by itself, "
+                             f"waiting longer each time, up to a minute.\n{err}")
         time.sleep(delay)
         delay = min(delay * 2, 60)
 
@@ -127,6 +128,6 @@ if __name__ == "__main__":
     names = sys.argv[1:] or [n for n in WATCHERS if n not in hide]
     unknown = [n for n in names if n not in WATCHERS]
     if unknown:
-        print(f"bard.py: Unknown watcher {', '.join(unknown)}. The watchers: {', '.join(WATCHERS)}.", file=sys.stderr)
+        print(f"bard.py: unknown watcher {', '.join(unknown)}. The watchers: {', '.join(WATCHERS)}.", file=sys.stderr)
         sys.exit(2)
     main(names, own_pidfile=not sys.argv[1:])

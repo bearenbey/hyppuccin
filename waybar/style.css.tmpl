@@ -82,30 +82,36 @@ window#waybar {
 #time {
   padding: 0 {{ space.xs }}px;
 }
+/* #clock is both group/clock and its two labels (clock#time, clock#date) */
 #clock {
   color: @bright;
   font-weight: {{ font.bold }};
   padding: 0 {{ space.s }}px;
+  margin: {{ inset }}px 0;
+  transition: all {{ motion.duration }}s ease;
 }
 #clock.date {
   color: @subtle;
   font-weight: {{ font.weight }};
   padding-left: 0;
 }
+/* hover: the hover background, bright text (DESIGN.md → States); the glyphs keep their colour */
+#clock:hover            { background: @hover; }
+#clock:hover #clock.date { color: @bright; }
 
 /* weather sits beside the clock, split by a hairline */
 #custom-weather {
-  color: @teal;   /* the glyph; weather.py draws the temperature in fg, like the other items' text */
+  color: @fg;   /* the temperature, like the other items' text; weather.py colours the glyph */
   padding: 0 {{ space.s }}px 0 {{ space.m }}px;
   margin: {{ inset }}px 0 {{ inset }}px {{ space.xxs }}px;
   border-left: 1px solid @border;
   transition: all {{ motion.duration }}s ease;
 }
 /* the weather's glyph is information (teal), whatever it is; status colours only show
-   a status: yellow while it shows old data (wttr.in out of reach), muted with none */
-#custom-weather:hover        { background: @hover; color: @bright; }
-#custom-weather.stale        { color: @yellow; }
+   a status: yellow while it shows old data (wttr.in out of reach), muted with none.
+   weather.py draws it so, and it keeps its colour on hover, as the status icons do */
 #custom-weather.offline      { color: @muted; }
+#custom-weather:hover        { background: @hover; color: @bright; }
 
 /* ── Right sections ─────────────────────────────────── */
 #media {
@@ -122,8 +128,11 @@ window#waybar {
 #custom-media {
   color: @subtle;
   padding: 0 {{ space.s }}px;
+  margin: {{ inset }}px 0;
+  transition: all {{ motion.duration }}s ease;
 }
 #custom-media.paused       { color: @muted; }
+#custom-media:hover        { background: @hover; color: @bright; }   /* the track; its glyph keeps its colour */
 #custom-media.prev,
 #custom-media.play,
 #custom-media.next {
@@ -197,6 +206,20 @@ window#waybar {
   padding: 0 {{ space.s }}px 0 0;
   font-size: {{ type.body }}px;
   color: @fg;
+  transition: color {{ motion.duration }}s ease;
+}
+/* hovered: the text half turns bright (DESIGN.md → States); the icon keeps its status colour */
+#health:hover #custom-health.text,
+#upd:hover #custom-upd.text,
+#idle:hover #custom-idle.text,
+#night:hover #custom-night.text,
+#bright:hover #custom-bright.text,
+#audio:hover #custom-audio.text,
+#net:hover #custom-net.text,
+#bt:hover #custom-bt.text,
+#bat:hover #custom-bat.text,
+#notif:hover #custom-notif.text {
+  color: @bright;
 }
 
 #custom-health             { color: @teal; }

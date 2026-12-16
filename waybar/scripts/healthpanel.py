@@ -6,12 +6,9 @@ from panel import (run_live, header, section, hero, kv, vbox, hbox, meter, butto
                    item_list, footer, popup, Gtk, C, RADIUS, SIZE, XXS, XS, XL)
 
 import math
-import shlex
 import time
-from pathlib import Path
 import health as H
 
-TERM_SH = Path(__file__).resolve().parents[2] / "tools/term.sh"   # the pop-ups' closing line
 
 _prev = {"cpu": H.cpu_times()}
 _procs = H.Procs()
@@ -196,18 +193,11 @@ def build(d):
     else:
         box.append(kv("systemd", "No failed services", C["green"]))
 
-    failed = [button("Failed services", lambda: popup(
-        "healthlog", "Failed services", "bash", "-c",
-        f". {shlex.quote(str(TERM_SH))}; systemctl --failed; systemctl --user --failed; "
-        "echo; note 'Press any key to close'; read -rsn1"))] if d["failed"] else []
+    failed = [button("Failed services", lambda: popup("healthlog", "Failed services", "bash", "-c", H.FAILED_SERVICES))
+              ] if d["failed"] else []
     box.append(footer(   # the footer's flat buttons: the drawer's rare actions
         button("btop", lambda: popup("sysmon", "System monitor", "btop")),
-        # journalctl's own pager (less -F) quits when the log fits on one screen, and with
-        # no errors it doesn't page at all: either way the pop-up closed before it showed.
-        # Piped, less stays open, at the end, until q.
-        button("Errors this boot", lambda: popup(
-            "healthlog", "Errors this boot", "bash", "-c",
-            "SYSTEMD_COLORS=1 journalctl -b -p 3 --no-hostname --no-pager | less -RSXMK~ +G")),
+        button("Errors this boot", lambda: popup("healthlog", "Errors this boot", "bash", "-c", H.ERRORS_THIS_BOOT)),
         right=failed))
     return box
 

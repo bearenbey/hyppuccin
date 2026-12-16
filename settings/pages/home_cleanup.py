@@ -88,10 +88,10 @@ def home_cleanup_page(_win):
                 cleanup.put_back(path, trashed)
             except OSError as e:
                 problems.append(e)
-        state["gone_at"] = None
         if problems:
-            look()   # what's where now
+            look()   # what's where now, with the line still in its place to say what didn't go back
             raise problems[0]
+        state["gone_at"] = None
         draw(before, state["sizes"])   # the app's rows come back in their place
 
     look()

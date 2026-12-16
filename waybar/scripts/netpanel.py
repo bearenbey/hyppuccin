@@ -4,7 +4,7 @@ Wi-Fi on/off and nearby networks (click to connect).
 Opened by clicking the bar's network module; run again (or Esc) to close."""
 import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
 from panel import (live, run_live, Jobs, header, section, hero, kv, vbox, item, item_list, scrolled,
-                   button, footer, switch, label, colored, sh, in_terminal, C, S, SIZE)
+                   button, footer, switch, label, sh, in_terminal, C, S, SIZE)
 
 from common import cmd_out
 import wifi as N  # links(), networks(), vpns() … are shared with the bar module
@@ -83,9 +83,9 @@ def vpn_rows(d):
     for name in d["vpn_profiles"]:
         v = up.get(name)
         p = d["pending"].get(name)
-        sub = p or (f"{v['kind']} · {v['ip']}" if v and v["ip"] else (v["kind"] if v else "Off"))
-        state = colored("Connected", C["green"], "right", xalign=1) if v else ""   # good: green
-        rows.append(item("\U000F0582", name, sub, state, active=bool(v),
+        # connected: said in the subtitle, as the Wi-Fi network in use says it (one state, one look)
+        sub = p or (" · ".join(x for x in ("Connected", v["kind"], v["ip"]) if x) if v else "Off")
+        rows.append(item("\U000F0582", name, sub, active=bool(v),
                          on_click=None if p else (lambda n=name, on=bool(v):
                                                   nm(n, "connection", "down" if on else "up", "id", n,
                                                      done_msg="Disconnecting…" if on else "Connecting…"))))

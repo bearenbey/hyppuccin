@@ -19,32 +19,35 @@ for arg; do
     case $arg in
         --popup) popup=true ;;
         -h|--help) sed -n '2,/^[^#]/ { /^#/ s/^# \{0,1\}//p }' "$0"; exit 0 ;;   # the header comment
-        *) { echo "vpncheck.sh: Unknown option $arg."; usage; } >&2; exit 2 ;;
+        *) { echo "vpncheck.sh: unknown option $arg."; usage; } >&2; exit 2 ;;
     esac
 done
 
-# The pieces (DESIGN.md → Terminal output): title, step, did, warn, error, last…
+# The pieces (DESIGN.md → Terminal output): title, step, ok, fact, warn, error, last…
 # shellcheck source=../../tools/term.sh
 . "$(dirname "$(readlink -f "$0")")/../../tools/term.sh"
+STEPS=4   # each step's count (2/4)
 I_VPN=$'\U000F0582'; [[ -n $I_HYPPUCCIN ]] || I_VPN=''   # the title's; none where term.sh shows plain marks
 if $popup; then trap 'echo; note "Press any key to close"; read -rsn1' EXIT; fi
 
-# A failed check is an error and a doubtful one a warning; both are counted for the result
+# A failed check is an error and a doubtful one a warning; both are counted for the result.
+# A check that passed was already so (ok), as nothing was changed
 problems=0; warnings=0
+count() { if (( $1 == 1 )); then echo "1 $2"; else echo "$1 ${2}s"; fi; }   # count 2 problem → "2 problems"
 problem() { error "$1"; problems=$((problems + 1)); }
 doubt()   { warn "$1"; warnings=$((warnings + 1)); }
 route_dev() { ip route get "$1" 2>/dev/null | grep -oP 'dev \K\S+' | head -1; }   # the interface traffic to $1 leaves by
 
 finish() {
-    if   (( problems )); then urg=critical; nicon=security-low; msg="Not safe: $problems problem(s)"
-    elif (( warnings )); then urg=normal; nicon=security-medium; msg="Protected, $warnings warning(s)"
+    if   (( problems )); then urg=critical; nicon=security-low; msg="Not safe: $(count "$problems" problem)"
+    elif (( warnings )); then urg=normal; nicon=security-medium; msg="Protected: $(count "$warnings" warning)"
     else urg=low; nicon=security-high; msg="Protected: VPN up, no DNS leak"; fi
     on_screen || notify-send -a vpncheck -u "$urg" -i "$nicon" "VPN check" "$msg${exit_line:+\n$exit_line}" 2>/dev/null || true
     if (( problems )); then
         echo >&2
-        die "Not safe: $problems problem(s). The red lines above say what's wrong."   # exits 1
+        die "Not safe: $(count "$problems" problem). Fix what the red lines above say, then check again."   # exits 1
     fi
-    last "Protected" "VPN up, no DNS leak$( (( warnings )) && echo ", $warnings warning(s)")"
+    last "Protected" "VPN up, no DNS leak$( (( warnings )) && echo ", $(count "$warnings" warning)")"
     exit 0
 }
 
@@ -55,10 +58,10 @@ step "VPN"
 tunnels=$(ip -d -j link show | jq -r '.[] | select(.linkinfo.info_kind=="wireguard" or .linkinfo.info_kind=="tun") | select(.flags | index("UP")) | .ifname')
 nm_vpn=$(nmcli -t -f NAME,TYPE,DEVICE connection show --active 2>/dev/null | awk -F: '$2=="wireguard" || $2=="vpn" {print $1" ("$2", "$3")"}')
 if [ -n "$tunnels" ]; then
-    for t in $tunnels; do did "Tunnel $B$t$R is up"; done
+    for t in $tunnels; do ok "Tunnel $B$t$R$C_muted is up"; done
     if [ -n "$nm_vpn" ]; then note "NetworkManager: $nm_vpn"; fi
 else
-    problem "No VPN tunnel is up"
+    problem "No VPN tunnel is up. Connect the VPN in the network drawer, then check again."
 fi
 
 # ── 2. Routing ─────────────────────────────────────────────
@@ -69,9 +72,9 @@ for dst in 1.1.1.1 2606:4700:4700::1111; do
     if [ -z "$dev" ]; then
         note "$fam: no route"
     elif grep -qxF "$dev" <<<"$tunnels"; then
-        did "$fam internet traffic goes through $B$dev$R"
+        ok "$fam internet traffic goes through $B$dev$R"
     else
-        problem "$fam internet traffic goes through $B$dev$R, outside the VPN"
+        problem "$fam internet traffic goes through $B$dev$R, outside the VPN. Set the VPN's profile to carry all traffic, then check again."
     fi
 done
 
@@ -81,7 +84,7 @@ mapfile -t servers < <(awk '/^nameserver/ {print $2}' /etc/resolv.conf)
 for s in "${servers[@]}"; do
     dev=$(route_dev "$s")
     if grep -qxF "${dev:-none}" <<<"$tunnels"; then
-        did "$s  ${C_muted}via $dev$R"
+        ok "$s  ${C_muted}via $dev$R"
     else
         doubt "$s  ${C_muted}via ${dev:-?}: outside the tunnel, used if the VPN's DNS doesn't answer$R"
     fi
@@ -91,34 +94,34 @@ done
 step "DNS leak test (bash.ws)"
 id=$(curl -fsS --max-time 8 https://bash.ws/id 2>/dev/null)
 if ! [[ $id =~ ^[a-z0-9]+$ ]]; then
-    problem "Couldn't reach bash.ws: no internet, or it's blocked"; finish
+    problem "Couldn't reach bash.ws: no internet, or it's blocked. Try again in a minute."; finish
 fi
 for i in $(seq 1 10); do getent ahosts "$i.$id.bash.ws" >/dev/null 2>&1 & done; wait
 result=$(curl -fsS --max-time 15 "https://bash.ws/dnsleak/test/$id?json" 2>/dev/null)
-[ -n "$result" ] || { problem "bash.ws gave no result"; finish; }
+[ -n "$result" ] || { problem "bash.ws gave no result. Try again in a minute."; finish; }
 # Strip control characters from everything bash.ws sent: its text goes straight
 # to the terminal, and escape sequences in it could drive kitty.
 result=$(jq -c 'walk(if type == "string" then gsub("[\u0001-\u001f\u007f-\u009f]"; "") else . end)' <<<"$result" 2>/dev/null)
-[ -n "$result" ] || { problem "bash.ws gave no valid result"; finish; }
+[ -n "$result" ] || { problem "bash.ws gave no valid result. Try again in a minute."; finish; }
 
 fmt='"\(.ip)  \($muted)\(.country_name), \(.asn)\($r)"'   # quiet text is muted, never ANSI dim
 exit_asn=$(jq -r '[.[] | select(.type=="ip") | .asn] | first // ""' <<<"$result")
 exit_line=$(jq -r '[.[] | select(.type=="ip")] | first | "Exit: \(.ip) (\(.country_name))"' <<<"$result")
 caption "Your public IP"
 while IFS= read -r line; do
-    info "$line"
+    fact "$line"
 done < <(jq -r --arg muted "$C_muted" --arg r "$R" ".[] | select(.type==\"ip\") | $fmt" <<<"$result")
 caption "DNS servers that answered"
 while IFS=$'\t' read -r ip asn line; do
     [ -z "$ip" ] && continue
-    if [ -n "$exit_asn" ] && [ "$asn" = "$exit_asn" ]; then did "$line"
-    else problem "$line  ${C_muted}not your VPN's network$R"; fi
+    if [ -n "$exit_asn" ] && [ "$asn" = "$exit_asn" ]; then ok "$line"
+    else problem "$line  ${C_muted}not your VPN's network. Set the VPN's DNS servers in its profile, then check again.$R"; fi
 done < <(jq -r --arg muted "$C_muted" --arg r "$R" ".[] | select(.type==\"dns\") | [.ip, .asn, $fmt] | @tsv" <<<"$result")
 conclusion=$(jq -r '.[] | select(.type=="conclusion") | .ip' <<<"$result")
 case "$conclusion" in
-    *"not leaking"*) did "bash.ws: $conclusion" ;;
+    *"not leaking"*) ok "bash.ws: $conclusion" ;;
     "")              doubt "bash.ws gave no conclusion" ;;
-    *)               problem "bash.ws: $conclusion" ;;
+    *)               problem "bash.ws: ${conclusion%.}. Set the VPN's DNS servers in its profile, then check again." ;;
 esac
 
 finish

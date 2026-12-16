@@ -1,8 +1,8 @@
-"""./test quick: what to run after any change (a few seconds).
+"""./test quick: what to run after any change (about 12 s).
 
-  hyppuccin doctor   the live setup, read only: hardcoded colours and sizes, every
-                     theme complete, Hyprland's config errors, each bar script run
-                     once, the drawers' names, shell scripts, ~/.config paths;
+  hyppuccin doctor   the live setup, read only: colours and sizes typed in by hand,
+                     every theme complete, Hyprland's config errors, each bar script
+                     run once, the drawers' names, shell scripts, ~/.config paths;
                      outside Hyprland (GitHub's tests) not the bar scripts or paths
   hyppuccin fetch    in a scratch copy with a home of its own: in a pipe, who@computer
                      and one "Label: value" line for each fact, nothing drawn; in a
@@ -22,7 +22,8 @@
                      Start it looks again once the service is started
   install.sh         --dry-run --no-packages in a scratch copy with a home of its own,
                      sudo and the session's tools stood in: it runs to the end, changes
-                     nothing, never calls sudo, and sums up the config links; as a
+                     nothing, never calls sudo, sums up the config links, says it's a
+                     dry run once and lists the commands only with --verbose; as a
                      part of arch-install.sh (--chroot) its steps are indented under
                      arch-install's
   Super + E          hypr/scripts/files.py with stand-in apps: it opens the file manager
@@ -49,11 +50,18 @@
                      what a removed app left is found (folders, rc files, dotfiles,
                      reverse-DNS ids, Flatpaks), and nothing an app still uses or
                      hyppuccin links; the Trash takes it and gives it back; the command
+  Health check       tools/checkup.py on stand-in readings: each verdict for a drive
+                     (NVMe and SATA), a scrub's result, a kernel line that means trouble
+                     and none of the harmless ones, the crashed program behind its
+                     interpreter, the config files left to merge, how to make room on
+                     each system disk, firmware before fwupd has its list; the
+                     command's lines and exit status
   Fixed bugs         each bug a refactor fixed, with a check that fails if it comes back:
                      the health check after boot, setwall's picker and previews, drawers
-                     on a scaled screen, Neovim's tab after a resize and :Yesterday across
-                     a clock change, the muted app glyph, About's disks under LUKS and LVM
-                     (Neovim's and GTK's where they're installed)
+                     on a scaled screen and what made them slow, Neovim's tab after a
+                     resize and :Yesterday across a clock change, the muted app glyph,
+                     About's disks under LUKS and LVM (Neovim's and GTK's where they're
+                     installed)
   Design rules       DESIGN.md rules a reading of the files can check: the notification
                      centre's one subject, the power menu's keys, the glyphs (search,
                      coffee, Neovim's and the prompt's dots and arrows), no window shadow,
@@ -62,10 +70,9 @@
                      subcommands (--help shows the help, nothing runs), a time of day
                      as the bar's clock shows it, the live line without a terminal, a
                      dry run's done lines muted (term.sh, term.py, arch-install.sh's
-                     copy), under's indent, and every colour form rice check finds"""
+                     copy), a fact's teal circle, under's indent, and every colour form
+                     rice check finds"""
 import hashlib
-import importlib.machinery
-import importlib.util
 import json
 import os
 import re
@@ -82,7 +89,8 @@ from pathlib import Path
 import doctor as checks   # tools/doctor.py: its JSONC reader
 import leadfile
 import shortcuts
-from lib import NOT_COPIED, OWN_TABLES, ROOT, gtk_script, has_display, in_hyprland, own_dirs, scratch_tree, shipped_lead
+from lib import (NOT_COPIED, OWN_TABLES, ROOT, gtk_script, has_display, in_hyprland, load_rice, own_dirs,
+                 scratch_tree, shipped_lead)
 from term import listed   # tools/term.py: "a, b and c"
 
 
@@ -171,7 +179,7 @@ def fetch(g, ctx):
                        stdin=subprocess.DEVNULL)
     lines = r.stdout.splitlines()
     pairs = [line.split(": ", 1) for line in lines[1:]]
-    odd = [line for line, pair in zip(lines[1:], pairs) if len(pair) != 2 or pair[0] not in FETCH_LABELS or not pair[1]]
+    odd = [line for line, pair in zip(lines[1:], pairs, strict=True) if len(pair) != 2 or pair[0] not in FETCH_LABELS or not pair[1]]
     g.check("in a pipe: who@computer, then one \"Label: value\" line for each fact, no colours or mug (Programs)",
             r.returncode == 0 and not r.stderr and lines and re.fullmatch(r"\S+@\S+", lines[0]) and not odd
             and "\x1b" not in r.stdout and not set("█▀▄") & set(r.stdout), odd or r.stderr.strip()[-200:])
@@ -298,6 +306,151 @@ def home_cleanup(g, ctx):
     g.summary = "what a removed app left and nothing else, the Trash and back, the command"
 
 
+def health_check(g, ctx):
+    """tools/checkup.py on stand-in readings: every verdict it gives, read from what
+    udisks2, the system log and pacman's log say, and the command's lines."""
+    base = ctx.base / "checkup"
+    base.mkdir()
+    kept, gone = base / "pacman.conf.pacnew", base / "mirrorlist.pacnew"
+    kept.write_text("")
+    stamp = "[2026-12-01T10:00:00+0000] [ALPM]"
+    (base / "pacman.log").write_text(f"{stamp} warning: /etc/pacman.conf installed as {kept}\n"
+                                     f"{stamp} warning: /etc/mirrorlist installed as {gone}\n"   # merged since
+                                     f"{stamp} upgraded pacman (7.0.0-1 -> 7.1.0-1)\n")
+    out = probe(f"""
+        from pathlib import Path
+        import checkup as c
+        read = dict(SmartUpdated=1, SmartCriticalWarning=[], SmartPowerOnHours=10)
+        fine = dict(percent_used=3, media_errors=0, avail_spare=100, spare_thresh=10)
+        for ctrl, attrs in ((read, fine), ({{**read, "SmartCriticalWarning": ["temperature"]}}, fine),
+                            (read, {{**fine, "avail_spare": 5}}), (read, {{**fine, "media_errors": 2}}),
+                            (read, {{**fine, "percent_used": 95}}), ({{}}, {{}})):
+            d = c.nvme("Drive", "/", ctrl, attrs)
+            print("nvme", d.level, d.value, "|", d.todo)
+        for ata in (dict(SmartUpdated=1, SmartFailing=True), dict(SmartUpdated=1, SmartNumBadSectors=3),
+                    dict(SmartUpdated=1), dict(SmartUpdated=1, SmartNumBadSectors=-1), dict()):
+            d = c.ata("Drive", "", ata)
+            print("ata", d.level, d.value, "|", d.todo)
+        c.journal = lambda *a: ["Scrub started:    Sat Dec  5 15:35:34 2026", "Status:           finished",
+                                "Error summary:    csum=2"]
+        print("scrub", c.last_scrub("/"))
+        c.journal = lambda *a: []
+        print("scrub", c.last_scrub("/"))
+        print("day", c.day("Sat Dec  5 15:35:34 2026".replace("  ", " ")), c.day("Fri 2025-11-27 17:25:41 CET"))
+        trouble = ["nvme nvme0: I/O tag 12 (100c) QID 3 timeout, aborting", "BTRFS error (device nvme0n1p2): bdev",
+                   "mce: [Hardware Error]: Machine check events logged", "blk_update_request: I/O error, dev sda"]
+        fine = ["ACPI Error: No handler for Region [VRTC] (00000000ad5ff9fc) [SystemCMOS] (20250807/evregion-131)",
+                "i915 0000:00:02.0: [drm] *ERROR* Failed to disable qgv points: 0x307",
+                "virt/tdx: TDX not supported by the BIOS", "BTRFS info (device nvme0n1p2): first mount"]
+        print("kernel", [bool(c.HARDWARE.search(l)) for l in trouble], [bool(c.HARDWARE.search(l)) for l in fine])
+        print("crash", c.crashed(dict(COREDUMP_EXE="/usr/bin/python3.14",
+                                      COREDUMP_CMDLINE="python3 /usr/bin/powerprofilesctl get")),
+              c.crashed(dict(COREDUMP_EXE="/usr/bin/kitty", COREDUMP_CMDLINE="kitty -1")))
+        c.PACMAN_LOG = Path({str(base / "pacman.log")!r})
+        print("pacnew", c.pacnews())
+        import os
+        os.environ["HOME"] = "/home/someone"
+        one = {{"/": ("/dev/a", "btrfs"), "/home": ("/dev/a", "btrfs"), "/var/cache": ("/dev/a", "btrfs"),
+               "/boot": ("/dev/b", "vfat")}}   # the ISO's subvolumes: one filesystem
+        own = {{"/": ("/dev/a", "ext4"), "/home": ("/dev/h", "ext4"), "/var": ("/dev/v", "ext4")}}
+        print("room", "|".join([c.make_room("/", one), c.make_room("/boot", one), c.make_room("/", own),
+                                c.make_room("/home", own), c.make_room("/var", own)]))
+        print("where", c.mounted(["/var/log", "/", "/home", "/var/cache", "/boot"]), "|", c.mounted(["/boot", "/"]))
+        print("found", c.error_count("no errors found"), c.error_count("csum=2 verify=1"), c.error_count("odd"))
+        print("mid", c.mid("Up to date"), "|", c.mid("UEFI dbx: x"), "|", c.mid("NetworkManager failed", False))
+        import subprocess as sp
+        c.shutil.which = lambda name: "/usr/bin/" + name
+        said = {{"get-remotes": '{{"Remotes": [{{"Enabled": true, "Kind": "download", "Mtime": 0}}]}}',
+                "get-updates": '{{"Devices": []}}'}}
+        c.run = lambda *cmd, timeout=20: sp.CompletedProcess(cmd, 0, said[cmd[1]], "")
+        print("fw", c.firmware().value)
+        said["get-remotes"] = '{{"Remotes": [{{"Enabled": true, "Kind": "download", "Mtime": 1796759982}}]}}'
+        f = c.firmware()
+        print("fw", f.value, "·", f.sub)
+        import contextlib, io
+        for checks in ([c.Check("Battery", "Battery", "90%", "", "ok")],
+                       [c.Check("Battery", "Health", "70%", "Of its capacity when new", "warning", todo="Replace it"),
+                        c.Check("Software", "Firmware updates", level="needs", pkg="fwupd")]):
+            c.everything = lambda checks=checks: checks
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = c.main([])
+            print("cmd", code, buf.getvalue().splitlines())
+        c.term.TTY = True   # in a terminal: each check once, a critical one's what to do under it
+        c.everything = lambda: [c.Check("Drives", "Drive A", "Healthy", "/", "ok"),
+                                c.Check("Drives", "Drive B", "Failing", "/b", "critical", todo="Back up what's on it · /b")]
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = c.main([])
+            except SystemExit as e:   # a critical one ends as doctor does: term.die
+                code = e.code
+        text = out.getvalue() + err.getvalue()
+        print("tty", code, text.count("Drive A"), text.count("Drive B"), err.getvalue().count("Back up"),
+              err.getvalue().count("listed above, with what to do"))
+        c.everything = lambda: [c.Check("Software", "Firmware updates", level="needs", pkg="fwupd")]
+        out, err = io.StringIO(), io.StringIO()   # a missing package asks nothing of you: a fact
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = c.main([])
+        print("pkg", code, "needs the fwupd package" in out.getvalue(), "Nothing needs a look" in out.getvalue(),
+              repr(err.getvalue()))
+    """, paths=("tools",))
+    got = {}
+    for line in out.splitlines():
+        kind, _, rest = line.partition(" ")
+        got.setdefault(kind, []).append(rest)
+    g.check("an NVMe drive: healthy; a critical warning, or spare space below its threshold, is critical; "
+            "media errors or nearly worn out, a warning; not read yet, a fact; each warning and critical one "
+            "says what to do, and where the drive is",
+            [ln.rstrip() for ln in got.get("nvme", [])] == [
+                "ok Healthy |", "critical Too hot | Let it cool down · /",
+                "critical No spare space | Back up what's on it, then replace it · /",
+                "warning 2 errors | Back up what's on it · /", "warning Nearly worn out | Back up what's on it · /",
+                "info Not read yet |"], got.get("nvme", out[-300:]))
+    g.check("a SATA drive: failing is critical, bad sectors a warning, each with what to do; an unknown "
+            "count (-1) isn't bad sectors, and a drive udisks2 hasn't read yet says so",
+            [ln.rstrip() for ln in got.get("ata", [])] == [
+                "critical Failing | Back up what's on it, then replace it",
+                "warning 3 bad sectors | Back up what's on it", "ok Healthy |", "ok Healthy |",
+                "info Not read yet |"], got.get("ata"))
+    g.check("how to make room on a full system disk, by what's on it: the Trash and paccache where home and "
+            "pacman's cache are (btrfs subvolumes count as one), kernels on /boot",
+            got.get("room") == ["Empty the Trash, or run sudo paccache -r|Remove kernels you don't use|"
+                                "Delete what you don't need on it|Empty the Trash, or see Home cleanup|"
+                                "sudo paccache -r clears old packages"], got.get("room"))
+    g.check("where a drive is mounted, in a few words: / first, and the rest counted",
+            got.get("where") == ["/, /boot and 3 more | / and /boot"], got.get("where"))
+    g.check("a scrub's errors counted from btrfs's summary",
+            got.get("found") == ["0 3 1"], got.get("found"))
+    g.check("its own words go on in sentence case after a colon; names and others' words stay as they are",
+            got.get("mid") == ["up to date | UEFI dbx: x | NetworkManager failed"], got.get("mid"))
+    g.check("a scrub's result from its service's log, and none when the log has none",
+            got.get("scrub") == ["('Sat Dec 5 15:35:34 2026', 'finished', 'csum=2')", "None"], got.get("scrub"))
+    g.check("its day as \"5 Dec\", with the year when it isn't this one",
+            got.get("day") == ["5 Dec 27 Nov 2025"] if time.localtime().tm_year == 2026 else
+            got.get("day", [""])[0].endswith("27 Nov 2025"), got.get("day"))
+    g.check("kernel lines that mean trouble count, and the harmless ones (ACPI, i915, TDX) don't",
+            got.get("kernel") == ["[True, True, True, True] [False, False, False, False]"], got.get("kernel"))
+    g.check("a crash is named by the script an interpreter ran, or the program",
+            got.get("crash") == ["powerprofilesctl kitty"], got.get("crash"))
+    g.check("config files to merge: those pacman's log names that are still there",
+            got.get("pacnew") == [f"[{str(kept)!r}]"], got.get("pacnew"))
+    fw = got.get("fw", [])
+    g.check("firmware: no list yet before fwupd has its list, then up to date by the list of its day",
+            len(fw) == 2 and fw[0] == "No list yet" and fw[1].startswith("Up to date · By fwupd's list from 8 Dec"),
+            fw)
+    g.check("the command: one plain line a check in a pipe; exit 1 only when something needs a look",
+            got.get("cmd") == ["0 ['ok Battery: 90%']", "1 " + str([
+                "warning Health: 70% · of its capacity when new · replace it",
+                "needs Firmware updates: the fwupd package isn't installed"])], got.get("cmd"))
+    g.check("in a terminal: each check on one line, a critical one's what to do under it on stderr, and the "
+            "end in red with what to do, exit 1",
+            got.get("tty") == ["1 1 1 1 1"], got.get("tty", out[-300:]))
+    g.check("in a terminal: a missing package is a fact on stdout, so nothing needs a look, exit 0",
+            got.get("pkg") == ["0 True True ''"], got.get("pkg", out[-300:]))
+    g.summary = "drives, room, scrubs, kernel lines, crashes, config files, firmware, the command"
+
+
 def python_files(root=ROOT):
     """The project's Python: *.py, and scripts whose first line names python."""
     out = []
@@ -364,18 +517,6 @@ def defaults(g, _ctx):
     g.summary = f"each of the {count} settings in rice.toml has one"
 
 
-def load_rice(tree):
-    """The scratch copy's `rice` as a module: its ROOT is the copy."""
-    path = sys.path[:]
-    loader = importlib.machinery.SourceFileLoader("rice_scratch", str(tree / "rice"))
-    spec = importlib.util.spec_from_loader("rice_scratch", loader)
-    mod = importlib.util.module_from_spec(spec)
-    loader.exec_module(mod)
-    sys.path[:] = path
-    mod.monitors = lambda: []   # no Hyprland: the wallpaper is used as it is, nothing scaled
-    return mod
-
-
 def braces(text):
     """CSS and rasi: comments and strings out, then { and } must pair up."""
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
@@ -418,6 +559,13 @@ def problem(out):
 def templates(g, ctx):
     tree = scratch_tree(ctx.base / "templates", stub_rice=False)   # only drawn here: no apply, no reloads
     rice = load_rice(tree)
+    # a scratch copy looks as hyppuccin ships it, whatever your theme and fonts (Settings
+    # takes its fonts and colours from the drawn theme.py)
+    drawn = (tree / "waybar/scripts/theme.py").read_text()
+    want = [f'({leadfile.DEFAULTS["theme"]})', f'FONT_UI = "{leadfile.DEFAULTS["font"]["ui"]}"',
+            f'FONT_MONO = "{leadfile.DEFAULTS["font"]["mono"]}"']
+    g.check("a scratch copy's generated files are drawn from the shipped rice.toml",
+            all(w in drawn for w in want), [w for w in want if w not in drawn])
     lead = tree / "rice.toml"
     current = tomllib.loads(lead.read_text())["theme"]
     want = "light" if rice.theme_variant(current) == "dark" else "dark"
@@ -492,10 +640,14 @@ def install(g, ctx):
         # DESIGN.md: everything it says is true today. A done line says what it would do
         # ("Would link …"); "ok" also marks what's already so ("fish is your shell")
         done = [m[1] for m in re.finditer(r"^\s*ok\s+(.*)$", out, re.M)]
-        said_done = [d for d in done if re.match(r"(?!Skipped\b)(\w+ed|Wrote|Made|Set|Built|Drew|Rebuilt|Left|Done)\b", d)]
+        said_done = [d for d in done if re.match(r"(\w+ed|Wrote|Made|Set|Built|Drew|Rebuilt|Left|Done)\b", d)]
         g.check(f"says nothing as done: each done line is what it would do{how}",
                 not said_done and any(d.startswith("Would ") for d in done), said_done[:3])
         g.check(f"changes nothing in the home{how}", not any(home.iterdir()), sorted(map(str, home.rglob("*")))[:5])
+        # DESIGN.md → Terminal output: the result, once; the commands only with --verbose
+        commands = re.findall(r"^\s+\$ .*$", out, re.M)
+        g.check(f"says it's a dry run once, and lists commands only with --verbose{how}",
+                len(re.findall(r"nothing (?:is|was) changed", out)) == 1 and bool(commands) == verbose, commands[:2])
         total = re.findall(r"Would link (\d+) configs into ~/\.config and (\d+) commands into ~/\.local/bin", out)
         each = re.findall(r"Would link ~/\S+ → ", out)
         if verbose:
@@ -985,9 +1137,10 @@ def design_rules(g, ctx):
     off = []
     for cmd in (["./rice"], ["./hyppuccin"], ["./install.sh"], ["bash", "arch-install.sh"], ["./test"],
                 ["hypr/scripts/setwall.sh"], ["hypr/scripts/vpncheck.sh"], ["tools/wallpaper.py"],
-                ["tools/make-themes.py"], ["tools/icon-folders.sh"], ["tools/cleanup.py"],
+                ["tools/make-themes.py"], ["tools/icon-folders.sh"], ["tools/cleanup.py"], ["tools/checkup.py"],
                 ["rofi/scripts/apps-filter.py"],
-                ["rofi/scripts/launcher.sh"], ["rofi/scripts/powermenu.sh"]):
+                ["rofi/scripts/launcher.sh"], ["rofi/scripts/powermenu.sh"], ["plymouth/preview.sh"],
+                ["plymouth/build.py"]):
         h = subprocess.run([*cmd, "--help"], cwd=tree, env=env, capture_output=True, text=True, timeout=10)
         u = subprocess.run([*cmd, "--no-such-option"], cwd=tree, env=env, capture_output=True, text=True, timeout=10)
         if not (h.returncode == 0 and h.stdout.strip() and u.returncode == 2 and u.stderr.strip() and not u.stdout.strip()):
@@ -1051,8 +1204,9 @@ def design_rules(g, ctx):
 
 def terminal_pieces(g):
     """DESIGN.md → Terminal output: a dry run's done line is muted, as green marks only
-    what's done (term.sh's did, arch-install.sh's copy, term.py's would); under() indents
-    every line of a program that runs under another's step."""
+    what's done (term.sh's did, arch-install.sh's copy, term.py's would); a fact is the
+    same teal information circle in term.sh and term.py; under() indents every line of a
+    program that runs under another's step."""
     fake = 'C_green="[G]" C_muted="[M]" R="[R]" I_OK=ok LOG= VERBOSE=0 TERM_IN=; '
     shows = 'DRY=1; did "Linked 3 configs"; DRY=0; did "Linked 3 configs"'
     arch = ("_log() { :; }; eval \"$(sed -n '/^_line()/p; /^_would()/,/^}/p; /^_did()/,/^}/p; /^did()/p' "
@@ -1068,7 +1222,16 @@ def terminal_pieces(g):
     want = ["   [M]ok[R]  [M]Would link 3 configs[R]", "   [G]ok[R]  Linked 3 configs"]
     g.check("a dry run's done line is muted, and green marks what's done (term.sh, arch-install.sh, term.py)",
             all(v == want for v in lines.values()), {k: v for k, v in lines.items() if v != want})
-    every = ('STEPS=2; step Packages; did "Installed fish"; ok "fish is your shell"; info "a detail"; '
+    facts = {name: subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=10).stdout
+             for name, cmd in (
+                 ("term.sh", ["bash", "-c", '. tools/term.sh; C_teal="[T]" R="[R]" I_FACT=i LOG= TERM_IN=; '
+                                            'fact "Crashes: 1 crash"']),
+                 ("term.py", [sys.executable, "-I", "-B", "-c",
+                              "import sys; sys.path.insert(0, 'tools'); import term; "
+                              "term.TEAL, term.R, term.I_FACT = '[T]', '[R]', 'i'; term.fact('Crashes: 1 crash')"]))}
+    g.check("a fact: a teal information circle with normal text, the same in term.sh and term.py",
+            all(v == "   [T]i[R]  Crashes: 1 crash\n" for v in facts.values()), facts)
+    every = ('STEPS=2; step Packages; did "Installed fish"; ok "fish is your shell"; fact "a fact"; info "a detail"; '
              'note "a note"; caption "what\'s new"; warn "a warning"; error "an error"; step Links; die "it failed"')
     plain, under = (subprocess.run(["bash", "-c", f". tools/term.sh; LOG=; {u}{every}"], cwd=ROOT,
                                    capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
@@ -1096,7 +1259,7 @@ def colour_forms(g, ctx):
     missed = [c for n, c in enumerate(found, 1) if n not in flagged]
     wrong = [c for n, c in enumerate(passing, len(found) + 1) if n in flagged]
     g.check("rice check finds a colour typed in any form, and lets black, white and the terminal's own pass "
-            "(Colour)", not missed and not wrong, {"missed": missed, "flagged": wrong})
+            "(Colour)", found and passing and not missed and not wrong, {"missed": missed, "flagged": wrong})
 
 
 def bar_facts(g, ctx):
@@ -1163,12 +1326,12 @@ def drawer_speed(g, ctx):
     took ~450 ms to show: its app id made GTK load the whole icon theme, and so did its
     switches' on/off marks (see-through unless high contrast), and its first fetch
     waited for GTK to start."""
-    out = probe(f"""
+    out = probe("""
         import json
         import panel
         from panel import Gtk, Gdk, LS
         H, V = Gtk.Orientation.HORIZONTAL, Gtk.Orientation.VERTICAL
-        spots = {{"cursorpos": {{"x": 1900, "y": 10}}, "monitors": [{{"focused": True, "x": 0, "name": "none"}}]}}
+        spots = {"cursorpos": {"x": 1900, "y": 10}, "monitors": [{"focused": True, "x": 0, "name": "none"}]}
         panel.sh = lambda *a, **_k: json.dumps(spots[a[1]])
         style = Gtk.CssProvider()
         style.load_from_string(panel.BASE_CSS)
@@ -1177,10 +1340,13 @@ def drawer_speed(g, ctx):
         app.register(None)
         box = Gtk.Box()
         box.add_css_class("panel")
-        box.append(Gtk.Label(label="a line of text that wraps " * 8, wrap=True, max_width_chars=40))
+        content = Gtk.Box()
+        content.set_size_request(panel.SIZE["drawer"], -1)   # as run_live sets it
+        content.append(Gtk.Label(label="a line of text that wraps " * 12, wrap=True))   # one line: wider than that
+        box.append(content)
         win = panel.Panel(app, box)
         out, edges = win.outside, (LS.Edge.TOP, LS.Edge.BOTTOM, LS.Edge.LEFT, LS.Edge.RIGHT)
-        res = {{}}
+        res = {}
         res["Outside covers the screen under the bar"] = all(LS.get_anchor(out, e) for e in edges)
         res["…on the drawer's layer, made before it (so it stacks under it)"] = (
             LS.get_layer(out) == LS.get_layer(win) == LS.Layer.TOP)
@@ -1190,8 +1356,11 @@ def drawer_speed(g, ctx):
             mark is not None and mark.measure(H, -1)[1] == 1 and mark.measure(V, -1)[1] == 1)
         res["the drawer's layer hangs from the top left only (as big as its panel)"] = (
             [LS.get_anchor(win, e) for e in edges] == [True, False, True, False])
+        res["…as wide as its content is set to be (size.drawer), its long text wrapping inside it"] = (
+            content.measure(H, -1)[1] > panel.SIZE["drawer"]
+            and win.fit.measure(H, -1)[0] == box.measure(H, -1)[0] < box.measure(H, -1)[1])
         res["…as tall as its panel at its own width (wrapping text isn't measured narrow)"] = (
-            win.fit.measure(V, -1)[1] == box.measure(V, box.measure(H, -1)[1])[1])
+            win.fit.measure(V, -1)[1] == box.measure(V, box.measure(H, -1)[0])[1])
         win._limit(1920, 1040)
         margins = []
         LS.set_margin = lambda _w, _e, v: margins.append(v)
@@ -1321,10 +1490,7 @@ def fixed_bugs(g, ctx):
     g.check("a muted app has the same glyph in Settings → Sound as in the audio drawer",
             drawer and drawer == settings, {"drawer": drawer, "Settings": settings})
 
-    if GTK_HERE:
-        about_disks(g, ctx)
-    else:
-        left.append("About's disks")
+    about_disks(g, ctx)   # tools/sysinfo.py: no GTK needed
     g.summary = "health after boot, setwall, drawers, Neovim, muted glyph, About's disks" + \
                 (f" ({listed(left)} need what isn't installed here)" if left else "")
 
@@ -1430,5 +1596,6 @@ GROUPS = [("hyppuccin doctor", doctor), ("hyppuccin fetch", fetch), ("Python", p
           ("Settings pages, from an empty rice.toml", lambda g, ctx: pages(g, ctx, empty=True)),
           ("install.sh", install), ("Super + E", file_manager), ("Pop-up quiet", on_screen),
           ("Shortcuts", shortcut_names), ("Stock keys", stock_keys), ("Shortcut keys", shortcut_keys),
-          ("App drawer tools", drawer_tools), ("Bar facts", bar_facts), ("Home cleanup", home_cleanup), ("Fixed bugs", fixed_bugs),
+          ("App drawer tools", drawer_tools), ("Bar facts", bar_facts), ("Home cleanup", home_cleanup),
+          ("Health check", health_check), ("Fixed bugs", fixed_bugs),
           ("Design rules", design_rules)]

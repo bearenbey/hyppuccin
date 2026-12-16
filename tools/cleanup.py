@@ -1,5 +1,5 @@
 #!/usr/bin/env -S python3 -I
-"""cleanup.py: what removed apps left in your home folder, and moving it to the Trash.
+"""cleanup.py finds what removed apps left in your home folder, and moves it to the Trash.
 
     cleanup.py                  list what each removed app left behind
     cleanup.py --trash          move all of it to the Trash
@@ -287,21 +287,27 @@ def move(names):
     if not chosen:
         term.last("Removed apps left nothing behind", gap=False)
         return 0
-    freed, moved, failed = 0, set(), False
+    freed, moved, failed = 0, set(), 0
     for app, path in chosen:
         taken = size(path)
         try:
             trash(path)
         except OSError as e:
-            term.error(f"Couldn't move {term.home(path)}: {e.strerror or e}")
-            failed = True
+            why = e.strerror.lower() if e.strerror else str(e)
+            term.error(f"Couldn't move {term.home(path)} to the Trash ({why}). "
+                       "Fix that, then run cleanup.py --trash again.")
+            failed += 1
             continue
         freed += taken
         moved.add(app)
+    if failed:   # the result in red, as doctor ends: not all of it went
+        if moved:
+            term.did(f"Moved {len(chosen) - failed} of {len(chosen)} to the Trash  {MUTED}{room(freed)}{R}")
+        term.die(f"{failed} couldn't be moved. Each one is listed above, with what to do.")
     if moved:
         term.last(f"Moved what {term.listed(sorted(moved))} left to the Trash", room(freed), gap=False)
         term.note("Empty the Trash to free the space")
-    return 1 if failed else 0
+    return 0
 
 
 def main(args):

@@ -4,6 +4,8 @@ project, the environment a test runs in, and the GTK test scripts' protocol.
 A test never works on the live project or reaches the running desktop: it copies
 the project into a scratch folder (with a stand-in `rice` that draws nothing and
 reloads nothing), and gives it its own ~/.local/state, ~/.local/share and ~/.cache."""
+import importlib.machinery
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -69,14 +71,33 @@ def shipped_lead():
     return text
 
 
+def load_rice(tree):
+    """The scratch copy's `rice` as a module: its ROOT is the copy."""
+    path = sys.path[:]
+    loader = importlib.machinery.SourceFileLoader("rice_scratch", str(tree / "rice"))
+    spec = importlib.util.spec_from_loader("rice_scratch", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    sys.path[:] = path
+    mod.monitors = lambda: []   # no Hyprland: the wallpaper is used as it is, nothing scaled
+    return mod
+
+
 def scratch_tree(dest, stub_rice=True):
     """A copy of the project in dest, without NOT_COPIED, with rice.toml as shipped
-    (shipped_lead). stub_rice: `rice` is a stand-in (Settings runs `rice apply` after a
-    save, which would reload the live desktop)."""
+    (shipped_lead) and every generated file drawn from it, so your theme and fonts never
+    reach a test: Settings' look comes from the drawn waybar/scripts/theme.py, and a wide
+    font of yours wrapped its subtitles. stub_rice: `rice` is a stand-in (Settings runs
+    `rice apply` after a save, which would reload the live desktop)."""
     def ignore(_d, names):
         return [n for n in names if n in NOT_COPIED]
     shutil.copytree(ROOT, dest, ignore=ignore, symlinks=False, ignore_dangling_symlinks=True)
     (dest / "rice.toml").write_text(shipped_lead())
+    rice = load_rice(dest)
+    try:
+        rice.render_all(rice.context())   # only drawn: no apply, no reloads
+    except SystemExit as e:   # rice reports a template error by exiting: a failed check, not the end of the run
+        raise RuntimeError(f"the copy's templates don't draw: {e.code}") from None
     if stub_rice:
         (dest / "rice").write_text(STUB_RICE)
         (dest / "rice").chmod(0o755)
@@ -100,6 +121,25 @@ def own_dirs(base, env=None, home=False):
     if home:
         (base / "run").chmod(0o700)   # what XDG_RUNTIME_DIR must be
     return env
+
+
+# Hyprland keeps the GTK test windows (class rice-test) on a special workspace nobody
+# looks at: they never show or take focus, and still draw (render_unfocused), so the
+# tests measure and type as on screen. At the size Settings' pop-ups get (hyprland.lua,
+# rice-popup), as before. Added for the run; a config reload drops it.
+HIDE_RULE = ('hl.window_rule({ name = "rice-tests", match = { class = "^rice-test$" }, float = true, '
+             'size = "900 560", workspace = "special:rice-tests silent", no_initial_focus = true, '
+             'render_unfocused = true, no_anim = true })')
+
+
+def hide_test_windows():
+    """Whether Hyprland took HIDE_RULE. Asked again before each window: a config
+    reload (yours, from Settings, while the tests run) drops it."""
+    try:
+        r = subprocess.run(["hyprctl", "eval", HIDE_RULE], capture_output=True, text=True, timeout=5)
+        return r.returncode == 0 and r.stdout.strip() == "ok"
+    except (OSError, subprocess.TimeoutExpired):
+        return False
 
 
 def has_display():

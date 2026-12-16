@@ -23,10 +23,11 @@ cache="${XDG_CACHE_HOME:-$HOME/.cache}/waybar-updates.json"
 
 pause() { echo; note "Press any key to close"; read -rsn1; }
 
+STEPS=2   # each step's count (1/2): looking, then updating
 title "System update" "" "$I_UPDATE"
 
 step "Looking for updates"
-live "$WB" check || true                                 # a fresh list (also updates Waybar)
+live "$WB" check 2>/dev/null || true   # a fresh list (also updates Waybar); its problems are warned below, once
 if [ -f "$cache" ]; then
     failed=0
     while IFS= read -r e; do warn "${e^}"; failed=1; done < <(jq -r '.errors[]?' "$cache")
@@ -35,9 +36,9 @@ if [ -f "$cache" ]; then
         last "Up to date" "$(took)"
         pause; exit 0
     fi
-    did "$repo from the repos, $aur from the AUR"
-    # quiet text is muted, never ANSI dim
-    jq -r --arg new "$C_green" --arg muted "$C_muted" --arg r "$R" '(.repo + .aur)[] | "\(.name)\t\($muted)\(.old)\($r)  →  \($new)\(.new)\($r)\(if .src=="aur" then "  \($muted)aur\($r)" else "" end)"' "$cache" |
+    fact "$repo from the repos, $aur from the AUR"   # what the check found; nothing is done yet
+    # the new version plain, the old one muted (quiet text is muted, never ANSI dim); green marks only what's done
+    jq -r --arg muted "$C_muted" --arg r "$R" '(.repo + .aur)[] | "\(.name)\t\($muted)\(.old)\($r)  →  \(.new)\(if .src=="aur" then "  \($muted)AUR\($r)" else "" end)"' "$cache" |
         column -t -s $'\t' | while IFS= read -r line; do info "$line"; done
 fi
 
@@ -58,9 +59,9 @@ if paru -Syu; then
     # the running kernel's modules disappear when the kernel package is upgraded
     if [ ! -d "/usr/lib/modules/$(uname -r)" ]; then
         warn "Reboot to use the new kernel"
-        on_screen || notify-send -a sysupdate -i system-reboot "System update" "Done. Reboot to use the new kernel" 2>/dev/null
+        on_screen || notify-send -a sysupdate -i system-reboot "System update" "Done. Reboot to use the new kernel." 2>/dev/null
     else
-        on_screen || notify-send -a sysupdate -i system-software-update "System update" "Done. The system is up to date" 2>/dev/null
+        on_screen || notify-send -a sysupdate -i system-software-update "System update" "Done. The system is up to date." 2>/dev/null
     fi
     last "Up to date" "$(took)"
 else

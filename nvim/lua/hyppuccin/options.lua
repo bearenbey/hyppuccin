@@ -22,7 +22,7 @@ o.showmode = false -- the statusline shows the mode
 o.ruler = false
 o.cmdheight = 1
 o.fillchars = { eob = " ", fold = " ", foldopen = "\u{F0140}", foldclose = "\u{F0142}", foldsep = " ", diff = "\u{2571}" }
-o.shortmess:append("sIcC") -- no intro screen (the dashboard is ours)
+o.shortmess:append("sIcC") -- no intro screen (hyppuccin's dashboard takes its place)
 o.pumheight = 12
 o.winborder = "rounded" -- every float gets the same rounded edge (DESIGN.md: one radius)
 o.guicursor = "n-v-c-sm:block,i-ci-ve:ver25,r-cr-o:hor20,t:block-TermCursor" -- the stock shapes, no blink (DESIGN.md → Motion)

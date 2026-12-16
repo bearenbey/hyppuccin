@@ -5,6 +5,7 @@
   idle.py toggle      -> on (until turned off) / off
   idle.py hour        -> on for 1 hour (restarts the timer if already on)
 """
+import json
 import os
 import re
 import time
@@ -68,13 +69,13 @@ def stages():
 
 
 def others():
-    """Other apps currently holding an idle inhibitor (e.g. a video player)."""
-    out = []
-    for line in cmd_out("systemd-inhibit", "--list", "--no-pager", "--no-legend").splitlines():
-        parts = line.split(None, 7)
-        if len(parts) >= 6 and "idle" in parts[5].split(":") and not line.startswith("Waybar"):
-            out.append(parts[0])
-    return out
+    """Other apps currently holding an idle inhibitor (e.g. a video player). Read as
+    JSON: in the plain table, a name with a space ("Realtime Kit") shifts every column."""
+    try:
+        held = json.loads(cmd_out("systemd-inhibit", "--list", "--json=short", "--no-pager") or "[]")
+        return [i["who"] for i in held if "idle" in i["what"].split(":") and i["who"] != WHO]
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return []
 
 
 def status():

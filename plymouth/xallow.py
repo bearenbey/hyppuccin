@@ -10,7 +10,14 @@ import struct
 import sys
 
 
+USAGE = "usage: xallow.py add|remove USER"
+OWNER = "Run it as the user who owns the display, as plymouth/preview.sh does."
+
+
 def main():
+    if len(sys.argv) != 3 or sys.argv[1] not in ("add", "remove"):
+        print(USAGE, file=sys.stderr)   # a mistake in the arguments: exit 2 (DESIGN.md → Programs)
+        sys.exit(2)
     mode, user = sys.argv[1], sys.argv[2]
     disp = os.environ.get("DISPLAY", ":0").split(":")[1].split(".")[0]
     with socket.socket(socket.AF_UNIX) as s:
@@ -19,7 +26,7 @@ def main():
         s.sendall(struct.pack("<cxHHHHxx", b"l", 11, 0, 0, 0))   # connection setup, no auth
         head = s.recv(8, socket.MSG_WAITALL)
         if head[0] != 1:
-            sys.exit("X refused the connection")
+            sys.exit(f"xallow.py: X refused the connection. {OWNER}")
         s.recv(struct.unpack("<H", head[6:8])[0] * 4, socket.MSG_WAITALL)
 
         addr = b"localuser\0" + user.encode()
@@ -29,7 +36,7 @@ def main():
         s.sendall(struct.pack("<BxH", 43, 1))                               # GetInputFocus: sync
         reply = s.recv(32, socket.MSG_WAITALL)
         if reply[0] == 0:
-            sys.exit(f"X error {reply[1]} changing the host list")
+            sys.exit(f"xallow.py: X wouldn't change its host list (error {reply[1]}). {OWNER}")
 
 
 if __name__ == "__main__":

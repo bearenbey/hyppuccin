@@ -4,14 +4,14 @@
 -- every theme works the same way.
 local M = {}
 
--- c: the theme's colours by role; o.transparent: no background of our own; o.mix: theme.mix
+-- c: the theme's colours by role; o.transparent: no background of its own; o.mix: theme.mix
 function M.groups(c, o)
   local mix = o.mix
   local NONE = "NONE"
   local bg = o.transparent and NONE or c.base
   local side = o.transparent and NONE or c.sidebar -- file tree
   local float = o.transparent and NONE or c.base
-  local bar = o.transparent and NONE or c.crust -- statusline
+  local bar = o.transparent and NONE or c.base -- statusline: a surface, like the bar
   local function tint(hue, t)
     return mix(c.base, hue, t or 0.16)
   end
@@ -72,7 +72,7 @@ function M.groups(c, o)
     StatusLineNC = { fg = c.overlay, bg = bar },
     StatusLineTerm = { link = "StatusLine" },
     StatusLineTermNC = { link = "StatusLineNC" },
-    TabLine = { fg = c.overlay, bg = c.crust },
+    TabLine = { fg = c.overlay, bg = bar },
     TabLineFill = { bg = bar },
     TabLineSel = { fg = c.crust, bg = c.accent, bold = true },
     WinBar = { fg = c.subtle, bg = bg },
@@ -138,6 +138,8 @@ function M.groups(c, o)
     Debug = { fg = c.red },
     Underlined = { underline = true },
     Bold = { bold = true },
+    Italic = {}, -- cleared: Neovim's own (0.13 on) is italic, and there's none (DESIGN.md → Type)
+    BoldItalic = { bold = true }, -- the same, bold kept
     Ignore = { fg = c.muted },
     Error = { fg = c.red_hi },
     Todo = { fg = c.crust, bg = c.yellow, bold = true },

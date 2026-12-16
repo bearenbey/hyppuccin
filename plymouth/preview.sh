@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Preview the boot splash in a window, without rebooting.
+# preview.sh shows the boot splash in a window, without rebooting.
 #
 #   sudo -E plymouth/preview.sh            boot splash, then the disk password prompt
 #   sudo -E plymouth/preview.sh shutdown   the "Powering off" screen
+#   plymouth/preview.sh --help             this text
 #
 # Installs the current images into /usr/share/plymouth/themes/rice (so it also
 # updates the real splash, minus the initramfs rebuild), then runs plymouthd
@@ -12,6 +13,11 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=../tools/term.sh
 . "$here/../tools/term.sh"   # the terminal pieces (DESIGN.md → Terminal output)
+case "$#:${1:-}" in
+    0:|1:boot|1:shutdown) ;;
+    1:-h|1:--help) sed -n '2,/^[^#]/ { /^#/ s/^# \{0,1\}//p }' "$0"; exit 0 ;;   # the header comment
+    *) echo "usage: sudo -E plymouth/preview.sh [shutdown] | --help" >&2; exit 2 ;;
+esac
 (( EUID == 0 )) || die "Needs root. Run it with sudo -E $0${1:+ $1}."
 [[ -n ${SUDO_USER:-} ]] || die "Needs sudo, not a root shell. Run it with sudo -E $0${1:+ $1} from the desktop."
 [[ -n ${DISPLAY:-} ]] || die "DISPLAY isn't set. Run it with sudo -E from the desktop."

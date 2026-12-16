@@ -58,7 +58,7 @@ local function render()
   local width = vim.api.nvim_win_get_width(win)
   local height = vim.api.nvim_win_get_height(win)
 
-  local rows = {} -- { text, { {col_from, col_to, group} } , item }
+  local rows = {} -- { text = …, marks = { {col_from, col_to, group, priority} }, item = … }
   local function center(w)
     return string.rep(" ", math.max(0, math.floor((width - w) / 2)))
   end

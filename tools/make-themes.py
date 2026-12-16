@@ -1,6 +1,6 @@
 #!/usr/bin/env -S python3 -B
-"""Write the themes/*.toml that come from published palettes (all but catppuccin-mocha
-and tokyonight-night, which were tuned by hand).
+"""make-themes.py writes the themes/*.toml that come from published palettes (all but
+catppuccin-mocha and tokyonight-night, which were tuned by hand).
 
   tools/make-themes.py          rewrite them in themes/
 
@@ -21,7 +21,7 @@ if sys.argv[1:] in (["-h"], ["--help"]):
     print(__doc__.strip())
     sys.exit(0)
 if sys.argv[1:]:   # it takes none: say so before rewriting anything (DESIGN.md → Programs)
-    print(f"make-themes.py: Unknown option {sys.argv[1]}. See tools/make-themes.py --help.", file=sys.stderr)
+    print(f"make-themes.py: unknown option {sys.argv[1]}. See tools/make-themes.py --help.", file=sys.stderr)
     sys.exit(2)
 
 
@@ -855,3 +855,153 @@ steps('papercolor-light','PaperColor Light','https://github.com/NLKNguyen/paperc
 steps('light-plus','Light+','https://github.com/microsoft/vscode/tree/main/extensions/theme-defaults','light','#ffffff','#000000',
       H('#cd3131','#a31515','#795e26','#008000','#267f99','#0000ff','#af00db','#001080'),
       accent='#0066b8', comment='#6a737d', sel='#add6ff')
+
+# Dark+ (VS Code's classic dark theme, Light+'s pair) — https://github.com/microsoft/vscode
+steps('dark-plus','Dark+','https://github.com/microsoft/vscode/tree/main/extensions/theme-defaults','dark','#1e1e1e','#d4d4d4',
+      H('#f44747','#ce9178','#dcdcaa','#6a9955','#4ec9b0','#569cd6','#c586c0','#9cdcfe'),
+      deep='#181818', s1='#252526', s2='#303031', s3='#3a3d41', comment='#9d9d9d', sel='#264f78')
+
+
+def monokai_pro(name, title, variant, c):
+    """A Monokai Pro filter from its fifteen published colours (dark2 … dimmed5, in that
+    order), mapped the way monokai-pro above is."""
+    c = dict(zip('dark2 dark1 background text accent1 accent2 accent3 accent4 accent5 accent6 '
+                 'dimmed1 dimmed2 dimmed3 dimmed4 dimmed5'.split(), ('#' + v for v in c.split()), strict=True))
+    light = variant == 'light'
+    hues = dict(red=c['accent1'], orange=c['accent2'], yellow=c['accent3'], green=c['accent4'], cyan=c['accent5'],
+                blue=c['accent5'], magenta=c['accent6'], magenta_hi=c['accent1'], sel=c['dimmed5'])
+    if light:   # faint text one step stronger; the yellow accent deepened, as Ayu Light's
+        p = dict(hues, deep=c['dark1'], base=c['background'], s1=c['dark1'], s2=c['dimmed5'], s3=c['dimmed4'], s4=c['dimmed3'],
+                 faint=c['dimmed2'], comment=c['dimmed1'], subtle=mix(c['dimmed1'],c['text'],0.5), fg=c['text'],
+                 accent=mix(c['accent3'],BLACK,0.2), accent_bg=mix(c['background'],c['accent3'],0.3))
+    else:
+        p = dict(hues, deep=c['dark1'], base=c['background'], s1=mix(c['background'],c['dimmed5'],0.5), s2=c['dimmed5'],
+                 s3=c['dimmed4'], s4=c['dimmed3'], faint=c['dimmed3'], comment=c['dimmed2'], subtle=c['dimmed1'], fg=c['text'],
+                 accent=c['accent3'])
+    palette(name, title, 'https://monokai.pro/', variant, p)
+
+
+# Monokai Pro's filters — https://monokai.pro/ (values from loctvl842/monokai-pro.nvim)
+monokai_pro('monokai-pro-octagon','Monokai Pro Octagon','dark',
+            '161821 1e1f2b 282a3a eaf2f1 ff657a ff9b5e ffd76d bad761 9cd1bb c39ac9 b2b9bd 888d94 696d77 535763 3a3d4b')
+monokai_pro('monokai-pro-machine','Monokai Pro Machine','dark',
+            '161b1e 1d2528 273136 f2fffc ff6d7e ffb270 ffed72 a2e57b 7cd5f1 baa0f8 b8c4c3 8b9798 6b7678 545f62 3a4449')
+monokai_pro('monokai-pro-ristretto','Monokai Pro Ristretto','dark',
+            '191515 211c1c 2c2525 fff1f3 fd6883 f38d70 f9cc6c adda78 85dacc a8a9eb c3b7b8 948a8b 72696a 5b5353 403838')
+monokai_pro('monokai-pro-spectrum','Monokai Pro Spectrum','dark',
+            '131313 191919 222222 f7f1ff fc618d fd9353 fce566 7bd88f 5ad4e6 948ae3 bab6c0 8b888f 69676c 525053 363537')
+monokai_pro('monokai-pro-light','Monokai Pro Light','light',
+            'd3cdcc ede7e5 faf4f2 29242a e14775 e16032 cc7a0a 269d69 1c8ca8 7058be 706b6e 918c8e a59fa0 bfb9ba d3cdcc')
+
+# Bluloco — https://github.com/uloco/bluloco.nvim (syntax colours as the hues; comments are the faint text)
+steps('bluloco-dark','Bluloco Dark','https://github.com/uloco/bluloco.nvim','dark','#282c34','#abb2bf',
+      H('#ff2e3f','#ff936a','#f9c859','#3fc56b','#5fb9bc','#10b1fe','#ff78f8','#9f7efe'),
+      dict(red_hi='#ff637f'),
+      accent='#3691ff', deep='#21242d', faint='#636d83', sel='#274670')
+steps('bluloco-light','Bluloco Light','https://github.com/uloco/bluloco.nvim','light','#f9f9f9','#383a42',
+      H('#d52753','#df631c','#c5a332','#23974a','#047485','#0098dd','#ce33c0','#823ff1'),
+      accent='#275fe4', deep='#ecedee', faint='#a0a1a7', sel='#d2ecff')   # #0099e1, its primary, is ~3:1 as a fill: its other blue
+
+# Nordic — https://github.com/AlexvZyl/nordic.nvim
+palette('nordic','Nordic','https://github.com/AlexvZyl/nordic.nvim','dark',dict(
+    deep='#191d24', base='#242933', s1='#2e3440', s2='#3b4252', s3='#434c5e', s4='#4c566a',
+    faint='#60728a', comment=mix('#60728a','#bbc3d4',0.35), subtle=mix('#60728a','#bbc3d4',0.7), fg='#bbc3d4',
+    accent='#81a1c1', red='#bf616a', orange='#d08770', yellow='#ebcb8b', green='#a3be8c', cyan='#8fbcbb',
+    blue='#81a1c1', magenta='#b48ead', magenta_hi='#be9db8'),
+    dict(red_hi='#c5727a', green_hi='#b1c89d', blue_hi='#88c0d0', cyan_hi='#9fc6c5'))
+
+# Tomorrow Night Blue / Bright — https://github.com/chriskempson/tomorrow-theme
+palette('tomorrow-night-blue','Tomorrow Night Blue','https://github.com/chriskempson/tomorrow-theme','dark',dict(
+    deep=mix('#002451',BLACK,0.3), base='#002451', s1='#00346e', s2='#003f8e', s3=mix('#003f8e','#7285b7',0.35), s4=mix('#003f8e','#7285b7',0.6),
+    faint=mix('#7285b7','#002451',0.2), comment='#7285b7', subtle=mix('#7285b7','#ffffff',0.5), fg='#ffffff',
+    accent='#bbdaff', red='#ff9da4', orange='#ffc58f', yellow='#ffeead', green='#d1f1a9', cyan='#99ffff',
+    blue='#bbdaff', magenta='#ebbbff', magenta_hi='#ff9da4', sel='#003f8e'))
+palette('tomorrow-night-bright','Tomorrow Night Bright','https://github.com/chriskempson/tomorrow-theme','dark',dict(
+    deep='#000000', base='#000000', s1='#2a2a2a', s2='#424242', s3=mix('#424242','#969896',0.3), s4=mix('#424242','#969896',0.55),
+    faint=mix('#969896','#000000',0.2), comment='#969896', subtle=mix('#969896','#eaeaea',0.5), fg='#eaeaea',
+    accent='#7aa6da', red='#d54e53', orange='#e78c45', yellow='#e7c547', green='#b9ca4a', cyan='#70c0b1',
+    blue='#7aa6da', magenta='#c397d8', magenta_hi='#d54e53', sel='#424242'))
+
+# Apprentice — https://github.com/romainl/Apprentice (its brighter terminal colours as the hues)
+palette('apprentice','Apprentice','https://github.com/romainl/Apprentice','dark',dict(
+    deep='#1c1c1c', base='#262626', s1='#303030', s2='#444444', s3='#585858', s4='#6c6c6c',
+    faint='#6c6c6c', comment=mix('#6c6c6c','#bcbcbc',0.35), subtle=mix('#6c6c6c','#bcbcbc',0.7), fg='#bcbcbc',
+    accent='#87afd7', red='#af5f5f', orange='#ff8700', yellow='#ffffaf', green='#87af87', cyan='#5fafaf',
+    blue='#87afd7', magenta='#8787af', magenta_hi=mix('#8787af',WHITE,0.2)))
+
+# Badwolf — https://github.com/sjl/badwolf
+palette('badwolf','Badwolf','https://github.com/sjl/badwolf','dark',dict(
+    deep='#141413', base='#1c1b1a', s1='#242321', s2='#35322d', s3='#45413b', s4='#666462',
+    faint='#857f78', comment='#998f84', subtle='#d9cec3', fg='#f8f6f2',
+    accent='#0a9dff', red='#ff2c4b', orange='#ffa724', yellow='#fade3e', green='#aeee00', cyan='#8cffba',
+    blue='#0a9dff', magenta='#ff9eb8', magenta_hi=mix('#ff9eb8',WHITE,0.2), sel='#45413b'))
+
+
+def base16(name, title, url, variant, scheme, **own):
+    """A theme from a base16 scheme's sixteen colours (base00 … base0F, as published):
+    base00 … base02 the surfaces, base03 … base06 the text (faint → main: base06, a step
+    stronger than base16's usual base05, or body text is too faint on glass), base08 …
+    base0F the hues. `own` wins, for schemes whose base02 is a dark selection colour."""
+    b = ['#' + v for v in scheme.split()]
+    light = variant == 'light'
+    p = dict(deep=mix(b[0],b[1],0.6) if light else mix(b[0],BLACK,0.3), base=b[0],
+             s1=b[1], s2=mix(b[1],b[2],0.3), s3=mix(b[1],b[2],0.55), s4=b[2],
+             faint=b[3], comment=b[4], subtle=b[5], fg=b[6],
+             accent=b[13], red=b[8], orange=b[9], yellow=b[10], green=b[11], cyan=b[12], blue=b[13],
+             magenta=b[14], magenta_hi=b[15])
+    p.update(own)
+    palette(name, title, url, variant, p)
+
+
+B16 = 'https://github.com/tinted-theming/schemes'
+# Atelier — https://atelierbram.github.io/syntax-highlighting/atelier-schemes/ (base16 schemes)
+ATELIER = 'https://github.com/atelierbram/syntax-highlighting'
+base16('atelier-dune','Atelier Dune',ATELIER,'dark',
+       '20201d 292824 6e6b5e 7d7a68 999580 a6a28c e8e4cf fefbec d73737 b65611 ae9513 60ac39 1fad83 6684e1 b854d4 d43552')
+base16('atelier-dune-light','Atelier Dune Light',ATELIER,'light',
+       'fefbec e8e4cf a6a28c 999580 7d7a68 6e6b5e 292824 20201d d73737 b65611 ae9513 60ac39 1fad83 6684e1 b854d4 d43552')
+base16('atelier-lakeside','Atelier Lakeside',ATELIER,'dark',
+       '161b1d 1f292e 516d7b 5a7b8c 7195a8 7ea2b4 c1e4f6 ebf8ff d22d72 935c25 8a8a0f 568c3b 2d8f6f 257fad 6b6bb8 b72dd2',
+       accent=mix('#257fad',WHITE,0.2))   # its blue lightened: ~4:1 as a fill under dark text
+base16('atelier-lakeside-light','Atelier Lakeside Light',ATELIER,'light',
+       'ebf8ff c1e4f6 7ea2b4 7195a8 5a7b8c 516d7b 1f292e 161b1d d22d72 935c25 8a8a0f 568c3b 2d8f6f 257fad 6b6bb8 b72dd2')
+base16('atelier-sulphurpool','Atelier Sulphurpool',ATELIER,'dark',
+       '202746 293256 5e6687 6b7394 898ea4 979db4 dfe2f1 f5f7ff c94922 c76b29 c08b30 ac9739 22a2c9 3d8fd1 6679cc 9c637a')
+
+# Twilight, Railscasts, Paraíso, Chalk — base16 schemes (https://github.com/tinted-theming/schemes);
+# their base02 is a dark selection colour, so base03 is the step before the text
+base16('twilight','Twilight',B16,'dark',
+       '1e1e1e 323537 464b50 5f5a60 838184 a7a7a7 c3c3c3 ffffff cf6a4c cda869 f9ee98 8f9d6a afc4db 7587a6 9b859d 9b703f',
+       s2='#464b50', s3=mix('#464b50','#5f5a60',0.5), s4='#5f5a60', faint=mix('#5f5a60','#838184',0.4), sel='#464b50')
+base16('railscasts','Railscasts',B16,'dark',
+       '2b2b2b 272935 3a4055 5a647e d4cfc9 e6e1dc f4f1ed f9f7f3 da4939 cc7833 ffc66d a5c261 519f50 6d9cbe b6b3eb bc9458',
+       s1=mix('#2b2b2b','#3a4055',0.4), s2='#3a4055', s3=mix('#3a4055','#5a647e',0.5), s4='#5a647e',
+       faint=mix('#5a647e','#d4cfc9',0.2), comment=mix('#5a647e','#d4cfc9',0.45), subtle=mix('#5a647e','#d4cfc9',0.8),
+       fg='#e6e1dc', sel='#3a4055')
+base16('paraiso','Paraíso',B16,'dark',
+       '2f1e2e 41323f 4f424c 776e71 8d8687 a39e9b b9b6b0 e7e9db ef6155 f99b15 fec418 48b685 5bc4bf 06b6ef 815ba4 e96ba8',
+       s2='#4f424c', s3=mix('#4f424c','#776e71',0.5), s4='#776e71', sel='#4f424c',
+       magenta='#e96ba8', magenta_hi='#815ba4')   # its purple is ~3:1: the pink leads the gradient
+base16('chalk','Chalk',B16,'dark',
+       '151515 202020 303030 505050 b0b0b0 d0d0d0 e0e0e0 f5f5f5 fb9fb1 eda987 ddb26f acc267 12cfc0 6fc2ef e1a3ee deaf8f',
+       s2='#303030', s3=mix('#303030','#505050',0.5), s4='#505050', faint=mix('#505050','#b0b0b0',0.35),
+       comment=mix('#505050','#b0b0b0',0.6), subtle='#b0b0b0', fg='#d0d0d0', sel='#303030')
+
+# Quiet Light (VS Code) — https://github.com/microsoft/vscode/tree/main/extensions/theme-quietlight
+steps('quiet-light','Quiet Light','https://github.com/microsoft/vscode/tree/main/extensions/theme-quietlight','light','#f5f5f5','#333333',
+      H('#aa3731','#9c5d27','#765500','#448c27',mix('#4ec1e5',BLACK,0.3),'#4b69c6','#7a3e9d','#705697'),
+      accent='#705697', deep='#ededf5', sel='#c9d0d9')   # its info blue deepened: ~2:1 on the pale bar
+
+# GitHub High Contrast — https://primer.style/foundations/color (values from projekt0n/github-nvim-theme)
+palette('github-dark-high-contrast','GitHub Dark High Contrast','https://primer.style/foundations/color','dark',dict(
+    deep='#010409', base='#0a0c10', s1='#272b33', s2='#525964', s3='#7a828e', s4='#9ea7b3',
+    faint='#9ea7b3', comment='#bdc4cc', subtle='#d9dee3', fg='#f0f3f6',
+    accent='#409eff', red='#ff9492', orange='#fe9a2d', yellow='#f0b72f', green='#26cd4d', cyan='#39c5cf',
+    blue='#71b7ff', magenta='#cb9eff', magenta_hi='#ff8dc7'),
+    dict(red_hi='#ffb1af', green_hi='#4ae168', blue_hi='#91cbff', cyan_hi='#56d4dd'))
+palette('github-light-high-contrast','GitHub Light High Contrast','https://primer.style/foundations/color','light',dict(
+    deep='#e7ecf0', base='#ffffff', s1='#e7ecf0', s2='#acb6c0', s3='#88929d', s4='#66707b',
+    faint='#66707b', comment='#4b535d', subtle='#343b43', fg='#0e1116',
+    accent='#0349b4', red='#a0111f', orange='#873800', yellow='#744500', green='#055d20', cyan='#1b7c83',
+    blue='#0349b4', magenta='#622cbc', magenta_hi='#971368'),
+    dict(red_hi='#86061d'))

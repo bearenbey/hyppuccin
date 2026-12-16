@@ -1,6 +1,6 @@
 #!/usr/bin/env -S python3 -I
-"""Show only the apps listed in ~/.config/rofi/apps.txt in the launcher, in the
-order picked in Settings → Launcher.
+"""apps-filter.py shows only the apps listed in ~/.config/rofi/apps.txt in the
+launcher, in the order picked in Settings → Desktop → Launcher.
 
   apps-filter.py          hide the rest, then write the order
   apps-filter.py --order  only write the order (after rice.toml [launcher] changed)
@@ -33,7 +33,7 @@ SYSTEM_DIRS = [Path(d) / "applications" for d in
                os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":") if d]
 SYSTEM_DIRS += [Path("/var/lib/flatpak/exports/share/applications"),
                 HOME / ".local/share/flatpak/exports/share/applications"]
-# Never read our own copies back as the originals (when XDG_DATA_DIRS lists ~/.local/share)
+# Never read this script's own copies back as the originals (when XDG_DATA_DIRS lists ~/.local/share)
 SYSTEM_DIRS = [d for d in SYSTEM_DIRS if d != USER_APPS]
 MARK = "X-Rofi-Hidden=true"
 LEAD = Path(__file__).resolve().parents[2] / "rice.toml"   # rofi/scripts/ → the project
@@ -97,7 +97,7 @@ def launcher_apps():
     for f in sorted(USER_APPS.glob("*.desktop")) if USER_APPS.is_dir() else ():
         text = f.read_text(errors="replace")
         if MARK in text:
-            continue   # our hidden copy of a system app
+            continue   # this script's hidden copy of a system app
         own.add(f.stem)
         e = entry(text)
         if visible(e) and "Exec" in e:
@@ -140,7 +140,7 @@ def main():
         write_order()
         return
     if sys.argv[1:]:
-        print(f"apps-filter.py: Unknown option {sys.argv[1]}. See apps-filter.py --help.", file=sys.stderr)
+        print(f"apps-filter.py: unknown option {sys.argv[1]}. See apps-filter.py --help.", file=sys.stderr)
         sys.exit(2)
     keep = wanted()
     USER_APPS.mkdir(parents=True, exist_ok=True)

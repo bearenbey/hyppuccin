@@ -137,13 +137,15 @@ for arg in "$@"; do
 done
 
 # ── Helpers ─────────────────────────────────────────────────────────────
-run()  {   # run a command, or with --dry-run show it (quoted where needed, so it can be pasted)
+run()  {   # run a command, or with --dry-run put it in the log (quoted where needed, so it
+           # can be pasted), and show it with --verbose: the done line says what it would do
     if (( ! DRY )); then "$@"; return; fi
     local a shown=()
     for a; do
         if [[ $a =~ ^[[:alnum:]_./:=@%+,-]+$ ]]; then shown+=( "$a" ); else shown+=( "${a@Q}" ); fi
     done
-    printf '%s%s$ %s%s\n' "$IN" "$C_muted" "${shown[*]}" "$R"
+    _log "      \$ ${shown[*]}"
+    if (( VERBOSE )); then printf '%s%s$ %s%s\n' "$IN" "$C_muted" "${shown[*]}" "$R"; fi
 }
 
 live() {   # live CMD…: run a program quietly: its output goes to the log, and a
@@ -189,8 +191,7 @@ SUM=0 WROTE=()   # SUM=1: write_file's lines are summed up on one line (--verbos
 write_file() {   # write_file <path> <content>: only when different
     local dst=$1 content=$2
     if [[ -f $dst && "$(cat "$dst")" == "$content" ]]; then same "$dst"; return; fi
-    if (( DRY )); then note "write $dst"; return; fi
-    mkdir -p "$(dirname "$dst")"; printf '%s\n' "$content" > "$dst"
+    if (( ! DRY )); then mkdir -p "$(dirname "$dst")"; printf '%s\n' "$content" > "$dst"; fi
     if (( SUM )); then WROTE+=( "$dst" ); each "Wrote $dst"; else did "Wrote $dst"; fi
 }
 
@@ -221,7 +222,7 @@ yes_no() {   # yes_no "question" y|n → 0 for yes
 
 set_password() {   # asks until passwd succeeds; a password is always typed, so it needs a terminal
     local who=$1
-    (( DRY )) && { note "passwd $who"; return; }
+    (( DRY )) && { run passwd "$who"; did "Would ask for $who's password"; return; }
     while true; do
         { : </dev/tty; } 2>/dev/null ||
             die "There's no terminal to type $who's password in. Run this again from a terminal."
@@ -248,7 +249,6 @@ if (( ! DRY && EUID == 0 )); then   # everything it prints, and the programs it 
     : > "$LOG"
 fi
 src=${REPO_URL#https://}; title "Install hyppuccin" "${src%.git}"
-(( DRY )) && warn "Dry run: nothing is changed"
 command -v pacman >/dev/null || die "pacman wasn't found. Run this on Arch Linux, inside arch-chroot."
 if [[ $EUID -ne 0 ]]; then
     (( DRY )) || die "This needs root. Run it as root inside arch-chroot."
@@ -497,9 +497,11 @@ if (( ! DRY )); then
     (umask 337; printf 'Defaults:%s verifypw=any\n%s ALL=(ALL:ALL) NOPASSWD: ALL\n' "$RICE_USER" "$RICE_USER" > "$NOPASS")   # 0440, like visudo
 fi
 run runuser -l "$RICE_USER" -c "$(printf '%q' "$DEST/install.sh") --chroot$( (( VERBOSE )) && echo ' --verbose')"
+(( DRY )) && did "Would set up the desktop as $RICE_USER, with install.sh"   # the line above, with --verbose
 cleanup
 
 # ── Done ────────────────────────────────────────────────────────────────
+_same   # the last step's "N already in place", before the dry run's ending
 if (( DRY )); then printf '\n'; note "Dry run: nothing was changed"; exit 0; fi   # as hyppuccin update --dry-run
 last "Done" "$(took)"
 info "Now leave the chroot and reboot:"

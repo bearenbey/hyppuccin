@@ -205,7 +205,7 @@ def firewall_build(d, refresh, gone, no_undo):
 
 def allow_port_group(refresh, no_undo):
     """Let others reach a port on this computer: from anywhere, or only from the local network."""
-    port = Gtk.Entry(placeholder_text="Port, e.g. 22 or 6000:6007", width_chars=20)
+    port = Gtk.Entry(placeholder_text="22 or 6000:6007", width_chars=20)   # its row is Port, so the example alone: it fits
     msg, say = message(xalign=0)
     state = {"proto": "tcp", "from": "any"}
     net = local_network()

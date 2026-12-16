@@ -8,7 +8,9 @@ unit count, which is asked from systemd once a minute. The GPU is read only by t
 drawer, and only while it is awake: nvidia-smi would wake a sleeping dGPU."""
 import glob
 import os
+import shlex
 import time
+from pathlib import Path
 
 import gpu as G
 from common import arg, cmd_out, emit, read
@@ -27,6 +29,15 @@ DISK_USED = (90, 97)     # % used, only for SYSTEM_MOUNTS
 # Disks that matter for the system; data disks (/media is full on purpose) are shown
 # in the drawer but never raise an alarm.
 SYSTEM_MOUNTS = ("/", "/boot", "/home", "/var")
+# The system's errors since it started, in a pop-up (the drawer's footer, Settings →
+# Health check). journalctl's own pager (less -F) quits when the log fits on one screen,
+# and with no errors it doesn't page at all: either way the pop-up closed before it
+# showed. Piped, less stays open, at the end, until q.
+ERRORS_THIS_BOOT = "SYSTEMD_COLORS=1 journalctl -b -p 3 --no-hostname --no-pager | less -RSXMK~ +G"
+# The failed services, the system's and yours, in a pop-up (the drawer's footer, Settings →
+# Health check), with term.sh's closing line
+FAILED_SERVICES = (f". {shlex.quote(str(Path(__file__).resolve().parents[2] / 'tools/term.sh'))}; "
+                   "systemctl --failed; systemctl --user --failed; echo; note 'Press any key to close'; read -rsn1")
 LEVELS = {"ok": 0, "warning": 1, "critical": 2}
 ROLE = {"ok": "teal", "warning": "yellow", "critical": "red"}   # colour role of each level
 
@@ -95,7 +106,7 @@ def loadavg():
 def uptime():
     secs = int(float((read("/proc/uptime") or "0").split()[0]))
     d, h, m = secs // 86400, secs // 3600 % 24, secs // 60 % 60
-    return f"up {d}d {h}h" if d else f"up {h}h {m:02d}m" if h else f"up {m} min"
+    return f"Up {d}d {h}h" if d else f"Up {h}h {m:02d}m" if h else f"Up {m} min"
 
 
 # ── Memory ──

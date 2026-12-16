@@ -18,6 +18,7 @@ for sub in ("waybar/scripts", "tools", "settings"):
 import common  # noqa: E402
 common.RUNTIME_DIR, _runtime = str(TREE.parent), common.RUNTIME_DIR
 import panel  # noqa: E402  (first: re-execs with the preload)
+import lib  # noqa: E402  (tests/: HIDE_RULE)
 common.RUNTIME_DIR = _runtime
 import gi  # noqa: E402
 gi.require_version("Graphene", "1.0")
@@ -100,12 +101,13 @@ def shot(win, path):
 
 def app(on_ready, show=True):
     """Run a Settings window; on_ready(win) is a generator yielding the ms to wait
-    before its next step. show: map the window, nearly invisible and floating (the
-    class of Settings' own pop-ups floats), so it moves nobody's tiled windows."""
+    before its next step. show: map the window, where Hyprland keeps class rice-test:
+    on a hidden workspace, floating, without focus (tests/lib.py HIDE_RULE). Nearly
+    see-through as well, should it ever show."""
     from ui import css
     from window import Window
 
-    GLib.set_prgname("rice-popup")
+    GLib.set_prgname("rice-test")
     application = Gtk.Application(application_id=None, flags=Gio.ApplicationFlags.NON_UNIQUE)
 
     def activate(a):
@@ -115,6 +117,10 @@ def app(on_ready, show=True):
                                                   Gtk.STYLE_PROVIDER_PRIORITY_USER)
         win = Window(a, style)
         if show:
+            if not lib.hide_test_windows():   # never on your screen: stop instead
+                check("Hyprland keeps the test windows out of sight", False, "hyprctl eval didn't take the rule")
+                a.quit()
+                return
             win.set_opacity(0.01)
             win.present()
         steps = on_ready(win)

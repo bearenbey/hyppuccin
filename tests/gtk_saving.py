@@ -21,13 +21,8 @@ def lead():
 
 def control(win, title, kind):
     """The control of type `kind` in the row titled `title` on the visible page."""
-    for w in walk(win.stack.get_visible_child()):
-        if isinstance(w, Gtk.Label) and w.has_css_class("rtitle") and w.get_label() == title:
-            r = w
-            while r and not r.has_css_class("row"):
-                r = r.get_parent()
-            return next((c for c in walk(r) if isinstance(c, kind)), None) if r else None
-    return None
+    r = row_titled(win, title)
+    return next((c for c in walk(r) if isinstance(c, kind)), None) if r else None
 
 
 def row_titled(win, title):

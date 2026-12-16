@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# rofi power menu (Waybar power button).
+# powermenu.sh opens the power menu (the bar's power button).
 # Keys do what they do everywhere: ←/→ move, Enter picks, Esc closes.
 # (It has no text field, so ←/→ move between the tiles instead of the cursor.)
 # `powermenu.sh logout` (Super + M) goes straight to "Log out?".
@@ -9,7 +9,7 @@
 case ${1-} in
     ""|logout) ;;
     -h|--help) sed -n '2,/^$/ s/^# \{0,1\}//p' "$0"; exit 0 ;;   # the header comment
-    *) echo "powermenu.sh: Unknown option $1. See powermenu.sh --help." >&2; exit 2 ;;
+    *) echo "powermenu.sh: unknown option $1. See powermenu.sh --help." >&2; exit 2 ;;
 esac
 
 # Toggle: opened while a rofi menu is open, it closes that menu instead
@@ -27,9 +27,9 @@ I_POWER=$'\U000F0425'
 I_YES=$'\U000F012C'
 I_NO=$'\U000F0156'
 
-tile() { # glyph, label: the glyph at display size, the label at large (DESIGN.md → Type)
+tile() { # glyph, label: the glyph at title size (a big glyph), the label at large (DESIGN.md → Type)
     printf "<span font='%s %spx'>%s</span>\n<span font='%s %s %spx'>%s</span>" \
-        "$FONT_UI" "$TYPE_DISPLAY" "$1" "$FONT_UI" "$WEIGHT" "$TYPE_LARGE" "$2"
+        "$FONT_UI" "$TYPE_TITLE" "$1" "$FONT_UI" "$WEIGHT" "$TYPE_LARGE" "$2"
 }
 
 pick() { # message, more rofi options: the tiles on stdin; prints the chosen one's index

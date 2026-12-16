@@ -276,12 +276,7 @@ hl.config({
         inactive_opacity = 1.0,
 
         -- depth comes from glass and borders; the only shadow is on lock-screen text (DESIGN.md)
-        shadow = {
-            enabled      = false,
-            range        = 4,
-            render_power = 3,
-            color        = theme.argb("shadow", 0.933),
-        },
+        shadow = { enabled = false },
 
         blur = {
             enabled    = true,
@@ -637,7 +632,7 @@ hl.window_rule({
 })
 
 -- Windows that float, centred: the portal's file pickers and the password dialog,
--- and our own windows at a size that suits each (popup.sh and quicknote.sh give
+-- and hyppuccin's own windows at a size that suits each (popup.sh and quicknote.sh give
 -- their kittys these classes).
 for _, w in ipairs({
     -- rule name              class                    size (own size: a window's first size)
@@ -650,7 +645,7 @@ for _, w in ipairs({
     { "sysupdate",            "^sysupdate$",           "980 640" },    -- system update (Waybar)
     { "rice-popup",           "^rice-popup$",          "900 560" },    -- Settings' sudo commands, passwd, virus scan
     { "rice-settings",        "^rice\\.settings$",     "1000 700" },   -- the Settings app
-    { "health-popups",        "^(sysmon|healthlog)$",  "1200 760" },   -- health drawer: btop, errors, failed services
+    { "health-popups",        "^(sysmon|healthlog)$",  "1200 760" },   -- btop and the logs: the health drawer, Settings → Health check
 }) do
     hl.window_rule({ name = w[1], match = { class = w[2] }, float = true, center = true,
                      size = w[3], min_size = w.min_size })

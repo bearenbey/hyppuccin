@@ -306,8 +306,9 @@ def shortcuts_page(win, app):
 
     search.connect("search-changed", filter_rows)
     refresh()
-    content = page(sc.TITLES[app], SUBTITLES[app], hbox(search, pill("Reset all", reset_all), spacing=S),
-                   msg, holder)
+    reset = pill("Reset all", reset_all)
+    reset.set_valign(Gtk.Align.START)   # control high, level with the search field (its margin stays below)
+    content = page(sc.TITLES[app], SUBTITLES[app], hbox(search, reset, spacing=S), msg, holder)
     click = Gtk.GestureClick(button=0, propagation_phase=Gtk.PropagationPhase.CAPTURE)
     click.connect("pressed", on_click)
     content.add_controller(click)

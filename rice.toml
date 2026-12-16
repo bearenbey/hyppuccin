@@ -10,9 +10,9 @@
 #   rice theme NAME         switch theme (themes/NAME.toml) and apply
 #   rice set SECTION.KEY V  set one value here from a script, keeping its type (e.g. wallpaper.path)
 #   rice wallpaper [IMAGE]  set the wallpaper (rofi picker without IMAGE)
-#   rice check              find hardcoded colours and sizes that should come from here
+#   rice check              find colours and sizes typed in by hand that should come from here
 #   rice plymouth           redraw the boot splash and print its sudo install commands
-#   hyppuccin doctor        rice check + run every bar script, lint drawers, scripts, paths
+#   hyppuccin doctor        rice check + every bar script run once, the drawers' names, scripts, paths
 #   hyppuccin greeter       print the sudo commands that install greetd/config.toml
 #
 # A setting you delete is back at hyppuccin's default (tools/leadfile.py, DEFAULTS).
@@ -84,7 +84,7 @@ blur_size     = 12     # blur radius (also behind see-through windows)
 blur_passes   = 3      # more passes = smoother, stronger blur
 
 [bar]
-# Waybar. Also editable in Settings (rice-settings) → Bar.
+# Waybar. Also editable in Settings (rice-settings) → Desktop → Bar.
 height        = 30      # px
 clock_24h     = true    # false: 03:05 PM
 clock_seconds = true
@@ -106,7 +106,7 @@ suspend       = false   # true: Suspend in the power menu, and closing the lid s
 suspend_after = 0       # minutes without input before suspending, 0 = never (only with suspend = true)
 
 [weather]
-# The bar's weather and its forecast drawer (wttr.in). Settings → Weather.
+# The bar's weather and its forecast drawer (wttr.in). Settings → Desktop → Weather.
 city  = "London"
 units = "metric"   # metric (°C, km/h) or imperial (°F, mph)
 
@@ -115,8 +115,8 @@ units = "metric"   # metric (°C, km/h) or imperial (°F, mph)
 path = "~/Pictures/wallpapers/hyppuccin-hacker-clean-catppuccin-mocha-4k.png"
 
 [launcher]
-# Settings → Launcher: the order of the app drawer. Which apps it
-# shows is rofi/apps.txt.
+# Settings → Desktop → Launcher: the order of the app drawer. Which apps
+# it shows is rofi/apps.txt.
 sort  = "used"       # used: most used first (rofi remembers) · name: A to Z · custom: the order below
 order = []                                                                                                                                                                                                                                                                                                       # app IDs (the .desktop file names) for sort = "custom"; the rest follow A to Z
 
@@ -127,9 +127,9 @@ main          = ""                               # workspaces 1–10 open on thi
 laptop_screen = false    # keep the laptop screen on next to an external one (false: off while one is connected)
 
 [graphics]
-# Settings → Graphics. Only where the card runs on NVIDIA's own driver: Mesa (AMD,
-# Intel) decodes video on the GPU by itself.
-video_decoding = true   # hardware video decoding in apps (VA-API through libva-nvidia-driver); from the next login
+# Settings → Displays → Graphics. Only where the card runs on NVIDIA's own driver:
+# Mesa (AMD, Intel) decodes video on the GPU by itself.
+video_decoding = true   # hardware video decoding in apps (VA-API through libva-nvidia-driver); apps opened after a change follow it
 
 [input]
 # Keyboard, mouse and touchpad. Settings → Input devices. The mouse values are for

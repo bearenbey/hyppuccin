@@ -15,6 +15,6 @@
 FONT_UI='{{ font.ui | replace("'", "'\\''") }}'
 <%- set wname = {400: "Regular", 500: "Medium", 600: "SemiBold", 700: "Bold"}.get(font.weight, "Medium") %>
 WEIGHT={{ wname }}
-TYPE_LARGE={{ type.large }}; TYPE_DISPLAY={{ type.display }}
+TYPE_LARGE={{ type.large }}; TYPE_TITLE={{ type.title }}
 SPACE_S={{ space.s }}; SPACE_L={{ space.l }}
 SUSPEND={{ 1 if power.suspend else 0 }}   # rice.toml [power] suspend: the power menu offers Suspend

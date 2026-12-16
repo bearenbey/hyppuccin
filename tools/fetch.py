@@ -42,9 +42,9 @@ def mug():
     """The mug's lines: ▀ ▄ █ in the colour of the part they draw."""
     colour = {"h": MAGENTA, "c": ACCENT}
     lines = []
-    for top, low in zip(MUG[::2], MUG[1::2]):
+    for top, low in zip(MUG[::2], MUG[1::2], strict=True):
         line = ""
-        for t, b in zip(top, low):
+        for t, b in zip(top, low, strict=True):
             if t == b:
                 line += " " if t == "." else f"{colour[t]}█"
             else:   # the heart and the cup never share a cell
@@ -97,6 +97,6 @@ def run(args):
         f"{MUTED}{k.ljust(width)}{R}{v if len(v) <= room else v[:room - 1] + '…'}" if k else "" for k, v in rows]
     n = max(len(pic), len(text))
     pic, text = pic + [""] * (n - len(pic)), text + [""] * (n - len(text))
-    for p, t in zip(pic, text):
+    for p, t in zip(pic, text, strict=True):
         print(((p + " " * GAP if p else " " * left) + t).rstrip())
     return 0

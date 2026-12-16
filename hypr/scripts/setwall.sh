@@ -14,12 +14,17 @@ RICE=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)   # this project (set
 
 # a problem goes to stderr and in a notification (the picker has no terminal); a new
 # wallpaper shows itself, so it gets none (DESIGN.md → Be quiet by default)
-say() { echo "setwall: $*" >&2; command -v notify-send >/dev/null && notify-send -a setwall "Wallpaper" "$*" || true; }
+say() {   # a problem: on stderr, after "setwall:" in lower case (as every program's
+          # problem line), and as a notification, as written
+    local m="$*"
+    echo "setwall: ${m,}" >&2
+    command -v notify-send >/dev/null && notify-send -a setwall "Wallpaper" "$m" || true
+}
 
 # ── Pick the image ──
 case ${1:-} in
     -h|--help) sed -n '2,/^[^#]/ { /^#/ s/^# \{0,1\}//p }' "$0"; exit 0 ;;   # the header comment
-    -*) { echo "setwall: Unknown option $1."; sed -n '4,5 s/^# \{0,1\}//p' "$0"; } >&2; exit 2 ;;
+    -*) { echo "setwall: unknown option $1."; sed -n '4,5 s/^# \{0,1\}//p' "$0"; } >&2; exit 2 ;;
 esac
 img="${1:-}"
 if [ -z "$img" ]; then
@@ -57,7 +62,7 @@ if [ -z "$img" ]; then
     img="$WALLDIR/${files[$i]}"
 fi
 [ -f "$img" ] || img="$WALLDIR/$img"
-[ -f "$img" ] || { echo "setwall: No such image: ${1:-$img}. Give its path, or a file name in $WALLDIR_SHORT." >&2; exit 1; }
+[ -f "$img" ] || { echo "setwall: no such image: ${1:-$img}. Give its path, or a file name in $WALLDIR_SHORT." >&2; exit 1; }
 img=$(realpath "$img")
 short="${img/#"$HOME"/\~}"   # write ~/… into the configs, like they already use
 
@@ -67,4 +72,4 @@ short="${img/#"$HOME"/\~}"   # write ~/… into the configs, like they already u
 "$RICE/rice" apply >/dev/null ||
     { say "Saved the wallpaper, but rice apply failed, so it isn't on screen yet. Run rice apply in a terminal to see why."; exit 1; }
 
-echo "setwall: $(basename "$img") set"
+echo "Set the wallpaper to $(basename "$img")."   # the result, on stdout: no program name before it

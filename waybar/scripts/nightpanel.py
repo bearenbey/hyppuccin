@@ -2,12 +2,13 @@
 """Night light drawer (hyprsunset): on/off, warmth slider, presets.
 Opened by clicking the bar's night light; run again (or Esc) to close."""
 import panel  # noqa: F401  (must be first: layer-shell preload + closes an open drawer)
-from panel import (live, run_live, header, section, slider_row, switch, hero, kv, vbox, pill, pill_row,
+from panel import (live, run_live, header, section, slider_row, switch, hero, vbox, pill, pill_row,
                    sh, bar_signal, C, S)
 
 import nightlight as N
 
 PRESETS = (3000, 3500, 4000, 4500, 5000)
+WARMTH = "\U000F050F"   # md-thermometer: the sun is night light's "off" (nightlight.OFF)
 
 
 def get():
@@ -34,16 +35,13 @@ def build(d):
                     C["yellow"] if on else C["muted"]))
 
     box.append(section("Warmth"))
-    row = slider_row("\U000F0599", t, lambda v: set_temp(v, on), N.MIN, N.MAX, N.STEP,
+    row = slider_row(WARMTH, t, lambda v: set_temp(v, on), N.MIN, N.MAX, N.STEP,
                      classes=["warm" if on else "dim"], fmt=lambda v: f"{v}K", icon_color=C["teal"])
     row.scale.set_inverted(True)  # warmer to the right
     box.append(row)
-    box.append(pill_row(*[pill(f"{p}K", lambda p=p: (set_temp(p, on), live.refresh(delay=200)), p == t)
-                          for p in PRESETS], margin_top=S))
-
-    box.append(section("About"))
-    box.append(kv("Range", f"{N.MAX}K cool → {N.MIN}K warm"))
-    box.append(kv("Saved", "Remembered between toggles and reboots"))
+    pills = [pill(f"{p}K", lambda p=p: (set_temp(p, on), live.refresh(delay=200)), p == t) for p in PRESETS]
+    box.append(pill_row(*pills[:3], margin_top=S))   # two rows, as keep awake's: whole at a larger text size
+    box.append(pill_row(*pills[3:], margin_top=S))
     return box
 
 

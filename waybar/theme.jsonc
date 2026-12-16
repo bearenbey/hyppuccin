@@ -49,7 +49,7 @@
     "on-click": "~/.config/waybar/scripts/clockpanel.py"
   },
   "clock#date": {
-    "format": "<span color='#6c7086'>\udb80\udced</span>  {:%a %d %b}",
+    "format": "<span color='#94e2d5'>\udb80\udced</span>  {:%a %d %b}",   // a status icon: teal, as the clock's
     "interval": 60,
     "tooltip": false,
     "on-click": "~/.config/waybar/scripts/clockpanel.py"

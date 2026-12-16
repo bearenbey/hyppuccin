@@ -608,13 +608,9 @@ def nvim_lines(lead, warn=_warn):
     vals, lines = values(lead, "nvim"), []
     for s in NVIM:
         for k in vals[s.name]:
-            try:
-                lhs = nvim(k)
-            except ValueError as e:
-                warn(f"[shortcuts.nvim] {s.name}: {e}, so that key is left out. Change it in Settings → Shortcuts.")
-                continue
-            lines.append(f"  {{ lhs = {_lua(lhs)}, cmd = {_lua(s.do)}, desc = {_lua(s.desc.partition('|')[2])}, "
-                         f"shown = {_lua(shown('nvim', k))} }},")
+            for lhs in _keep("nvim", s.name, [k], nvim, warn):
+                lines.append(f"  {{ lhs = {_lua(lhs)}, cmd = {_lua(s.do)}, desc = {_lua(s.desc.partition('|')[2])}, "
+                             f"shown = {_lua(shown('nvim', k))} }},")
     return "\n".join(lines)
 
 

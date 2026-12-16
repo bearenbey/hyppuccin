@@ -69,7 +69,7 @@ def weather_page(_win):
                                           lambda u: (save("weather", "units", u),
                                                      setattr(W, "IMPERIAL", u == "imperial")),   # the lookup's line too
                                           names=["Metric (°C, km/h)", "Imperial (°F, mph)"], em=15))),
-        group(None, row("Forecast", "Next hours and three days",
+        group("Forecast", row("Forecast", "Next hours and three days",
                         pill("Open forecast", lambda: sh(str(ROOT / "waybar/scripts/weatherpanel.py"))),
                         pill("Refresh now", lambda: sh(str(ROOT / "waybar/scripts/weather.py"), "--refresh")))),
     )

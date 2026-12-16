@@ -147,9 +147,10 @@ def hbox(*children, spacing=S, **kw):
 
 
 def header(icon, title, right=None):
-    """Top line of a panel:  icon  TITLE ........ right"""
-    r = right if isinstance(right, Gtk.Widget) else label(right or "", "muted", xalign=1)
-    h = hbox(label(icon, "icon", "hicon"), label(title.upper(), "caption", hexpand=True), r)
+    """Top line of a panel:  icon  TITLE ........ right (long words end in …: a drawer
+    is as wide as it's set to be)"""
+    r = right if isinstance(right, Gtk.Widget) else label(right or "", "muted", xalign=1, ellipsize=3)
+    h = hbox(label(icon, "icon", "hicon"), label(title.upper(), "caption", hexpand=True, ellipsize=3), r)
     h.add_css_class("head")
     return h
 
@@ -159,14 +160,15 @@ def section(title):
 
 
 def hero(big, sub="", color=None):
-    return vbox(colored(big, color, "hero-big"), label(sub, "hero-sub", ellipsize=3) if sub else None)
+    return vbox(colored(big, color, "hero-big", ellipsize=3), label(sub, "hero-sub", ellipsize=3) if sub else None)
 
 
 def kv(key, value, color=None, mono=False):
-    """A fact: key on the left, value on the right; mono for a number that keeps changing."""
-    v = colored(value, color, *(["mono"] if mono else []), xalign=1)
+    """A fact: key on the left, value on the right (bright, a value: DESIGN.md → Colour);
+    mono for a number that keeps changing."""
+    v = colored(value, color, "v", *(["mono"] if mono else []), xalign=1)
     v.set_ellipsize(3)
-    row = hbox(label(key, "k"), v, spacing=L)
+    row = hbox(label(key, "k", ellipsize=3), v, spacing=L)
     v.set_hexpand(True)
     row.add_css_class("kv")
     return row
@@ -185,9 +187,17 @@ def pill(text, cb, on=False, **kw):
     return button(text, cb, "pill", *(["on"] if on else []), **kw)
 
 
-def pill_row(*pills, **kw):
-    """Pills side by side, all as wide."""
-    return hbox(*pills, spacing=S, homogeneous=True, **kw)
+def pill_row(*pills, equal=True, **kw):
+    """Pills side by side, all as wide; with equal=False each as wide as its word, the
+    rest of the row shared (for words of different lengths, like the power modes). A
+    word too long for its share ends in …, so the row never makes a drawer wider than
+    it's set to be."""
+    for p in pills:
+        if isinstance(p.get_child(), Gtk.Label):
+            p.get_child().set_ellipsize(3)
+        if not equal:
+            p.set_hexpand(True)   # together they fill the row
+    return hbox(*pills, spacing=S, homogeneous=equal, **kw)
 
 
 def footer(*left, right=()):
@@ -482,7 +492,8 @@ class Live(Gtk.Box):
             if child is None or child is self.loading:
                 if child:
                     self.remove(child)
-                self.append(label(f"Couldn't read the state: {data}. It tries again by itself.", "note", "bad", wrap=True))
+                print(f"{NAME}: {data}", file=sys.stderr)   # the details, for the log
+                self.append(label("Couldn't read the state. It tries again by itself.", "note", "bad", wrap=True))
             return
         recent = GLib.get_monotonic_time() - _last_touch[0] < 1_500_000
         if not force and (data == self.data or recent):
@@ -555,9 +566,11 @@ class Outside(Gtk.Window):
 
 
 class _Fit(Gtk.Widget):
-    """Holds the panel at its natural width, and its natural height at that width, each
-    kept inside `room` (the screen under the bar). A layer window alone would take the
-    height at the narrowest width, which for wrapping text is taller."""
+    """Holds the panel at its own width (the width its content is set to: rice.toml
+    size.drawer, DESIGN.md → Sizes), and its natural height at that width, each kept
+    inside `room` (the screen under the bar). Long text wraps or ends in … inside it;
+    the natural width would be as wide as the longest line. A layer window alone would
+    take the height at the narrowest width, which for wrapping text is taller."""
 
     def __init__(self, child):
         super().__init__()
@@ -569,7 +582,7 @@ class _Fit(Gtk.Widget):
         return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
 
     def width(self):
-        w = self.child.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
+        w = self.child.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
         return min(w, self.room[0] - 2 * GAPS_OUT) if self.room else w
 
     def do_measure(self, orientation, for_size):
@@ -613,7 +626,6 @@ class Panel(Gtk.ApplicationWindow):
         self.extra_key = on_key
         self.x = None
 
-        self.panel = content
         self.fit = _Fit(content)
         self.set_child(self.fit)
         geo = self.monitor.get_geometry() if self.monitor else None

@@ -2,9 +2,9 @@
 
 Everything hyppuccin draws itself follows this page. The bar and its drawers,
 Settings, the rofi menus, the notifications, the volume pop-up, the lock screen,
-the website at hyppuccin.org, and the programs behind them all. First comes what
-hyppuccin won't do, because anything new meets it first, and who changes
-hyppuccin. Then the principles, and the rules for programs. Then the values, the
+the website at hyppuccin.org, and the programs behind them all. First, what
+hyppuccin won't do, because anything new meets it first. Then who changes
+hyppuccin, the principles, and the rules for programs. Then the values, the
 icons and the words, and the kit they make. Then the places that differ and why,
 how to build something new, and the website. And last, what doesn't follow this
 page yet.
@@ -35,7 +35,7 @@ flowchart TD
     build --> check["Check it: rice check, the tests, and pictures<br>in a dark and a light theme, at two text sizes"]
 ```
 
-> Agreed on 2026-12-07. The date moves whenever this page changes, but not for
+> Agreed on 2026-12-16. The date moves whenever this page changes, but not for
 > its last section, which lists what's still open.
 
 
@@ -48,7 +48,7 @@ the top of this page, and #10 never changes.
 1. **hyppuccin will NOT support plugins for the desktop.** What the desktop
    does, it does itself, built from the kit, and nothing from outside hooks into
    it. Neovim's plugins belong to Neovim.
-2. **hyppuccin will NOT implement something because it will make a single user
+2. **hyppuccin will NOT add something because it would make one user
    happy.** A feature goes in when anyone who uses hyppuccin could need it, and
    when it fits this page. Who asked doesn't matter.
 3. **hyppuccin will NOT accept sponsors, whatever they offer.** No sponsor's
@@ -65,16 +65,18 @@ the top of this page, and #10 never changes.
 6. **hyppuccin will NOT argue about distros, its own included.** It never ranks
    itself against another distro: never better, faster or safer, and never worse.
    Other distros come up only to thank them, to point people their way, as the
-   donate panel does, or in the homepage's one joke about it: benchmark bars where
-   hyppuccin and every other distro get the same bar. When someone criticises
-   hyppuccin, the answer is a reply or a fix.
+   donate panel does, or in the homepage's two jokes about it: benchmark bars
+   and a "vs." table, where hyppuccin and every other distro tie. Arch comes up
+   as what hyppuccin is built on. When someone criticises hyppuccin, the answer
+   is a reply or a fix.
 7. **hyppuccin will NOT run a package repository of its own: Arch's are enough.**
-   Every package comes from Arch's repositories, or from the AUR through paru.
-   The installer removes the few packages only the ISO needs, all but paru.
+   Every package comes from Arch's repositories or the AUR. The ISO brings the
+   few it needs in a folder of its own, and the installer removes them, all but
+   paru.
 8. **hyppuccin will NOT update itself: nothing changes until you run it.** Every
    half hour the bar looks for package updates, and shows how many are waiting.
    Installing them is up to you, always. `hyppuccin update --dry-run` shows what
-   an update would change, and your old files are kept in
+   hyppuccin's own update would change, and your old files are kept in
    `~/.local/state/rice/update-<date>/`.
 9. **hyppuccin will NOT try to impress anyone.** Say what it does, and stop
    there. Benchmark results, user counts and words like "blazing fast" stay out.
@@ -96,21 +98,21 @@ friend. It changes the way the list above does: only by the rule at the top.
 Why:
 
 - **Every change runs on every install.** `hyppuccin update` brings what's in
-  the repository to every install that runs it, and runs it there: the updater
-  itself, `rice`, `install.sh`, the login screen. Code someone hands in can hide
-  what it does, and reading only lowers the odds. Arch and the apps answer for
-  their own. This repository takes none, so nothing in it is a stranger's.
+  the repository to every install that runs it, and it all runs there: the
+  updater itself, `rice`, `install.sh`, the login screen. Code someone hands in
+  can hide what it does, and reading only lowers the odds. Arch and the apps
+  answer for their own. This repository takes none, so nothing in it is a
+  stranger's.
 - **hyppuccin answers for all of it.** When something breaks, or a promise on
-  this page isn't kept, hyppuccin answers for it, because every change was
-  hyppuccin's to decide. A merge would have it answer for a decision someone else
-  made.
+  this page isn't kept, hyppuccin answers for it. It can only answer for code it
+  knows line by line, and it knows only what it wrote.
 
 **Want to push something? Push it to your own fork.** Fork the repository, and
 point your install at it with `hyppuccin source ADDRESS`. Push your
 changes there, and `hyppuccin update` updates from it, your settings kept as
 always. hyppuccin is MIT licensed, so the fork is yours, to change and to share.
-Bugs and questions go in an issue. The steps are in the README (Forks and spins)
-and in the manual (Your own fork).
+The steps are in the README's Forks and spins, and the manual's Your own fork.
+Bugs and questions go in an issue.
 
 ```mermaid
 flowchart LR
@@ -125,8 +127,8 @@ flowchart LR
 
 ## Principles
 
-Three principles, from the
-[GNOME Human Interface Guidelines' design principles](https://developer.gnome.org/hig/principles.html):
+Three of the design principles in the
+[GNOME Human Interface Guidelines](https://developer.gnome.org/hig/principles.html):
 *make it simple*, *reduce user effort* and *be considerate*. They're here in
 hyppuccin's words, each with what it means here. Thank you, GNOME design team.
 
@@ -164,9 +166,9 @@ flowchart TD
 
 - **If it can happen automatically, it does.** A paired Bluetooth device is
   trusted, so it reconnects by itself. Light or dark follows the theme, and so
-  does Neovim, live. The wallpaper is scaled to the screen. If something can be
-  detected, it isn't asked. Updates are the one thing that waits for you
-  (won't-do #8).
+  does Neovim, live. The wallpaper is scaled to the screen. If the computer
+  itself can tell, it isn't asked. Updates, and anything that installs, wait
+  for you (won't-do #8).
 - **Changes apply at once.** A switch, a slider, a pill, a dropdown: each one
   works the moment it's touched. There's no Apply button. A text field saves on
   Enter. A form waits for its main action, because its fields make one new
@@ -193,9 +195,9 @@ flowchart TD
   menus and Settings: Esc closes, the arrows move, Enter picks, Space plays or
   pauses, Home goes back to the start (today, in the calendar) and Ctrl + Z
   undoes. Nothing else gets a letter key of its own. An app's windows keep their
-  stock keys, letters included: Neovim's pickers are Telescope's, where the first
-  Esc leaves the search field and the second closes, and the notification centre
-  keeps swaync's D, Shift + C and 1–9.
+  stock keys, letters included. Neovim's pickers are Telescope's: the first Esc
+  leaves the search field, the second closes. The notification centre keeps
+  swaync's D, Shift + C and 1–9.
 - **Remember what people chose.** The app drawer can put the apps you use most
   first. Each workspace keeps its layout, and each monitor keeps its mode,
   wherever it's plugged in. Nothing asks twice.
@@ -220,8 +222,8 @@ flowchart TD
   only for when they're looking somewhere else: a job that finished in the
   background, a change from outside (a monitor plugged in), or a problem. Only a
   critical battery may blink. A screenshot keeps hyprshot's own "saved"
-  notification, and one drawn on in satty keeps satty's (hyprshot stays silent
-  then), because nothing else on screen shows that it worked.
+  notification, because nothing else on screen shows that it worked. One drawn
+  on in satty keeps satty's, and hyprshot stays silent.
 
 ```mermaid
 flowchart TD
@@ -246,19 +248,19 @@ older than all of it: the
 [Unix philosophy](https://en.wikipedia.org/wiki/Unix_philosophy). The first four
 come from Dennis Ritchie and Ken Thompson's 1974 paper, *The UNIX Time-Sharing
 System*: its three design considerations, the first in two parts. The other four
-are Doug McIlroy's summary, from the foreword he wrote with E. N. Pinson and
-B. A. Tague for the Bell System Technical Journal's Unix issue (1978).
+come from the foreword Doug McIlroy, E. N. Pinson and B. A. Tague wrote for the
+Bell System Technical Journal's Unix issue (1978).
 They're here in hyppuccin's words, each with what it means here. Thank you,
-Dennis Ritchie, Ken Thompson and Doug McIlroy.
+Dennis Ritchie, Ken Thompson, Doug McIlroy, E. N. Pinson and B. A. Tague.
 
 ### Easy to write, test and run
 
 - **Nothing to compile.** hyppuccin is bash, Python and config files, and they run
   as they are. `rice apply` draws the templates and reloads what's running, so a
   change is on screen seconds after it's saved.
-- **Tests in seconds.** `./test` takes a few seconds. It works on a scratch copy,
-  with `rice.toml` as shipped, so it can run after every change and leave the
-  desktop it runs on as it was. Your own settings never fail it.
+- **Tests in seconds.** `./test` takes about 12 seconds. It works on a scratch
+  copy, with `rice.toml` as shipped, so it can run after every change and leave
+  the desktop it runs on as it was. Your own settings never fail it.
 - **Everything runs on its own.** A Settings page opens by itself
   (`rice-settings power`). A bar script prints its state once (`audio.py text`).
   The bar daemon runs only the watchers it's given (`bard.py audio net`).
@@ -266,8 +268,8 @@ Dennis Ritchie, Ken Thompson and Doug McIlroy.
 ### At once, while you use it
 
 - **The desktop changes while you use it.** A setting shows the moment it's
-  made, without an Apply button or logging out
-  ([Reduce effort](#reduce-effort)), and a new theme reaches every app where it
+  made, with no Apply button and no logging out
+  ([Reduce effort](#reduce-effort)). A new theme reaches every app where it
   is. Where an app reads a change only when it starts, like Qt apps, the row
   says so.
 - **Long jobs show where they are.** An install or an update shows its step and
@@ -292,7 +294,7 @@ Dennis Ritchie, Ken Thompson and Doug McIlroy.
   written, built and checked on a hyppuccin desktop.
 - **What it needs is in it.** `hyppuccin update`, when you run it, brings a new
   version into a running install. `./test` and `rice check` run on any install,
-  as they do on GitHub for every push. A fork works the same way:
+  and on GitHub for every push. A fork works the same way:
   `hyppuccin source` points an install at it.
 
 ### One program, one job
@@ -335,8 +337,8 @@ Dennis Ritchie, Ken Thompson and Doug McIlroy.
 - **Small steps, tried at once.** A change runs on hyppuccin's own desktop the
   day it's made. It reaches everyone in small updates (2.01, 2.02…), between the
   bigger ones (2.1, 2.2…). When a small update changes something the website
-  says, the manual, the FAQ and `llms.txt` change with it. The news waits for
-  the next bigger one.
+  says, every page that says it changes with it. The news waits for the next
+  bigger one.
 - **Throw away the clumsy part and rebuild it.** Something that works badly is
   rebuilt instead of patched around, and what it replaces leaves in the same
   update. 2.1 rebuilt the shortcut settings as Settings → Shortcuts, and the old
@@ -347,7 +349,7 @@ Dennis Ritchie, Ken Thompson and Doug McIlroy.
 
 ### Tools before hand work
 
-- **A job done the same way twice gets a tool.** 98 of the 100 themes come from
+- **A job done the same way twice gets a tool.** 123 of the 125 themes come from
   published palettes through `tools/make-themes.py` (the other two were tuned by
   eye), the wallpaper in ten themes'
   colours from `tools/wallpaper.py`, the boot splash from `plymouth/build.py`,
@@ -358,21 +360,23 @@ Dennis Ritchie, Ken Thompson and Doug McIlroy.
   subtitles that fit on one line, each app's stock keys, Undo, the updater
   against a stand-in GitHub. What no program can see yet is read against this
   page, by eye.
-- **A tool may be thrown away.** One built for a single job, like a one-off
-  migration, is used, and then deleted. Only the tools worth keeping go in
-  `tools/`.
+- **A tool may be thrown away.** One built for a single job, like changing the
+  project's own files once, is used, and then deleted. Only the tools worth
+  keeping go in `tools/`.
 
 
 ## Values
 
-Every shared value has one home: `rice.toml`. `rice apply` writes it into every
-app, and app configs and kit code call it by its name. A colour or a size typed
-in by hand won't follow a theme or a setting, so it's a bug. `rice check`
-reports a typed colour in any file. It reports a typed size in the files that
-draw hyppuccin's own UI: the CSS and configs of the bar, the notifications and
-the volume pop-up, the rofi themes, and the Python of the bar's scripts, the
-drawers and Settings, Pango markup included. A number inside a drawing, or in a
-template's maths, it can't see, so those take a read.
+Every shared value has one home: `rice.toml`, and for colours the theme it
+names. `rice apply` writes them into every app, and app configs and kit code
+call them by name. A colour or a size typed in by hand won't follow a theme or
+a setting, so it's a bug. `rice check` reports a typed colour in any desktop
+file but the themes, their palettes, `rice.toml` and `rice` itself. It reports
+a typed size in the files that draw hyppuccin's own UI: the CSS and configs of
+the bar, the notifications and the volume pop-up, the rofi themes, and the
+Python of the bar's scripts, the drawers and Settings, Pango markup included.
+It can't see a number inside a drawing, or in a template's maths, so those take
+a read.
 
 ```mermaid
 flowchart LR
@@ -388,7 +392,7 @@ flowchart LR
 
 ### Colour
 
-A hundred themes, and the same roles in every one. Pick a role for what it
+125 themes, and the same roles in every one. Pick a role for what it
 **means**, and every theme stays readable.
 
 | Role | Means |
@@ -414,7 +418,7 @@ A hundred themes, and the same roles in every one. Pick a role for what it
 | `surface` | inactive window borders, unfocused panes |
 | `selection` | the keyboard-selected row |
 | `accent_bg` | selected text |
-| `border` / `border_hi` | hairlines, card edges and outlines / hovered edges, tooltip and popover edges |
+| `border` / `border_hi` | hairlines, card edges and outlines / hovered edges; tooltip, menu and popover edges |
 | `shadow` | the shadow under text that sits on the wallpaper (the lock screen) |
 
 `comment`, `overlay`, `white`, `urgent_bg`, `accent_dim`, `blue`, `cyan`,
@@ -426,10 +430,12 @@ lives only on the lock screen (the password ring, the ring round your picture,
 the clock and the name) and in the boot splash's wordmark. The website has its
 own use for it ([The website](#the-website)). It never shows a state.
 
-**Show one main action per view in accent.** Status colours (green, yellow, red)
-only ever show a status, with one exception: a workspace button takes its tiling
-layout's colour (`rice.toml` `[tiling.colors]`: `accent` for dwindle, `magenta`
-for master, `green` for scrolling). There it names a layout, never a state.
+**Show one main action per view in accent.**
+
+**Status colours (green, yellow, red) only ever show a status,** with one
+exception: a workspace button takes its tiling layout's colour. Dwindle is
+`accent`, master `magenta` and scrolling `green`
+(`rice.toml` `[tiling.colors]`). There it names a layout, never a state.
 
 #### States
 
@@ -438,7 +444,7 @@ for master, `green` for scrolling). There it names a layout, never a state.
 | hover | `hover` background, `bright` text |
 | chosen (the current pick among options) | `accent` fill, `crust` text, bold |
 | in use (connected network, playing device) | `teal` icon, `bright` bold title |
-| keyboard selection (rofi) | `selection` background, 2px `accent` mark on the left |
+| keyboard selection (rofi, a list row) | `selection` background, 2px `accent` mark on the left |
 | keyboard selection of a tile (the app drawer's grid, the power menu, the wallpaper picker) | `selection` background, 2px `accent` border all round |
 | focus (text field) | `accent` border |
 | off, inactive | `muted` (a slider's fill: `black_hi`) |
@@ -480,12 +486,13 @@ own UI is one of them, or worked out from them (below):
 | `xs` | 4 | inside compact things: list items, bar buttons; a caption to its card |
 | `s` | 8 | between related things (pills in a row, an icon and its text); top and bottom inset of text |
 | `m` | 12 | side inset of cards, rows, menus, search fields |
-| `l` | 16 | inside a surface (drawer, menu, pop-up); between sections and groups |
+| `l` | 16 | inside a surface (drawer, rofi menu, pop-up); between sections and groups |
 | `xl` | 24 | inside a Settings page or the app drawer; between columns |
 
 Two insets cover nearly everything that holds text. **Inset** is `s × m`
-(8 × 12 px): cards, rows, tooltips, menu items, rofi rows, search fields.
-**Compact inset** is `xs × s` (4 × 8 px): items inside a list, flat buttons.
+(8 × 12 px): cards, rows, tooltips, menu items, rofi rows. **Compact inset** is
+`xs × s` (4 × 8 px): items inside a list. Controls are `control` high, with a
+side inset only.
 
 **Sizes** (`[size]`):
 
@@ -512,9 +519,9 @@ Some sizes are worked out from these, and never typed:
   bar, `xs` from it. The launcher's mug is a glyph-sized picture (`type.large`),
   like the power button's glyph.
 
-Widths that hold text, such as a column of values, are in em: every slider in
-Settings and the volume pop-up is 20 em wide, so they line up, and the Settings
-sidebar is 16 em. Glyph icons follow
+Widths that line up with text, such as a column of values, are in em: every
+slider in Settings and the volume pop-up is 20 em wide, so they line up, and
+the Settings sidebar is 16 em. Glyph icons follow
 the type steps. The bar's height (`bar.height`) and the window gaps (`layout`)
 are settings of their own. What hangs from the bar sits a window gap
 (`gaps_out`) from the screen's edge and below the bar: the drawers, the
@@ -523,10 +530,10 @@ open in the middle of the screen, and the volume pop-up near its bottom.
 
 ### Shape, lines and glass
 
-- **One radius:** `shape.radius`, on every corner. Three exceptions only: 0
-  where two shapes join (linked pills, the weather half of the clock), 0 for
-  windows in focus mode, which takes the gaps away too, and fully round for your
-  picture on the lock screen and its password dots. Hyprland eases its windows'
+- **One radius:** `shape.radius`, on every corner. Three exceptions only. 0
+  where two shapes join: linked pills, the weather half of the clock. 0 for
+  windows in focus mode, which takes the gaps away too. And fully round for your
+  picture on the lock screen, and its password dots. Hyprland eases its windows'
   corners into the straight edges (`rounding_power = 3` in
   `hypr/hyprland.lua`); GTK draws quarter circles.
 - **Lines are 1px:** outlines, hairlines and card edges. A text field in focus
@@ -537,7 +544,7 @@ open in the middle of the screen, and the volume pop-up near its bottom.
 
   | Layer | Look |
   |---|---|
-  | surface (drawer, menu, tooltip, pop-up, notification) | `base` at `glass.opacity` + blur + 1px outline (`border` at `shape.border_opacity`; a tooltip's or menu's edge is `border_hi`) |
+  | surface (drawer, menu, tooltip, pop-up, notification) | `base` at `glass.opacity` + blur + 1px outline (`border` at `shape.border_opacity`; tooltip, menu and popover edges are `border_hi`) |
   | card | `header` at 0.5 + 1px `border` |
   | control | `header`, or `field` for text |
   | hover / chosen | `hover` / `accent` |
@@ -551,11 +558,13 @@ open in the middle of the screen, and the volume pop-up near its bottom.
 
 - **One duration** (`motion.duration`, 0.25 s), ease, for every hover and state change.
 - Window and workspace animations are Hyprland's own (`hypr/hyprland.lua`), and
-  so are the drawers', menus' and notifications' (its layer animations). The lock
-  screen's fades and password dots keep hyprlock's own speeds.
-- `accessibility.reduce_motion` turns them all off (the duration becomes 0).
+  so are the drawers' and menus' (its layer animations). A notification slides
+  in by swaync's own animation, and no setting changes it. The lock screen's
+  fades and password dots keep hyprlock's own speeds.
+- `accessibility.reduce_motion` turns the rest off (the duration becomes 0).
 - Nothing moves without a reason. A critical battery blinks, 1 s each way, and
-  that's the only loop. With reduce motion it doesn't blink: it stays filled red.
+  that's the only loop on the desktop. With reduce motion it doesn't blink: it
+  stays filled red.
 
 
 ## Icons
@@ -582,6 +591,7 @@ open in the middle of the screen, and the volume pop-up near its bottom.
   | ok, done | F012C check |
   | warning, needs attention | F0026 alert |
   | error | F0159 close-circle |
+  | information, a fact | F02FD information-outline |
   | a step, a row that opens | F0142 chevron-right |
   | hyppuccin itself | F0176 coffee |
   | search | F0349 magnify |
@@ -626,7 +636,7 @@ there looks like its twin in the drawers.
 
 | Piece | Use it for | Where | Built from |
 |---|---|---|---|
-| Surface | anything floating | `.panel`, rofi `window`, bar `tooltip`/`menu`, swaync, swayosd | glass layer, radius, padding `l`; a tooltip has the Inset, a menu `xs` around its items |
+| Surface | anything floating | `.panel`, rofi `window`, bar `tooltip`/`menu`, swaync, swayosd | glass layer, radius, padding `l`; a tooltip has the Inset, the bar's `menu` `xs` around its items |
 | Window | an app's window (Settings) | class `root` | `base` as glass, blur, the UI font at `body` |
 | Header | the top line of a drawer | `panel.header` | `teal` glyph, caption, `muted` text on the right |
 | Caption | naming a section or group | `panel.section`, `ui.group` | see [Type](#type) |
@@ -678,7 +688,8 @@ comes from the design values, or is in em.
 
 ### Terminal output
 
-`install.sh`, `arch-install.sh`, `hyppuccin`, `./test` and the pop-up scripts in
+`install.sh`, `arch-install.sh`, `hyppuccin`, `./test`, `tools/checkup.py`,
+`tools/cleanup.py`, `plymouth/preview.sh` and the pop-up scripts in
 `hypr/scripts/` have the same pieces, in text. For bash they're in
 `tools/term.sh`, for Python in `tools/term.py`. arch-install.sh keeps a copy,
 because it's downloaded and run by itself. `rice` keeps to plain lines, with
@@ -710,6 +721,8 @@ updater run it, and each shows its lines its own way.
   time zone and user: Programs → Arguments first). It lines up under the text
   above it, with the default in brackets, which Enter takes; a yes or no shows it
   in capitals (`[Y/n]`)
+- a fact: a teal information circle with normal text, for what a check found that
+  asks nothing of you ("Crashes: 1 crash")
 - a warning: a yellow alert
 - an error: a red close-circle with what happened and what to do, on stderr
 - the result: a bold line with a green check and a `muted` note (the version,
@@ -727,13 +740,14 @@ to a log: `~/.local/state/rice/install-<date>.log`,
 shows its result in its window and keeps no log. Colours come from the generated
 `hypr/scripts/theme.sh` where the terminal shows them, plain ANSI colours
 elsewhere (`muted` is bright black), and none in a log. Icons fall back to plain
-marks (`==>`, `ok`, `!`, `error:`) on the Linux console.
+marks (`==>`, `ok`, `i`, `!`, `error:`) on the Linux console.
 
 
 ## Exceptions
 
-Apart from what a rule allows itself, only these places may differ, and each one
-has its reason:
+Apart from what a rule allows itself, and the website's own
+([The website](#the-website)), only these places may differ, and each one has
+its reason:
 
 - **Own sizes:** a menu's width (each rofi menu has its own), an app window's
   first size, a dialog's size (the password dialog), a picture (cover art,
@@ -744,10 +758,11 @@ has its reason:
 - **Lock screen:** it's seen from further away, so it has its own sizes (the
   128px clock, the 360 × 54 password field). Its clock and wordmark sit on the
   wallpaper, so they carry the only shadow: `shadow` at 0.4, 8px under the clock
-  and 4px under the wordmark, which keeps them readable on any picture. Its
+  and 4px under the wordmark. It keeps them readable on any picture. Its
   colours, radius and fonts still come from the shared values.
 - **Wallpapers and the boot splash** are illustrations, so the UI rules don't
-  apply to them.
+  apply to them. The splash's wave of dots is a loop of its own, while the
+  computer starts.
 - **Terminal and editor colours** (the text, syntax highlighting, Markdown
   rendering, plugins' own windows) follow the ANSI mapping of each theme and may
   use `comment`, `overlay` and `white`. The terminal's own text size is its own.
@@ -783,8 +798,8 @@ has its reason:
 7. **Keep the words short,** in sentence case.
 8. **Check it:** a screenshot in one dark and one light theme, at the normal
    text size and a larger one (Settings → Accessibility).
-9. **Run the tests:** `./test` (a few seconds) after any change must pass;
-   `./test all` (about a minute) after a change to Settings or
+9. **Run the tests:** `./test` (about 12 seconds) after any change must pass;
+   `./test all` (under two minutes) after a change to Settings or
    `hyppuccin update`. A new kit piece or Settings feature gets its checks in
    `tests/` (see `./test --help`).
 
@@ -836,22 +851,25 @@ page, that means:
   tools read, and its README explains how. Nothing on the site asks anyone to
   recommend hyppuccin.
 - **Don't rank (6).** Other distros are mentioned to thank them, to point people
-  to them, as the donate panel does, or in the joke bars, where every distro
-  gets the same bar.
-- **Keep the dashboard true (10).** The homepage promises no trackers, analytics,
-  cookies or third-party requests, so fonts and icons come from the site itself.
+  to them, as the donate panel does, or in the homepage's jokes, where every
+  distro ties. Arch is mentioned as what hyppuccin is built on.
+- **Keep the homepage's metrics dashboard true (10).** It promises no trackers,
+  analytics, cookies or third-party requests, so fonts and icons come from the
+  site itself.
   Anything that needs an outside request stays out.
-- **Keep it current (10).** When the desktop changes, the manual, the FAQ and
-  `llms.txt` change in the same update. The news waits for the next bigger one.
+- **Keep it current (10).** When the desktop changes, every page that says
+  something about it changes in the same update. The news waits for the next
+  bigger one.
 
 
 ## Where hyppuccin doesn't follow this yet
 
 A difference found goes here until it's fixed. The desktop was last read against
-this page on 2026-12-05 (the refactor's three stages) and the website on
+this page on 2026-12-16 (the refactor's three stages) and the website on
 2026-12-04. Lines added since were checked as they went in. The page itself was
-read for what it says twice, or in a circle, on 2026-12-07. What they found is
+read for what it says twice, or in a circle, on 2026-12-16. What they found is
 fixed, apart from:
 
-- **Settings → Power, at a larger text size:** a subtitle wraps onto a second
-  line. `./test all` fails there.
+- **This page, against the website:** links are `accent` there and `teal` on the
+  desktop. The glass blurs 10px, the mug's steam loops, and the manual uses
+  italic. The "vs." table's mug row isn't a tie.

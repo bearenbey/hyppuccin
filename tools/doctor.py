@@ -101,7 +101,7 @@ def doctor_hypr():
         for line in lines:
             term.error(line)
         return len(lines)
-    term.did("No config errors")
+    term.ok("No config errors")
     return 0
 
 
@@ -138,7 +138,7 @@ def doctor_bar():
                 term.error(f"{name} printed bad JSON ({e}): {res.strip()[:80]}")
                 problems += 1
     if not problems:
-        term.did(f"Each of the {checked} module scripts printed its update")
+        term.ok(f"Each of the {checked} module scripts printed its update")
     return problems
 
 
@@ -197,7 +197,7 @@ def doctor_drawers():
                            f"{aliases[node.value.id]} has no {node.attr}")
                 problems += 1
     if not problems:
-        term.did("Every name they use exists")
+        term.ok("Every name they use exists")
     return problems
 
 
@@ -227,7 +227,7 @@ def doctor_scripts():
                 term.error(f"{rel(p)}: {ref} doesn't exist")
                 problems += 1
     if not problems:
-        term.did("Every script reads, and every ~/.config path exists")
+        term.ok("Every script reads, and every ~/.config path exists")
     return problems
 
 
@@ -236,7 +236,7 @@ def rice_check():
     r = subprocess.run([str(ROOT / "rice"), "check"], capture_output=True, text=True)
     lines = [line.strip() for line in (r.stdout + r.stderr).splitlines() if line.strip()]
     if not r.returncode:
-        term.did(lines[-1] if lines else "No problems")
+        term.ok(lines[-1] if lines else "No problems")
         return 0
     problems = lines[:-1] if lines and re.fullmatch(r"\d+ problems?", lines[-1]) else lines
     for line in problems:
@@ -248,7 +248,7 @@ def run():
     """`hyppuccin doctor`: every check, step by step, in hyppuccin's terminal pieces.
     → the exit status (1: problems). Each check says its own result."""
     started, total = time.time(), 0
-    steps = [("Theme and hardcoded colours (rice check)", rice_check)]
+    steps = [("Theme and colours typed in by hand (rice check)", rice_check)]
     if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
         steps.append(("Hyprland config", doctor_hypr))
     steps += [("Bar modules (each script run once)", doctor_bar),

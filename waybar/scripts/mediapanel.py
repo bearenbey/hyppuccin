@@ -107,12 +107,15 @@ def fmt(t):
 
 
 def art(s):
-    """The cover (88 px square: a picture's own size), or a placeholder glyph while there is none."""
+    """The cover (88 px square: a picture's own size), or a placeholder glyph while there is none.
+    The cover lies over an empty square, which alone sets the size: a Gtk.Picture asks for
+    its image's size (a video's still is wider than the drawer), and would widen the drawer."""
     tex = cover(s["art"]) if s["art"] else None
     if tex:
-        w = Gtk.Picture.new_for_paintable(tex)
-        w.set_content_fit(Gtk.ContentFit.COVER)
-        w.set_size_request(88, 88)   # own size: a picture
+        w = Gtk.Overlay(child=Gtk.Box(width_request=88, height_request=88))   # own size: a picture
+        pic = Gtk.Picture.new_for_paintable(tex)
+        pic.set_content_fit(Gtk.ContentFit.COVER)
+        w.add_overlay(pic)
         w.set_overflow(Gtk.Overflow.HIDDEN)
     else:
         w = label("\U000F075A", "icon", xalign=0.5)
@@ -142,7 +145,7 @@ def players(d, s):
     for p in d["players"]:
         st = s["statuses"].get(p, "")
         short = p.split(".")[0]
-        rows.append(item(media.ICONS.get(short, media.ICONS["default"]), short.capitalize(), st.lower(),
+        rows.append(item(media.ICONS.get(short, media.ICONS["default"]), short.capitalize(), st,   # Playing, Paused
                          active=p == s["player"],
                          on_click=lambda p=p: (chosen.__setitem__(0, p), live.refresh(delay=10))))
     return item_list(rows)
@@ -178,10 +181,10 @@ def build(d):
         vol = round(float(s["volume"]) * 100)
     except ValueError:
         vol = None
-    if vol is not None:
+    if vol is not None:   # paused: the fill is black_hi, as the seek bar's (dim)
         box.append(slider_row("\U000F057E", vol,
                               lambda v: sh("playerctl", "-p", s["player"], "volume", f"{v / 100:.2f}"),
-                              icon_color=C["teal"]))
+                              classes=[] if playing else ["dim"], icon_color=C["teal"]))
 
     if len(d["players"]) > 1:
         box.append(section("Players"))

@@ -12,7 +12,7 @@ import gi
 import leadfile  # tools/leadfile.py: locked, atomic, comment-keeping rice.toml edits
 import panel
 import shortcuts as sc  # tools/shortcuts.py: every shortcut, its keys and how people read them
-from sysinfo import account, read_text  # tools/sysinfo.py: this computer, for About and hyppuccin fetch
+from sysinfo import account, read_text  # noqa: F401  (for the pages; tools/sysinfo.py: this computer)
 from common import time_format
 from panel import GLib, background, sh
 
@@ -74,10 +74,6 @@ def run(*cmd, timeout=15, **kw):
         return subprocess.CompletedProcess(cmd, 1, "", f"timed out after {timeout} s")
     except OSError as e:
         return subprocess.CompletedProcess(cmd, 1, "", str(e))
-
-
-def first_line(*cmd):
-    return (run(*cmd, timeout=3).stdout.strip().splitlines() or ["?"])[0]
 
 
 def last_line(r):

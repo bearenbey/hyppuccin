@@ -50,5 +50,5 @@ if __name__ == "__main__":
     with closing(updates()) as stream:
         first = next(stream, None)
     if not first:
-        sys.exit("notif.py: no state from swaync-client")
+        sys.exit("notif.py: swaync didn't answer. Start it (systemctl --user start swaync), then try again.")
     emit(arg(), *first)

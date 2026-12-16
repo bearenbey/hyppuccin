@@ -16,7 +16,7 @@ d = leadfile.settings(sys.argv[1] + "/rice.toml")["nvim"]["notes"]
 print(os.path.expanduser(os.path.expandvars(d if isinstance(d, str) and d else "~/Notes")))
 ' "$root" 2>/dev/null) || notes_dir=$HOME/Notes
 NOTES="${QUICKNOTE_FILE:-$notes_dir/quicknotes.md}"
-mkdir -p "$(dirname "$NOTES")"
+mkdir -p "$(dirname "$NOTES")" 2>/dev/null || true   # can't be made: saving says so, below
 tmp=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/quicknote.XXXXXX.md")
 trap 'rm -f "$tmp"' EXIT
 
@@ -27,9 +27,9 @@ if grep -q '[^[:space:]]' "$tmp"; then
     if ! { [ -s "$NOTES" ] || printf '# Quick notes\n' > "$NOTES"; } ||
        ! { printf '\n## %s\n\n' "$(date '+%Y-%m-%d %a %H:%M')"; cat "$tmp"; } >> "$NOTES"; then
         cp "$tmp" "${XDG_RUNTIME_DIR:-/tmp}/quicknote-unsaved.md" 2>/dev/null
-        echo "quicknote: couldn't save the note to $NOTES. The text is in ${XDG_RUNTIME_DIR:-/tmp}/quicknote-unsaved.md" >&2
+        echo "quicknote.sh: couldn't save the note to $NOTES. Your text is in ${XDG_RUNTIME_DIR:-/tmp}/quicknote-unsaved.md." >&2
         notify-send -a quicknote -u critical -i dialog-error "Couldn't save the note" \
-            "${NOTES/#"$HOME"/\~} can't be written to. Your text is in ${XDG_RUNTIME_DIR:-/tmp}/quicknote-unsaved.md" 2>/dev/null || true
+            "${NOTES/#"$HOME"/\~} can't be written to. Your text is in ${XDG_RUNTIME_DIR:-/tmp}/quicknote-unsaved.md." 2>/dev/null || true
         exit 1
     fi
 fi

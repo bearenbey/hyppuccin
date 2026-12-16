@@ -66,10 +66,11 @@ def build(d):
                          icon_color=None if x["connected"] else C["muted"]))
     box.append(item_list(rows, "No paired devices"))
     if not on and d["devices"]:
-        box.append(label("Turn Bluetooth on to connect.", "hint"))
+        box.append(label("Turn Bluetooth on to connect.", "hint", wrap=True))
     if d["error"]:
         box.append(label(d["error"], "note", "bad", wrap=True))
-    box.append(footer(right=[button("\U000F0415  Pair a device…", pair)]))
+    if on:   # pairing needs Bluetooth on (Offer only what works)
+        box.append(footer(right=[button("\U000F0415  Pair a device…", pair)]))
     return box
 
 

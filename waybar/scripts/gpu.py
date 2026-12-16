@@ -129,7 +129,7 @@ def _details(card):
             if n.get("vbios_version"):
                 out.append(("VBIOS", n["vbios_version"]))
         modeset = read("/sys/module/nvidia_drm/parameters/modeset")
-        out.append(("Kernel modesetting", "on" if modeset == "Y" else "off: Hyprland needs nvidia_drm.modeset=1"))
+        out.append(("Kernel modesetting", "On" if modeset == "Y" else "Off: Hyprland needs nvidia_drm.modeset=1"))
     elif card["driver"] in ("amdgpu", "i915", "xe", "radeon", "nouveau"):
         mesa = _mesa()
         out.append(("Driver", f"{card['driver']} (kernel {os.uname().release.split('-')[0]})"

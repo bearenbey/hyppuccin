@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Build the "Papirus-Crossing" icon theme in ~/.local/share/icons: Papirus with
-# recoloured folder icons, dark or light to match the theme. It needs no root, and
-# it keeps working after Papirus updates.
+# icon-folders.sh builds the "Papirus-Crossing" icon theme in ~/.local/share/icons:
+# Papirus with recoloured folder icons, dark or light to match the theme. It needs
+# no root, and it keeps working after Papirus updates.
 #
 #   icon-folders.sh            build with the default colour (bluegrey)
 #   icon-folders.sh teal       any Papirus folder colour: bluegrey grey nordic teal darkcyan
@@ -10,9 +10,9 @@ set -euo pipefail
 
 case ${1-} in
     -h|--help) sed -n '2,/^set -euo/ { /^#/ s/^# \{0,1\}//p }' "$0"; exit 0 ;;   # the header comment
-    -*) echo "icon-folders.sh: Unknown option $1. See icon-folders.sh --help." >&2; exit 2 ;;
+    -*) echo "icon-folders.sh: unknown option $1. See icon-folders.sh --help." >&2; exit 2 ;;
 esac
-(( $# <= 1 )) || { echo "icon-folders.sh: One colour at a time. See icon-folders.sh --help." >&2; exit 2; }
+(( $# <= 1 )) || { echo "icon-folders.sh: one colour at a time. See icon-folders.sh --help." >&2; exit 2; }
 
 COLOR="${1:-bluegrey}"
 SRC=/usr/share/icons
@@ -30,9 +30,9 @@ colours() {
     done
 }
 [[ -e "$SRC/Papirus/64x64/places/folder-$COLOR-documents.svg" && $COLOR != *-* ]] || {
-    echo "Papirus has no $COLOR folders. Pick one of these colours:" >&2
+    echo "icon-folders.sh: Papirus has no $COLOR folders. Pick one of these colours:" >&2
     colours >&2; echo >&2
-    exit 1
+    exit $(( $# ? 2 : 1 ))   # 2: a mistake in the argument; 1: Papirus itself is missing
 }
 
 # light or dark glyphs to match the active theme (rice apply keeps this in sync later)

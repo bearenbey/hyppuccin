@@ -1,10 +1,10 @@
 #!/usr/bin/env -S python3 -I
-"""test — check hyppuccin after a change.
+"""./test checks hyppuccin after a change.
 
-    ./test                 the quick tier: after any change (a few seconds)
-    ./test update          `hyppuccin update` against a stand-in GitHub (a few seconds)
-    ./test settings        Settings clicked through: Undo, Ctrl + Z, saving (about 45 s;
-                           a nearly invisible Settings window opens; needs Hyprland)
+    ./test                 the quick tier: after any change (about 12 s)
+    ./test update          `hyppuccin update` against a stand-in GitHub (about 10 s)
+    ./test settings        Settings clicked through: Undo, Ctrl + Z, saving (about 80 s;
+                           a hidden Settings window opens; needs Hyprland)
     ./test all             every tier; tiers can be named together (./test quick update)
     -v, --verbose          list every check, not only the failures
     --keep                 keep the scratch folders, and say where they are
@@ -52,7 +52,7 @@ def show(g):
         term.warn(f"{g.title}  {MUTED}skipped: {g.skipped}{R}")
         return
     if not g.failed:
-        term.did(f"{g.title}  {MUTED}{g.summary or f'{n} check' + 's' * (n != 1)}{R}")
+        term.ok(f"{g.title}  {MUTED}{g.summary or f'{n} check' + 's' * (n != 1)}{R}")
         for name, _ok, _detail in g.results if term.VERBOSE else ():
             term.note(name)
         return
@@ -84,6 +84,8 @@ def main():
     keep = "--keep" in args
     rest = [a for a in args if a not in ("-v", "--verbose", "--keep")]
     if (bad := [a for a in rest if a not in TIERS and a != "all"]):
+        if bad[0].startswith("-"):
+            term.die(f"Unknown option {bad[0]}. See ./test --help.", 2)
         term.die(f"There's no tier called {bad[0]}. The tiers: {', '.join(TIERS)}, all.", 2)
     tiers = list(TIERS) if "all" in rest else [t for t in TIERS if t in rest] or ["quick"]
 

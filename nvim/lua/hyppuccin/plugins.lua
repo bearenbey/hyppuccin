@@ -44,7 +44,7 @@ return {
       sync_root_with_cwd = true,
       update_focused_file = { enable = true },
       view = { width = 32, preserve_window_proportions = true },
-      filters = { git_ignored = false, custom = { "^%.git$" } },
+      filters = { git_ignored = false, custom = { "^\\.git$" } }, -- Vim regexes, not Lua patterns
       renderer = {
         root_folder_label = ":~:s?$?/?",
         highlight_git = "name",

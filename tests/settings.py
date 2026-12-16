@@ -1,12 +1,12 @@
-"""./test settings: Settings clicked through (about 45 s).
+"""./test settings: Settings clicked through (about 80 s).
 
 Each group gets a scratch copy of the project with its own state, a stand-in `rice`,
 and a few things to work on (two changed shortcuts, a second keyboard layout, a
 theme made in Settings, a launcher entry made in Settings, a remembered display, two
 mice that aren't connected, two bar icons behind ‹, a picture standing in for ~/.face,
 a stand-in home folder with what two removed apps left).
-A Settings window opens nearly invisible and floating, and the clicks are real
-button clicks; Ctrl + Z goes through the window's key handler. Each page is also shown
+A Settings window opens on a hidden workspace (it never shows or takes focus; see
+lib.HIDE_RULE), and the clicks are real button clicks; Ctrl + Z goes through the window's key handler. Each page is also shown
 at the window's first size, where every subtitle must fit on one line. Needs Hyprland."""
 import struct
 import tomllib
@@ -15,7 +15,7 @@ from pathlib import Path
 
 import leadfile
 import themekit
-from lib import gtk_script, has_display, in_hyprland, own_dirs, scratch_tree
+from lib import gtk_script, has_display, hide_test_windows, in_hyprland, own_dirs, scratch_tree
 
 CUSTOM = {"terminal": ["Super + T", "Super + Q"], "file_manager": "Super + Shift + F"}   # [shortcuts.desktop]
 TEST_THEME = "hyppuccin-test"
@@ -38,6 +38,9 @@ def ready(g, ctx):
     """A scratch tree with the things to work on, and its environment; None (skipped) without Hyprland."""
     if not (has_display() and in_hyprland()):
         g.skip("needs a Hyprland session")
+        return None, None
+    if not g.check("Hyprland keeps the test windows out of sight", hide_test_windows(),
+                   "hyprctl eval didn't take the rule; no window opens on your screen"):
         return None, None
     base = ctx.base
     tree = scratch_tree(base / "tree")

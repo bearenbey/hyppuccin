@@ -150,9 +150,9 @@ class Calendar(Gtk.Box):
         today = date.today()
         self.month_label.set_label(date(self.year, self.month, 1).strftime("%B %Y"))
 
-        self.put("wk", 0, 0, "text-small", "muted")
-        for i, name in enumerate(calendar.day_abbr):  # Mon … Sun
-            self.put(name[:2], i + 1, 0, "text-small", "bold", "teal")
+        self.put("Wk", 0, 0, "text-small", "muted")
+        for i, name in enumerate(calendar.day_abbr):  # Mon … Sun: meta text, as Wk (not captions)
+            self.put(name[:2], i + 1, 0, "text-small", "muted")
 
         weeks = calendar.Calendar(firstweekday=0).monthdatescalendar(self.year, self.month)
         while len(weeks) < 6:  # constant height

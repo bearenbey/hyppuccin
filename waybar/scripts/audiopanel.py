@@ -24,7 +24,7 @@ def devices(devs, default, set_default, icon):
     rows = []
     for d in devs:
         on = d["name"] == default
-        rows.append(item(icon, A.short(d["description"]), right="default" if on else "", active=on,
+        rows.append(item(icon, A.short(d["description"]), right="Default" if on else "", active=on,
                          on_click=None if on else
                          (lambda n=d["name"]: (sh("pactl", set_default, n), live.refresh(delay=200)))))
     return item_list(rows)

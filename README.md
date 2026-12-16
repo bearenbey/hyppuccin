@@ -52,8 +52,9 @@
 - 🩺 **`hyppuccin doctor`.** Checks themes, drawers, scripts and config paths in one go.
 - ☕ **`hyppuccin fetch`.** The mug, with your desktop and your computer beside it. Piped, it's plain text, ready for an issue.
 - 🧹 **Home cleanup.** Settings finds what removed apps left in your home folder. One click moves an app's leftovers to the Trash, and Undo brings them back.
+- 🩺 **Health check.** Settings reads how the computer is doing, with no password: the drives, the filesystems, failed services, crashes, updates and the battery. Whatever needs a look says what to do.
 - 🖼️ **The hyppuccin wallpaper in ten themes' colours.** Digital rain over a glowing grid floor, in 4K, drawn by `tools/wallpaper.py`, which can draw it in any theme's colours (`--theme NAME`).
-- 🎀 **100 themes, dark and light.** All four Catppuccin flavours, Tokyo Night, Kanagawa, Rosé Pine and the Nightfox family, plus Dracula, Nord, Gruvbox, Everforest, Solarized, Flexoki, GitHub, Monokai, Ayu, Material, Modus, Iceberg, Doom One, Darcula, Synthwave '84, Cyberdream and more. Light themes switch GTK, Qt and the icon set to light too.
+- 🎀 **125 themes, dark and light.** All four Catppuccin flavours, Tokyo Night, Kanagawa, Rosé Pine and the Nightfox family, plus Dracula, Nord, Gruvbox, Everforest, Solarized, Flexoki, GitHub, Monokai, Ayu, Material, Modus, Iceberg, Doom One, Darcula, Synthwave '84, Cyberdream and more. Light themes switch GTK, Qt and the icon set to light too.
 - ⌨️ **Each app's own keys.** Hyprland, kitty, tmux and Neovim keep the keys they came with, each doing its own job, and hyppuccin adds only three. Settings → Shortcuts changes any key of the desktop, kitty or tmux, and gives Neovim's commands keys of your own: click one, then press the new keys. A combo that's taken is caught before it clashes.
 - 🧪 **A theme maker.** Pick ten colours in Settings, watch a live preview, save. Every other shade is mixed for you, the same way the bundled themes are made.
 - 🪶 **Light on memory.** One bar daemon of about 13 MB follows audio, network, Bluetooth, battery, notifications, media, health and workspaces, where there used to be 15 Python processes. The 4K wallpaper is kept in memory at your screen's size.
@@ -75,7 +76,7 @@
 | Solarized / Selenized | Solarized Dark · Selenized Dark · Selenized Black | Solarized Light · Selenized Light · Selenized White |
 | One | One Dark | One Light |
 | Flexoki | Dark | Light |
-| GitHub | Dark · Dark Dimmed | Light |
+| GitHub | Dark · Dark Dimmed · Dark High Contrast | Light · Light High Contrast |
 | Edge / Sonokai | Edge Dark · Sonokai | Edge Light |
 | Ayu | Dark · Mirage | Light |
 | Iceberg | Dark | Light |
@@ -84,15 +85,18 @@
 | Modus | Vivendi | Operandi |
 | Material | Ocean · Darker · Palenight | Lighter |
 | Night Owl | Night Owl | Light Owl |
-| Tomorrow | Tomorrow Night · Eighties | Tomorrow |
+| Tomorrow | Tomorrow Night · Night Blue · Night Bright · Eighties | Tomorrow |
 | Spacemacs | Dark | Light |
 | Vitesse | Dark | Light |
-| Monokai | Monokai · Monokai Pro |  |
-| Nord | Nord |  |
-| Editors | Darcula · Doom One · Gruber Darker | Light+ · PaperColor Light |
+| Monokai | Monokai · Pro · Pro Octagon · Pro Machine · Pro Ristretto · Pro Spectrum | Pro Light |
+| Nord | Nord · Nordic |  |
+| Bluloco | Dark | Light |
+| Atelier | Dune · Lakeside · Sulphurpool | Dune Light · Lakeside Light |
+| Editors | Dark+ · Darcula · Doom One · Gruber Darker | Light+ · PaperColor Light · Quiet Light |
 | Neovim favourites | Moonfly · Mellow · Bamboo · Everblush · Jellybeans · Gotham · Zenburn |  |
 | Vivid | Synthwave '84 · Cyberdream · Shades of Purple · Cobalt2 · Andromeda · Aura · Panda · Snazzy · Hardhacker |  |
 | Calm | Oxocarbon · Horizon · Poimandres · Embark · Challenger Deep · Oceanic Next · Srcery |  |
+| Classics | Twilight · Railscasts · Apprentice · Badwolf · Chalk · Paraíso |  |
 
 Switch in **Settings → Appearance** or with `rice theme NAME` (`rice theme` lists them). A theme file that says `variant = "light"` also sets the GTK/Qt colour scheme to light, and makes the icons inherit Papirus instead of Papirus-Dark. Switching back to a dark theme undoes it.
 
@@ -304,6 +308,7 @@ The tune icon in the bar opens it, and so does **Settings** in the app drawer. T
 | ⚙️ **System** › Security | The firewall (ufw): on or off, incoming and outgoing defaults, logging, your rules with **Remove**, and **Allow a port** from anywhere or only your local network. The antivirus (ClamAV): signature versions and age, **Update now**, automatic updates, the scanner daemon, and scanning a folder (nothing is deleted). Changes ask for your password in a terminal window; without ufw or ClamAV it says which package is needed |
 | ⚙️ **System** › Repositories | Where pacman gets packages: the repositories that are on, in the order pacman looks in them, with how many packages each has and how many you installed; and the ones that are off (testing, multilib, any you turned off). Switch one on or off: you see exactly what changes in `/etc/pacman.conf` (and which installed packages would stop getting updates), then it asks for your password, and only writes the file if nothing else changed it meanwhile. core and extra stay on; the testing repositories go on and off together. Nothing is downloaded or installed: a repository you turn on loads with your next update. The mirror list and `pacman.conf` itself can be edited by hand from the same page |
 | ⚙️ **System** › Home cleanup | What removed apps left in your home folder (`~/.config`, `~/.cache`, `~/.local/share`, `~/.local/state`, the dotfiles, and `~/.var/app` for Flatpaks), app by app, with the day it went and how much room it takes. Only what has a removed app's name counts, and only when nothing installed goes by that name: no package, no command, no app in the app drawer. **Move to Trash** takes an app's leftovers to the Trash, and **Undo** puts them back. `tools/cleanup.py` lists the same in a terminal |
+| ⚙️ **System** › Health check | How the computer and its system are doing, read with no password: each drive's own health report (through udisks2), how full each filesystem is and when btrfs last verified it (**Verify** runs the scrub), failed services, hardware errors, the errors logged this boot and the crashes of the last 7 days; the updates the bar found, packages nothing needs, config files left to merge (`.pacnew`) and firmware updates (fwupd); the battery's health. Whatever needs a look says what to do. `tools/checkup.py` says the same in a terminal |
 | ⚙️ **System** › Printing | Only with printing installed (`./install.sh --with-printing`). Printers, default, test page, print queue; search the network and USB and add a printer without a driver (IPP Everywhere), or by address |
 | 👤 **User** | Your picture and full name, shown on the lock screen; account details (login name, admin or not, groups, shell, home, how you sign in); change your password |
 
@@ -354,7 +359,7 @@ After editing a bar script, a drawer or a config, run **`hyppuccin doctor`**. It
 - runs `bash -n` on the shell scripts
 - checks every `~/.config/…` path the configs mention
 
-Changing hyppuccin itself? Run **`./test`** from the hyppuccin folder. It checks the project in a few seconds: `hyppuccin doctor`, every Python file, every template drawn in a dark theme, a light theme and from an empty `rice.toml`, and every Settings page. `./test all` (about a minute) also runs `hyppuccin update` against a stand-in GitHub and clicks through Settings: Undo, Ctrl+Z, saving. It works on scratch copies, so your settings and the running desktop aren't touched. `./test --help` lists what else it can do. GitHub also runs `./test quick update` on Arch for every push and pull request; the Settings checks need a Hyprland session, so they run only on your desktop.
+Changing hyppuccin itself? Run **`./test`** from the hyppuccin folder. It checks the project in about 12 seconds: `hyppuccin doctor`, every Python file, every template drawn in a dark theme, a light theme and from an empty `rice.toml`, and every Settings page. `./test all` (under two minutes) also runs `hyppuccin update` against a stand-in GitHub and clicks through Settings: Undo, Ctrl+Z, saving. It works on scratch copies, so your settings and the running desktop aren't touched. `./test --help` lists what else it can do. GitHub also runs `./test quick update` on Arch for every push and pull request; the Settings checks need a Hyprland session, so they run only on your desktop.
 
 ## 🍴 Forks and spins
 

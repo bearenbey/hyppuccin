@@ -7,6 +7,7 @@ from panel import (C, FONT_MONO, GLASS, RADIUS, SIZE, TYPE, XXS, XS, S, M, L, XL
 from core import save
 
 WARN = "\U000F0026"   # the icon of a row that says something is missing
+INFO = "\U000F02FD"   # a fact that asks nothing of you (DESIGN.md → Icons)
 WIDE = 20 * TYPE["body"]   # px (20 em): every slider in Settings, so they line up from row to row
 
 
@@ -130,7 +131,7 @@ def row(title, sub=None, *widgets, icon=None, icon_color=None, active=False, her
 
 def needs(title, pkg, before=""):
     """A row saying which package a feature needs (Settings installs nothing)."""
-    return row(title, f"{before}Needs the {pkg} package.", icon=WARN, icon_color=C["yellow"])
+    return row(title, f"{before}Needs the {pkg} package.", icon=INFO, icon_color=C["teal"])   # a fact: nothing is wrong
 
 
 def value(text, color=None, mono=False):

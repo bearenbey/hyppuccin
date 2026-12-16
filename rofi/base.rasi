@@ -88,8 +88,15 @@ element {
 }
 element normal.normal,
 element alternate.normal { background-color: transparent; }
-element normal.active,
-element alternate.active { text-color: @teal; }
+/* in use (DESIGN.md → States): a bright bold title, selected or not. A row's icon is
+   an app's own picture (the window switcher) or a wallpaper, so no glyph turns teal.
+   element-text takes the row's state itself, so this is set on it, not inherited. */
+element-text normal.active,
+element-text alternate.active,
+element-text selected.active {
+    text-color:     @bright;
+    text-transform: bold;
+}
 element normal.urgent,
 element alternate.urgent { text-color: @yellow; }   /* a window asking for attention (the window switcher) */
 
@@ -111,7 +118,6 @@ element-text {
     text-color:       inherit;
     vertical-align:   0.5;
 }
-element selected element-text { text-color: @bright; }
 
 /* ── Mode switcher (Ctrl + Tab) ───────────────────────── */
 mode-switcher {

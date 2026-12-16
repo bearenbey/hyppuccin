@@ -90,7 +90,8 @@ def bt_build(d):
         rows.append(row(x["name"], sub, act, icon=x["icon"], icon_color=C["teal"] if x["connected"] else None,
                         active=x["connected"]))
     box.append(group("Paired devices", *(rows or [empty("No paired devices")])))
-    box.append(hbox(Gtk.Box(hexpand=True), pill("\U000F0415  Pair a device…", btpanel.pair), margin_top=S))
+    if on:   # pairing needs Bluetooth on (Offer only what works), as in the drawer
+        box.append(hbox(Gtk.Box(hexpand=True), pill("\U000F0415  Pair a device…", btpanel.pair), margin_top=S))
     if (e := errors(d)):
         box.append(e)
     return box

@@ -20,6 +20,6 @@ C_muted=$'\e[38;2;108;112;134m'
 # design values its tiles use (rice.toml, DESIGN.md), px
 FONT_UI='Ubuntu Nerd Font'
 WEIGHT=Medium
-TYPE_LARGE=15; TYPE_DISPLAY=26
+TYPE_LARGE=15; TYPE_TITLE=20
 SPACE_S=8; SPACE_L=16
 SUSPEND=0   # rice.toml [power] suspend: the power menu offers Suspend

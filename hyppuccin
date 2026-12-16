@@ -336,12 +336,12 @@ def remove(path):
 
 
 def apply(steps, backup):
-    """Write the planned files. Your version of a file is saved before it's rewritten."""
+    """Write the planned files. Your version of a file is saved before it's rewritten
+    or removed."""
     for s in steps:
+        if s.kind in ("update", "merge", "delete") and (old := local(s.path)) and old[0] != "dir":
+            put(s.path, old[1], old[0], backup / "yours")
         if s.kind in ("update", "merge"):
-            if s.kind == "merge":
-                mode, data = local(s.path)
-                put(s.path, data, mode, backup / "yours")
             put(s.path, s.data, s.mode)
         elif s.kind == "delete":
             remove(s.path)
@@ -500,7 +500,7 @@ def report(steps, backup, dry):
     if by.get("redraw"):
         k = len(by["redraw"])
         term.info(f"{MUTED}{k} theme file{'s' * (k != 1)} {'would be' if dry else 'will be'} redrawn from your theme{R}")
-    if not dry and (by.get("merge") or by.get("settings")):
+    if not dry and (backup / "yours").is_dir():   # apply() saved something there
         term.info(f"{MUTED}Your files from before the update are in {home(backup / 'yours')}{R}")
 
 
@@ -689,7 +689,7 @@ def check_checkout():
     top = git("rev-parse", "--show-toplevel", check=False).strip()   # git(): says so if git isn't installed
     if not top or Path(top).resolve() != ROOT:
         die(f"{home(ROOT)} isn't a git clone of hyppuccin, so GitHub can't update it. "
-            "Without its .git folder, a copy is updated by hand.")
+            f"Install from a clone (git clone {source.REPO}) to get updates, or update this copy by hand.")
     branch = git("symbolic-ref", "-q", "--short", "HEAD", check=False).strip()
     if not branch:
         die("This clone isn't on a branch (detached HEAD). Run git switch main, then update again.")
@@ -707,7 +707,7 @@ def check_checkout():
 
 
 def hold_lock():
-    """One update (or change of source) at a time. → the lock, held until it's closed or we exit."""
+    """One update (or change of source) at a time. → the lock, held until it's closed or hyppuccin exits."""
     lock = open(RUNTIME / f"hyppuccin-update-{os.getuid()}.lock", "a")   # noqa: SIM115
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

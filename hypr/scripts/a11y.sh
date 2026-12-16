@@ -11,7 +11,7 @@ set -u
 
 need() {   # need <command> <package> <what it is>: a "needs the X package" line (DESIGN.md → Prevent mistakes)
     command -v "$1" >/dev/null && return 0
-    echo "a11y: $3 needs the $2 package: sudo pacman -S $2" >&2
+    echo "a11y.sh: ${3,} needs the $2 package: sudo pacman -S $2" >&2
     notify-send -a Accessibility "$3 needs the $2 package" "sudo pacman -S $2"
     exit 1
 }

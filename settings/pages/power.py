@@ -58,8 +58,8 @@ def power_build(d):
     box = vbox()
     prof = d["profile"]
     if prof:
-        what = {"power-saver": "Quieter and cooler, longer on battery", "balanced": "The default",
-                "performance": "Fans and clocks up, for games and builds"}.get(prof, prof)
+        what = {"power-saver": "Quieter, longer on battery", "balanced": "The default",
+                "performance": "Fastest, for games and builds"}.get(prof, prof)
         box.append(group("Power mode", row("Power mode", what, hbox(
             *[pill(lab, lambda n=name: (sh("powerprofilesctl", "set", n), live_refresh(delay=400)),
                    on=name == prof) for name, lab in BAT.PROFILES], spacing=S), icon="\U000F0241")))
@@ -83,7 +83,7 @@ def power_build(d):
     choices = [(30 * 60, "30 min"), (3600, "1 hour"), (7200, "2 hours"), (None, "Until off")]
     box.append(group("Keep awake", row("Keep awake", sub, switch(d["awake"], lambda on: keep_awake(None, on)),
                                        icon="\U000F04B3", icon_color=C["yellow"] if d["awake"] else None),
-                     row("For", "Nothing dims, locks or turns off", hbox(
+                     row("For", "The idle timers pause", hbox(
                          *[pill(t, lambda sec=sec: keep_awake(sec), on=d["awake"] and d["dur"] == sec)
                            for sec, t in choices], spacing=S))))
     return box

@@ -5,7 +5,7 @@
 
 /* the bar itself sits on the wallpaper, so it has its own opacity (rice.toml glass.bar):
    at the drawers' opacity a bright wallpaper tints it */
-@define-color glass_bar    alpha(@base, {{ glass.bar if glass.bar is defined else glass.opacity }});
+@define-color glass_bar    alpha(@base, {{ glass.bar }});
 
 /* Waybar is GTK3, which has no CSS variables for sizes or fonts, so the shared
    font and corner radius are applied here. Rounded elements are listed by
@@ -19,7 +19,8 @@
 window#waybar,
 #image.launcher, #custom-power,
 #custom-ws,
-#custom-media.prev, #custom-media.play, #custom-media.next,
+#clock,
+#custom-media,
 #health, #upd, #bright, #audio, #net, #bt, #bat, #notif, #idle, #night,
 #custom-control, #custom-more,
 tooltip, menu, menuitem {

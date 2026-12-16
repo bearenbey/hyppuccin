@@ -9,10 +9,12 @@ import those modules, so they never hold a colour or a shared size of their own.
     rice apply [--verbose]  render all modules, then reload running apps (--verbose lists each file)
     rice theme              list themes (* = active)
     rice theme NAME         switch to themes/NAME.toml and apply
-    rice set SECTION.KEY V  set one value in rice.toml, like wallpaper.path, keeping its type (locked, atomic)
+    rice set SECTION.KEY V  set one value in rice.toml, like wallpaper.path, keeping its type
+                            (one save at a time, and never half-written)
     rice wallpaper [IMAGE]  set the wallpaper (picker without IMAGE)
-    rice check              find hardcoded colours and sizes (DESIGN.md) outside themes/ and
-                            modules, themes missing colours and shortcut problems (exit status 1)
+    rice check              find colours and sizes typed in by hand (DESIGN.md) outside themes/
+                            and modules, themes missing colours and shortcut problems (exit
+                            status 1 when it finds something)
     rice plymouth           redraw the boot splash and print its sudo install commands
 
 To check the whole desktop, there's `hyppuccin doctor`. To install the login
@@ -299,15 +301,17 @@ def context():
 # ── Rendering ────────────────────────────────────────────────────────────
 
 def project_files(skip=()):
-    """Every file in the project, minus SKIP_DIRS and the folders named in `skip` (at any depth)."""
+    """Every file in the project, minus SKIP_DIRS (at any depth) and the top-level folders
+    named in `skip` (themes/, not btop/themes/)."""
     for dirpath, dirnames, filenames in os.walk(ROOT):
-        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and d not in skip]
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and (d not in skip or dirpath != str(ROOT))]
         for f in filenames:
             yield Path(dirpath) / f
 
 
 def templates():
-    return (p for p in project_files() if p.name.endswith(".tmpl"))
+    # web/ and distro/ (the website, the ISO's build) aren't the desktop: their templates are their own
+    return (p for p in project_files(skip=("web", "distro")) if p.name.endswith(".tmpl"))
 
 
 def rel(p):
@@ -359,7 +363,10 @@ def run(*cmd, quiet=False):
     except (OSError, subprocess.TimeoutExpired) as e:
         if quiet:
             return None
-        print(f"rice: {cmd[0]}: {e}", file=sys.stderr)
+        why = ("isn't installed" if isinstance(e, FileNotFoundError) else
+               f"didn't finish in {e.timeout:g} s" if isinstance(e, subprocess.TimeoutExpired) else
+               f"couldn't start ({(e.strerror or 'no reason given').lower()})")
+        print(f"rice: {Path(cmd[0]).name} {why}.", file=sys.stderr)
         return False
     if r.returncode == 0:
         return True
@@ -424,11 +431,12 @@ def reload(changed, ctx):
         done.append("Neovim")
     if touched("plymouth/"):
         if (splash := run(str(ROOT / "plymouth/build.py"))):
-            print("Boot splash redrawn, and `rice plymouth` prints the commands that install it")
+            print("Redrew the boot splash, and `rice plymouth` prints the commands that install it")
         elif splash is False:
             failed.append("the boot splash")
     if failed:   # each one's reason is above
-        print(f"rice: {', '.join(failed)} didn't take the new files. They're drawn, so logging in again "
+        names = failed[0] if len(failed) == 1 else f"{', '.join(failed[:-1])} and {failed[-1]}"
+        print(f"rice: {names} didn't take the new files. They're drawn, so logging in again "
               "picks them up.", file=sys.stderr)
     if done:
         print("Reloaded: " + ", ".join(done))
@@ -644,14 +652,14 @@ def cmd_apply(verbose=False):
         ctx = context()
         changed = render_all(ctx)
         if sync_fonts(ctx["font"], ctx["a11y"]):
-            print("App fonts set (GTK apps follow now or on restart, Qt apps on restart)")
+            print("Set the app fonts (GTK apps follow now or on restart, Qt apps on restart)")
         run(str(ROOT / "rofi/scripts/apps-filter.py"), "--order")   # rice.toml [launcher] → the drawer's order
         if sync_cursor(ctx["input"].cursor_theme, ctx["a11y"].cursor_size):
-            print(f"Cursor theme: {ctx['input'].cursor_theme} (GTK4 apps follow now, others when restarted)")
+            print(f"Set the cursor theme to {ctx['input'].cursor_theme} (GTK4 apps follow now, others when restarted)")
         if sync_variant(ctx["variant"]):
-            print(f"GTK, Qt and icons set to {ctx['variant']} (open apps pick it up on restart)")
+            print(f"Set GTK, Qt and the icons to {ctx['variant']} (open apps pick it up on restart)")
         if sync_a11y(ctx["a11y"]):
-            print("Accessibility settings applied (text size, cursor, animations)")
+            print("Applied the accessibility settings (text size, cursor, animations)")
         if not changed:
             print(f"Everything is up to date ({ctx['theme']}).")
             return
@@ -677,7 +685,7 @@ def cmd_theme(args):
         sys.exit(f"rice: {name} is missing colours: {', '.join(sorted(missing))}. "
                  f"Add them to themes/{name}.toml, then try again.")
     leadfile.set_key(LEAD, None, "theme", name)
-    print(f"Theme: {name}")
+    print(f"Set the theme to {name}")
     cmd_apply()
 
 
@@ -702,7 +710,7 @@ def cmd_set(args):
     """rice set SECTION.KEY VALUE: change one value in rice.toml (scripts use it, e.g.
     setwall), keeping the key's type: `rice set shape.radius 6` writes a number."""
     if len(args) != 2 or "." not in args[0]:
-        usage("Use it as rice set SECTION.KEY VALUE.")
+        usage("use it as rice set SECTION.KEY VALUE.")
     section, key = args[0].rsplit(".", 1)
     table = leadfile.settings(LEAD)   # a deleted key keeps its default's type
     for part in section.split("."):
@@ -761,7 +769,6 @@ TEXT_EXT = {".css", ".rasi", ".conf", ".lua", ".py", ".sh", ".fish", ".jsonc", "
 
 
 def cmd_check():
-    # themes/ holds the colours
     unchecked = ("themes",)
     # make-themes.py holds the published palettes the theme files come from
     exempt = {LEAD, Path(__file__).resolve(), ROOT / "tools/make-themes.py"}
@@ -882,7 +889,7 @@ def main():
     if cmd in ("check", "plymouth") and args[1:]:
         usage(f"rice {cmd} takes no options.")
     if cmd == "theme" and (len(args) > 2 or args[1:2] and args[1].startswith("-")):
-        usage("Use it as rice theme, or rice theme NAME.")
+        usage("use it as rice theme, or rice theme NAME.")
     if cmd == "apply" and args[1:] in ([], ["-v"], ["--verbose"]):
         cmd_apply(verbose=len(args) > 1)
     elif cmd == "theme":

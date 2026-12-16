@@ -50,7 +50,7 @@ def build(st):
     if st["profile"]:
         box.append(section("Power mode"))
         box.append(pill_row(*[pill(text, lambda n=name: set_profile(n), name == st["profile"])
-                              for name, text in B.PROFILES]))
+                              for name, text in B.PROFILES], equal=False))   # "Performance" whole at a larger text size
 
     box.append(section("Health"))
     h = st["health"]

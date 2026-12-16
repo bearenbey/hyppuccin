@@ -1,5 +1,5 @@
 #!/usr/bin/env -S python3 -B
-"""Draw the hyppuccin wallpaper from the active rice theme.
+"""wallpaper.py draws the hyppuccin wallpaper from the active rice theme.
 
     tools/wallpaper.py [--lofi | --space | --hacker | --hacker-clean] [--theme NAME] [OUT.png [WIDTH HEIGHT]]
 
@@ -645,12 +645,12 @@ def main():
         theme = args[i + 1]
         del args[i:i + 2]
     if (unknown := [a for a in args if a.startswith("-") and a not in SCENES]):
-        usage_error(f"Unknown option {unknown[0]}.")
+        usage_error(f"unknown option {unknown[0]}.")
     if len(scenes := [a for a in args if a in SCENES]) > 1:
-        usage_error(f"One scene at a time: pick {' or '.join(scenes)}.")
+        usage_error(f"one scene at a time: pick {' or '.join(scenes)}.")
     args = [a for a in args if a not in SCENES]
     if len(args) not in (0, 1, 3) or not all(a.isdigit() and int(a) > 0 for a in args[1:]):
-        usage_error("Give OUT.png, or OUT.png WIDTH HEIGHT (in pixels), or neither.")
+        usage_error("give OUT.png, or OUT.png WIDTH HEIGHT (in pixels), or neither.")
     ctx = rice.context()
     if theme:
         ctx["theme"] = theme

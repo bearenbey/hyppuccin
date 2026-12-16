@@ -65,11 +65,12 @@ format = "[\U000F0954 $time]($style) "
 style = "subtle"
 
 [directory]
-# folder icon; inside a git repo the git icon, the path starting at the repo
-format = "[\U000F024B $path]($style)[$read_only]($read_only_style) "
-repo_root_format = "[\U000F02A2 $repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) "
-style = "bold accent"
-repo_root_style = "bold accent"
+# folder icon; inside a git repo the git icon, the path starting at the repo. As in
+# tmux's status line: the icon teal (information), the path subtle (DESIGN.md → Colour)
+format = "[\U000F024B ](teal)[$path]($style)[$read_only]($read_only_style) "
+repo_root_format = "[\U000F02A2 ](teal)[$repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) "
+style = "subtle"
+repo_root_style = "subtle"
 read_only = " \U000F033E"
 read_only_style = "yellow"
 truncation_length = 3

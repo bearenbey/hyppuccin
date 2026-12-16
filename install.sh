@@ -91,6 +91,7 @@ RICE=( python-jinja )                           # the `rice` theme tool
 SH=( fish starship )                            # the shell: fish (fish/) with the starship prompt (starship/)
 PRINT=( cups avahi )                            # only with --with-printing: CUPS, avahi finds network printers
 LOGIN=( greetd )                                # autologin into a locked Hyprland (hyprlock is the login screen; seats via logind)
+HEALTH=( udisks2 fwupd )                        # Settings → Health check: the drives' own health reports, firmware updates
 LOOK=(      # fonts and icons
     ttf-ubuntu-nerd ttf-ubuntu-mono-nerd ttf-nerd-fonts-symbols
     noto-fonts noto-fonts-cjk noto-fonts-emoji papirus-icon-theme breeze-icons
@@ -138,7 +139,8 @@ backup() {   # move an existing file/folder out of the way, keeping its path
     local target=$1 rel=${1#"$HOME"/}
     run mkdir -p "$BACKUP/$(dirname "$rel")"
     run mv "$target" "$BACKUP/$rel"
-    warn "Moved your old $(tilde "$target") to $(tilde "$BACKUP/$rel")"
+    if (( DRY )); then did "Would move your old $(tilde "$target") to $(tilde "$BACKUP/$rel")"
+    else warn "Moved your old $(tilde "$target") to $(tilde "$BACKUP/$rel")"; fi
 }
 
 make_room() {   # make_room <path>: its folder exists, and whatever was there is backed up
@@ -190,7 +192,7 @@ write_file() {   # write_file <path> <content> [ERE]; backs up a different exist
         return
     fi
     make_room "$dst"
-    if (( DRY )); then note "write $dst"; else printf '%s\n' "$content" > "$dst"; fi
+    if (( ! DRY )); then printf '%s\n' "$content" > "$dst"; fi
     if (( SUM )); then WROTE+=( "$dst" ); each "Wrote $(tilde "$dst")"; else did "Wrote $(tilde "$dst")"; fi
 }
 
@@ -229,7 +231,6 @@ fi
 [[ $EUID -ne 0 ]] || die "This was started as root. Run it as your normal user, and it asks for sudo where it needs it."
 command -v pacman >/dev/null || die "pacman wasn't found. Run this on Arch Linux."
 [[ -f $ROOT/rice.toml ]] || die "rice.toml is missing from $(tilde "$ROOT"). Run install.sh from a complete copy of hyppuccin."
-(( DRY )) && warn "Dry run: nothing is changed"
 # Inside arch-chroot there is no running systemd or user session: user units are
 # enabled by symlink and NTP by unit.
 systemd-detect-virt -q --chroot 2>/dev/null && CHROOT=1
@@ -269,16 +270,18 @@ if (( PACKAGES )); then
     conflicts=$(pacman -Qq pulseaudio pulseaudio-bluetooth jack2 2>/dev/null || true)
     ask=()
     if [[ -n $conflicts ]]; then
-        warn "Replacing ${conflicts//$'\n'/ } with PipeWire, which the bar's sound controls need"
+        if (( DRY )); then did "Would replace ${conflicts//$'\n'/ } with PipeWire, which the bar's sound controls need"
+        else warn "Replacing ${conflicts//$'\n'/ } with PipeWire, which the bar's sound controls need"; fi
         ask=( --ask 4 )                     # 4 = ALPM_QUESTION_CONFLICT_PKG: yes, replace
     fi
     # base-devel and git: to build paru from the AUR (below), which the updates use
-    PKGS=( base-devel git "${HYPRLAND[@]}" "${BAR[@]}" "${RICE[@]}" "${SH[@]}" "${PRINT[@]}" "${LOGIN[@]}" "${LOOK[@]}" )
+    PKGS=( base-devel git "${HYPRLAND[@]}" "${BAR[@]}" "${RICE[@]}" "${SH[@]}" "${PRINT[@]}" "${LOGIN[@]}" "${HEALTH[@]}" "${LOOK[@]}" )
     mapfile -t new < <(pacman -T "${PKGS[@]}" 2>/dev/null || true)   # the ones not installed yet
     live sudo pacman -Syu --needed --noconfirm "${ask[@]}" "${PKGS[@]}" ||
         die "pacman couldn't install the packages. Fix what it says above, then run install.sh again."
-    if (( DRY )); then
-        if (( ${#new[@]} )); then note "New: $(names "${new[@]}")"; fi
+    if (( DRY )); then   # what the pacman line above would do (--verbose shows the line)
+        if (( ${#new[@]} )); then did "Would update the system and install $(names "${new[@]}")"
+        else did "Would update the system"; fi
     else
         if (( ${#new[@]} )); then did "Installed ${#new[@]} new package$( (( ${#new[@]} == 1 )) || echo s): $(names "${new[@]}")"; fi
         ok "$(( ${#PKGS[@]} - ${#new[@]} )) already installed, and the system is up to date"
@@ -300,7 +303,7 @@ if (( PACKAGES )); then
         did "Installed paru, for AUR updates"
     fi
 else
-    ok "Skipped (--no-packages)"
+    note "Skipped (--no-packages)"
 fi
 
 # ── 2. Links ────────────────────────────────────────────────────────────
@@ -355,7 +358,7 @@ ICONS=Papirus-Crossing
 # First-run font size, 12 pt (= 16 px). `rice apply` (step 6) then sets the GTK and Qt
 # font lines from rice.toml [font] gtk_size / qt_size and [accessibility] text_scale.
 PT=12
-# The lines of settings.ini that `rice apply` keeps in sync (font, light/dark):
+# The lines of settings.ini that `rice apply` keeps in sync (font, light/dark, cursor):
 # changes there are no reason to replace the file.
 GTK_SYNCED='^gtk-(font-name|application-prefer-dark-theme|theme-name|cursor-theme-name)='
 # Greyscale font smoothing (gtk-xft-rgba=none): subpixel (rgb) smoothing leaves blue
@@ -443,7 +446,7 @@ step "Icon theme"
 if [[ -f $HOME/.local/share/icons/$ICONS/index.theme ]]; then
     ok "$ICONS already built"
 elif [[ -d /usr/share/icons/Papirus-Dark ]]; then
-    if (( DRY )); then run "$ROOT/tools/icon-folders.sh"
+    if (( DRY )); then run "$ROOT/tools/icon-folders.sh"; did "Built $ICONS in ~/.local/share/icons"
     else
         built=$("$ROOT/tools/icon-folders.sh") ||
             die "tools/icon-folders.sh couldn't build the icon theme. Fix what it says above, then run install.sh again."
@@ -477,7 +480,7 @@ if [[ -n $WP && -f $WP_ABS ]]; then
 elif [[ -f $ROOT/wallpapers/$DEFAULT_WALL ]]; then
     wall=\~/Pictures/wallpapers/$DEFAULT_WALL   # rice.toml keeps it as ~/…, like Super + W does
     run sed -i -E "/^\[wallpaper\]/,/^\[/ s|^(\s*path\s*=\s*)\"[^\"]*\"|\1\"$wall\"|" "$ROOT/rice.toml"
-    if (( DRY )); then warn "${WP:-The wallpaper} wasn't found, so it would become $wall (change it with Super + W)"
+    if (( DRY )); then did "${WP:-The wallpaper} wasn't found, so it would become $wall (change it with Super + W)"
     else warn "${WP:-The wallpaper} wasn't found, so it's now $wall (change it with Super + W)"; fi
 else
     warn "${WP:-The wallpaper} wasn't found, and the project has none, so the background stays plain. Pick one with Super + W."
@@ -501,7 +504,7 @@ drew() {   # what `rice apply` did, from what it printed (LIVE_OUT); $1 = the th
 THEME=$(sed -nE '0,/^\[/ s/^theme\s*=\s*"([^"]*)".*/\1/p' "$ROOT/rice.toml")
 live "${BUS[@]}" "$ROOT/rice" apply ||
     die "rice apply failed. Fix what it says above, then run install.sh again."
-(( DRY )) || drew "${THEME:-your theme}"
+if (( DRY )); then did "Drew the theme modules in ${THEME:-your theme}"; else drew "${THEME:-your theme}"; fi
 
 # ── 7. Services ─────────────────────────────────────────────────────────
 step "Services"
@@ -575,13 +578,17 @@ not_there() {   # NOT_THERE on one warning, then empty
     elif (( n )); then warn "$(names "${NOT_THERE[@]}") aren't installed, so they aren't turned on. $how"; fi
     NOT_THERE=()
 }
+turned_on() {   # TURNED_ON on one line, then empty
+    if (( ${#TURNED_ON[@]} )); then did "Turned on $(names "${TURNED_ON[@]}")"; fi
+    TURNED_ON=()
+}
 enable_units NetworkManager bluetooth power-profiles-daemon   # network, Bluetooth, battery drawers
 if (( WITH_PRINTING )); then   # CUPS starts on first use; avahi lets it find network printers
     enable_units cups.socket avahi-daemon.service
 fi
 enable_units paccache.timer   # weekly: keep the last 3 versions of each package
 if (( CHROOT )); then enable_units systemd-timesyncd; fi   # clock synced over NTP
-if (( ${#TURNED_ON[@]} )); then did "Turned on $(names "${TURNED_ON[@]}")"; fi
+turned_on   # what it turned on, on one line
 not_there   # what isn't installed, on one line
 if (( CHROOT )); then
     :   # systemd-timesyncd above: timedatectl needs a running systemd
@@ -614,8 +621,7 @@ else
         run sudo cp /etc/greetd/config.toml "$BACKUP/etc/greetd/config.toml"
         (( DRY )) || sudo chown "$USER" "$BACKUP/etc/greetd/config.toml"
     fi
-    if (( DRY )); then note "write /etc/greetd/config.toml (autologin $USER)"
-    else printf '%s\n' "$greetd_conf" | sudo tee /etc/greetd/config.toml >/dev/null; fi
+    if (( ! DRY )); then printf '%s\n' "$greetd_conf" | sudo tee /etc/greetd/config.toml >/dev/null; fi
     did "Set greetd to log you in as $USER, then hyprlock asks for your password"
 fi
 # Only one display manager can own the login screen
@@ -628,6 +634,7 @@ if [[ -n $current && $current != */greetd.service ]]; then
     did "Turned off $(basename "$current"), so greetd shows the login screen"
 fi
 enable_units greetd
+turned_on
 not_there
 
 # Quiet boot: no boot text or cursor on the console while greetd starts Hyprland.
@@ -668,6 +675,7 @@ case $login_shell in
 esac
 
 # ── Done ────────────────────────────────────────────────────────────────
+_same   # the last step's "N already in place", before either ending below
 if (( DRY )); then printf '\n'; note "Dry run: nothing was changed"; exit 0; fi   # as hyppuccin update --dry-run
 if (( PART )); then   # arch-install.sh says it's done, and what next
     if [[ -n $LOG ]]; then note "Everything the desktop's setup printed: $(tilde "$LOG")"; fi
