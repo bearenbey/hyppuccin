@@ -392,7 +392,7 @@ Doug McIlroy, E. N. Pinson and B. A. Tague.
 ### Tools before hand work
 
 - **A job done the same way twice gets a tool.** `tools/make-themes.vala` makes
-  123 of the 125 themes from published palettes. The other two were tuned by
+  48 of the 50 themes from published palettes. The other two were tuned by
   eye. The wallpaper in ten themes' colours comes from `tools/wallpaper.vala`,
   the boot splash from `plymouth/build.vala`, and every shortcut's keys in four
   apps (Hyprland, kitty, tmux and Neovim) from `tools/shortcuts.vala`.
@@ -434,7 +434,7 @@ flowchart LR
 
 ### Colour
 
-125 themes, and the same roles in every one. Pick a role for what it
+50 themes, and the same roles in every one. Pick a role for what it
 **means**, and every theme stays readable.
 
 | Role | Means |

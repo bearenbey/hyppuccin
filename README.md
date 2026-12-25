@@ -2,7 +2,7 @@
 
 # 🌸 hyppuccin
 
-**A frosted Hyprland desktop for Arch Linux. It starts in Catppuccin Mocha, with 124 more themes and a theme maker. And one file, `rice.toml`, sets the look of every app.**
+**A frosted Hyprland desktop for Arch Linux. It starts in Catppuccin Mocha, with 49 more themes and a theme maker. And one file, `rice.toml`, sets the look of every app.**
 
 <a href="https://hypr.land"><img src="https://img.shields.io/badge/Hyprland-Lua_config-89b4fa?style=for-the-badge&labelColor=1e1e2e&logo=hyprland&logoColor=89b4fa" alt="Hyprland"></a>
 <a href="https://catppuccin.com"><img src="https://img.shields.io/badge/Catppuccin-Mocha-cba6f7?style=for-the-badge&labelColor=1e1e2e&logo=catppuccin&logoColor=cba6f7" alt="Catppuccin Mocha"></a>
@@ -43,7 +43,8 @@
 - 🧭 **One design language.** [`DESIGN.md`](DESIGN.md) sets the principles, the rules for programs, the values (six spacing steps, five text sizes, colours by what they mean, one icon set) and the kit every part is built from. Change `font.size`, and every text size follows. `rice check` catches a size or a colour typed in by hand.
 - 📝 **A Neovim that matches.** hyppuccin's own setup (`nvim/`): a dashboard with the mug, a statusline and a cheatsheet. It follows the desktop's theme live.
 - 🗃️ **Its own apps, in the terminal.** Files finds, copies and moves in two panes, and Undo takes a step back. Notes writes Markdown in `~/Notes`. Music plays your songs and playlists, Videos lists your films and opens them in mpv, and Logs shows what hyppuccin wrote down. All five follow the theme.
-- 🏞️ **A viewer.** It opens pictures and PDFs, until you choose another app in Settings → Default apps.
+- 🏞️ **A viewer.** It opens pictures and PDFs.
+- 📂 **They open your files.** Folders open in Files, songs in Music, films in Videos, pictures in the viewer. Until you choose another app in Settings → Default apps.
 - 📦 **`aur NAME`.** Installs a package from the AUR. `aur` alone lists the ones you have, and what's newer.
 - 🐟 **fish, starship and tmux in the same look.** fish is the shell, with a starship prompt (time, folder, git, the project's language). tmux gets an island status bar and btop a theme of its own.
 - 🪟 **Three tiling layouts per workspace.** Switch between **dwindle**, **master** and **scrolling** with one click on the bar. Each layout has its own colour.
@@ -57,49 +58,39 @@
 - 🧹 **Home cleanup.** Settings finds what removed apps left in your home folder. One click moves an app's leftovers to the Trash, and Undo brings them back.
 - 🩺 **Health check.** Settings reads how the computer is doing, with no password: the drives, the filesystems, failed services, crashes, updates and the battery. Whatever needs a look says what to do.
 - 🖼️ **The hyppuccin wallpaper in ten themes' colours.** Digital rain over a glowing grid floor, in 4K, drawn by `bin/wallpaper`, which can draw it in any theme's colours (`--theme NAME`).
-- 🎀 **125 themes, dark and light.** All four Catppuccin flavours, Tokyo Night, Kanagawa, Rosé Pine and the Nightfox family, plus Dracula, Nord, Gruvbox, Everforest, Solarized, Flexoki, GitHub, Monokai, Ayu, Material, Modus, Iceberg, Doom One, Darcula, Synthwave '84, Cyberdream and more. Light themes switch GTK, Qt and the icon set to light too.
+- 🎀 **50 themes, 25 dark and 25 light.** Catppuccin, Tokyo Night, Dracula, Gruvbox, Everforest, Solarized, Monokai Pro, Ayu, Material, Cyberdream, Synthwave '84 and more. Light themes switch GTK, Qt and the icon set to light too.
 - ⌨️ **Each app's own keys.** Hyprland, kitty, tmux and Neovim keep the keys they came with, each doing its own job, and hyppuccin adds only three. Settings → Shortcuts changes any key of the desktop, kitty or tmux, and gives Neovim's commands keys of your own: click one, then press the new keys. A combo that's taken is caught before it clashes.
 - 🧪 **A theme maker.** Pick ten colours in Settings, watch a live preview, save. Every other shade is mixed for you, the same way the bundled themes are made.
 - 🪶 **Few programs.** The bar, its drawers, the menus and the volume pop-up are one program, and the notifications are another. Both are written in Vala. The 4K wallpaper is kept in memory at your screen's size.
+
+<p align="center"><img src="screenshots/apps.png" alt="hyppuccin's own apps in three terminals: Files with two panes, a note about coffee in Notes, and Music playing a song" width="100%"><br><sub>Files, Notes and Music.</sub></p>
 
 <p align="center"><img src="screenshots/lockscreen.png" alt="The hyppuccin lock screen: the bar's mug over the clock, the date and the password field" width="100%"><br><sub>The lock screen, which is also the login screen.</sub></p>
 
 ## 🌈 Themes
 
+50 themes, 25 dark and 25 light, picked for their colours.
+
 | Family | Dark | Light |
 |---|---|---|
-| Catppuccin | Mocha *(default)* · Macchiato · Frappé | Latte |
-| Tokyo Night | Night · Storm · Moon | Day |
-| Kanagawa | Wave · Dragon | Lotus |
-| Rosé Pine | Main · Moon | Dawn |
-| Nightfox | Nightfox · Duskfox · Nordfox · Terafox · Carbonfox | Dayfox · Dawnfox |
+| Catppuccin | Mocha *(default)* | Latte |
+| Tokyo Night | Night | Day |
 | Dracula | Dracula | Alucard |
-| Gruvbox | Dark · Material | Light · Material Light |
+| Gruvbox | Dark | Light |
 | Everforest | Dark | Light |
-| Solarized / Selenized | Solarized Dark · Selenized Dark · Selenized Black | Solarized Light · Selenized Light · Selenized White |
-| One | One Dark | One Light |
-| Flexoki | Dark | Light |
-| GitHub | Dark · Dark Dimmed · Dark High Contrast | Light · Light High Contrast |
-| Edge / Sonokai | Edge Dark · Sonokai | Edge Light |
-| Ayu | Dark · Mirage | Light |
-| Iceberg | Dark | Light |
-| Melange | Dark | Light |
-| Zenbones | Dark | Light |
-| Modus | Vivendi | Operandi |
-| Material | Ocean · Darker · Palenight | Lighter |
+| Solarized / Selenized | Solarized Dark | Solarized Light · Selenized Light · Selenized White |
+| Material | Darker | Lighter |
+| Edge | Dark | Light |
+| Monokai Pro | Pro | Pro Light |
 | Night Owl | Night Owl | Light Owl |
-| Tomorrow | Tomorrow Night · Night Blue · Night Bright · Eighties | Tomorrow |
-| Spacemacs | Dark | Light |
-| Vitesse | Dark | Light |
-| Monokai | Monokai · Pro · Pro Octagon · Pro Machine · Pro Ristretto · Pro Spectrum | Pro Light |
-| Nord | Nord · Nordic |  |
 | Bluloco | Dark | Light |
-| Atelier | Dune · Lakeside · Sulphurpool | Dune Light · Lakeside Light |
-| Editors | Dark+ · Darcula · Doom One · Gruber Darker | Light+ · PaperColor Light · Quiet Light |
-| Neovim favourites | Moonfly · Mellow · Bamboo · Everblush · Jellybeans · Gotham · Zenburn |  |
-| Vivid | Synthwave '84 · Cyberdream · Shades of Purple · Cobalt2 · Andromeda · Aura · Panda · Snazzy · Hardhacker |  |
-| Calm | Oxocarbon · Horizon · Poimandres · Embark · Challenger Deep · Oceanic Next · Srcery |  |
-| Classics | Twilight · Railscasts · Apprentice · Badwolf · Chalk · Paraíso |  |
+| Ayu | Dark | Light |
+| Vivid | Cyberdream · Synthwave '84 · Shades of Purple · Cobalt2 · Andromeda · Aura · Panda · Snazzy · Hardhacker | |
+| Calm | Kanagawa · Gotham · Horizon · Oxocarbon | Rosé Pine Dawn · Dayfox · Flexoki Light |
+| Editors | | One Light · GitHub Light · Light+ · PaperColor Light · Modus Operandi · Spacemacs Light |
+| Atelier | | Dune Light · Lakeside Light |
+
+**Missing one you had?** hyppuccin came with 125 themes before 3.01. The one you use stays: `rice` brings it back from the copy the update kept. So does `rice theme NAME`, for any other.
 
 Switch in **Settings → Appearance** or with `rice theme NAME` (`rice theme` lists them). A theme file that says `variant = "light"` also sets the GTK/Qt colour scheme to light, and makes the icons inherit Papirus instead of Papirus-Dark. Switching back to a dark theme undoes it.
 
@@ -136,7 +127,7 @@ It's drawn as SVG and rendered with `rsvg-convert`, with the colours of the acti
 
 ```sh
 bin/wallpaper --hacker-clean                     # in the active theme's colours
-bin/wallpaper --hacker-clean --theme nord        # in another theme's, without switching to it
+bin/wallpaper --hacker-clean --theme aura        # in another theme's, without switching to it
 bin/wallpaper --hacker-clean out.png 2560 1440   # any file name and size
 ```
 
@@ -185,6 +176,8 @@ cd ~/.hyppuccin
 
 It installs what the desktop needs: Hyprland, what the bar, the drawers, the menus and the apps need, kitty, fonts and icons, and greetd. It builds hyppuccin's programs with `make`, links the configs into `~/.config` (symlinks, so the project folder is the single copy of every config), writes the GTK/Qt settings and makes the icon theme. It then runs `rice apply` and enables NetworkManager, Bluetooth and the login screen.
 
+Where hyppuccin 2 was, it also removes what the desktop doesn't use any more: Waybar, rofi, SwayNotificationCenter, SwayOSD and paru. One with a config of your own stays, and so does one that another app needs. On a first install, nothing is removed.
+
 It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without overwriting anything already there. Add `--with-printing` for printing (CUPS, plus avahi to find network printers); Settings shows a Printing page once it's installed. If your shell is bash, it switches you to fish with the hyppuccin prompt. A shell you chose yourself stays. Your other apps, your drivers and your own wallpapers stay as they are.
 
 It's quiet while it works: what's already in place is counted on one line per step, the config links it makes are summed up on one line, and pacman's output passes by on a single line. `--verbose` shows all of it, and everything it printed is kept in `~/.local/state/rice/install-<date>.log`.
@@ -214,7 +207,7 @@ Updates come from the repository you installed from. `hyppuccin source` says whi
 > ```sh
 > ~/.hyppuccin/install.sh
 > ```
-> It installs what's missing, builds the programs and draws your theme. Then reboot. The next updates build by themselves.
+> It installs what's missing, removes what the old desktop used, builds the programs and draws your theme. Then reboot. The next updates build by themselves.
 
 > [!NOTE]
 > **On 1.82 or older, and `hyppuccin update` says this clone has commits of your own?** In December 2026 every commit message in this repository was rewritten, and the updater before 1.83 doesn't recognise the history under its new messages. **Installed before `hyppuccin update` existed?** Either way, fetch the new updater once, from your hyppuccin folder:
@@ -236,7 +229,7 @@ Every key belongs to its app. The desktop has the keys of Hyprland's example con
 |---|---|
 | `Super` + `Q` | Terminal (kitty) |
 | `Super` + `R` | App drawer |
-| `Super` + `E` | File manager (the one you choose in Default apps) |
+| `Super` + `E` | File manager (Files, or the one you choose in Default apps) |
 | `Super` + `M` | Log out (asks first) |
 
 | ☕ hyppuccin's three | |
@@ -558,7 +551,7 @@ Suspend is a setting, and it starts off (Settings → Power, or `rice.toml` `[po
 
 `plymouth/rice/` is a Plymouth script theme. It shows the hyppuccin mark (a steaming mug in the accent colour over a gradient wordmark) and a wave of palette-coloured dots, fading in. A password field replaces the dots if a disk asks for one, and shutdown and reboot get a label.
 
-`rice.script` and `rice.plymouth` are templates. `bin/plymouth-build` draws the PNGs (SVG → rsvg-convert) from the active theme and runs on `rice apply` when the templates change. The theme lives in `/usr/share/plymouth/themes` and the initramfs, so `rice plymouth` redraws it and prints the `sudo` commands that install it and add `splash` to the kernel command line. To see it without rebooting, run `sudo -E plymouth/preview.sh` (or `… shutdown`): it shows the splash in a window for a few seconds. Rerun them after changing the theme.
+`rice.script` and `rice.plymouth` are templates. `bin/plymouth-build` draws the PNGs (SVG → rsvg-convert) from the active theme and runs on `rice apply` when the templates change. The theme lives in `/usr/share/plymouth/themes` and the initramfs, so `rice plymouth` redraws it and prints the `sudo` commands that install it. When the kernel isn't started with `splash` yet, it also says how to add it, for systemd-boot or GRUB, whichever started the computer. To see it without rebooting, run `sudo -E plymouth/preview.sh` (or `… shutdown`): it shows the splash in a window for a few seconds. Rerun them after changing the theme.
 
 </details>
 

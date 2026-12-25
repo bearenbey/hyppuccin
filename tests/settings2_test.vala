@@ -146,7 +146,7 @@ void fixtures () {
     APP = Path.build_filename (Applist.USER_APPS (), TEST_APP_ID + ".desktop");
     write (APP, "[Desktop Entry]\nType=Application\nName=%s\nExec=true\nIcon=application-x-executable\n".printf (TEST_APP)
                 + "Terminal=false\nX-Rice-Custom=true\n");
-    // Files and Notes as install.sh writes them (no MimeType): Default apps offers them all the same
+    // Files and Notes as entries without a MimeType: Default apps offers them all the same
     write (Path.build_filename (Applist.USER_APPS (), "hyppuccin-files.desktop"),
            "[Desktop Entry]\nType=Application\nName=Files\nExec=true %f\nIcon=system-file-manager\nCategories=Utility;\n");
     // an app for text that's there on every computer
@@ -977,7 +977,7 @@ void default_apps_checks (Window.Window win) {
     // Folders → Files, then Ctrl + Z
     var dd = (Gtk.DropDown?) control (page_of (win), "Folders", typeof (Gtk.DropDown));
     var items = dd != null ? dropdown_items (dd) : new string[0];
-    if (!check_ok ("default apps: Folders offers Files (no MimeType, as install.sh writes it)",
+    if (!check_ok ("default apps: Folders offers Files, also from an entry without a MimeType",
                    index_of (items, "Files") >= 0, dd != null ? joined (items) : "no dropdown"))
         return;
     var was = dropdown_picked (dd);

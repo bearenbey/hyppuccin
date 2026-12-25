@@ -704,15 +704,15 @@ void rice_check (string tree) {
                                        "desktop/kit.css.tmpl"})
         FileUtils.unlink (Path.build_filename (root, file));
 
-    // what isn't checked: themes/, node_modules/, rice itself, the palettes,
+    // what isn't checked: themes/, web/, distro/, node_modules/, rice itself, the palettes,
     // a generated file; a template only outside {{ … }}
-    foreach (var file in new string[] {"node_modules/x.css", "zz/node_modules/x.css", "rice.vala",
+    foreach (var file in new string[] {"web/x.css", "distro/x.css", "node_modules/x.css", "zz/node_modules/x.css", "rice.vala",
                                        "tools/make-themes.vala", "zz/drawn.conf"})
         save (Path.build_filename (root, file), "a = %s\n".printf (colour));
     save (root + "/zz/drawn.conf.tmpl", "a = {{ c.accent }}\nb = %s {{ '%s' }}\n".printf (colour, "#" + "123456"));
     save (root + "/zz/a.png", "%s\n".printf (colour));
     var skipped = said (() => { exit_status = Rice.cmd_check (); });
-    check ("rice check skips node_modules/, rice itself, the palettes, drawn files and other kinds",
+    check ("rice check skips web/, distro/, node_modules/, rice itself, the palettes, drawn files and other kinds",
            skipped.out_text == "  zz/drawn.conf.tmpl:2: %s\n  1 problem\n".printf (colour) && exit_status == 1, skipped.out_text);
     FileUtils.unlink (root + "/zz/drawn.conf.tmpl");   // and what it drew: else a file typed by hand
     FileUtils.unlink (root + "/zz/drawn.conf");
@@ -881,10 +881,10 @@ void rice_set (string tree) {
     check ("rice set: a value that isn't UTF-8 is refused, and rice.toml stays", "isn't UTF-8 text" in r.out_text + r.err_text + message_of (r)
            && text_of (lead) == untouched, r.out_text + r.err_text + message_of (r));
     // a section deleted by hand is at hyppuccin's defaults, and setting one of its keys adds it again
-    save (lead, "theme = \"nord\"   # mine\n");
+    save (lead, "theme = \"panda\"   # mine\n");
     r = said (() => Rice.cmd_set ({"wallpaper.path", "~/a.png"}));
     check ("rice set: a section of hyppuccin's that was deleted is added again", r.error == null
-           && text_of (lead) == "theme = \"nord\"   # mine\n\n[wallpaper]\n\"path\" = \"~/a.png\"\n", text_of (lead) + message_of (r));
+           && text_of (lead) == "theme = \"panda\"   # mine\n\n[wallpaper]\n\"path\" = \"~/a.png\"\n", text_of (lead) + message_of (r));
     save (lead, "[input.touchpad]\ntap_to_click = false\n");
     r = said (() => Rice.cmd_set ({"input.repeat_rate", "30"}));
     check ("rice set: …also when a section inside it is still there", r.error == null
@@ -1121,24 +1121,24 @@ void apply (string tree) {
     // rice theme NAME: in rice.toml, the line's comment kept, then drawn
     var lead = root + "/rice.toml";
     save (lead, "theme = \"catppuccin-mocha\"   # mine\n");
-    var kept = "^theme = \"nord\" +# mine\n$";
-    Rice.Color? nord = null;
+    var kept = "^theme = \"panda\" +# mine\n$";
+    Rice.Color? panda = null;
     r = said (() => {
-        nord = (Rice.Color) Rice.load_theme (new Template.Str ("nord"))["accent"];
-        Rice.cmd_theme ({"nord"});
+        panda = (Rice.Color) Rice.load_theme (new Template.Str ("panda"))["accent"];
+        Rice.cmd_theme ({"panda"});
     });
-    check ("rice theme NAME: rice.toml names it, and it's drawn and reloaded", r.error == null && nord != null
-           && Regex.match_simple (kept, text_of (lead)) && text_of (root + "/kitty/theme.conf") == nord.v + "\n"
-           && r.out_text.has_prefix ("Set the theme to nord\n") && "Reloaded: kitty\n" in r.out_text,
+    check ("rice theme NAME: rice.toml names it, and it's drawn and reloaded", r.error == null && panda != null
+           && Regex.match_simple (kept, text_of (lead)) && text_of (root + "/kitty/theme.conf") == panda.v + "\n"
+           && r.out_text.has_prefix ("Set the theme to panda\n") && "Reloaded: kitty\n" in r.out_text,
            text_of (lead) + text_of (root + "/kitty/theme.conf") + r.out_text + message_of (r));
-    save (root + "/themes/zz.toml", "[colors]\naccent = \"%s\"\n".printf (nord != null ? nord.v : ""));
+    save (root + "/themes/zz.toml", "[colors]\naccent = \"%s\"\n".printf (panda != null ? panda.v : ""));
     r = said (() => Rice.cmd_theme ({"zz"}));
     check ("rice theme NAME: a theme without every colour is refused, and yours stays", r.error is Rice.Exit
            && message_of (r).has_prefix ("rice: zz is missing colours: accent_bg, ")
            && Regex.match_simple (kept, text_of (lead))
-           && text_of (root + "/kitty/theme.conf") == (nord != null ? nord.v : "") + "\n", message_of (r) + text_of (lead));
+           && text_of (root + "/kitty/theme.conf") == (panda != null ? panda.v : "") + "\n", message_of (r) + text_of (lead));
     var dim = "";
-    foreach (var l in text_of (root + "/themes/nord.toml").split ("\n"))
+    foreach (var l in text_of (root + "/themes/panda.toml").split ("\n"))
         if (!l.has_prefix ("variant"))
             dim += l.replace ("[colors]", "variant = \"dim\"\n[colors]") + "\n";
     save (root + "/themes/zz.toml", dim);
@@ -1147,7 +1147,7 @@ void apply (string tree) {
            && Regex.match_simple (kept, text_of (lead)), message_of (r) + text_of (lead));
     save (root + "/themes/zz.toml", "[colors]\naccent = \"oops\"\n");
     save (lead, "theme = \"zz\"   # mine\n");
-    r = said (() => Rice.cmd_theme ({"nord"}));
+    r = said (() => Rice.cmd_theme ({"panda"}));
     check ("rice theme NAME: a broken theme can be left", r.error == null && Regex.match_simple (kept, text_of (lead)),
            message_of (r) + text_of (lead));
     FileUtils.unlink (root + "/themes/zz.toml");
@@ -1175,7 +1175,53 @@ int applied (string root) {
     return Process.if_exited (status) ? Process.exit_status (status) : -1;
 }
 
+// ── a theme an update took out ──
+
+void theme_back (string tree) {
+    var root = new_root (tree, "theme-back");
+    var state = Path.build_filename (Common.STATE_DIR (), "rice");
+    var text = text_of (root + "/themes/cobalt2.toml");
+    FileUtils.unlink (root + "/themes/cobalt2.toml");
+    var r = said (() => Rice.load_theme (new Template.Str ("cobalt2")));
+    check ("a theme that isn't there, and never was here, is said", message_of (r).has_prefix ("rice: there's no theme 'cobalt2'."), message_of (r));
+    save (state + "/update-20260101-000000/yours/themes/cobalt2.toml", "an older one\n");
+    save (state + "/update-20260102-000000/yours/themes/cobalt2.toml", text);
+    save (state + "/update-20260103-000000/yours/rice.toml", "");
+    r = said (() => Rice.load_theme (new Template.Str ("cobalt2")));
+    check ("a theme an update took out comes back when it's asked for, from the newest copy", r.error == null
+           && text_of (root + "/themes/cobalt2.toml") == text && "Brought back themes/cobalt2.toml" in r.out_text, r.out_text + message_of (r));
+    r = said (() => Rice.load_theme (new Template.Str ("cobalt2")));
+    check ("…once: it's yours then", r.error == null && r.out_text == "", r.out_text);
+    FileUtils.unlink (root + "/themes/cobalt2.toml");
+    var lead = text_of (root + "/rice.toml");
+    save (root + "/rice.toml", lead.replace ("\ntheme       = \"\"", "\ntheme       = \"cobalt2\""));
+    r = said (() => Rice.context ());
+    check ("…and so does Neovim's own theme", r.error == null && FileUtils.test (root + "/themes/cobalt2.toml", FileTest.EXISTS),
+           r.out_text + message_of (r));
+    r = said (() => Rice.load_theme (new Template.Str ("../themes/cobalt3")));
+    check ("a name with a folder in it brings nothing back", r.error != null && !("Brought" in r.out_text), r.out_text);
+    foreach (var d in new string[] {"1", "2", "3"})
+        Common.cmd_out ({"rm", "-rf", "--", state + "/update-2026010" + d + "-000000"});
+}
+
 // ── rice plymouth ──
+
+/* A boot loader's name, as it tells UEFI: four bytes of flags, then UTF-16. */
+void loader_says (string path, string name) {
+    uint8[] data = {6, 0, 0, 0};
+    foreach (var c in name.data) {
+        data += c;
+        data += 0;
+    }
+    data += 0;
+    data += 0;
+    DirUtils.create_with_parents (Path.get_dirname (path), 0755);
+    try {
+        FileUtils.set_data (path, data);
+    } catch (FileError e) {
+        check ("the checks' boot loader is written", false, e.message);
+    }
+}
 
 void plymouth (string tree) {
     var root = new_root (tree, "a folder's splash");
@@ -1192,9 +1238,48 @@ void plymouth (string tree) {
     }
     check ("rice plymouth: its commands hold for a folder with a space or a quote in its name", argv.length == 7
            && argv[3] == root + "/plymouth/rice/rice.plymouth" && argv[5] == root + "/plymouth/rice/*.png", r.out_text + message_of (r));
-    check ("rice plymouth: the kernel command line's files are found as root, who alone may read /boot",
-           "  sudo find /boot/loader/entries -name '*.conf' -exec sed -i "
-           + "'/^options/{/ splash/!s/ quiet/ quiet splash/}' '{}' +\n" in r.out_text, r.out_text);
+    // whose kernel options: the boot loader's that started the computer
+    var fake = tmp + "/boots";
+    var says = fake + "/sys/firmware/efi/efivars/LoaderInfo-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f";
+    var entries = "sudo find /boot/loader/entries -name '*.conf' -exec sed -i '/^options/{/ splash/!s/ quiet/ quiet splash/}' '{}' +\n";
+    var grub = "/etc/default/grub\n  sudo grub-mkconfig -o /boot/grub/grub.cfg\n";
+    Rice.system_root = fake;
+    save (fake + "/proc/cmdline", "root=UUID=1 rw quiet nosplash\n");
+    loader_says (says, "systemd-boot 263-1-arch");
+    save (fake + "/etc/default/grub", "GRUB_CMDLINE_LINUX_DEFAULT=\"loglevel=3 quiet\"\n");   // left from another day
+    r = said (() => Rice.plymouth_hint ());
+    check ("rice plymouth: with systemd-boot, its entries are found as root, who alone may read /boot", entries in r.out_text
+           && !("grub" in r.out_text), r.out_text);
+    loader_says (says, "GRUB 2:2.14-1");
+    r = said (() => Rice.plymouth_hint ());
+    check ("rice plymouth: with GRUB it's GRUB's file and its menu, and no systemd-boot entries", grub in r.out_text
+           && !("loader/entries" in r.out_text), r.out_text);
+    FileUtils.unlink (says);
+    check ("…and so on BIOS, where no boot loader says its name", Rice.kernel_line ().has_suffix (grub), Rice.kernel_line ());
+    foreach (var l in Rice.kernel_line ().split ("\n")) {
+        if (!l.has_prefix ("  sudo sed "))
+            continue;
+        string[] sed = {};
+        try {
+            Shell.parse_argv (l.strip (), out sed);
+            sed[sed.length - 1] = fake + "/etc/default/grub";
+            string[] cmd = {};
+            for (var i = 1; i < sed.length; i++)
+                cmd += sed[i];
+            Process.spawn_sync (null, cmd, null, SpawnFlags.SEARCH_PATH, null, null, null, null);
+            Process.spawn_sync (null, cmd, null, SpawnFlags.SEARCH_PATH, null, null, null, null);
+        } catch (GLib.Error e) {
+            check ("rice plymouth: its GRUB command runs", false, e.message);
+        }
+    }
+    check ("…and its command adds splash to GRUB's line, once", text_of (fake + "/etc/default/grub")
+           == "GRUB_CMDLINE_LINUX_DEFAULT=\"loglevel=3 quiet splash\"\n", text_of (fake + "/etc/default/grub"));
+    FileUtils.unlink (fake + "/etc/default/grub");
+    check ("rice plymouth: another boot loader gets no command that isn't its own", !("sudo" in Rice.kernel_line ())
+           && "add `splash`" in Rice.kernel_line (), Rice.kernel_line ());
+    save (fake + "/proc/cmdline", "root=UUID=1 rw quiet splash\n");
+    check ("rice plymouth: a computer that starts with splash is told nothing about it", Rice.kernel_line () == "", Rice.kernel_line ());
+    Rice.system_root = null;
     new_root (tree, "plain");
     r = said (() => Rice.plymouth_hint ());
     check ("rice plymouth: a plain folder needs no quotes", @" $tmp/plain/plymouth/rice/*.png " in r.out_text, r.out_text);
@@ -1543,6 +1628,7 @@ int main (string[] args) {
     rice_set (tree);
     edits ();
     apply (tree);
+    theme_back (tree);
     plymouth (tree);
     command_line ();
     reloads (tree);

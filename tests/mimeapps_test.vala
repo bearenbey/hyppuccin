@@ -221,18 +221,20 @@ namespace MimeappsTest {
 
         kept_checks (images);
 
-        // Files, Notes and Music list no MimeType: offered all the same, and given every type of the kind
+        // Files, Music and Videos open their kinds until another app is chosen. One chosen stays,
+        // and Notes, which lists no type, gets every type of the kind once it's chosen
         var offered = apps (folders);
-        check ("folders: Files is offered beside the app in use (kitty's launcher, hidden from menus)",
-               find (offered, "hyppuccin-files.desktop") != null && find (offered, "kitty-open.desktop") != null
-               && id_of (current (folders)) == "kitty-open.desktop",
+        check ("folders open in Files until another app is chosen, though kitty's launcher opens them too",
+               find (offered, "hyppuccin-files.desktop") != null && find (offered, "kitty-open.desktop") == null
+               && id_of (current (folders)) == "hyppuccin-files.desktop"
+               && id_of (current (kind ("music"))) == "hyppuccin-music.desktop",
                "%s; current %s".printf (string.joinv (", ", names (offered)), id_of (current (folders))));
         try {
             choose (folders, find (offered, "hyppuccin-files.desktop"));
             check ("folders: choosing Files makes it what opens them (and Super + E's file manager; kitty isn't one)",
                    line (list, "Default Applications", "inode/directory") == "hyppuccin-files.desktop"
                    && id_of (current (folders)) == "hyppuccin-files.desktop" && on_super_e (current (folders))
-                   && !on_super_e (find (offered, "kitty-open.desktop")),
+                   && !on_super_e (new DesktopAppInfo ("kitty-open.desktop")),
                    "%s; current %s".printf (line (list, "Default Applications", "inode/directory"), id_of (current (folders))));
             check ("folders: Super + E opens another file manager too, one that says it is", on_super_e (new DesktopAppInfo ("manager.desktop"))
                    && !on_super_e (null));
@@ -388,11 +390,11 @@ namespace MimeappsTest {
         app (system, "editor", "Editor", "text/plain;");
         app (system, "manager", "Manager", "", "Categories=System;FileManager;\n");
         app (system, "kitty-open", "kitty URL Launcher", "inode/directory;", "NoDisplay=true\n");
-        var own = Path.build_filename (data, "applications");   // as install.sh writes them: no MimeType
-        app (own, "hyppuccin-files", "Files", "");
+        var own = Path.build_filename (data, "applications");   // as install.sh writes them
+        app (own, "hyppuccin-files", "Files", "inode/directory;");
         app (own, "hyppuccin-notes", "Notes", "");
-        app (own, "hyppuccin-music", "Music", "");
-        app (own, "hyppuccin-videos", "Videos", "");
+        app (own, "hyppuccin-music", "Music", string.joinv (";", kind ("music").types) + ";");
+        app (own, "hyppuccin-videos", "Videos", string.joinv (";", kind ("video").types) + ";");
         // the viewer lists its types, and keeps out of the app drawer, as install.sh writes it
         app (own, "hyppuccin-viewer", "Viewer", string.joinv (";", VIEWER_TYPES) + ";", "NoDisplay=true\n");
         write (Path.build_filename (config, "hyprland-mimeapps.list"),

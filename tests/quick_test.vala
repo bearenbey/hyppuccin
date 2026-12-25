@@ -283,6 +283,7 @@ namespace QuickTest {
         check ("never calls sudo, and only asks the session, changing nothing in it", asked.length > 0 && acted.length == 0,
                joined (acted));
         install_twice ();
+        install_over_old ();
         install_cut_short ();
         install_beside_others ();
         arch_install_again ();
@@ -335,6 +336,8 @@ case "$me $*" in
     "lsblk -rsno TYPE "*) cat "$FAKE/root-chain" 2>/dev/null || printf 'crypt\npart\ndisk\n' ;;
     "lspci -mm") cat "$FAKE/cards" 2>/dev/null ;;
     "lspci -mm -n -d 10de:") cat "$FAKE/nvidia" 2>/dev/null ;;
+    "pacman -Qq "*) grep -xF -- "$2" "$FAKE/old-apps" 2>/dev/null ;;
+    "pacman -Rsu "*) for one in "${@:3}"; do sed -i "/^$one\$/d" "$FAKE/old-apps"; done ;;
     "pacman -Q "*) ! grep -qxF -- "$2" "$FAKE/not-installed" 2>/dev/null ;;
     "makepkg "*) [[ -e PKGBUILD ]] ;;
     "git "*" rev-parse --verify -q HEAD") [ ! -e "$FAKE/no-git" ] || exit 128 ;;
@@ -374,8 +377,11 @@ esac
             at = Path.build_filename (base_dir, name);
             var bins = in_it ("stand-ins");
             mkdir (bins);
+            // locale is asked with an LC_ALL this computer may not have, and bash itself would warn of
+            // that, which reads as the answer "not made yet" (GitHub's Arch has no en_US)
             foreach (var n in FAKE_NAMES)
-                QuickTest.write (Path.build_filename (bins, n), FAKE_COMMAND, 0755);
+                QuickTest.write (Path.build_filename (bins, n), n != "locale" ? FAKE_COMMAND
+                                 : FAKE_COMMAND.replace ("#!/bin/bash\n", "#!/usr/bin/env -S -u LC_ALL bash\n"), 0755);
             foreach (var n in REAL_NAMES) {
                 var real = Environment.find_program_in_path (n);
                 if (real == null)
@@ -484,6 +490,13 @@ esac
                && !("Moved your old" in over.out_text) && !("older" in read (c.in_it (service))), last_lines (over));
         check ("a config folder that's a link into the project keeps the project's file",
                read (c.in_it ("project/gtk-4.0/gtk.css")) == "the project's\n");
+        foreach (var own in new string[] {"files folders", "music music", "videos video", "viewer images"}) {
+            var entry = own.split (" ")[0];
+            var types = Mimeapps.kind (own.split (" ")[1]).types;
+            var text = read (c.in_it ("home/ann/.local/share/applications/hyppuccin-%s.desktop".printf (entry)));
+            check ("%s opens every type of its kind in Settings → Default apps, until another app is chosen".printf (entry),
+                   search ("^MimeType=" + Regex.escape_string (string.joinv (";", types)) + ";", text, M), text);
+        }
         check ("your wallpaper stays, with a # and quotes in its name", ("\"" + picture + "\"") in read (c.in_it ("project/rice.toml")),
                joined (findall (".*wasn't found.*", first.out_text)));
         check ("a boot entry with no kernel options isn't said to have got some",
@@ -498,7 +511,8 @@ esac
         mkdir (c.in_it (logs[0]));
         var without_logs = "";   // a log for each second it was started in
         foreach (var line in home.split ("\n"))
-            if (line != "" && !line.has_prefix ("ann/.local/state/rice/install-"))
+            if (line != "" && !line.has_prefix ("ann/.local/state/rice/install-")
+                && !line.has_prefix ("ann/.local/state/rice/before-3.0-removed"))   // went with the logs just now
                 without_logs += line + "\n";
         check ("a second install.sh changes nothing and backs up nothing", again.status == 0
                && tree_state (c.in_it ("home")) == without_logs && tree_state (c.in_it ("etc")) == etc
@@ -511,6 +525,47 @@ esac
         check ("a wallpaper that's gone becomes hyppuccin's own, and rice.toml stays whole",
                search ("^path\\s*=\\s*\"~/Pictures/wallpapers/hyppuccin-hacker-clean-catppuccin-mocha-4k\\.png\"(\\s|$)",
                        read (c.in_it ("project/rice.toml")), M), joined (findall ("^path.*", read (c.in_it ("project/rice.toml")), M)));
+    }
+
+    /* What the desktop used before 3.0 goes once, where hyppuccin put it. */
+    void install_over_old () throws Error {
+        var all = "waybar\nrofi-calc\nrofi-emoji\nrofi\nswaync\nswayosd\nparu-bin\n";
+        var removes = "pacman -Rsu ";
+        var c = install_computer ("install-old");
+        c.put ("old-apps", all);
+        var r = c.go ("project/install.sh", {}, {"RUN_AS=1000"});
+        check ("a first install.sh leaves a waybar and a rofi that were there: they're yours", r.status == 0
+               && !c.called (removes) && read (c.in_it ("old-apps")) == all, last_lines (r) + read (c.in_it ("calls")));
+        r = c.go ("project/install.sh", {}, {"RUN_AS=1000"});
+        check ("…and so does the next one", r.status == 0 && !c.called (removes), read (c.in_it ("calls")));
+
+        var marker = c.in_it ("home/ann/.local/state/rice/before-3.0-removed");
+        FileUtils.unlink (marker);   // as after an update from 2.x
+        c.put ("home/ann/.config/rofi/config.rasi", "mine\n");
+        FileUtils.symlink (c.in_it ("project/waybar"), c.in_it ("home/ann/.config/waybar"));
+        r = c.go ("project/install.sh", {"--dry-run"}, {"RUN_AS=1000"});
+        check ("a dry run says what would be removed, and removes nothing", r.status == 0
+               && "Would remove waybar, swaync, swayosd and paru-bin, which the desktop used before 3.0" in r.out_text
+               && !c.called (removes) && read (c.in_it ("old-apps")) == all && !FileUtils.test (marker, FileTest.EXISTS)
+               && FileUtils.test (c.in_it ("home/ann/.config/waybar"), FileTest.IS_SYMLINK), last_lines (r));
+        r = c.go ("project/install.sh", {"--no-packages"}, {"RUN_AS=1000"});
+        check ("…and --no-packages removes none, and leaves it for the next run", r.status == 0 && !c.called (removes)
+               && !FileUtils.test (marker, FileTest.EXISTS), last_lines (r));
+        c.put ("fail/pacman");
+        c.go ("project/install.sh", {}, {"RUN_AS=1000"});
+        FileUtils.unlink (c.in_it ("fail/pacman"));
+        check ("a pacman that fails leaves them for the next run", !FileUtils.test (marker, FileTest.EXISTS)
+               && read (c.in_it ("old-apps")) == all);
+        r = c.go ("project/install.sh", {}, {"RUN_AS=1000"});
+        check ("after an update from 2.x, install.sh removes what the desktop doesn't use any more, but a rofi you've set up stays",
+               r.status == 0 && "Removed waybar, swaync, swayosd and paru-bin, which the desktop used before 3.0" in r.out_text
+               && read (c.in_it ("old-apps")) == "rofi-calc\nrofi-emoji\nrofi\n", last_lines (r) + read (c.in_it ("old-apps")));
+        check ("…and hyppuccin's old link to a folder that's gone goes too", !FileUtils.test (c.in_it ("home/ann/.config/waybar"), FileTest.IS_SYMLINK)
+               && read (c.in_it ("home/ann/.config/rofi/config.rasi")) == "mine\n");
+        c.put ("old-apps", "waybar\n");
+        r = c.go ("project/install.sh", {}, {"RUN_AS=1000"});
+        check ("…and a waybar you install later stays", r.status == 0 && !c.called (removes) && read (c.in_it ("old-apps")) == "waybar\n",
+               last_lines (r));
     }
 
     /* A copy that's cut short: the disk is full, or the power goes. */
@@ -1105,7 +1160,7 @@ exec REAL "$@"
     void icon_folders () throws Error {
         var c = new Computer ("icons");
         c.take ("tools/icon-folders.sh", "project/tools/icon-folders.sh");
-        c.put ("project/rice.toml", "theme = \"day\"\n[nvim]\ntheme = \"nord\"\n");
+        c.put ("project/rice.toml", "theme = \"day\"\n[nvim]\ntheme = \"panda\"\n");
         c.put ("project/themes/day.toml", "variant = \"light\"\n");
         foreach (var t in new string[] {"Papirus", "Papirus-Dark"}) {
             c.put ("usr/share/icons/" + t + "/index.theme", "[Icon Theme]\nName=x\nInherits=x\n");
@@ -1905,7 +1960,7 @@ try("key", function()
   return ours .. " " .. table.concat(off, " ")
 end)
 try("rice", function()
-  local _, said = require("hyppuccin.rice").run({ "set", "nvim.theme", "nord" })
+  local _, said = require("hyppuccin.rice").run({ "set", "nvim.theme", "panda" })
   return said
 end)
 try("linked", function() return vim.tbl_contains(require("hyppuccin.rice").theme_names(), "linked") end)
@@ -2029,7 +2084,7 @@ io.stdout:write("\nPIECES" .. vim.json.encode(out) .. "\n")
             {"prose", "true, then false 0", "Neovim: Markdown wraps and hides its marks, and the next file in the window doesn't"},
             {"yank", "", "Neovim: copying says nothing (no call Neovim is taking away)"},
             {"key", "<Cmd>Themes<CR> ", "Neovim: a key you gave a command does its own job again once you take it off"},
-            {"rice", "rice set nvim.theme nord", "Neovim: the theme picker saves with bin/rice"},
+            {"rice", "rice set nvim.theme panda", "Neovim: the theme picker saves with bin/rice"},
             {"linked", "true", "Neovim: the theme picker has every theme rice theme lists, a linked one too"},
             {"todos", "1/2", "Neovim: the statusline counts todos, and no link"},
             {"progress", "true", "Neovim: a long progress line is cut between two letters, not inside one"},

@@ -22,7 +22,7 @@
 # ~/.local/state/rice/install-<date>.log (the last five).
 #
 # What it does:
-#   1. packages      what the desktop uses
+#   1. packages      what the desktop uses. Once, it also removes what it used before 3.0 (OLD, below)
 #   2. programs      builds hyppuccin's own programs into bin/
 #   3. links         ~/.config/<app> → this project, `rice` and `hyppuccin` on PATH
 #   4. settings      GTK / Qt / KDE settings files (first-run fonts), icon theme
@@ -101,6 +101,10 @@ LOOK=(      # fonts and icons
     ttf-ubuntu-nerd ttf-ubuntu-mono-nerd ttf-nerd-fonts-symbols
     noto-fonts noto-fonts-cjk noto-fonts-emoji papirus-icon-theme breeze-icons
 )
+
+# What the desktop used before 3.0, and its folder in ~/.config. hyppuccin installed them, so it
+# removes them too: once, where it was set up already. One with a config of your own there is yours
+OLD=( waybar:waybar rofi-calc:rofi rofi-emoji:rofi rofi:rofi swaync:swaync swayosd:swayosd paru-bin:paru )
 
 # ── Config links: project path → ~/.config path ─────────────────────────
 # Whole folders where the app's config lives entirely in the project; single
@@ -319,11 +323,37 @@ if (( PACKAGES )); then
             did "Set ${#came_along[@]} package$( (( ${#came_along[@]} == 1 )) || echo s) to stay when you remove another app: $(names "${came_along[@]}")"
         else
             warn "pacman couldn't mark $(names "${came_along[@]}") as wanted. Removing another app could take them along."
+            OLD=()   # so nothing is removed now either: the next run asks again
         fi
     fi
-else
-    note "Skipped (--no-packages)"
 fi
+OLD_GONE=$HOME/.local/state/rice/before-3.0-removed   # it's done, or there was nothing of hyppuccin's
+if [[ ! -e $OLD_GONE && ! $CONFIG/hypr -ef $ROOT/hypr ]]; then   # a first install: a waybar that's here is yours
+    run mkdir -p "${OLD_GONE%/*}"
+    run touch "$OLD_GONE"
+elif [[ ! -e $OLD_GONE ]] && (( PACKAGES && ${#OLD[@]} )); then
+    old=()
+    for pair in "${OLD[@]}"; do
+        dir=$CONFIG/${pair#*:}
+        if [[ -L $dir && $(readlink "$dir") == "$ROOT"/* ]]; then   # hyppuccin's own link, to a folder that's gone
+            [[ -e $dir ]] || run rm -f "$dir"
+        elif [[ -e $dir || -L $dir ]]; then continue; fi
+        if pacman -Qq "${pair%%:*}" &>/dev/null; then old+=( "${pair%%:*}" ); fi
+    done
+    # -u leaves one that another app needs, and -s takes along the parts nobody else does
+    if (( ${#old[@]} )) && ! live sudo pacman -Rsu --noconfirm "${old[@]}"; then
+        warn "pacman couldn't remove $(names "${old[@]}"), which the desktop used before 3.0. They do no harm, and the next install.sh tries again."
+    else
+        gone=()
+        for one in "${old[@]}"; do
+            if (( DRY )) || ! pacman -Qq "$one" &>/dev/null; then gone+=( "$one" ); fi
+        done
+        if (( ${#gone[@]} && DRY )); then did "Would remove $(names "${gone[@]}"), which the desktop used before 3.0"
+        elif (( ${#gone[@]} )); then did "Removed $(names "${gone[@]}"), which the desktop used before 3.0"; fi
+        run touch "$OLD_GONE"
+    fi
+fi
+(( PACKAGES )) || note "Skipped (--no-packages)"
 
 # ── 2. Programs ─────────────────────────────────────────────────────────
 # hyppuccin's programs, built from its Vala (desktop/, settings/, tools/…) into bin/
@@ -453,16 +483,19 @@ desktop_entry hyppuccin-clipboard "Clipboard history" "What you copied since you
 desktop_entry hyppuccin-emoji Emoji "Pick one to copy it" "$(exec_path "$tools/pick.sh") emoji" face-smile-big "Utility;"
 desktop_entry hyppuccin-calculator Calculator "Type a sum, and Enter copies the result" \
     "$(exec_path "$tools/pick.sh") calculator" accessories-calculator "Utility;"
-# Notes, Files, Music and Videos list no MimeType: they open a text file, a folder, a song
-# or a video (%f) only once they're chosen for it in Settings → Default apps, and Files is Super + E's then
+# Files, Music and Videos open the folders, songs and videos no other app was chosen for (Settings →
+# Default apps), so Files is Super + E's too. Their types are that page's (tools/mimeapps.vala). Notes lists
+# none: it opens a text file (%f) only once it's chosen
+songs="audio/mpeg;audio/flac;audio/ogg;audio/x-vorbis+ogg;audio/x-opus+ogg;audio/vnd.wave;audio/mp4;audio/aac"
+films="video/mp4;video/matroska;video/webm;video/quicktime;video/vnd.avi;video/mpeg;video/ogg"
 desktop_entry hyppuccin-notes "Notes" "Write and find your notes" "kitty --class notes -e $(exec_path "$ROOT/bin/notes") %f" \
     accessories-notes "Utility;" notes
 desktop_entry hyppuccin-files "Files" "Find, copy and move your files" "kitty --class files -e $(exec_path "$ROOT/bin/files") %f" \
-    system-file-manager "Utility;" files
+    system-file-manager "Utility;" files "MimeType=inode/directory;"
 desktop_entry hyppuccin-music "Music" "Plays your music" "kitty --class music -e $(exec_path "$ROOT/bin/music") %f" \
-    multimedia-audio-player "AudioVideo;Audio;Player;" music
+    multimedia-audio-player "AudioVideo;Audio;Player;" music "MimeType=$songs;"
 desktop_entry hyppuccin-videos "Videos" "Finds your videos and plays them" "kitty --class videos -e $(exec_path "$ROOT/bin/videos") %f" \
-    multimedia-video-player "AudioVideo;Video;" videos
+    multimedia-video-player "AudioVideo;Video;" videos "MimeType=$films;"
 desktop_entry hyppuccin-logs "Logs" "Shows the logs hyppuccin keeps" "kitty --class logs -e $(exec_path "$ROOT/bin/logs")" \
     utilities-log-viewer "System;" logs
 # The viewer opens the pictures and PDFs no other app was chosen for, and keeps out of
@@ -477,7 +510,7 @@ desktop_entry hyppuccin-focus-mode "Focus mode" "Hides the bar and the gaps, and
 wrote_line "app drawer entry" "app drawer entries" "$(tilde "$HOME/.local/share/applications")"
 # GIO finds which app opens a type through this folder's mimeinfo.cache (desktop-file-utils)
 live update-desktop-database "$HOME/.local/share/applications" ||
-    warn "update-desktop-database didn't run, so pictures and PDFs open where they did. Run install.sh again."
+    warn "update-desktop-database didn't run, so folders, pictures, songs, videos and PDFs open where they did. Run install.sh again."
 
 # ── 4. Toolkit settings (files apps rewrite themselves, so written, not linked) ──
 step "GTK, Qt and KDE settings"

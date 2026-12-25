@@ -21,10 +21,10 @@
  * (~/.config/hyprland-mimeapps.list) comes before mimeapps.list, so a default there for
  * the same types is taken out: else the choice wouldn't win.
  *
- * Files, Notes, Music and Videos list no MimeType, so they never open a folder, a text
- * file, a song or a video until someone chooses them: they're offered here as `also`, and
- * get every type of the kind.
- * The viewer lists its types, but keeps out of the app drawer (NoDisplay), and so out of
+ * Files, Music, Videos and the viewer list their kind's types (install.sh), so they open
+ * them until someone chooses another app. Notes lists none, so it never opens a text file
+ * until it's chosen: it's offered here as `also`, and gets every type of the kind.
+ * The viewer keeps out of the app drawer (NoDisplay), and so out of
  * the apps GIO shows: it's offered as `also` for images and PDFs. */
 namespace Mimeapps {
     public const string[] GROUPS = {"Default Applications", "Added Associations", "Removed Associations"};
@@ -115,8 +115,8 @@ namespace Mimeapps {
         return false;
     }
 
-    /* Files, hyppuccin's own file manager (bin/files). It lists no MimeType, nor
-     * FileManager, so nothing finds it by itself. */
+    /* Files, hyppuccin's own file manager (bin/files). It opens folders, but
+     * doesn't list FileManager, so it's known by its name. */
     public bool is_files (AppInfo? app) {
         return app != null && app.get_id () == "hyppuccin-files.desktop";
     }
@@ -128,7 +128,7 @@ namespace Mimeapps {
     }
 
     /* Whether app opens type: a type it lists, or one that type is a kind of (Markdown is
-     * text). An app that lists none (Files, Notes) opens what it's chosen for. */
+     * text). An app that lists none (Notes) opens what it's chosen for. */
     public bool opens (AppInfo app, string type) {
         var listed = app.get_supported_types ();
         if (listed == null || listed.length == 0)

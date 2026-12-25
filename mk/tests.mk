@@ -5,4 +5,4 @@
 # out), which draws a scratch copy's generated files.
 TESTS_LIB = $(sort tests/lib.vala rice.vala tools/template.vala $(TOOLS_BASE) tools/toml.vala tools/shortcuts.vala)
 $(eval $(call checks,runner,tests/runner.vala $(TESTS_LIB),$(GLIB)))
-$(eval $(call checks,quick-test,tests/quick_test.vala $(TESTS_LIB),$(GLIB)))
+$(eval $(call checks,quick-test,tests/quick_test.vala tools/mimeapps.vala $(TESTS_LIB),$(GLIB)))

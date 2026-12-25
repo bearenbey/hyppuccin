@@ -297,9 +297,37 @@ Templates use {{ … }} (Jinja2). In a template:
         return node.get_node_type () == Json.NodeType.OBJECT ? node.get_object () : new Json.Object ();
     }
 
+    /* An update can take a theme out of themes/ (3.01 kept the best 50), and it keeps a copy of
+     * each file it takes. The one you use, or ask for by name, comes back from there, and stays:
+     * it's your own file then. */
+    bool bring_back (string name) throws GLib.Error {
+        var file = name + ".toml";
+        var state = Path.build_filename (Common.STATE_DIR (), "rice");
+        string? newest = null;
+        if (name == "" || "/" in name)
+            return false;
+        try {
+            var dir = Dir.open (state);
+            string? one;
+            while ((one = dir.read_name ()) != null)
+                if (one.has_prefix ("update-") && (newest == null || strcmp (one, newest) > 0)
+                    && FileUtils.test (Path.build_filename (state, one, "yours/themes", file), FileTest.IS_REGULAR))
+                    newest = one;
+        } catch (FileError e) {   // no update yet
+            return false;
+        }
+        if (newest == null)
+            return false;
+        string text;
+        FileUtils.get_contents (Path.build_filename (state, newest, "yours/themes", file), out text);
+        Leadfile.write_atomic (Path.build_filename (THEMES (), file), text);
+        stdout.printf ("Brought back themes/%s, which an update had taken out\n", file);
+        return true;
+    }
+
     public NS load_theme (Template.Value name) throws Exit, GLib.Error {
         var path = Path.build_filename (THEMES (), name.str () + ".toml");
-        if (!FileUtils.test (path, FileTest.EXISTS))
+        if (!FileUtils.test (path, FileTest.EXISTS) && !bring_back (name.str ()))
             throw new Exit.MESSAGE ("rice: there's no theme %s. rice theme lists the %d there are.", name.repr (), theme_names ().length);
         var colors = member (table_of (load (path)), "colors") ?? new Template.Dict ();
         var file = Path.get_basename (path);
@@ -804,6 +832,9 @@ Templates use {{ … }} (Jinja2). In a template:
         var name = member (lead, "theme");
         var colors = load_theme (name);   // first: exits with a clear message if the theme is missing
         var variant = theme_variant (name);
+        var editor = member (table_of (lead.get_member ("nvim") ?? new Json.Node (Json.NodeType.NULL)), "theme");
+        if (editor is Template.Str && !FileUtils.test (Path.build_filename (THEMES (), editor.str () + ".toml"), FileTest.EXISTS))
+            bring_back (editor.str ());   // Neovim's own, when it has one
         var wallpaper = ns_of (lead, "wallpaper");
         var wp = need (wallpaper, "path");
         var a11y = ns_of (lead, "accessibility");
@@ -2011,10 +2042,53 @@ Templates use {{ … }} (Jinja2). In a template:
         stdout.printf ("  sudo install -d /usr/share/plymouth/themes/rice\n");
         stdout.printf ("  sudo install -m644 %s/rice.plymouth %s/rice.script %s/*.png /usr/share/plymouth/themes/rice/\n", src, src, src);
         stdout.printf ("  sudo plymouth-set-default-theme -R rice\n");
-        stdout.printf ("Kernel command line, once (adds `splash` after `quiet`):\n");
-        // find, as root: where only root may read /boot, a *.conf typed here would match nothing
-        stdout.printf ("  sudo find /boot/loader/entries -name '*.conf' -exec sed -i "
-                       + "'/^options/{/ splash/!s/ quiet/ quiet splash/}' '{}' +\n");
+        stdout.puts (kernel_line ());
+    }
+
+    /* The kernel's `splash`, once: nothing when this computer was started with it, and else
+     * how to add it where its boot loader keeps the kernel's options. */
+    public string kernel_line () {
+        string started;
+        try {
+            FileUtils.get_contents ((system_root ?? "") + "/proc/cmdline", out started);
+        } catch (FileError e) {
+            started = "";
+        }
+        if ("splash" in started.make_valid ().strip ().split (" "))
+            return "";
+        var once = "Kernel command line, once (adds `splash` after `quiet`):\n";
+        switch (boot_loader ()) {
+        case "grub":
+            return once + "  sudo sed -i '/^GRUB_CMDLINE_LINUX_DEFAULT=/{/splash/!s/quiet/quiet splash/}' /etc/default/grub\n"
+                   + "  sudo grub-mkconfig -o /boot/grub/grub.cfg\n";
+        case "systemd-boot":
+            // find, as root: where only root may read /boot, a *.conf typed here would match nothing
+            return once + "  sudo find /boot/loader/entries -name '*.conf' -exec sed -i "
+                   + "'/^options/{/ splash/!s/ quiet/ quiet splash/}' '{}' +\n";
+        default:
+            return "Kernel command line, once: add `splash` where your boot loader keeps the kernel's options.\n";
+        }
+    }
+
+    public string? system_root = null;   // the checks' own /
+
+    /* "systemd-boot", "grub" or "": the one that started this computer says so to UEFI. On
+     * BIOS, and where it says nothing, GRUB is known by its settings file. */
+    string boot_loader () {
+        uint8[] data;
+        var name = new StringBuilder ();
+        try {
+            FileUtils.get_data ((system_root ?? "") + "/sys/firmware/efi/efivars/LoaderInfo-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f", out data);
+            for (var i = 4; i < data.length; i += 2)   // four bytes of flags, then UTF-16
+                if (data[i] >= 0x20 && data[i] < 0x7f)
+                    name.append_c ((char) data[i]);
+        } catch (FileError e) {
+        }
+        if (name.str.has_prefix ("systemd-boot"))
+            return "systemd-boot";
+        if (name.str.has_prefix ("GRUB") || FileUtils.test ((system_root ?? "") + "/etc/default/grub", FileTest.EXISTS))
+            return "grub";
+        return FileUtils.test ((system_root ?? "") + "/boot/loader/entries", FileTest.IS_DIR) ? "systemd-boot" : "";
     }
 
     /* A path as one word of a shell command: in quotes when it needs them */
@@ -2063,7 +2137,9 @@ Templates use {{ … }} (Jinja2). In a template:
 
     public int cmd_check () throws Exit, GLib.Error {
         again_ = "run rice check again";
-        string[] unchecked = {"themes"};   // it holds the colours
+        // themes/ holds the colours; web/ (the website) shows every theme's on purpose;
+        // distro/ builds the ISO, and no installed hyppuccin has it
+        string[] unchecked = {"themes", "web", "distro"};
         // rice's own help (rice.vala) shows colours; make-themes holds the published
         // palettes the theme files come from
         var root = ROOT ();

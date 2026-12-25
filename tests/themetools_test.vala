@@ -34,9 +34,9 @@ namespace ThemetoolsTest {
     string LATTE;
 
     /* sha256 of the themes folder after make-themes ran in it (each file sorted by
-       name: name, NUL, its bytes, NUL), and how many files that is (MOCHA + 123 made). */
-    const string THEMES_HASH = "7fcc0a1f3f8bc8fcb151918ffd093258d0d85b02fd95458bde9e2c514baae5ac";
-    const int THEMES_COUNT = 124;
+       name: name, NUL, its bytes, NUL), and how many files that is (MOCHA + 48 made). */
+    const string THEMES_HASH = "77b48a80bce4e9c505fb15eff5b27c8a710d5c69a42063aed60a9fd60c3ddbe2";
+    const int THEMES_COUNT = 49;
 
     /* sha256 of each --help. */
     const string WALLPAPER_HELP = "f152bcdccfef76276e0e06ca8563a901d0c809228d7a434fe01c50537fc3c4ab";
@@ -246,7 +246,7 @@ namespace ThemetoolsTest {
         var r = run ("make-themes", {}, fake, cwd);
         int count;
         string sum = folder_hash (themes, out count);
-        check ("make-themes writes the 123 published themes, byte for byte as recorded",
+        check ("make-themes writes the 48 published themes, byte for byte as recorded",
                r.status == 0 && r.out_text == "" && r.err_text == "" && sum == THEMES_HASH && count == THEMES_COUNT,
                @"exit $(r.status), $count files, $sum $(r.err_text)");
         string latte = read (Path.build_filename (themes, "catppuccin-latte.toml"));
@@ -262,7 +262,7 @@ namespace ThemetoolsTest {
             set_mtime (Path.build_filename (themes, n), 1000000000);
         write (Path.build_filename (themes, "dracula.toml"), "changed\n");
         set_mtime (Path.build_filename (themes, "dracula.toml"), 1000000000);
-        FileUtils.unlink (Path.build_filename (themes, "nord.toml"));
+        FileUtils.unlink (Path.build_filename (themes, "panda.toml"));
         r = run ("make-themes", {}, fake, cwd);
         string[] rewritten = {};
         foreach (var n in names_in (themes))
@@ -270,17 +270,17 @@ namespace ThemetoolsTest {
                 rewritten += n;
         sum = folder_hash (themes, out count);
         check ("make-themes leaves an unchanged theme alone (its mtime), and writes a changed or missing one again",
-               r.status == 0 && sum == THEMES_HASH && string.joinv (" ", rewritten) == "dracula.toml nord.toml",
+               r.status == 0 && sum == THEMES_HASH && string.joinv (" ", rewritten) == "dracula.toml panda.toml",
                @"exit $(r.status), rewritten: $(string.joinv (" ", rewritten))");
 
-        string north = Path.build_filename (themes, "nord.toml");
-        string was = read (north);
+        string mine = Path.build_filename (themes, "panda.toml");
+        string was = read (mine);
         string own = "# Made with Settings → Theme maker\n" + was;
-        write (north, own);
+        write (mine, own);
         r = run ("make-themes", {}, fake, cwd);
-        check ("make-themes leaves a theme of your own with one of its names, and says so", r.status == 0 && read (north) == own
-               && r.err_text == "make-themes: themes/nord.toml is one of your own, so it stays as it is.\n", @"$(r.status) $(r.err_text)");
-        write (north, was);
+        check ("make-themes leaves a theme of your own with one of its names, and says so", r.status == 0 && read (mine) == own
+               && r.err_text == "make-themes: themes/panda.toml is one of your own, so it stays as it is.\n", @"$(r.status) $(r.err_text)");
+        write (mine, was);
 
         // what stops it: said with its name, what's wrong and what to do; exit 1
         string mocha = Path.build_filename (themes, "catppuccin-mocha.toml");
@@ -295,15 +295,15 @@ namespace ThemetoolsTest {
                r.status == 1 && r.out_text == "" && r.err_text == "make-themes: themes/catppuccin-mocha.toml has no [colors] section, "
                + "and every theme is written from it. Put it back, then run make-themes again.\n", @"$(r.status) $(r.err_text)");
         FileUtils.rename (mocha + ".away", mocha);
-        FileUtils.unlink (Path.build_filename (themes, "nord.toml"));
+        FileUtils.unlink (Path.build_filename (themes, "panda.toml"));
         FileUtils.chmod (themes, 0555);
         r = run ("make-themes", {}, fake, cwd);
         FileUtils.chmod (themes, 0755);
         check ("make-themes that can't write a theme names it, why, and what to do, exit 1",
-               r.status == 1 && r.out_text == "" && r.err_text == "make-themes: couldn't write themes/nord.toml (permission denied). "
+               r.status == 1 && r.out_text == "" && r.err_text == "make-themes: couldn't write themes/panda.toml (permission denied). "
                + "Check the folder, then run make-themes again.\n", @"$(r.status) $(r.err_text)");
         // a theme file that isn't UTF-8 is written again; the template says so, as itself
-        write (Path.build_filename (themes, "nord.toml"), "# \xff\n");
+        write (Path.build_filename (themes, "panda.toml"), "# \xff\n");
         r = run ("make-themes", {}, fake, cwd);
         sum = folder_hash (themes, out count);
         check ("make-themes writes a theme that isn't UTF-8 again", r.status == 0 && r.err_text == "" && sum == THEMES_HASH,
@@ -316,23 +316,23 @@ namespace ThemetoolsTest {
         write (mocha, MOCHA);
 
         // a folder where a theme belongs: it can't be read, and that's what's said
-        string nord = Path.build_filename (themes, "nord.toml");
-        FileUtils.unlink (nord);
-        DirUtils.create (nord, 0755);
+        string panda = Path.build_filename (themes, "panda.toml");
+        FileUtils.unlink (panda);
+        DirUtils.create (panda, 0755);
         r = run ("make-themes", {}, fake, cwd);
-        DirUtils.remove (nord);
+        DirUtils.remove (panda);
         check ("make-themes that can't read a theme there names it, why, and what to do, exit 1",
-               r.status == 1 && r.out_text == "" && r.err_text.has_prefix ("make-themes: couldn't read themes/nord.toml (")
+               r.status == 1 && r.out_text == "" && r.err_text.has_prefix ("make-themes: couldn't read themes/panda.toml (")
                && r.err_text.has_suffix ("). Check the folder, then run make-themes again.\n"), @"$(r.status) $(r.err_text)");
 
         // a write that fails halfway (files may be 1 KiB at most here) leaves the old theme whole
-        write (Path.build_filename (themes, "nord.toml"), "the old one\n");
+        write (Path.build_filename (themes, "panda.toml"), "the old one\n");
         r = run ("sh", { "-c", "trap '' XFSZ; ulimit -f 1; exec \"$0\"", Path.build_filename (tree, "bin/make-themes") }, fake, cwd);
         check ("make-themes that can't write a whole theme keeps the old one, says why, and leaves nothing behind, exit 1",
-               r.status == 1 && r.err_text == "make-themes: couldn't write themes/nord.toml (file too large). Check the folder, "
-               + "then run make-themes again.\n" && read (Path.build_filename (themes, "nord.toml")) == "the old one\n"
+               r.status == 1 && r.err_text == "make-themes: couldn't write themes/panda.toml (file too large). Check the folder, "
+               + "then run make-themes again.\n" && read (Path.build_filename (themes, "panda.toml")) == "the old one\n"
                && names_in (themes).length == THEMES_COUNT,
-               @"$(r.status) $(r.err_text) $(read (Path.build_filename (themes, "nord.toml")).length) bytes");
+               @"$(r.status) $(r.err_text) $(read (Path.build_filename (themes, "panda.toml")).length) bytes");
         r = run ("make-themes", {}, fake, cwd);   // as it was, for what comes next
     }
 
@@ -391,7 +391,7 @@ namespace ThemetoolsTest {
             "--theme  x.png", "wallpaper: --theme needs a theme name: `rice theme` lists them." + see,   // an empty name
             "--theme --lofi", "wallpaper: --theme needs a theme name: `rice theme` lists them." + see,
             "--nope", "wallpaper: unknown option --nope." + see,
-            "--theme nord --theme dracula", "wallpaper: unknown option --theme." + see,
+            "--theme panda --theme dracula", "wallpaper: unknown option --theme." + see,
             "--lofi --space --hacker", "wallpaper: one scene at a time: pick --lofi or --space or --hacker." + see,
             "a b", "wallpaper: give OUT.png, or OUT.png WIDTH HEIGHT (in pixels), or neither." + see,
             "a 0 5", "wallpaper: give OUT.png, or OUT.png WIDTH HEIGHT (in pixels), or neither." + see,

@@ -5,19 +5,4 @@
 # Find an ID with:  ls /usr/share/applications
 # A change shows the next time the app drawer opens.
 
-bitwarden
-brave-browser
-discord
-org.kde.dolphin
-freetube
-gimp
-org.godotengine.Godot
-org.kde.kdenlive
 kitty
-onlyoffice-desktopeditors
-signal
-unityhub
-vlc
-emde
-filezilla
-blender

@@ -810,7 +810,7 @@ string[] app (string name) {   // Exec, Categories, more
             return {"dolphin %u", "Qt;KDE;System;FileTools;FileManager;", ""};
         case "thunar":
             return {"thunar %F", "System;FileTools;FileManager;", ""};
-        case "hyppuccin-files":   // as install.sh writes it: no MimeType, no FileManager
+        case "hyppuccin-files":   // as install.sh writes it: no FileManager
             return {"kitty --class files -e files %f", "Utility;", ""};
         default:   // yazi
             return {"yazi %u", "Utility;Core;System;FileTools;FileManager;ConsoleOnly;", "Terminal=true\n"};
@@ -831,8 +831,8 @@ void file_manager () {
         {"never kitty, even as the default for folders", "kitty-open thunar", "kitty-open", "thunar HOME"},
         {"Files, once it's your default for folders (Settings → Default apps)", "kitty-open hyppuccin-files",
          "hyppuccin-files", "kitty --class files -e files HOME"},
-        {"Files never by itself: with no other file manager, the notification", "kitty-open hyppuccin-files", "",
-         "notify-send -a File manager"}
+        {"Files by itself, as it comes: kitty opens folders too", "hyppuccin-files", "", "kitty --class files -e files HOME"},
+        {"another file manager you chose, with Files there", "hyppuccin-files thunar", "thunar", "thunar HOME"}
     };
     for (var i = 0; i < cases.length[0]; i++) {
         var c = @"$base_dir/case-$i";
@@ -845,8 +845,10 @@ void file_manager () {
         foreach (var a in cases[i, 1].split (" ")) {
             var how = app (a);
             write (@"$apps_dir/$a.desktop", @"[Desktop Entry]\nType=Application\nName=$a\nExec=$(how[0])\n"
-                   + @"Categories=$(how[1])\n" + (a != "hyppuccin-files" ? "MimeType=inode/directory;\n" : "") + how[2]);
+                   + @"Categories=$(how[1])\nMimeType=inode/directory;\n" + how[2]);
         }
+        if ("hyppuccin-files" in cases[i, 1])   // as update-desktop-database writes it: install.sh runs it
+            write (@"$apps_dir/mimeinfo.cache", "[MIME Cache]\ninode/directory=hyppuccin-files.desktop;\n");
         if (cases[i, 2] != "")
             write (config + "/mimeapps.list", @"[Default Applications]\ninode/directory=$(cases[i, 2]).desktop\n");
         FileUtils.unlink (calls);

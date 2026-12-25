@@ -1,13 +1,12 @@
 /* Super + E: your file manager, in your home folder (bin/file-manager).
  *
- * It opens the file manager you install: any app that calls itself one (FileManager in
- * its desktop file's Categories). With several, your default for folders wins (Settings →
- * Default apps, or `xdg-mime default NAME.desktop inode/directory`); with none, a
+ * It opens what opens your folders: Files, hyppuccin's own file manager (bin/files), until
+ * you choose another one (Settings → Default apps, or `xdg-mime default NAME.desktop
+ * inode/directory`). When that isn't a file manager, it opens one you installed: an app that
+ * calls itself one (FileManager in its desktop file's Categories). With none, a
  * notification says how to get one. File managers that run in a terminal (yazi, ranger…)
  * open in kitty. To always run one command instead, set fileManager in hypr/hyprland.lua.
- * Starting an app is tools/launch.vala's job, which the app drawer and Files share. Files,
- * hyppuccin's own file manager (bin/files), opens here once it's your default for folders
- * (Settings → Default apps), never by itself: until then it opens from the app drawer. */
+ * Starting an app is tools/launch.vala's job, which the app drawer and Files share. */
 namespace FileManager {
     const string DOC = """
 file-manager opens your file manager in your home folder (Super + E).
@@ -15,7 +14,7 @@ file-manager opens your file manager in your home folder (Super + E).
   file-manager           open it (with none installed, a notification says how to get one)
   file-manager --help    this text
 
-Several installed: your default for folders wins (Settings → Default apps, or
+It's Files, until you choose another one in Settings → Default apps (or with
 xdg-mime default NAME.desktop inode/directory).
 """;
 
@@ -25,7 +24,7 @@ xdg-mime default NAME.desktop inode/directory).
 
     /* The file manager to open, or null. The default app for folders counts when it's a
      * file manager or Files (kitty opens folders too, and isn't one); else the first file
-     * manager installed. Files is never found by itself (tools/mimeapps.vala). */
+     * manager installed. */
     public AppInfo? pick () {
         var default_app = AppInfo.get_default_for_type ("inode/directory", false);
         if (default_app != null && Mimeapps.on_super_e (default_app))
