@@ -9,8 +9,8 @@
 @define-color insensitive_fg_color      #6c7086;
 @define-color borders                   #3a3c50;
 @define-color accent_color              #89b4fa;
-@define-color accent_bg_color           #3e5487;
-@define-color accent_fg_color           #f2f4fd;
+@define-color accent_bg_color           #89b4fa;
+@define-color accent_fg_color           #11111b;
 @define-color warning_color             #f9e2af;
 @define-color error_color               #f38ba8;
 @define-color success_color             #a6e3a1;

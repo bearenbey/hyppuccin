@@ -1,0 +1,16 @@
+[Unit]
+Description=hyppuccin's notifications
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+# not Type=dbus: `rice apply` has it start itself again, and its bus name is gone for a moment
+Type=exec
+ExecStart=%h/.config/hypr/../bin/notifications
+Restart=on-failure
+# what a notification opened (a link in the browser) isn't part of it, and outlives it
+KillMode=process
+
+[Install]
+WantedBy=graphical-session.target

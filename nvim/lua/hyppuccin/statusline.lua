@@ -172,7 +172,7 @@ local function todos(buf)
   if not cache or cache[1] ~= tick then
     local done, all = 0, 0
     for _, line in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
-      local box = line:match("^%s*[-*+] %[(.)%]")
+      local box = (line .. " "):match("^%s*[-*+] %[(.)%]%s") -- not a link, [1](address)
       if box then
         all = all + 1
         if box == "x" or box == "X" then
@@ -225,7 +225,7 @@ local function progress()
   if not ok or status == "" then
     return ""
   end
-  return hl("HyStatusProgress", esc(status:sub(1, 60)))
+  return hl("HyStatusProgress", esc(vim.fn.strcharpart(status, 0, 60)))
 end
 
 -- ── The line ─────────────────────────────────────────────────────────────
@@ -235,7 +235,8 @@ function M.render()
   local buf = vim.api.nvim_win_get_buf(win)
   local plain = vim.bo[buf].buftype ~= "" or SPECIAL[vim.bo[buf].filetype]
   local left = mode() .. hl("HyStatus", " ") .. file(buf)
-  local right = item(I.folder, esc(vim.fn.fnamemodify(vim.fn.getcwd(), ":t")) .. " ")
+  local cwd = vim.fn.getcwd()
+  local right = item(I.folder, esc(cwd == "/" and cwd or vim.fn.fnamemodify(cwd, ":t")) .. " ")
   if plain then
     return left .. hl("HyStatus", "%=") .. right
   end

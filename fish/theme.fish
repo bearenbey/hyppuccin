@@ -16,7 +16,7 @@ set -g fish_color_comment 9399b2
 set -g fish_color_error f38ba8
 set -g fish_color_valid_path --underline
 set -g fish_color_autosuggestion 7f849c
-set -g fish_color_selection --background=363a5c
+set -g fish_color_selection --background=3e5487
 set -g fish_color_search_match --background=363a5c
 set -g fish_color_history_current --bold
 set -g fish_color_cancel f38ba8 --reverse

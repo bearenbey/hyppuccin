@@ -1,8 +1,8 @@
 # shellcheck shell=bash disable=SC2034
 # tools/term.sh — hyppuccin's look in a terminal (DESIGN.md → Terminal output), for
-# bash: install.sh and the pop-up scripts in hypr/scripts source it. tools/term.py is
-# the same for Python; arch-install.sh keeps a copy, because it's downloaded and run
-# on its own.
+# bash: install.sh and the pop-up scripts in hypr/scripts source it. tools/term.vala
+# is the same for the Vala programs; arch-install.sh keeps a copy, because it's
+# downloaded and run on its own.
 #
 #   title TEXT [NOTE] [ICON]
 #                       once, at the top; NOTE in muted (the version, the folder);
@@ -28,8 +28,8 @@
 #   caption TEXT        names a group of lines
 #   yes_no TEXT y|n     a question, lined up like info; Enter takes the default, shown
 #                       in capitals ([Y/n]); 0 for yes. Only for what can't be undone
-#   status [TEXT]       a line the next one replaces (in a terminal): what's happening
-#                       now; with no TEXT it clears it (as term.py's status)
+#   status [TEXT]       a line the next one replaces: what's happening now. With no
+#                       TEXT it clears it. Only a terminal shows it (as Term.status)
 #   run CMD…            runs it; with DRY=1 only logs it (VERBOSE=1 shows it)
 #   live CMD…           runs another program quietly: its output goes to LIVE_OUT and
 #                       the log, and a terminal shows its latest line meanwhile
@@ -75,10 +75,13 @@ if (( TERM_TTY )); then
     unset _theme
 fi
 
+LOG_STOPPED=
 _log() {   # _log LINE…: into the log, without colours
-    [[ -n $LOG ]] || return 0
+    [[ -n $LOG && -z $LOG_STOPPED ]] || return 0
     local l
-    for l; do printf '%s\n' "${l//$'\e['*([0-9;])m/}"; done >> "$LOG"
+    { for l; do printf '%s\n' "${l//$'\e['*([0-9;])m/}"; done >> "$LOG"; } 2>/dev/null && return
+    LOG_STOPPED=1   # said once: a log that can't be written doesn't end what it's the log of
+    _stderr "$(_line "$C_yellow" "$I_WARN" "The log can't be written any more, so it stops here. Is the disk full?")"
 }
 _line() { printf '%s   %s%s%s  %s\n' "$TERM_IN" "$1" "$2" "$R" "$3"; }   # an icon line under a step
 _stderr() {   # _stderr LINE: onto stderr. Colours and icons follow stdout, so when stdout
@@ -114,7 +117,7 @@ _would() {   # WOULD = TEXT, or in a dry run (DRY=1) what it would do: "Linked 1
     local verb=${1%% *} base
     case $verb in
         Added) base="add" ;; Built) base="build" ;; Copied) base="copy" ;; Downloaded) base="download" ;;
-        Drew) base="draw" ;; Filtered) base="filter" ;; Installed) base="install" ;; Linked) base="link" ;; Made) base="make" ;;
+        Drew) base="draw" ;; Installed) base="install" ;; Linked) base="link" ;; Made) base="make" ;;
         Rebuilt) base="rebuild" ;; Reloaded) base="reload" ;; Removed) base="remove" ;; Set) base="set" ;;
         Turned) base="turn" ;; Wrote) base="write" ;;
         *) return 0 ;;
@@ -141,12 +144,23 @@ error() { _stderr "$(_line "$C_red" "$I_BAD" "$1")"; _log "   error: $1"; }   # 
 info() { printf '%s%s\n' "$IN" "$1"; _log "      $1"; }
 note() { printf '%s%s%s%s\n' "$IN" "$C_muted" "$1" "$R"; _log "      $1"; }
 caption() { printf '%s%s%s%s%s\n' "$IN" "$B" "$C_teal" "${1^^}" "$R"; _log "      ${1^^}"; }
+tty_there() { { : </dev/tty; } 2>/dev/null; }   # a terminal to answer in
 yes_no() {   # yes_no "question" y|n → 0 for yes (arch-install.sh has the same)
-    local def=$2 ans
-    read -rp "$IN$1 [$([[ $def == y ]] && echo Y/n || echo y/N)]: " ans </dev/tty || true
+    local def=$2 ans=
+    if tty_there; then   # with no terminal it's the default
+        # keys typed before the question aren't an answer to it
+        { while read -rsn 1000 -t 0.01 _ </dev/tty; do :; done; } 2>/dev/null
+        read -rp "$IN$1 [$([[ $def == y ]] && echo Y/n || echo y/N)]: " ans </dev/tty || { echo; return 1; }   # Ctrl + D is no
+    fi
     [[ ${ans:-$def} =~ ^[Yy] ]]
 }
+any_key() {   # the end of a pop-up: it stays until a key is pressed, and one pressed before that doesn't count
+    echo; note "Press any key to close"
+    { while read -rsn 1000 -t 0.01 _ </dev/tty; do :; done; } 2>/dev/null
+    read -rsn1
+}
 die() {
+    if (( TERM_TTY )); then status ''; fi   # first: the next line would run into a status line still there
     _same
     _stderr "$TERM_IN$C_red$I_BAD$R  $1"
     _log "error: $1"
@@ -164,10 +178,10 @@ took() {
     elif (( s < 3600 )); then echo "$((s / 60)) min $((s % 60)) s"
     else echo "$((s / 3600)) h $((s % 3600 / 60)) min"; fi
 }
-tilde() { printf '%s' "${1/#"$HOME"/\~}"; }
+tilde() { if [[ $1/ == "$HOME"/* ]]; then printf '~%s' "${1#"$HOME"}"; else printf '%s' "$1"; fi; }   # ~/… under your home
 TERM_COLS=
-status() {   # status [TEXT]: see the top. Without a terminal, only a TEXT is printed, as a line
-    if (( ! TERM_TTY )); then [[ -z ${1:-} ]] || printf '%s\n' "$1"; return 0; fi
+status() {   # status [TEXT]: see the top. Without a terminal it prints nothing
+    (( TERM_TTY )) || return 0
     if [[ -z $TERM_COLS ]]; then   # once: a scan calls this for every file
         TERM_COLS=$(stty size </dev/tty 2>/dev/null) || TERM_COLS=
         TERM_COLS=${TERM_COLS#* }; (( ${TERM_COLS:-0} > 20 )) || TERM_COLS=80
@@ -224,8 +238,9 @@ live() {   # live CMD…: run a program quietly (see the top). Returns its exit 
     fi
     _live_log
     if (( status )); then
-        tail -n 12 "$LIVE_OUT" | while IFS= read -r line; do
-            _plain "$line"; _stderr "$IN$C_muted${PLAIN:0:${width:-${#PLAIN}}}$R"   # whole lines without a terminal
+        [[ -t 2 ]] || width=   # whole lines without a terminal, and in a file (2>FILE)
+        tail -n 12 "$LIVE_OUT" | while IFS= read -r line || [[ -n $line ]]; do
+            _plain "$line"; _stderr "$IN$C_muted${PLAIN:0:${width:-${#PLAIN}}}$R"
         done
     fi
     return "$status"
@@ -235,4 +250,7 @@ _plain() {   # PLAIN = a line of program output as one plain line: a progress ba
     PLAIN=${1%$'\r'}; PLAIN=${PLAIN##*$'\r'}
     PLAIN=${PLAIN//$'\e['*([0-9;?])[a-zA-Z]/}; PLAIN=${PLAIN//$'\t'/ }
 }
-_live_log() { if [[ -n $LOG ]]; then cat "$LIVE_OUT" >> "$LOG"; fi; }
+_live_log() {   # its last line ended, if it wasn't. A log that can't be written ends nothing here either
+    [[ -n $LOG && -z $LOG_STOPPED ]] || return 0
+    { sed '$a\' "$LIVE_OUT" >> "$LOG"; } 2>/dev/null || _log ""
+}

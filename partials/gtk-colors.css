@@ -1,7 +1,0 @@
-/* Theme colours as GTK named colours: use them as @accent, @base, alpha(@red, 0.5) … */
-<% for name, value in c.items() %>@define-color {{ "%-12s" | format(name) }}{{ value }};
-<% endfor %>
-/* outer 1px outline of rounded surfaces (rice.toml shape.border_opacity) */
-@define-color outline      alpha(@border, {{ shape.border_opacity }});
-/* frosted background (rice.toml [glass]); Hyprland blurs behind it */
-@define-color glass        alpha(@base, {{ glass.opacity }});

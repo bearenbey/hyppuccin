@@ -5,11 +5,11 @@ font_family {{ font.mono }}
 font_size   {{ (font.term_size * a11y.text_scale) | pt }}
 
 # the frame around the terminal: design values from rice.toml (DESIGN.md). The text
-# sits a window gap (gaps_out) from the edge; split borders are as wide as window borders.
-window_padding_width  {{ layout.gaps_out }}
+# sits a window gap (gaps_out, in the points kitty takes) from the edge; split borders are as wide as window borders.
+window_padding_width  {{ layout.gaps_out | pt }}
 window_border_width   {{ layout.border_size }}px
-tab_bar_margin_width  {{ space.xs }}
-tab_bar_margin_height {{ space.xs }} 0
+tab_bar_margin_width  {{ space.xs | pt }}
+tab_bar_margin_height {{ space.xs | pt }} 0
 bell_on_tab           "{{ glyph("F009E") }} "
 tab_activity_symbol   "{{ glyph("F09DE") }} "
 # a zoomed tab (the stack layout) carries the fullscreen glyph, as in tmux
@@ -36,7 +36,7 @@ background            {{ c.base }}
 background_opacity    {{ glass.opacity }}
 
 selection_foreground  {{ c.bright }}
-selection_background  {{ c.selection }}
+selection_background  {{ c.accent_bg }}
 
 cursor                {{ c.accent }}
 cursor_text_color     {{ c.base }}

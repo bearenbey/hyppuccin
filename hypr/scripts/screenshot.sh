@@ -16,7 +16,7 @@ case ${1:-} in
     region) exec hyprshot -o "$DIR" -m region ;;
     window) exec hyprshot -o "$DIR" -m window ;;
     screen)
-        # Opened from the app drawer, rofi is still fading out (layersOut, ~150 ms):
+        # Opened from the app drawer, it is still fading out (layersOut, ~150 ms):
         # wait it out, or the picture has it in
         sleep 0.3
         exec hyprshot -o "$DIR" -m active -m output ;;

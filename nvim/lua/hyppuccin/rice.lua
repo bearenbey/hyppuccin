@@ -62,7 +62,7 @@ end
 function M.theme_names()
   local names = {}
   for name, kind in vim.fs.dir(M.themes) do
-    if kind == "file" and name:match("%.toml$") then
+    if kind ~= "directory" and name:match("%.toml$") then
       names[#names + 1] = name:gsub("%.toml$", "")
     end
   end
@@ -87,7 +87,6 @@ end
 --   own          [nvim] theme as written: "" follows the desktop
 --   theme        the theme Neovim shows: [nvim] theme, or the desktop's when that is ""
 --   transparent  [nvim] transparent: let kitty's frosted glass show through
---   notes        [nvim] notes: the notes folder
 function M.settings()
   local lead = M.read(M.lead) or {}
   local nv = type(lead.nvim) == "table" and lead.nvim or {}
@@ -98,16 +97,18 @@ function M.settings()
     own = own,
     theme = own ~= "" and own or desktop,
     transparent = nv.transparent ~= false,
-    notes = vim.fs.normalize(type(nv.notes) == "string" and nv.notes ~= "" and nv.notes or "~/Notes"),
   }
 end
 
 -- Run the `rice` tool (rice set …, rice theme …). on_done(ok, message) runs on the
 -- main loop; without on_done it waits and returns ok, message.
 function M.run(args, on_done)
-  local cmd = vim.list_extend({ M.root .. "/rice" }, args)
+  local cmd = vim.list_extend({ M.root .. "/bin/rice" }, args)
   local function result(r)
     local msg = vim.trim((r.stderr ~= "" and r.stderr) or r.stdout or "")
+    if msg == "" and r.code == 124 then -- wait() gave up
+      msg = "rice didn't answer in 15 seconds. Try again."
+    end
     return r.code == 0, msg
   end
   if not on_done then

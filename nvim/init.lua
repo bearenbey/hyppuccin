@@ -1,6 +1,6 @@
 -- hyppuccin Neovim. Colours come from the desktop's theme (rice.toml + themes/),
 -- and follow it when it changes. The keys are all Neovim's own (DESIGN.md → Stock
--- keys only); hyppuccin's parts open with commands (:Dashboard, :Themes, :Note …),
+-- keys only); hyppuccin's parts open with commands (:Dashboard, :Themes …),
 -- which have no key until you give one (Settings → Shortcuts → Neovim), and
 -- :Cheatsheet lists the keys worth knowing and the commands.
 
@@ -30,7 +30,14 @@ if ok then
     ui = {
       border = "rounded",
       backdrop = 100,
-      icons = { loaded = "\u{F05E0}", not_loaded = "\u{F0766}", lazy = "\u{F04B2} " }, -- Material Design
+      -- Material Design glyphs (DESIGN.md → Icons), for all of lazy.nvim's own
+      icons = {
+        loaded = "\u{F05E0}", not_loaded = "\u{F0766}", lazy = "\u{F04B2} ", plugin = "\u{F03D6} ",
+        cmd = "\u{F018D} ", config = "\u{F0493}", debug = "\u{F09DE} ", event = "\u{F0241} ", favorite = "\u{F04CE} ",
+        ft = "\u{F0224} ", import = "\u{F02FA} ", init = "\u{F0493} ", keys = "\u{F030C} ", require = "\u{F08B1} ",
+        runtime = "\u{F0493} ", source = "\u{F0174} ", start = "\u{F040A} ", task = "\u{F012C} ",
+        list = { "\u{F09DE}", "\u{F0142}", "\u{F04CE}", "\u{F0374}" },
+      },
     },
     performance = {
       rtp = {

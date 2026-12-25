@@ -1,0 +1,23 @@
+# Apps shown in the app drawer (Super + R): an installed app that isn't listed
+# here is hidden. Settings, hyppuccin's tools and your own entries in
+# ~/.local/share/applications always show.
+# One desktop-file ID per line (the file name without ".desktop").
+# Find an ID with:  ls /usr/share/applications
+# A change shows the next time the app drawer opens.
+
+bitwarden
+brave-browser
+discord
+org.kde.dolphin
+freetube
+gimp
+org.godotengine.Godot
+org.kde.kdenlive
+kitty
+onlyoffice-desktopeditors
+signal
+unityhub
+vlc
+emde
+filezilla
+blender

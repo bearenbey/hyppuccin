@@ -1,13 +1,13 @@
 # hyppuccin design
 
 Everything hyppuccin draws itself follows this page. The bar and its drawers,
-Settings, the rofi menus, the notifications, the volume pop-up, the lock screen,
-the website at hyppuccin.org, and the programs behind them all. First, what
-hyppuccin won't do, because anything new meets it first. Then who changes
-hyppuccin, the principles, and the rules for programs. Then the values, the
-icons and the words, and the kit they make. Then the places that differ and why,
-how to build something new, and the website. And last, what doesn't follow this
-page yet.
+Settings, the menus, the notifications, the volume pop-up, the lock screen, the
+terminal apps, the viewer, the website at hyppuccin.org, and the programs behind
+them all. First, what hyppuccin won't do, because anything new meets it first.
+Then who changes hyppuccin, the principles, and the rules for programs. Then the
+values, the icons and the words, and the kit they make. Then the places that
+differ and why, how to build something new, and the website. And last, what
+doesn't follow this page yet.
 
 **The rule:** what's new is made from what's here. When a piece is missing, it
 comes here first, then into the kit, and only then into use. When a rule is in
@@ -35,7 +35,7 @@ flowchart TD
     build --> check["Check it: rice check, the tests, and pictures<br>in a dark and a light theme, at two text sizes"]
 ```
 
-> Agreed on 2026-12-16. The date moves whenever this page changes, but not for
+> Agreed on 2026-12-25. The date moves whenever this page changes, but not for
 > its last section, which lists what's still open.
 
 
@@ -57,27 +57,27 @@ the top of this page, and #10 never changes.
 4. **hyppuccin will NOT carry or run ads: none in it, none for it.** Nothing in
    hyppuccin, and nothing on its website, is an ad or an affiliate link. And
    hyppuccin pays for no ads, anywhere.
-5. **hyppuccin will NOT promote itself, or ask anyone else to, on any platform.**
-   hyppuccin has no social accounts, and posts nowhere. It never asks for stars,
-   reviews or links, and it isn't submitted to lists. It just says clearly what
-   it is, on hyppuccin.org and in this repository, and the site is registered
-   with search engines. Whoever looks for it, finds it.
+5. **hyppuccin will NOT promote itself, or ask anyone else to, on any
+   platform.** hyppuccin has no social accounts, and posts nowhere. It never
+   asks for stars, reviews or links, and it isn't submitted to lists. It just
+   says clearly what it is, on hyppuccin.org and in this repository, and the
+   site is registered with search engines. Whoever looks for it, finds it.
 6. **hyppuccin will NOT argue about distros, its own included.** It never ranks
-   itself against another distro: never better, faster or safer, and never worse.
-   Other distros come up only to thank them, to point people their way, as the
-   donate panel does, or in the homepage's two jokes about it: benchmark bars
-   and a "vs." table, where hyppuccin and every other distro tie. Arch comes up
-   as what hyppuccin is built on. When someone criticises hyppuccin, the answer
-   is a reply or a fix.
-7. **hyppuccin will NOT run a package repository of its own: Arch's are enough.**
-   Every package comes from Arch's repositories or the AUR. The ISO brings the
-   few it needs in a folder of its own, and the installer removes them, all but
-   paru.
+   itself against another distro: never better, faster or safer, and never
+   worse. Other distros come up only to thank them, to point people their way,
+   as the donate panel does, or in the homepage's two jokes about it: benchmark
+   bars and a "vs." table, where hyppuccin and every other distro tie. Arch
+   comes up as what hyppuccin is built on. When someone criticises hyppuccin,
+   the answer is a reply or a fix.
+7. **hyppuccin will NOT run a package repository of its own: Arch's are
+   enough.** Every package comes from Arch's repositories or the AUR. The ISO
+   brings the few it needs in a folder of its own, and the installer removes
+   them.
 8. **hyppuccin will NOT update itself: nothing changes until you run it.** Every
    half hour the bar looks for package updates, and shows how many are waiting.
-   Installing them is up to you, always. `hyppuccin update --dry-run` shows what
-   hyppuccin's own update would change, and your old files are kept in
-   `~/.local/state/rice/update-<date>/`.
+   Installing them is up to you, always. hyppuccin's own update waits for you
+   too, and `hyppuccin update --dry-run` shows what it would change. When you
+   run it, your old files are kept in `~/.local/state/rice/update-<date>/`.
 9. **hyppuccin will NOT try to impress anyone.** Say what it does, and stop
    there. Benchmark results, user counts and words like "blazing fast" stay out.
    The joke bars (#6) give no result: every bar is the same. Screenshots are
@@ -93,7 +93,7 @@ the top of this page, and #10 never changes.
 **Only hyppuccin pushes to its repository or merges into it.** Pull requests
 aren't taken from anyone, and nobody else gets write access. There are no
 exceptions, however small the fix, however good the idea, however close the
-friend. It changes the way the list above does: only by the rule at the top.
+friend. This rule changes as the list above does: only by the rule at the top.
 
 Why:
 
@@ -101,11 +101,11 @@ Why:
   the repository to every install that runs it, and it all runs there: the
   updater itself, `rice`, `install.sh`, the login screen. Code someone hands in
   can hide what it does, and reading only lowers the odds. Arch and the apps
-  answer for their own. This repository takes none, so nothing in it is a
+  answer for their own. This repository takes none, so no code in it is a
   stranger's.
 - **hyppuccin answers for all of it.** When something breaks, or a promise on
   this page isn't kept, hyppuccin answers for it. It can only answer for code it
-  knows line by line, and it knows only what it wrote.
+  knows line by line, and it knows best what it wrote.
 
 **Want to push something? Push it to your own fork.** Fork the repository, and
 point your install at it with `hyppuccin source ADDRESS`. Push your
@@ -138,15 +138,20 @@ hyppuccin's words, each with what it means here. Thank you, GNOME design team.
   - The bar tells you, at a glance, what's going on.
   - A drawer holds one subject and its everyday controls.
   - Settings keeps what you change once in a while.
-  - A rofi menu finds something and takes you there.
+  - A menu finds something and takes you there.
+  - A terminal app does work that fits in text and lists. Notes writes and finds
+    your notes. Files finds, copies and moves your files. Music plays your
+    music. Videos finds your videos and plays them in mpv. Logs shows the logs
+    hyppuccin keeps.
+  - The viewer shows a picture or a PDF.
 
   When a feature needs a second subject, it gets a drawer or a Settings page of
   its own.
-- **Show a little, and more on request.** The bar shows its icons, and the values
-  slide out when you hover. What you rarely need waits behind ‹. A drawer opens
-  when you click. In Settings, the advanced rows wait behind a disclosure row.
-  Anything new opens up in the same order, as far as its job needs: the bar,
-  then a drawer, then Settings.
+- **Show a little, and more on request.** The bar shows its icons, and the
+  values slide out when you hover. What you rarely need waits behind ‹. A drawer
+  opens when you click. In Settings, the advanced rows wait behind a disclosure
+  row. Anything new opens up in the same order, as far as its job needs: the
+  bar, then a drawer, then Settings.
 - **Keep frequent things close and rare things further away.** The control you
   use every day sits at the top of its drawer. Rare actions go to its footer, or
   to Settings.
@@ -157,7 +162,9 @@ flowchart TD
     job -- "what's going on,<br>at a glance" --> bar["The bar"]
     job -- "one subject and its<br>everyday controls" --> drawer["A drawer"]
     job -- "what you change<br>once in a while" --> settings["Settings"]
-    job -- "finding something<br>and going there" --> menu["A rofi menu"]
+    job -- "finding something<br>and going there" --> menu["A menu"]
+    job -- "work that fits<br>in text and lists" --> terminal["A terminal app"]
+    job -- "showing a picture<br>or a PDF" --> viewer["The viewer"]
     bar -. "a click opens more" .-> drawer
     drawer -. "rare actions" .-> settings
 ```
@@ -191,16 +198,47 @@ flowchart TD
   Neovim's commands keys of their own choosing. When a key's stock job would
   break a rule on this page, the key asks first: Super + M asks before logging
   out.
-- **Inside its own windows, keys do what they do everywhere.** In the drawers,
-  menus and Settings: Esc closes, the arrows move, Enter picks, Space plays or
-  pauses, Home goes back to the start (today, in the calendar) and Ctrl + Z
-  undoes. Nothing else gets a letter key of its own. An app's windows keep their
-  stock keys, letters included. Neovim's pickers are Telescope's: the first Esc
-  leaves the search field, the second closes. The notification centre keeps
-  swaync's D, Shift + C and 1–9.
+- **Inside its own windows, keys do what they do everywhere.**
+  - In the drawers, the notification centre, menus and Settings: Esc closes, the
+    arrows move, Enter picks, Space plays or pauses, Home goes back to the start
+    (today, in the calendar) and Ctrl + Z undoes.
+  - In the viewer, Esc closes too, Left and Right go to the previous and next
+    picture in its folder, or page, Home and End to the first and the last, and
+    Ctrl + plus, Ctrl + minus and Ctrl + 0 zoom in, zoom out and fit, as in a
+    browser.
+  - In Notes, text keys do what they do in any text field: Shift + an arrow
+    selects, Ctrl + A selects all, Ctrl + C, Ctrl + X and Ctrl + V copy, cut and
+    paste, Ctrl + F finds, and Ctrl + Y redoes (kitty keeps Ctrl + Shift + Z for
+    itself). Delete removes a note, with Undo.
+  - In Files, keys do what they do in any file manager: Enter opens, Backspace
+    and Alt + Up go up a folder, Alt + Left and Alt + Right go back and forward,
+    Alt + Home goes home, Tab moves to the other pane, Insert and Shift + an
+    arrow mark files, F2 renames, F5 and F6 copy and move to the other pane, F7
+    makes a folder, Ctrl + L goes to a place, where F9 unmounts a drive,
+    Ctrl + H shows hidden files, and Delete moves to the Trash, with Undo.
+    Ctrl + A, Ctrl + C, Ctrl + X, Ctrl + V, Ctrl + F and Ctrl + Y do what they
+    do in Notes.
+  - In Music, Tab goes through all the songs, the artists, the albums and your
+    playlists. Enter plays the chosen song and the list on from it, or opens an
+    artist, an album or a playlist, and Esc or Alt + Up goes back; at the top,
+    Esc closes. Space plays or pauses, Left and Right go back and on 10 seconds,
+    and Alt + Left and Alt + Right go to the previous and next song. F7 makes a
+    playlist and F2 renames it, Insert and Shift + an arrow mark songs, and
+    Ctrl + C, Ctrl + X and Ctrl + V copy, cut and paste them into a playlist,
+    after the chosen song. Delete takes songs out of a playlist, or a playlist
+    to the Trash, with Undo.
+  - In Videos, Enter opens a folder or plays the chosen video, and Esc or
+    Alt + Up goes back; at the top, Esc closes.
+  - In Logs, Enter opens a log, typing finds lines in it, Ctrl + C copies the
+    lines shown, and Esc or Alt + Up goes back; at the top, Esc closes.
+
+  The five terminal apps show the keys for what can be done now on their last
+  line, and F1 shows every key. Nothing else gets a letter key of its own. An
+  app's windows keep their stock keys, letters included. Neovim's pickers are
+  Telescope's: the first Esc leaves the search field, the second closes.
 - **Remember what people chose.** The app drawer can put the apps you use most
   first. Each workspace keeps its layout, and each monitor keeps its mode,
-  wherever it's plugged in. Nothing asks twice.
+  wherever it's plugged in. What you chose once, it doesn't ask again.
 - **Keep text short.** [Words](#words) says how.
 
 ### Be considerate
@@ -214,9 +252,12 @@ flowchart TD
 - **Offer Undo instead of a question.** What can be undone happens at once, and
   offers Undo: the status line says what happened, with Undo after it, and
   Ctrl + Z does the same. Only what can't be undone asks first: log out, reboot,
-  shut down, remove a printer. In Settings those use the confirm pill, which
-  needs a second click within 3 s. The power menu asks again, with the action
-  and Cancel.
+  shut down, remove a printer, cancel every print job, remove a firewall rule
+  that can't be put back as it was, and delete from the Trash. Notes asks too,
+  before it changes a read-only note, because somebody locked it for a reason.
+  In Settings and the terminal apps it's the confirm pill, which needs a second
+  click, or the same key again, within 3 s. The power menu asks again, with the
+  action and Cancel.
 - **Be quiet by default.** Show the result where the person is already looking:
   the status line under the control, or the icon in the bar. A notification is
   only for when they're looking somewhere else: a job that finished in the
@@ -232,7 +273,7 @@ flowchart TD
     feature -- yes --> control["The control"]
     control --> canUndo{"Can the change<br>be undone?"}
     canUndo -- yes --> atOnce["It happens at once and offers Undo:<br>the status line says what happened,<br>and Ctrl + Z does the same"]
-    canUndo -- no --> asks["It asks first: the confirm pill in Settings<br>(a second click within 3 s), or the power menu<br>asks again with the action and Cancel"]
+    canUndo -- no --> asks["It asks first: the confirm pill (a second click<br>or key within 3 s), or the power menu asks<br>again with the action and Cancel"]
     result["A result"] --> looking{"Is the person looking?"}
     looking -- yes --> there["Show it where they look: the status line<br>under the control, or the icon in the bar"]
     looking -- "no: a job finished in the background,<br>a change from outside, a problem" --> notify["A notification"]
@@ -241,37 +282,38 @@ flowchart TD
 
 ## Programs
 
-Behind every surface is a program: the scripts in `hypr/scripts/`,
-`waybar/scripts/`, `rofi/scripts/` and `tools/`, `rice`, `hyppuccin`, the
-installers, Settings and the tests. Eight rules shape them, and the rules are
-older than all of it: the
+Behind every surface is a program: the ones in `hypr/scripts/`, `desktop/`,
+`tools/` and `plymouth/`, `rice`, `hyppuccin`, the installers, Settings, Notes,
+Files, Music, Videos, Logs, the viewer and the tests. Eight rules shape them,
+and the rules are older than all of it: the
 [Unix philosophy](https://en.wikipedia.org/wiki/Unix_philosophy). The first four
 come from Dennis Ritchie and Ken Thompson's 1974 paper, *The UNIX Time-Sharing
 System*: its three design considerations, the first in two parts. The other four
 come from the foreword Doug McIlroy, E. N. Pinson and B. A. Tague wrote for the
-Bell System Technical Journal's Unix issue (1978).
-They're here in hyppuccin's words, each with what it means here. Thank you,
-Dennis Ritchie, Ken Thompson, Doug McIlroy, E. N. Pinson and B. A. Tague.
+Bell System Technical Journal's Unix issue (1978). They're here in hyppuccin's
+words, each with what it means here. Thank you, Dennis Ritchie, Ken Thompson,
+Doug McIlroy, E. N. Pinson and B. A. Tague.
 
 ### Easy to write, test and run
 
-- **Nothing to compile.** hyppuccin is bash, Python and config files, and they run
-  as they are. `rice apply` draws the templates and reloads what's running, so a
-  change is on screen seconds after it's saved.
-- **Tests in seconds.** `./test` takes about 12 seconds. It works on a scratch
+- **Quick to build.** hyppuccin is Vala, bash and config files. `make` builds
+  only what changed: the desktop in about 15 seconds, a small tool in 2.
+  `rice apply` draws the templates and reloads what's running, so a setting
+  needs no building.
+- **Tests in seconds.** `./test` takes about 50 seconds. It works on a scratch
   copy, with `rice.toml` as shipped, so it can run after every change and leave
   the desktop it runs on as it was. Your own settings never fail it.
 - **Everything runs on its own.** A Settings page opens by itself
-  (`rice-settings power`). A bar script prints its state once (`audio.py text`).
-  The bar daemon runs only the watchers it's given (`bard.py audio net`).
+  (`rice-settings power`). A bar program prints its state once (`audio`).
+  `bard audio net` runs only the watchers it's given.
 
 ### At once, while you use it
 
-- **The desktop changes while you use it.** A setting shows the moment it's
-  made, with no Apply button and no logging out
-  ([Reduce effort](#reduce-effort)). A new theme reaches every app where it
-  is. Where an app reads a change only when it starts, like Qt apps, the row
-  says so.
+- **The desktop changes while you use it.** A setting is on screen about a
+  second after it's made, with no Apply button and no logging out
+  ([Reduce effort](#reduce-effort)). A new theme reaches every app where it is.
+  Where an app reads a change only when it starts, like Qt apps, the row says
+  so.
 - **Long jobs show where they are.** An install or an update shows its step and
   the latest line of the program it runs ([Terminal output](#terminal-output)).
   Nobody waits in silence.
@@ -284,9 +326,9 @@ Dennis Ritchie, Ken Thompson, Doug McIlroy, E. N. Pinson and B. A. Tague.
   radius, and a kit where each piece exists once in each toolkit. A limit that
   makes the whole fit together stays, even when one place would like an extra
   size.
-- **Few dependencies.** Arch's packages, Python with GTK, and bash. A new package
-  goes into `install.sh`'s list, in a group that says what it's for, or with its
-  reason next to it.
+- **Few dependencies.** Arch's packages, Vala with GTK, and bash. Nothing it
+  needs comes from the AUR. A new package goes into `install.sh`'s list, in a
+  group that says what it's for, or with its reason next to it.
 
 ### Made on hyppuccin
 
@@ -306,8 +348,8 @@ Dennis Ritchie, Ken Thompson, Doug McIlroy, E. N. Pinson and B. A. Tague.
   `hyppuccin doctor`, `hyppuccin fetch`, the login screen). Settings is one app,
   with a file for each subject in `settings/pages/`.
 - **A new job gets a new program.** It doesn't become an option of an old one
-  that happens to be close by. Surfaces work the same way: a new subject gets its
-  own drawer or page ([Make it simple](#make-it-simple)).
+  that happens to be close by. Surfaces work the same way: a new subject gets
+  its own drawer or page ([Make it simple](#make-it-simple)).
 
 ### Output another program can read
 
@@ -321,8 +363,8 @@ Dennis Ritchie, Ken Thompson, Doug McIlroy, E. N. Pinson and B. A. Tague.
   the log.
 - **Plain text in and out.** Settings live in `rice.toml`, and state in plain
   text files in `~/.local/state/rice/` (`workspace-layouts` has one line per
-  entry). The bar's scripts hand Waybar JSON. Whatever a person might read or
-  edit is text, and nothing depends on columns lining up.
+  entry). Whatever a person might read or edit is text, and nothing depends on
+  columns lining up.
 - **Arguments first, questions only when they're missing.** Given what it needs,
   a command runs with nobody at the keyboard: `rice theme NAME`,
   `rice wallpaper IMAGE`, `rice set SECTION.KEY VALUE`, and `arch-install.sh`
@@ -349,12 +391,11 @@ Dennis Ritchie, Ken Thompson, Doug McIlroy, E. N. Pinson and B. A. Tague.
 
 ### Tools before hand work
 
-- **A job done the same way twice gets a tool.** 123 of the 125 themes come from
-  published palettes through `tools/make-themes.py` (the other two were tuned by
-  eye), the wallpaper in ten themes'
-  colours from `tools/wallpaper.py`, the boot splash from `plymouth/build.py`,
-  and every shortcut's keys in four apps (Hyprland, kitty, tmux and Neovim) from
-  `tools/shortcuts.py`.
+- **A job done the same way twice gets a tool.** `tools/make-themes.vala` makes
+  123 of the 125 themes from published palettes. The other two were tuned by
+  eye. The wallpaper in ten themes' colours comes from `tools/wallpaper.vala`,
+  the boot splash from `plymouth/build.vala`, and every shortcut's keys in four
+  apps (Hyprland, kitty, tmux and Neovim) from `tools/shortcuts.vala`.
 - **A rule a program can check gets a check.** `rice check` finds colours and
   sizes typed in by hand, and the tests (`./test all`) check what else they can:
   subtitles that fit on one line, each app's stock keys, Undo, the updater
@@ -369,22 +410,23 @@ Dennis Ritchie, Ken Thompson, Doug McIlroy, E. N. Pinson and B. A. Tague.
 
 Every shared value has one home: `rice.toml`, and for colours the theme it
 names. `rice apply` writes them into every app, and app configs and kit code
-call them by name. A colour or a size typed in by hand won't follow a theme or
-a setting, so it's a bug. `rice check` reports a typed colour in any desktop
-file but the themes, their palettes, `rice.toml` and `rice` itself. It reports
-a typed size in the files that draw hyppuccin's own UI: the CSS and configs of
-the bar, the notifications and the volume pop-up, the rofi themes, and the
-Python of the bar's scripts, the drawers and Settings, Pango markup included.
-It can't see a number inside a drawing, or in a template's maths, so those take
-a read.
+call them by name. A colour or a size typed in by hand won't follow a theme or a
+setting, so it's a bug. `rice check` reports a typed colour in any desktop file
+but the themes, their palettes, `rice.toml` and `rice` itself. Plain black and
+white pass: they make a shade darker or lighter, and light in a picture, and
+nothing in the UI is typed in them. It reports a typed size in the files that
+draw hyppuccin's own UI: the Vala of the bar's programs, the drawers, the menus,
+the notifications, the volume pop-up, Settings and the viewer, Pango markup
+included, and the kit's CSS (`desktop/kit.css.tmpl`). It can't see a number
+inside a drawing, or in a template's maths, so those take a read.
 
 ```mermaid
 flowchart LR
     settings["Settings"] -- saves --> lead
     commands["rice set, rice theme,<br>rice wallpaper"] --> lead
     lead[("rice.toml:<br>every shared value")] --> apply["rice apply,<br>which reloads what's running"]
-    apply -- "draws the templates" --> configs["The bar, menus, notifications,<br>lock screen, Hyprland, kitty"]
-    apply -- "draws theme.py" --> kit["The kit (kit.py):<br>the drawers and Settings"]
+    apply -- "draws the templates" --> configs["The lock screen, Hyprland,<br>kitty, tmux"]
+    apply -- "draws theme.ini and kit.css" --> kit["The kit (kit.vala):<br>the bar, drawers, menus,<br>notifications, the volume pop-up,<br>Settings and the viewer"]
     apply -- "sets their own theming" --> apps["GTK and Qt apps"]
     check["rice check"] -. "a colour or size typed<br>by hand is a bug" .-> configs
     check -.-> kit
@@ -402,12 +444,12 @@ flowchart LR
 | `subtle` | secondary text: dates, details |
 | `muted` | meta text, placeholders, things that are off or inactive |
 | `black_hi` | disabled text; a slider's fill while what it sets is off, muted or paused |
-| `accent` | the current choice and the main action: active workspace, chosen pill, switch on, slider fill, today, play, focus; the mug's cup; a program's title in the terminal |
+| `accent` | the current choice and the main action: active workspace, chosen pill, switch on, slider fill, today, play, the song that plays, focus; the mug's cup; a program's title in the terminal |
 | `accent_hi` | a hovered accent fill (the other layout colours' `*_hi` the same way, on the workspace buttons) |
 | `teal` | information: status icons, captions, links, the icon of the item in use |
-| `green` | good: connected, charging, done; the scrolling layout's colour |
+| `green` | good: charging, done, nothing wrong; the scrolling layout's colour |
 | `yellow` | attention: warnings, stale data, a mode that changes the screen is on (night light, keep awake) |
-| `red` | error, critical, disconnected (`red_hi`: error text, `red_dark`: destructive buttons, `critical_bg`: a critical notification) |
+| `red` | error and its text, critical, disconnected (`red_hi`: a critical notification's title, `red_dark`: destructive buttons, `critical_bg`: a critical notification) |
 | `magenta` | the master layout's colour, the hyppuccin gradient and the mug's heart (the brand mark) only |
 | `crust` | text on an accent fill |
 | `field` | text fields |
@@ -417,7 +459,7 @@ flowchart LR
 | `hover` | hovered things |
 | `surface` | inactive window borders, unfocused panes |
 | `selection` | the keyboard-selected row |
-| `accent_bg` | selected text |
+| `accent_bg` | selected text, and marked rows (the files picked in Files) |
 | `border` / `border_hi` | hairlines, card edges and outlines / hovered edges; tooltip, menu and popover edges |
 | `shadow` | the shadow under text that sits on the wallpaper (the lock screen) |
 
@@ -432,10 +474,12 @@ own use for it ([The website](#the-website)). It never shows a state.
 
 **Show one main action per view in accent.**
 
-**Status colours (green, yellow, red) only ever show a status,** with one
-exception: a workspace button takes its tiling layout's colour. Dwindle is
-`accent`, master `magenta` and scrolling `green`
-(`rice.toml` `[tiling.colors]`). There it names a layout, never a state.
+**Status colours (green, yellow, red) only ever show a status,** with two
+exceptions. A workspace button takes its tiling layout's colour. Dwindle is
+`accent`, master `magenta` and scrolling `green` (`rice.toml`
+`[tiling.colors]`). There it names a layout, never a state. And a confirm pill
+fills with `red_dark` while it waits for the second click, because the next one
+can't be undone.
 
 #### States
 
@@ -443,18 +487,23 @@ exception: a workspace button takes its tiling layout's colour. Dwindle is
 |---|---|
 | hover | `hover` background, `bright` text |
 | chosen (the current pick among options) | `accent` fill, `crust` text, bold |
-| in use (connected network, playing device) | `teal` icon, `bright` bold title |
-| keyboard selection (rofi, a list row) | `selection` background, 2px `accent` mark on the left |
+| in use (connected network, playing device) | `teal` icon, `bright` bold title; its row says so once |
+| keyboard selection (a menu's row, a list row) | `selection` background, 2px `accent` mark on the left |
 | keyboard selection of a tile (the app drawer's grid, the power menu, the wallpaper picker) | `selection` background, 2px `accent` border all round |
+| marked (rows picked together, like files in Files) | `accent_bg` background |
 | focus (text field) | `accent` border |
+| focus (a button, a switch, a slider) | 2px `accent` ring; `crust` on an accent fill |
 | off, inactive | `muted` (a slider's fill: `black_hi`) |
 | disabled | `black_hi` |
 
 ### Type
 
 Two fonts: `font.ui` for everything, and `font.mono` for terminals and for
-numbers that change (a slider's value, so it doesn't jiggle). Icons are Nerd Font
-glyphs (see [Icons](#icons)).
+numbers that change (a slider's value, so it doesn't jiggle). Two places keep
+their numbers in `font.ui`. The bar does, like the words beside them, so it
+reads as one line. The lock screen's clock does too, because it stands alone,
+with nothing beside it to move. Icons are Nerd Font glyphs (see
+[Icons](#icons)).
 
 **Five sizes, all worked out from `font.size`**, so one setting scales them
 together. Templates use `type.small` … `type.display`, and the drawers and
@@ -486,13 +535,13 @@ own UI is one of them, or worked out from them (below):
 | `xs` | 4 | inside compact things: list items, bar buttons; a caption to its card |
 | `s` | 8 | between related things (pills in a row, an icon and its text); top and bottom inset of text |
 | `m` | 12 | side inset of cards, rows, menus, search fields |
-| `l` | 16 | inside a surface (drawer, rofi menu, pop-up); between sections and groups |
+| `l` | 16 | inside a surface (drawer, menu, pop-up); between sections and groups |
 | `xl` | 24 | inside a Settings page or the app drawer; between columns |
 
 Two insets cover nearly everything that holds text. **Inset** is `s × m`
-(8 × 12 px): cards, rows, tooltips, menu items, rofi rows. **Compact inset** is
-`xs × s` (4 × 8 px): items inside a list. Controls are `control` high, with a
-side inset only.
+(8 × 12 px): cards, rows, tooltips, menu items, the menus' rows. **Compact
+inset** is `xs × s` (4 × 8 px): items inside a list. Controls are `control`
+high, with a side inset only.
 
 **Sizes** (`[size]`):
 
@@ -508,10 +557,8 @@ side inset only.
 Some sizes are worked out from these, and never typed:
 
 - A slider knob is `control / 2`, a switch knob `control − 2 × xs`.
-- A rofi row's left inset is `m − 2`: with the 2 px keyboard-selection mark, its
-  text starts at `m`.
-- The notifications hang `gaps_out − xs` below the bar: swaync pads each one by
-  `xs`, so the first sits a window gap away, like the drawers.
+- A menu row's text starts at `m`: the 2 px keyboard-selection mark sits
+  inside that inset.
 - The bar's buttons stand `xxs` in from its edges, inside its 1px outline, so
   they're `bar.height − 2 − 2 × xxs` high. A workspace button is as wide as
   it's high, and the active one half as wide again.
@@ -520,26 +567,26 @@ Some sizes are worked out from these, and never typed:
   like the power button's glyph.
 
 Widths that line up with text, such as a column of values, are in em: every
-slider in Settings and the volume pop-up is 20 em wide, so they line up, and
-the Settings sidebar is 16 em. Glyph icons follow
-the type steps. The bar's height (`bar.height`) and the window gaps (`layout`)
-are settings of their own. What hangs from the bar sits a window gap
-(`gaps_out`) from the screen's edge and below the bar: the drawers, the
-notifications and the notification centre. The menus and the terminal pop-ups
-open in the middle of the screen, and the volume pop-up near its bottom.
+slider in Settings and the volume pop-up is 20 em wide, so they line up, and the
+Settings sidebar is 16 em. Glyph icons follow the type steps. The bar's height
+(`bar.height`) and the window gaps (`layout`) are settings of their own. What
+hangs from the bar sits a window gap (`gaps_out`) from the screen's edge and
+below the bar: the drawers, the notifications and the notification centre. The
+menus and the terminal pop-ups open in the middle of the screen, and the volume
+pop-up near its bottom.
 
 ### Shape, lines and glass
 
-- **One radius:** `shape.radius`, on every corner. Three exceptions only. 0
-  where two shapes join: linked pills, the weather half of the clock. 0 for
-  windows in focus mode, which takes the gaps away too. And fully round for your
-  picture on the lock screen, and its password dots. Hyprland eases its windows'
-  corners into the straight edges (`rounding_power = 3` in
-  `hypr/hyprland.lua`); GTK draws quarter circles.
+- **One radius:** `shape.radius`, on every corner. Three exceptions stand here,
+  and the rest are in [Exceptions](#exceptions). 0 where two shapes join: linked
+  pills, the weather half of the clock. 0 for windows in focus mode, which takes
+  the gaps away too. And fully round for your picture on the lock screen, and
+  its password dots. Hyprland eases its windows' corners into the straight edges
+  (`rounding_power = 3` in `hypr/hyprland.lua`); GTK draws quarter circles.
 - **Lines are 1px:** outlines, hairlines and card edges. A text field in focus
   turns its 1px edge `accent`. **Marks are 2px:** selection marks, the focus
-  mark of a list row, the notification urgency stripe. Window borders follow
-  `layout.border_size`.
+  mark of a list row, the focus ring of a button, a switch or a slider, the
+  notification urgency stripe. Window borders follow `layout.border_size`.
 - **Depth comes from glass.** Floating surfaces sit on the wallpaper in layers:
 
   | Layer | Look |
@@ -556,12 +603,13 @@ open in the middle of the screen, and the volume pop-up near its bottom.
 
 ### Motion
 
-- **One duration** (`motion.duration`, 0.25 s), ease, for every hover and state change.
+- **One duration** (`motion.duration`, 0.25 s), ease, for every hover and state
+  change.
 - Window and workspace animations are Hyprland's own (`hypr/hyprland.lua`), and
-  so are the drawers' and menus' (its layer animations). A notification slides
-  in by swaync's own animation, and no setting changes it. The lock screen's
-  fades and password dots keep hyprlock's own speeds.
-- `accessibility.reduce_motion` turns the rest off (the duration becomes 0).
+  so are the drawers' and menus' (its layer animations). A notification fades in
+  and out over the one duration. The lock screen's fades and password dots keep
+  hyprlock's own speeds.
+- `accessibility.reduce_motion` turns all of it off (the duration becomes 0).
 - Nothing moves without a reason. A critical battery blinks, 1 s each way, and
   that's the only loop on the desktop. With reduce motion it doesn't blink: it
   stays filled red.
@@ -569,10 +617,11 @@ open in the middle of the screen, and the volume pop-up near its bottom.
 
 ## Icons
 
-- **Glyphs** come from one set: Material Design in Symbols Nerd Font (U+F0000 and
-  up), so they share one way of drawing. Never type the character itself. Write
-  it as an escape:
-  - Python: `"\U000F0026"`
+- **Glyphs** come from one set: Material Design in Symbols Nerd Font (U+F0000
+  and up), so they share one way of drawing. Never type the character itself.
+  Write it as an escape:
+  - Vala: `Kit.glyph (0xF0026)`, or its UTF-8 bytes:
+    `"\xf3\xb0\x80\xa6"` (Vala's `\u` takes four digits, so it stops at U+FFFF)
   - JSON: `"\udb80\udc26"`
   - shell: `I_WARN=$'\U000F0026'` at the top of the script
   - Lua (Neovim): `"\u{F0026}"`
@@ -580,11 +629,11 @@ open in the middle of the screen, and the volume pop-up near its bottom.
   - a template that can't take escapes (hyprlock, kitty): `{{ glyph("F033E") }}`
 
   Material Design has no logo for some programs (Vim, many languages). They get
-  a plain glyph that says what they are, such as a document being edited, or `{}`
-  with the language's name.
+  a plain glyph that says what they are, such as a document being edited, or
+  `{}` with the language's name.
 
-  One meaning, one glyph: reuse the constant that's already there. The ones every
-  part shares:
+  One meaning, one glyph: reuse the constant that's already there. The ones
+  every part shares:
 
   | Meaning | Glyph |
   |---|---|
@@ -611,12 +660,13 @@ Few words, and plain ones.
 - Sentence case everywhere. Captions are the only text in all capitals, apart
   from the won't-do list's NOT, a key's letter and a name that's spelled that
   way (VPN, USB).
-- Keys are written as they are on the keyboard, joined with +: Super + Shift + Q.
+- Keys are written as they are on the keyboard, joined with +:
+  Super + Shift + Q.
 - A percentage has no space: 80%.
 - Labels: one to three words, no full stop. A subtitle fits on one line.
-- A tooltip names a button that shows only a glyph, or gives a button's key
-  (Undo: Ctrl + Z). Nothing else has one. The bar's status items have none:
-  hovering one slides its text out, and that names it.
+- A tooltip names a button that shows only a glyph or a picture, or gives a
+  button's key (Undo: Ctrl + Z). Nothing else has one. The bar's status items
+  have none: hovering one slides its text out, and that names it.
 - Say what happened and what to do: "Couldn't reach wttr.in. Try again in a
   minute."
 - Describe what hyppuccin does, in plain words. No ranking against other
@@ -626,54 +676,72 @@ Few words, and plain ones.
 ## The kit
 
 Every piece exists once in each toolkit, and is used everywhere. For GTK4 the
-kit is `waybar/scripts/kit.py`: the stylesheet and the design values (`TYPE`,
-`SIZE`, the spacing steps `XXS` … `XL`), with no side effects, so anything can
-import it.
-The drawers get it through `panel.py`, and Settings adds its own pieces on top in
-`settings/ui.py`. rofi's kit is `rofi/base.rasi.tmpl`. The bar, the
-notifications and the pop-up are styled in their `style.css.tmpl`, and each piece
-there looks like its twin in the drawers.
+kit is `desktop/kit.vala` and its stylesheet, `desktop/kit.css.tmpl`. The design
+values (`Theme.TYPE`, `Theme.SIZE`, the spacing steps `xxs` … `xl`) come from
+`desktop/theme.ini`, which `rice apply` draws, so every program reads the same
+ones. The drawers get the kit through `panel.vala`, and Settings adds its own
+pieces on top in `settings/ui.vala`. The menus are built from it too
+(`menu.vala`). The bar is styled in `Kit.bar_css ()`, and the notifications in
+`Kit.notice_css ()`. Each piece there looks like its twin in the drawers. The
+volume pop-up is built from the GTK kit (`osd.vala`). The viewer is a Window
+with a Status line under it that names the file, and an Empty state when a file
+can't be shown. Notes, Files, Music, Videos and Logs draw the same pieces in
+terminal cells (`tools/tui.vala`). Notes' list, Music's list, Videos' list,
+Logs' list and each of Files' panes is a Menu. Music's views are Linked pills
+beside its search field. A Slider shows where the song is. A playlist is named
+in a Text field, in its own row. A pane sits in a rounded box, `accent` round
+the one in use and `surface` round the other, as tmux and Hyprland draw theirs.
+An empty folder is an Empty state, and a long copy a Meter. Deleting from the
+Trash can't be undone, so it's a Confirm pill. The line above the last is a
+Status line with Undo, and the last line a Key bar. F1 opens a Cheatsheet.
 
 | Piece | Use it for | Where | Built from |
 |---|---|---|---|
-| Surface | anything floating | `.panel`, rofi `window`, bar `tooltip`/`menu`, swaync, swayosd | glass layer, radius, padding `l`; a tooltip has the Inset, the bar's `menu` `xs` around its items |
-| Window | an app's window (Settings) | class `root` | `base` as glass, blur, the UI font at `body` |
-| Header | the top line of a drawer | `panel.header` | `teal` glyph, caption, `muted` text on the right |
-| Caption | naming a section or group | `panel.section`, `ui.group` | see [Type](#type) |
-| Card / group | a block that belongs together | `panel.card`, `ui.group` | card layer, inset |
-| Row / item | one thing: title, subtitle, value or control | `panel.item`, `ui.row` | `large` glyph, `body` title, `small` `muted` subtitle, right side; at least `row` high |
-| Hero row | the first row of a group, naming what it's about (a card, a connection, the battery, the firewall, you) | `ui.row(hero=True)` | a row with a `large` bold `bright` title |
-| List | rows of one kind | `panel.item_list` | card with `xs` padding, `xxs` between rows, empty state |
-| Hero | the one big value of a drawer | `panel.hero` | `display` bold `bright`, subtitle |
-| Key–value | facts | `panel.kv` | key `muted`, value right-aligned |
-| Flat button | a quiet or icon-only action | `panel.button` | `control` high, fill only on hover |
-| Big glyph button | a player's controls | `button(…, "flat", "big")` | `title` glyph, `row` square |
+| Surface | anything floating | `.panel` (the drawers, the menus, the notifications, the volume pop-up), bar `tooltip`/`menu` | glass layer, radius, padding `l`; a tooltip has the Inset, the bar's `menu` `xs` around its items |
+| Window | an app's window (Settings, the viewer) | class `root` | `base` as glass, blur, the UI font at `body` |
+| Menu | finding something and going there | `menu.vala` (`.panel.menu`) | a surface with a `border_hi` edge and text at `large`, in the middle of the screen: a search field that counts matches, a `muted` line of its own (the power menu's uptime), then rows or tiles |
+| Notification | what an app has to tell | `Popups.NoticeBox`, on screen (`popups.vala`) and in the notification centre (`centre.vala`) | a surface on screen, a card in the centre. Its urgency is a 2px mark on the left: `teal`, `border_hi` when it's low, `red` on `critical_bg` when it's critical. A picture or an app icon, a `large` bold title, the text, a meter, its actions as pills. Its close button shows under the pointer. On screen, it puts the notification away, and the centre keeps it |
+| Header | the top line of a drawer | `Panel.header` | `teal` glyph, caption, `muted` text on the right |
+| Caption | naming a section or group | `Panel.section`, `Ui.group`, `Tui.caption` | see [Type](#type) |
+| Card / group | a block that belongs together | `Panel.card`, `Ui.group` | card layer, inset |
+| Row / item | one thing: title, subtitle, value or control | `Panel.item`, `Ui.row` | `large` glyph, `body` title, `small` `muted` subtitle, right side; at least `row` high |
+| Hero row | the first row of a group, naming what it's about (a card, a connection, the battery, the firewall, you) | `Ui.row`, with `hero` true | a row with a `large` bold `bright` title |
+| Needs a package | a feature whose package is missing, in place of its control | `Ui.needs` | a row with a `teal` information glyph; its subtitle names the package |
+| List | rows of one kind | `Panel.item_list` | card with `xs` padding, `xxs` between rows, empty state |
+| Hero | the one big value of a drawer | `Panel.hero` | `display` bold `bright`, subtitle |
+| Key–value | facts | `Panel.kv` | key `muted`, value right-aligned |
+| Flat button | a quiet or icon-only action | `Panel.button` | `control` high, fill only on hover |
+| Big glyph button | a player's controls | `Panel.button (…, {"flat", "big"})` | `title` glyph, `row` high |
 | Main action | the one main action of a view | class `primary` | `accent` fill, `crust` glyph |
-| Pill | a choice or an action | `panel.pill`, `panel.pill_row` | `control` high, `header` fill, 1px edge; chosen = accent |
-| Linked pills | one of a few views or modes, side by side (Settings' sub-pages, the bar's modes) | class `linked` around pills | pills joined edge to edge, only the outer corners rounded; chosen = accent |
-| Link | a web address or an email to open | `ui.link_button` | `teal` text; opens in the browser or the mail app |
-| Confirm pill | an action that can't be undone | `ui.confirm_button` | pill + second click within 3 s |
+| Pill | a choice or an action | `Panel.pill`, `Panel.pill_row` | `control` high, `header` fill, 1px edge; chosen = accent |
+| Linked pills | one of a few views or modes, side by side (Settings' sub-pages, the bar's modes, Music's views) | class `linked` around pills, `Tui.linked_pills` | pills joined edge to edge, only the outer corners rounded; chosen = accent |
+| Link | a web address or an email to open | `Ui.link_button` | `teal` text; opens in the browser or the mail app |
+| Confirm pill | an action that can't be undone, a change to a read-only note | `Ui.confirm_button`, `Tui.Confirm` (Files, Notes) | pill + second click, or the same key again, within 3 s; `red_dark` fill while it waits |
 | Keep or revert | a change that could leave the screen unusable (a display mode) | class `confirm` (Settings → Displays) | card with a 1px `yellow` edge and `yellow` text counting down, a Revert pill and Keep as the main action; it goes back by itself after 15 s |
-| Undo | putting back what was just changed or deleted | `say(text, undo=…)` of `ui.message`; `ui.in_place` | a status line with a flat `small` Undo after the text; Ctrl + Z does the same while it's on screen. A deleted row turns into it, in its place, with Undo on the right where the row's buttons were. It stays until the next change there |
-| Slider row | a level you set | `panel.slider_row`, `ui.volume_slider` | glyph, `track` with `accent` fill (`warm`: `yellow` while night light warms the screen; `dim`: `black_hi` while what it sets is off, muted or paused), `mono` value |
-| Switch | on or off | `panel.switch`, `ui.toggle` | `accent` when on |
-| Meter | a level you read | `panel.meter` | `track`, `teal` (information) or a status colour |
-| Text field | typing | `entry`, `spinbutton`, rofi `inputbar` | `control` high, `m` side inset, `field`, 1px `border`, `accent` border on focus |
-| Form | fields that make one new thing together (Launcher's "Add your own", Security's "Allow a port") | `ui.group` with a main action | rows of fields and switches; nothing happens until the main action |
+| Undo | putting back what was just changed or deleted | `say (text, …, undo)` of `Ui.message`; `Ui.in_place`; the notification centre (`centre.vala`) | a status line with a flat `small` Undo after the text; Ctrl + Z does the same while it's on screen. A deleted row turns into it, in its place, with Undo on the right where the row's buttons were. It stays until the next change there |
+| Slider row | a level you set | `Panel.slider_row`, `Ui.volume_slider`, the volume pop-up (`osd.vala`: a `level` with nothing to drag), `Tui.slider` (Music's time line) | glyph, `track` with `accent` fill (`warm`: `yellow` while night light warms the screen; `dim`: `black_hi` while what it sets is off, muted or paused), `mono` value |
+| Switch | on or off | `Panel.switch`, `Ui.toggle` | `accent` when on |
+| Meter | a level you read | `Panel.meter`, `Tui.meter` | `track`, `teal` (information) or a status colour |
+| Text field | typing | `entry`, `spinbutton`, a menu's search (`.field`), `Tui.search_field` | `control` high, `m` side inset, `field`, 1px `border`, `accent` border on focus |
+| Form | fields that make one new thing together (Launcher's "Add your own", Security's "Allow a port") | `Ui.group` with a main action | rows of fields and switches; nothing happens until the main action |
 | List row (GtkListBox) | a row you pick with the keyboard | `row` with class `item` | like an item; hover, and keyboard selection as in [States](#states) |
-| Dropdown | one of many | `ui.dropdown`, `ui.choice` | like a pill; a set width is in em (`em=`) |
-| Disclosure | rows shown on request | `ui.disclosure` | a row with a chevron |
-| Drawer in a page | a bar drawer's own view inside Settings (Brightness on Displays, the Night light page) | `ui.framed`, `ui.live_page(frame=True)` | the drawer's view as a group; its own header names it, so no caption; its sliders 20 em, at the right |
-| Status line | how something went | `ui.message`, `.note`, `.hint` | `small`; `green`, `red`, `yellow` or `muted`; hidden while it says nothing |
-| Sidebar status line | what Settings itself is doing: applying, switching the theme, a save that failed | `core.applier`, under Settings' sidebar | `small` `muted`; `red` when something failed |
-| Empty state | nothing to show | `panel.item_list`, `.empty` | `muted`, centred |
-| Footer | the rare actions of a drawer | `panel.footer` | flat buttons |
+| Tile | one of a few big choices in a grid (the app drawer, the power menu, the wallpaper picker) | `menu.vala` (`gridview`) | an app icon (`icon_lg`), a picture or a `title` glyph, its name under it; a 2px edge, `accent` when chosen by key; the power menu's are controls (`header` fill) |
+| Dropdown | one of many | `Ui.dropdown`, `Ui.choice` | like a pill; a set width is in em (`em=`) |
+| Disclosure | rows shown on request | `Ui.disclosure` | a row with a chevron |
+| Drawer in a page | a bar drawer's own view inside Settings (Brightness on Displays, the Night light page) | `Ui.framed`, `Ui.live_page` with `frame` true | the drawer's view as a group; its own header names it, so no caption; its sliders 20 em, at the right |
+| Status line | how something went | `Ui.message`, `.note`, `.hint`, `Tui.status_line` | `small`; `green`, `red`, `yellow` or `muted`; hidden while it says nothing |
+| Sidebar status line | what Settings itself is doing: applying, switching the theme, a save that failed | `Core.applier`, under Settings' sidebar | `small` `muted`; `red` when something failed |
+| Key bar | the keys for what can be done now, in a terminal app | `Tui.key_bar` (Notes, Files, Music, Videos, Logs) | the last line: each key as the Undo piece shows its own, a `subtle` name then the `muted` key, 3 cells apart; only keys that would do something now; All keys F1 at the right end; a click does what the key does |
+| Cheatsheet | every key an app has | `Tui.Cheatsheet` (F1 in Notes, Files, Music, Videos and Logs), `cheatsheet.lua` (Neovim) | a `teal` keyboard glyph and a `bright` bold title; cards with a Caption, rows `what it does ··· key`: the words `fg`, the dots `border`, the key `bright` bold |
+| Empty state | nothing to show | `Panel.item_list`, `.empty`, `Tui.empty_state` | `muted`, centred |
+| Footer | the rare actions of a drawer | `Panel.footer` | flat buttons |
 | Picture | cover art, a picture | class `picture` | radius, `header` behind it, a `muted` `display` glyph while empty |
-| Page | a Settings page | `ui.page` | `title` bold `bright`, a one-line subtitle, groups |
+| Page | a Settings page | `Ui.page` | `title` bold `bright`, a one-line subtitle, groups |
 
 **Text classes** style a label without new CSS:
 
-- the sizes: `text-small`, `text-body`, `text-large`, `text-title`, `text-display`
+- the sizes: `text-small`, `text-body`, `text-large`, `text-title`,
+  `text-display`
 - `bold`
 - the text colours: `bright`, `subtle`, `muted`, `disabled`, `teal`, `accent`
 - `mono` and `icon`
@@ -688,56 +756,61 @@ comes from the design values, or is in em.
 
 ### Terminal output
 
-`install.sh`, `arch-install.sh`, `hyppuccin`, `./test`, `tools/checkup.py`,
-`tools/cleanup.py`, `plymouth/preview.sh` and the pop-up scripts in
-`hypr/scripts/` have the same pieces, in text. For bash they're in
-`tools/term.sh`, for Python in `tools/term.py`. arch-install.sh keeps a copy,
+`install.sh`, `arch-install.sh`, `hyppuccin`, `./test`, `tools/aur.vala`,
+`tools/checkup.vala`, `tools/cleanup.vala`, `plymouth/preview.sh` and the pop-up
+scripts in `hypr/scripts/` have the same pieces, in text. For bash they're in
+`tools/term.sh`, for Vala in `tools/term.vala`. arch-install.sh keeps a copy,
 because it's downloaded and run by itself. `rice` keeps to plain lines, with
 `rice:` before a problem on stderr. Settings, `setwall`, the installers and the
-updater run it, and each shows its lines its own way.
+updater run it, and each shows its lines its own way. The small tools
+(`wallpaper`, `make-themes`, `emoji`, `plymouth-build` and `icon-folders.sh`)
+keep to plain lines too, each with its own name before a problem.
 
 - a title in accent, once, with a `muted` note: the version, the folder
 - a step: a teal chevron, bold text and a `muted` count (`3/8`). When one
   installer runs another (`arch-install.sh`'s last step runs `install.sh`), the
   inner one's steps are indented under the outer step and counted on their own:
-  5/5, then 1/8 … 8/8
+  5/5, then 1/9 … 9/9
 - a caption names a group of lines: teal, bold, UPPERCASE ("WHAT'S NEW")
-- done: a green check with normal text for what just changed. Many changes of one
-  kind are summed up on one line ("Linked 16 configs into ~/.config and 4 commands
-  into ~/.local/bin"), and `--verbose` lists each. A dry run says what it would
-  do ("Would link 16 configs…") with the check and the text `muted`, so green
-  marks only what's done
+- done: a green check with normal text for what just changed. Many changes of
+  one kind are summed up on one line ("Linked 12 configs into ~/.config and 11
+  commands into ~/.local/bin"), and `--verbose` lists each. A dry run says what
+  it would do ("Would link 12 configs…") with the check and the text `muted`, so
+  green marks only what's done
 - already so: a green check with `muted` text. What was already in place is
   counted on one line at the end of the step ("21 already in place"), and
   `--verbose` lists it
 - the live line: another program (pacman, makepkg, systemctl, `rice apply`) runs
   quietly. One `muted` line shows its latest output, and a result line replaces
-  it ("Drew 64 files in oxocarbon"). It moves only when the program prints, so it
-  isn't a loop. If the program fails, its last lines follow. A program that asks
-  questions, like paru (the password, which package to pick), runs in full
-  instead
+  it ("Drew 23 files in oxocarbon"). It moves only when the program prints, so
+  it isn't a loop. If the program fails, its last lines follow. A program that
+  asks questions, like pacman in a system update (the password, which package to
+  pick), runs in full instead
 - a question: only where the answer can't be undone later (go ahead with the
   install, update now), or for a setting that wasn't given (`arch-install.sh`'s
   time zone and user: Programs → Arguments first). It lines up under the text
-  above it, with the default in brackets, which Enter takes; a yes or no shows it
-  in capitals (`[Y/n]`)
-- a fact: a teal information circle with normal text, for what a check found that
-  asks nothing of you ("Crashes: 1 crash")
+  above it, with the default in brackets, which Enter takes; a yes or no shows
+  it in capitals (`[Y/n]`)
+- a fact: a teal information circle with normal text, for what a check found
+  that asks nothing of you ("Crashes: 1 crash")
 - a warning: a yellow alert
 - an error: a red close-circle with what happened and what to do, on stderr
 - the result: a bold line with a green check and a `muted` note (the version,
   how long it took), then where the log is
 - the mug and its facts (`hyppuccin fetch`): the bar's mug in half blocks, its
-  cup `accent` and its heart `magenta`, with the facts beside it. You@computer on
-  top, in accent and bold, then one fact to a line, its label `muted` and its
+  cup `accent` and its heart `magenta`, with the facts beside it. You@computer
+  on top, in accent and bold, then one fact to a line, its label `muted` and its
   value after it, as in the kit's Key–value. In a pipe the mug and the colours
   stay out, and each fact is a `Label: value` line
 
 Quiet text is `muted`, never ANSI dim, which some terminals don't show. The
 installers and the updater also write every line, and the programs' full output,
 to a log: `~/.local/state/rice/install-<date>.log`,
-`…/rice/update-<date>/output.log` and `/var/log/hyppuccin-install.log`. A pop-up
-shows its result in its window and keeps no log. Colours come from the generated
+`…/rice/update-<date>/output.log` and `/var/log/hyppuccin-install.log`. `aur`
+keeps a log of each install, `aur-<date>.log`, and `./test` one of each run,
+`test-<date>.log`. The desktop, the notifications and Settings write what goes
+wrong to `desktop.log`, `notifications.log` and `settings.log`. A pop-up shows
+its result in its window and keeps no log. Colours come from the generated
 `hypr/scripts/theme.sh` where the terminal shows them, plain ANSI colours
 elsewhere (`muted` is bright black), and none in a log. Icons fall back to plain
 marks (`==>`, `ok`, `i`, `!`, `error:`) on the Linux console.
@@ -749,12 +822,12 @@ Apart from what a rule allows itself, and the website's own
 ([The website](#the-website)), only these places may differ, and each one has
 its reason:
 
-- **Own sizes:** a menu's width (each rofi menu has its own), an app window's
+- **Own sizes:** a menu's width (each menu has its own), an app window's
   first size, a dialog's size (the password dialog), a picture (cover art,
   notification images, the About logo, your user picture, wallpaper, theme and
   cursor previews) and the power menu's tiles. Each is sized by what it holds.
-  Each line carries the words
-  `own size`, which is how `rice check` lets it through.
+  Each line carries the words `own size`, which is how `rice check` lets it
+  through.
 - **Lock screen:** it's seen from further away, so it has its own sizes (the
   128px clock, the 360 × 54 password field). Its clock and wordmark sit on the
   wallpaper, so they carry the only shadow: `shadow` at 0.4, 8px under the clock
@@ -765,19 +838,27 @@ its reason:
   computer starts.
 - **Terminal and editor colours** (the text, syntax highlighting, Markdown
   rendering, plugins' own windows) follow the ANSI mapping of each theme and may
-  use `comment`, `overlay` and `white`. The terminal's own text size is its own.
-  Their frame follows this page:
-  - kitty's padding is a window gap, and its split borders are as wide as window borders
-  - tmux's status line and the starship prompt use the colour meanings and Material Design icons
-  - tmux's islands end in two half circles (U+E0B6, U+E0B4): the radius drawn in
-    terminal cells, as Neovim's is a rounded box border. They're a shape, not an icon
-  - hyppuccin's own pieces in Neovim (statusline, dashboard, cheatsheet, pickers,
-    floats, diagnostics signs) follow the roles and states, drawn in terminal cells:
+  use the roles kept for them ([Colour](#colour)). The terminal's own text size
+  is its own. Their frame follows this page:
+  - kitty's padding is a window gap, and its split borders are as wide as window
+    borders
+  - tmux's status line and the starship prompt use the colour meanings and
+    Material Design icons
+  - tmux's islands and Music's Linked pills end in two half circles (U+E0B6,
+    U+E0B4): the radius drawn in terminal cells, as Neovim's is a rounded box
+    border. They're a shape, not an icon
+  - hyppuccin's own pieces in Neovim, in Notes, in Files, in Music, in Videos
+    and in Logs (statusline, dashboard, cheatsheet, pickers, floats, diagnostics
+    signs) follow the roles and states, drawn in terminal cells:
     - the radius is a rounded box border (`winborder = "rounded"`)
     - the 2px selection mark is a left quarter block (or the picker's caret)
     - a caption is teal, bold and UPPERCASE
     - the current mode is a chosen pill: an accent fill with crust bold text
-    - diagnostics are red for errors, yellow for warnings, and teal for info and hints
+    - diagnostics are red for errors, yellow for warnings, and teal for info and
+      hints
+- **What the viewer shows** is the file's own: a picture as it is (square
+  corners, and its first frame when it moves), and a PDF's pages on white
+  paper, as they'd print, each with a 1px `border` edge.
 - **Other people's apps** (Firefox, Qt and GTK apps) get colours, fonts and
   sizes through their own theming. Their layout is their own.
 
@@ -786,8 +867,9 @@ its reason:
 
 1. **Check it against [the won't-do list](#what-hyppuccin-wont-do).** If it
    breaks one, it doesn't get built.
-2. **Pick the surface** by its job: bar, drawer, Settings or a rofi menu, or
-   none at all when a command will do ([Programs](#programs)).
+2. **Pick the surface** by its job: bar, drawer, Settings, a menu, a terminal
+   app or the viewer, or none at all when a command will do
+   ([Programs](#programs)).
 3. **Write its program by [the rules for programs](#programs):** one job, output
    another program can read, arguments before questions.
 4. **Build it from kit pieces.**
@@ -798,7 +880,7 @@ its reason:
 7. **Keep the words short,** in sentence case.
 8. **Check it:** a screenshot in one dark and one light theme, at the normal
    text size and a larger one (Settings → Accessibility).
-9. **Run the tests:** `./test` (about 12 seconds) after any change must pass;
+9. **Run the tests:** `./test` (about 50 seconds) after any change must pass;
    `./test all` (under two minutes) after a change to Settings or
    `hyppuccin update`. A new kit piece or Settings feature gets its checks in
    `tests/` (see `./test --help`).
@@ -809,7 +891,8 @@ its reason:
 hyppuccin.org (its source lives outside this repository) follows the same
 principles, colour meanings, icons and words, with the values set for a page you
 read instead of a panel you glance at. They're at the top of
-`web/assets/css/site.css`, and every size in the stylesheet is one of them:
+`web/assets/css/site.css`, and a new size is one of them. The ones typed by
+hand are in [the last section](#where-hyppuccin-doesnt-follow-this-yet):
 
 | Value | Website | Like the desktop's |
 |---|---|---|
@@ -817,9 +900,9 @@ read instead of a panel you glance at. They're at the top of
 | text | `--t-small` 14, `--t-body` 15, `--t-large` 17 (reading text), `--t-title` 22, `--t-display` 30 | the same formula on a 15 px size |
 | headings that grow | `clamp(one step, vw, the next)`; display grows up to 45 px | — |
 | controls | `--control-sm` 32 (chips), `--control` 40 (fields, icon buttons), `--control-lg` 48 (buttons) | `[size]` |
-| corners | `--r`: 8 px, on every corner | `shape.radius` |
-| motion | `--motion`: 0.25 s | `motion.duration` |
-| glass | surfaces `base` at 70%, cards `header` at 50%, blur 12 px; the nav `base` at 90% | `[glass]` |
+| corners | `--r`: 8 px; dots are round, and thin bars have smaller corners | `shape.radius` |
+| motion | `--motion`: 0.25 s, for every hover; entrances and loops have their own | `motion.duration` |
+| glass | surfaces `base` at 70%, cards `header` at 50%, blur 12 px (10 px on a screenshot's caption and behind an opened one); the nav `base` at 90% | `[glass]` |
 
 The current page in the nav is the chosen state (accent fill). Icons that carry
 information are teal, and values are `bright`.
@@ -831,7 +914,7 @@ quiet. The website is visited, so it has a face of its own:
   copy of themselves, each in its own hue. The yellow rule under the nav and
   above the footer goes with it.
 - **The tilted ticker strips, the drifting aurora glow and the scroll-in
-  entrances.** A visitor who asks for reduced motion gets none of them.
+  entrances.** For a visitor who asks for reduced motion, they all stand still.
 - **UPPERCASE** section titles, nav and buttons, and the shell prompts in front
   of them (`>`, `//`, `./`).
 - **The hyppuccin gradient** on a word of each page's title, the glow behind
@@ -855,8 +938,7 @@ page, that means:
   distro ties. Arch is mentioned as what hyppuccin is built on.
 - **Keep the homepage's metrics dashboard true (10).** It promises no trackers,
   analytics, cookies or third-party requests, so fonts and icons come from the
-  site itself.
-  Anything that needs an outside request stays out.
+  site itself. Anything that needs an outside request stays out.
 - **Keep it current (10).** When the desktop changes, every page that says
   something about it changes in the same update. The news waits for the next
   bigger one.
@@ -865,11 +947,12 @@ page, that means:
 ## Where hyppuccin doesn't follow this yet
 
 A difference found goes here until it's fixed. The desktop was last read against
-this page on 2026-12-16 (the refactor's three stages) and the website on
+this page on 2026-12-24 (the refactor's ninth stage) and the website on
 2026-12-04. Lines added since were checked as they went in. The page itself was
-read for what it says twice, or in a circle, on 2026-12-16. What they found is
+read on 2026-12-24, for what it says twice, or in a circle. What was found is
 fixed, apart from:
 
 - **This page, against the website:** links are `accent` there and `teal` on the
-  desktop. The glass blurs 10px, the mug's steam loops, and the manual uses
-  italic. The "vs." table's mug row isn't a tie.
+  desktop. The manual uses italic. The mug's steam and the wave of dots loop.
+  Some sizes in the stylesheet are typed by hand. The "vs." table's mug row
+  isn't a tie.

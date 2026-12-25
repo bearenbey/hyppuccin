@@ -19,7 +19,7 @@ theme[net_box]="#45475a"
 theme[proc_box]="#45475a"
 theme[div_line]="#3a3c50"
 
-# Gradients: teal → yellow → accent
+# Gradients: teal → yellow → accent (not red: a busy computer isn't an error)
 theme[temp_start]="#94e2d5"
 theme[temp_mid]="#f9e2af"
 theme[temp_end]="#89b4fa"

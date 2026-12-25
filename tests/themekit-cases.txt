@@ -1,0 +1,66 @@
+# What the Python themekit gave (2026-12-19), for tests/tools_test.vala: a case a line, in order.
+# Kept in a .txt file, which rice check doesn't read, so these colours aren't problems of the
+# project.
+#   mix A B T WANT            mix (A, B, T) is WANT
+#   luminance C WANT LIGHT    luminance (C) is WANT, and is_light (C) is LIGHT (true or false)
+#   contrast A B WANT         contrast (A, B) is WANT
+#   derive NAME SEEDS → WANT  derive () of NAME's seeds (role=colour …) gives WANT, sorted by role
+mix #4c4f69 #4164d8 0.742 #445fbb
+mix #eff1f5 #076ce2 0.84 #2c81e5
+mix #cdd6f4 #a62332 0.5 #ba7c93
+mix #ffffff #5f2dd9 0.25 #d7caf6
+mix #7f7f7f #8b33e9 0.25 #826c9a
+mix #000000 #bb2edb 0.1 #130516
+mix #1e1e2e #ea959c 0.55 #8e5f6a
+mix #1e1e2e #c30d8b 0.5 #70165c
+mix #4c4f69 #9e115e 0.5 #753064
+mix #000000 #f8eb18 0.25 #3e3b06
+mix #cdd6f4 #f5cae3 0.5 #e1d0ec
+mix #89b4fa #504b74 0.13 #82a6e9
+mix #cdd6f4 #2e81d6 0.78 #5194dd
+mix #cdd6f4 #f770c2 0.55 #e49ed8
+mix #89b4fa #0585a0 0.5 #479ccd
+mix #1e1e2e #43892d 0.1 #22292e
+mix #4c4f69 #960d5a 0.43 #6c3363
+mix #f38ba8 #10e6d8 0.1 #dc94ad
+mix #808080 #b24891 0.04 #827e81
+mix #808080 #b46532 0.1 #857d78
+mix #000000 #f3001c 0.55 #86000f
+mix #000000 #8c8f95 0.35 #313234
+mix #7f7f7f #9419cf 0.04 #807b82
+mix #000000 #b52fa5 0.25 #2d0c29
+mix #ffffff #c177f1 0.04 #fdfafe
+mix #f38ba8 #8332f0 0.13 #e47fb1
+mix #89b4fa #c68deb 0.22 #96abf7
+mix #f38ba8 #dc14ed 0.55 #e64ace
+mix #ffffff #355f2a 0.22 #d3dcd0
+mix #f38ba8 #eb07c3 0.1 #f27eab
+mix #000000 #010101 0.5 #000000
+mix #010101 #020202 0.5 #020202
+mix #020202 #030303 0.5 #020202
+mix #030303 #040404 0.5 #040404
+mix #7e7e7e #7f7f7f 0.5 #7e7e7e
+mix #7f7f7f #808080 0.5 #808080
+mix #fdfdfd #fefefe 0.5 #fefefe
+mix #fefefe #ffffff 0.5 #fefefe
+luminance #000000 0.0 false
+luminance #ffffff 1.0 true
+luminance #1e1e2e 0.014018225783409327 false
+luminance #cdd6f4 0.6760392410009312 true
+luminance #89b4fa 0.44863009121681197 true
+luminance #f38ba8 0.4034707738304244 true
+luminance #7f7f7f 0.2122307574140552 false
+luminance #808080 0.21586050011389923 false
+luminance #eff1f5 0.8785388844940042 true
+luminance #4c4f69 0.08148384915045756 false
+luminance #0a0a0a 0.003035269835488375 false
+luminance #a1b2c3 0.4335798710743612 true
+contrast #cdd6f4 #1e1e2e 11.341133436863977
+contrast #000000 #ffffff 21.0
+contrast #ffffff #000000 21.0
+contrast #4c4f69 #eff1f5 7.0619995573104415
+contrast #89b4fa #11111b 8.905380788299846
+derive catppuccin-mocha base=#1e1e2e fg=#cdd6f4 accent=#89b4fa red=#f38ba8 orange=#fab387 yellow=#f9e2af green=#a6e3a1 cyan=#94e2d5 blue=#74c7ec magenta=#cba6f7 → accent=#89b4fa accent_bg=#435275 accent_dim=#394461 accent_hi=#a6c7fb base=#1e1e2e black_hi=#525569 blue=#74c7ec blue_hi=#97d5f1 border=#353648 border_hi=#44465a bright=#dee4f8 comment=#8e94ad critical_bg=#2f2738 crust=#12121c cyan=#94e2d5 cyan_hi=#a9e8dd fg=#cdd6f4 field=#181825 green=#a6e3a1 green_hi=#b8e9b4 header=#252536 hover=#2c2d3e magenta=#cba6f7 magenta_hi=#d5b8f9 muted=#696d83 overlay=#7b8097 red=#f38ba8 red_dark=#cf768f red_hi=#f5a2b9 selection=#363f5b shadow=#0e0e15 sidebar=#1b1b29 subtle=#a6aec8 surface=#3e3f52 teal=#94e2d5 urgent_bg=#3c2d3f white=#f2f5fc yellow=#f9e2af yellow_hi=#fab387
+derive catppuccin-latte base=#eff1f5 fg=#4c4f69 accent=#1e66f5 red=#d20f39 orange=#fe640b yellow=#df8e1d green=#40a02b cyan=#179299 blue=#209fb5 magenta=#8839ef → accent=#1e66f5 accent_bg=#b0c7f5 accent_dim=#c5d5f5 accent_hi=#1852c4 base=#eff1f5 black_hi=#bec0cb blue=#209fb5 blue_hi=#187788 border=#dadce3 border_hi=#cbcdd6 bright=#35374a comment=#808396 critical_bg=#eddfe6 crust=#d7d9dc cyan=#179299 cyan_hi=#12757a fg=#4c4f69 field=#e3e5e9 green=#40a02b green_hi=#338022 header=#e8ebef hover=#e2e4ea magenta=#8839ef magenta_hi=#6d2ebf muted=#9ea0af overlay=#9093a4 red=#d20f39 red_dark=#b20d30 red_hi=#a80c2e selection=#c9d8f5 shadow=#35374a sidebar=#e8eaee subtle=#696c82 surface=#d2d4dc teal=#179299 urgent_bg=#ebd1db white=#1e202a yellow=#df8e1d yellow_hi=#fe640b
+derive dracula base=#282a36 fg=#f8f8f2 accent=#bd93f9 red=#ff5555 orange=#ffb86c yellow=#f1fa8c green=#50fa7b cyan=#8be9fd blue=#8be9fd magenta=#ff79c6 → accent=#bd93f9 accent_bg=#5c4f7a accent_dim=#4d4467 accent_hi=#ceaefa base=#282a36 black_hi=#66686e blue=#8be9fd blue_hi=#a8eefe border=#43454e border_hi=#56575f bright=#fafaf7 comment=#adaeae critical_bg=#392d38 crust=#181920 cyan=#8be9fd cyan_hi=#a2edfd fg=#f8f8f2 field=#20222b green=#50fa7b green_hi=#73fb95 header=#30323e hover=#393a45 magenta=#ff79c6 magenta_hi=#ff94d1 muted=#818387 overlay=#96979a red=#ff5555 red_dark=#d94848 red_hi=#ff7777 selection=#494161 shadow=#121318 sidebar=#242631 subtle=#cacbc9 surface=#4d4f58 teal=#8be9fd urgent_bg=#46303a white=#fdfdfc yellow=#f1fa8c yellow_hi=#ffb86c
+derive gruvbox-light base=#fbf1c7 fg=#3c3836 accent=#076678 red=#9d0006 orange=#af3a03 yellow=#b57614 green=#79740e cyan=#427b58 blue=#076678 magenta=#8f3f71 → accent=#076678 accent_bg=#b2c7af accent_dim=#cad5b7 accent_hi=#065260 base=#fbf1c7 black_hi=#c2ba9c blue=#076678 blue_hi=#054c5a border=#e2d9b4 border_hi=#d1c8a7 bright=#2a2726 comment=#797364 critical_bg=#f3deb8 crust=#e2d9b3 cyan=#427b58 cyan_hi=#356246 fg=#3c3836 field=#eee5bd green=#79740e green_hi=#615d0b header=#f3eac1 hover=#ece2bb magenta=#8f3f71 magenta_hi=#72325a muted=#9c947e overlay=#8c8673 red=#9d0006 red_dark=#850005 red_hi=#7e0005 selection=#cfd8b9 shadow=#2a2726 sidebar=#f3eac1 subtle=#5e5950 surface=#d9d0ad teal=#427b58 urgent_bg=#eecfac white=#181616 yellow=#b57614 yellow_hi=#af3a03

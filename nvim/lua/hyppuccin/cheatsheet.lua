@@ -8,7 +8,7 @@ local M = {}
 local ns = vim.api.nvim_create_namespace("hyppuccin.cheatsheet")
 
 -- card order; groups not listed follow A to Z
-local ORDER = { "Commands", "Notes", "Finding", "Edit", "Search", "Code", "Window", "Buffer", "General", "Plugins" }
+local ORDER = { "Commands", "Finding", "Edit", "Search", "Code", "Window", "Buffer", "General", "Plugins" }
 
 -- { group, keys or command, what it does }
 local ENTRIES = {
@@ -16,14 +16,6 @@ local ENTRIES = {
   { "Commands", ":Themes", "Neovim theme" },
   { "Commands", ":Themes!", "Desktop theme" },
   { "Commands", ":Cheatsheet", "This cheatsheet" },
-  { "Notes", ":Note", "New note" },
-  { "Notes", ":Today", "Today's note" },
-  { "Notes", ":Yesterday", "Yesterday's note" },
-  { "Notes", ":Todos", "Open todos" },
-  { "Notes", ":TodoList", "Todo list" },
-  { "Notes", ":FindNote", "Find a note" },
-  { "Notes", ":SearchNotes", "Search notes" },
-  { "Notes", ":QuickNotes", "Quick notes" },
   { "Finding", ":Telescope find_files", "Find file" },
   { "Finding", ":Telescope oldfiles", "Recent files" },
   { "Finding", ":Telescope live_grep", "Find word" },
@@ -92,12 +84,13 @@ local function card_order(groups)
   return names
 end
 
-local CARD_W = 40
+local CARD_W = 40 -- a card, in a window wide enough for one
 local GAP = 3
-local BLANK = string.rep(" ", CARD_W) -- an empty card row
 
 local function render(buf, win)
   local width = vim.api.nvim_win_get_width(win)
+  local card_w = math.max(1, math.min(CARD_W, width - 4)) -- narrower in a narrow window, so the keys stay in sight
+  local blank = string.rep(" ", card_w) -- an empty card row
   local groups = collect()
   local names = card_order(groups)
 
@@ -110,15 +103,15 @@ local function render(buf, win)
     end)
     -- the card's caption (DESIGN.md → Type: teal, bold, the only capitals)
     local title = name:upper()
-    local head = title .. string.rep(" ", CARD_W - vim.fn.strdisplaywidth(title))
-    local rows = { { text = head, marks = { { 0, #title, "HyCheatGroup" } } }, { text = BLANK, marks = {} } }
+    local head = title .. string.rep(" ", card_w - vim.fn.strdisplaywidth(title))
+    local rows = { { text = head, marks = { { 0, #title, "HyCheatGroup" } } }, { text = blank, marks = {} } }
     for _, it in ipairs(items) do
       local key, desc = it[1], it[2]
-      local room = CARD_W - vim.fn.strdisplaywidth(key) - 3
+      local room = card_w - vim.fn.strdisplaywidth(key) - 3
       if vim.fn.strdisplaywidth(desc) > room then
         desc = vim.fn.strcharpart(desc, 0, room - 1) .. "…"
       end
-      local dots = CARD_W - vim.fn.strdisplaywidth(desc) - vim.fn.strdisplaywidth(key) - 2
+      local dots = card_w - vim.fn.strdisplaywidth(desc) - vim.fn.strdisplaywidth(key) - 2
       local text = desc .. " " .. string.rep("·", dots) .. " " .. key
       local d0 = #desc + 1
       local d1 = d0 + #string.rep("·", dots)
@@ -127,12 +120,12 @@ local function render(buf, win)
         marks = { { 0, #desc, "HyCheatDesc" }, { d0, d1, "HyCheatDots" }, { d1 + 1, #text, "HyCheatKey" } },
       }
     end
-    rows[#rows + 1] = { text = BLANK, marks = {} }
+    rows[#rows + 1] = { text = blank, marks = {} }
     cards[#cards + 1] = rows
   end
 
   -- columns, masonry style: each card goes to the shortest column
-  local ncol = math.max(1, math.floor((width - 4 + GAP) / (CARD_W + GAP)))
+  local ncol = math.max(1, math.floor((width - 4 + GAP) / (card_w + GAP)))
   local cols, heights = {}, {}
   for i = 1, ncol do
     cols[i], heights[i] = {}, 0
@@ -148,7 +141,7 @@ local function render(buf, win)
     heights[best] = heights[best] + #card
   end
   local total = math.max(unpack(heights))
-  local margin = string.rep(" ", math.max(2, math.floor((width - ncol * CARD_W - (ncol - 1) * GAP) / 2)))
+  local margin = string.rep(" ", math.max(2, math.floor((width - ncol * card_w - (ncol - 1) * GAP) / 2)))
 
   local lines, marks = {}, {}
   local glyph, title = "\u{F030C}", "Cheatsheet" -- keyboard (Material Design)
@@ -167,7 +160,7 @@ local function render(buf, win)
     local parts, off = { margin }, #margin
     for c = 1, ncol do
       local row = cols[c][r]
-      local text = row and row.text or BLANK
+      local text = row and row.text or blank
       if row then
         for _, m in ipairs(row.marks) do
           marks[#marks + 1] = { #lines, off + m[1], off + m[2], m[3] }
@@ -196,6 +189,9 @@ local function render(buf, win)
 end
 
 function M.open()
+  if vim.bo.filetype == "NvimTree" then
+    vim.cmd.wincmd("p") -- the window beside the file tree, not the tree's own
+  end
   local origin = vim.api.nvim_get_current_buf()
   if vim.bo[origin].filetype == "hycheatsheet" then
     return
@@ -220,9 +216,12 @@ function M.open()
   end
   vim.keymap.set("n", "<Esc>", close, { buffer = buf, nowait = true })
   render(buf, win)
+  -- whichever window is in use: opening the file tree beside it narrows this one too
   vim.api.nvim_create_autocmd({ "WinResized", "VimResized" }, {
-    buffer = buf,
     callback = function()
+      if not vim.api.nvim_buf_is_valid(buf) then
+        return true -- closed: this has nothing left to draw
+      end
       if vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == buf then
         render(buf, win)
       end

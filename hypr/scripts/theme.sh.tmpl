@@ -1,8 +1,7 @@
 # shellcheck shell=bash disable=SC2034
-# The theme's values for bash ({{ theme }}), for the two scripts that source it:
-#   tools/term.sh              the colours of DESIGN.md → Terminal output, for install.sh
-#                              and the pop-up scripts (tools/term.py reads the same lines)
-#   rofi/scripts/powermenu.sh  its tiles' font and sizes, and whether it offers Suspend
+# The theme's colours for bash ({{ theme }}), for tools/term.sh, which sources it: the
+# colours of DESIGN.md → Terminal output, for install.sh and the pop-up scripts
+# (tools/term.vala reads the same lines).
 # {{ generated }}
 #
 # C_<role> is a foreground escape for each colour terminal output uses (magenta only
@@ -10,11 +9,3 @@
 # doesn't show in every terminal.
 <% for name in ["accent", "teal", "green", "yellow", "red", "magenta", "muted"] %>C_{{ name }}=$'\e[38;2;{{ c[name].ansi }}m'
 <% endfor %>
-# The power menu's: the UI font, WEIGHT (the regular weight's name for Pango) and the
-# design values its tiles use (rice.toml, DESIGN.md), px
-FONT_UI='{{ font.ui | replace("'", "'\\''") }}'
-<%- set wname = {400: "Regular", 500: "Medium", 600: "SemiBold", 700: "Bold"}.get(font.weight, "Medium") %>
-WEIGHT={{ wname }}
-TYPE_LARGE={{ type.large }}; TYPE_TITLE={{ type.title }}
-SPACE_S={{ space.s }}; SPACE_L={{ space.l }}
-SUSPEND={{ 1 if power.suspend else 0 }}   # rice.toml [power] suspend: the power menu offers Suspend

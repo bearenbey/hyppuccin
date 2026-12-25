@@ -5,17 +5,31 @@
 local M = {}
 
 M.given = {} -- { command = "\ n" }: the keys as people read them, by command
-local mapped = {} -- the left-hand sides mapped last time, to take off on a change
+local mapped = {} -- { lhs, what the key did before } of each one mapped last time, to put back on a change
+
+-- what a key does in Normal mode now, for mapset(); nil when nothing maps it
+local function map_of(lhs)
+  local raw = vim.keycode(lhs)
+  for _, m in ipairs(vim.api.nvim_get_keymap("n")) do
+    if m.lhsraw == raw or m.lhsrawalt == raw then
+      return m
+    end
+  end
+end
 
 -- list: keys.lua's rows, { { lhs = …, cmd = …, desc = …, shown = … }, … }
 function M.apply(list)
-  for _, lhs in ipairs(mapped) do
+  for i = #mapped, 1, -1 do
+    local lhs, before = mapped[i][1], mapped[i][2]
     pcall(vim.keymap.del, "n", lhs)
+    if before then
+      vim.fn.mapset("n", false, before) -- one of Neovim's own (]b, gx, grn …) works again
+    end
   end
   mapped, M.given = {}, {}
   for _, k in ipairs(list) do
+    mapped[#mapped + 1] = { k.lhs, map_of(k.lhs) }
     vim.keymap.set("n", k.lhs, "<Cmd>" .. k.cmd .. "<CR>", { desc = k.desc })
-    mapped[#mapped + 1] = k.lhs
     M.given[k.cmd] = M.given[k.cmd] and (M.given[k.cmd] .. ", " .. k.shown) or k.shown
   end
 end

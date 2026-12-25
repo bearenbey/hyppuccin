@@ -124,6 +124,7 @@ version_format = "${major}.${minor}"
 [cpp]
 symbol = "\U000f0672"
 style = "teal"
+disabled = false
 format = "[$symbol( $version)]($style) "
 version_format = "${major}.${minor}"
 

@@ -13,8 +13,8 @@ general {
 # {{ idle.dim }} min: dim the screen in use (an external monitor over DDC/CI, or the laptop backlight)
 listener {
     timeout = {{ idle.dim * 60 }}
-    on-timeout = ~/.config/waybar/scripts/brightness.py dim
-    on-resume = ~/.config/waybar/scripts/brightness.py restore
+    on-timeout = ~/.config/hypr/../bin/brightness dim
+    on-resume = ~/.config/hypr/../bin/brightness restore
 }
 
 <% endif %><% if idle.lock %>

@@ -1,5 +1,5 @@
 # hyprlock — the hyppuccin lock: the bar's mug over a clock in the gradient's
-# colours, on the blurred wallpaper; date and status sit in flat pills, the
+# colours, on the blurred wallpaper; date and status sit in glass pills, the
 # password pill has a magenta → accent → teal border, and the wordmark signs it.
 # {{ generated }}
 # The whole file is a template (not a `source`d module) so the lock screen can
@@ -20,9 +20,9 @@ $yellow  = rgb({{ c.yellow.hex }})
 # text fields
 $field   = rgb({{ c.field.hex }})
 
-# matte materials
-$pill    = rgb({{ c.base.hex }})     # pill fill
-$pill_edge = rgb({{ c.border.hex }}) # 1px pill border
+# the pills are glass, over the blurred wallpaper, with a surface's outline
+$pill    = rgba({{ c.base.rgb }}, {{ glass.opacity }})
+$pill_edge = rgba({{ c.border.rgb }}, {{ shape.border_opacity }})
 
 general {
     hide_cursor = true
@@ -50,7 +50,7 @@ background {
     vibrancy = 0.2
 }
 
-# ── Mug (the bar's, drawn by plymouth/build.py) ──────────
+# ── Mug (the bar's, drawn by plymouth-build) ──────────
 image {
     monitor =
     path = ~/.config/hypr/lock-mug.png
@@ -135,7 +135,7 @@ input-field {
 
     check_color = $yellow
     fail_color = rgb({{ c.red.hex }})
-    fail_text = <span foreground='#{{ c.red_hi }}'>Wrong password. Try again ($ATTEMPTS)</span>
+    fail_text = <span foreground='#{{ c.red }}'>Wrong password. Try again ($ATTEMPTS)</span>
     capslock_color = $yellow
 
     zindex = 1
@@ -172,8 +172,9 @@ shape {
 }
 label {
     monitor =
-    # the network as the bar shows it: Wired, the Wi-Fi network's name, or Offline in red
-    text = cmd[update:5000] a=$(nmcli -t -f TYPE,NAME connection show --active); w=$(printf '%s\n' "$a" | sed -n 's/^802-11-wireless://p' | head -1); if printf '%s\n' "$a" | grep -q '^802-3-ethernet:'; then i="<span foreground='#{{ c.teal }}'>{{ glyph("F0200") }}</span>  Wired"; elif [ -n "$w" ]; then i="<span foreground='#{{ c.teal }}'>{{ glyph("F0928") }}</span>  $w"; else i="<span foreground='#{{ c.red }}'>{{ glyph("F092E") }}  Offline</span>"; fi; b=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1); echo "$i${b:+     <span foreground='#{{ c.teal }}'>{{ glyph("F0079") }}</span>  $b%}"
+    # as the bar shows them: the network (Wired, the Wi-Fi network's name, or Offline: red, or
+    # muted when Wi-Fi is turned off; a long name is cut to fit), and the battery (its level, yellow from 25%, red from 10%, green on the charger)
+    text = cmd[update:5000] a=$(nmcli -t -e no -f TYPE,NAME connection show --active); w=$(printf '%s\n' "$a" | LC_ALL=C.UTF-8 sed -nE '/^802-11-wireless:/{s///; s/^(.{20}).{2,}/\1…/; s/ …$/…/; s/&/\&amp;/g; s/</\&lt;/g; p; }' | head -1); if printf '%s\n' "$a" | grep -q '^802-3-ethernet:'; then i="<span foreground='#{{ c.teal }}'>{{ glyph("F0200") }}</span>  Wired"; elif [ -n "$w" ]; then i="<span foreground='#{{ c.teal }}'>{{ glyph("F0928") }}</span>  $w"; else o='#{{ c.red }}'; [ "$(LC_ALL=C.UTF-8 LANGUAGE= nmcli radio wifi)" = disabled ] && o='#{{ c.muted }}'; i="<span foreground='$o'>{{ glyph("F092E") }}  Offline</span>"; fi; b=$(grep -H . /sys/class/power_supply/BAT*/capacity /sys/class/power_supply/BAT*/energy_now /sys/class/power_supply/BAT*/energy_full 2>/dev/null | awk -F: '$1 ~ /capacity$/ { t += $2; n++ } $1 ~ /now$/ { a += $2 } $1 ~ /full$/ { f += $2 } END { if (n > 1 && f) printf "%d", 100 * a / f + 0.5; else if (n) printf "%d", t / n + 0.5 }'); s=$(cat /sys/class/power_supply/BAT*/status 2>/dev/null | LC_ALL=C sort | head -1); v='#{{ c.green }}'; c=$v; p=$(cat /sys/class/power_supply/A*/online 2>/dev/null | sort -r | head -1); case $s$p in Charging*) g={{ glyph("F0084") }};; Full*|Not*|Unknown1) g={{ glyph("F06A5") }};; *) if [ "${b:-100}" -le 10 ]; then v='#{{ c.red }}'; c=$v; elif [ "${b:-100}" -le 25 ]; then v='#{{ c.yellow }}'; c=$v; else c='#{{ c.teal }}'; v='#{{ c.fg }}'; fi; case $((${b:-100} / 10)) in 0) g={{ glyph("F008E") }};; 1) g={{ glyph("F007A") }};; 2) g={{ glyph("F007B") }};; 3) g={{ glyph("F007C") }};; 4) g={{ glyph("F007D") }};; 5) g={{ glyph("F007E") }};; 6) g={{ glyph("F007F") }};; 7) g={{ glyph("F0080") }};; 8) g={{ glyph("F0081") }};; 9) g={{ glyph("F0082") }};; *) g={{ glyph("F0079") }};; esac;; esac; echo "$i${b:+     <span foreground='$c'>$g</span>  <span foreground='$v'>$b%</span>}"
     color = $fg
     font_size = {{ (12 * k) | round | int }}
     font_family = $font $weight

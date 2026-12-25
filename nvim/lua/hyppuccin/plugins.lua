@@ -1,5 +1,5 @@
--- Plugins (lazy.nvim). The statusline, dashboard, cheatsheet, theme picker,
--- colours and notes are hyppuccin's own (lua/hyppuccin/); these do the rest.
+-- Plugins (lazy.nvim). The statusline, dashboard, cheatsheet, theme picker
+-- and colours are hyppuccin's own (lua/hyppuccin/); these do the rest.
 return {
   -- ── Search: files, words, buffers, help … ──────────────────────────────
   {
@@ -12,7 +12,7 @@ return {
           -- Material Design glyphs (DESIGN.md → Icons); the caret is the selection's accent mark
           prompt_prefix = " \u{F0349}  ",
           selection_caret = "\u{F0142} ",
-          entry_prefix = " ",
+          entry_prefix = "  ",
           multi_icon = "\u{F0132} ",
           sorting_strategy = "ascending",
           layout_strategy = "horizontal",
@@ -134,7 +134,7 @@ return {
     build = ":TSUpdate",
   },
 
-  -- ── Notes: Markdown drawn in place (headings, todos, tables, code) ─────
+  -- ── Markdown drawn in place (headings, todos, tables, code) ────────────
   {
     "MeanderingProgrammer/render-markdown.nvim",
     ft = { "markdown" },
@@ -154,6 +154,19 @@ return {
         -- [-] (started) is built in: U+F0954, a clock
       },
       pipe_table = { preset = "round" },
+      -- the sites whose logo came from another set: their Material Design one, or a plain
+      -- glyph where there's none (DESIGN.md → Icons)
+      link = {
+        custom = {
+          apple = { icon = "\u{F0035} " },
+          hackernews = { icon = "\u{F0395} " },
+          microsoft = { icon = "\u{F0372} " },
+          neovim = { icon = "\u{F03EB} " },
+          steam = { icon = "\u{F04D3} " },
+          twitter = { icon = "\u{F0544} " },
+          x = { icon = "\u{F059F} " },
+        },
+      },
     },
   },
 }

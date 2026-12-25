@@ -23,11 +23,15 @@ end
 -- Colours, fonts, corner radius, gaps and border come from theme.lua, which
 -- `rice apply` generates from rice.toml + themes/ (don't hardcode them here).
 local home  = os.getenv("HOME")
+local function folder(name, usual)   -- $name, or the usual one while it's empty or not a whole path
+    local dir = os.getenv(name) or ""
+    return dir:sub(1, 1) == "/" and dir or usual
+end
 local theme = dofile(home .. "/.config/hypr/theme.lua")
 
--- What the desktop saves for itself (Settings, Waybar) lives in
+-- What the desktop saves for itself (Settings, the bar) lives in
 -- ~/.local/state/rice: monitor modes and workspace layouts are read below.
-local state_dir = (os.getenv("XDG_STATE_HOME") or (home .. "/.local/state")) .. "/rice"
+local state_dir = folder("XDG_STATE_HOME", home .. "/.local/state") .. "/rice"
 local function state_lines(name)   -- a state file's lines; none until it's first saved
     local lines, f = {}, io.open(state_dir .. "/" .. name, "r")
     if f then
@@ -36,6 +40,12 @@ local function state_lines(name)   -- a state file's lines; none until it's firs
     end
     return lines
 end
+
+-- Focus mode (scripts/focus.sh) is on while its file is there: no gaps and no rounding,
+-- also when this is read again (a new theme, a setting).
+local focus = io.open(folder("XDG_RUNTIME_DIR", "/tmp") .. "/hypr/"
+                      .. (os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or "") .. "/focus-mode", "r")
+if focus then focus:close() end
 
 local function shell_output(cmd)   -- what a shell command prints; "" if it can't run
     local p = io.popen(cmd)
@@ -51,20 +61,35 @@ end
 ---------------------------------
 
 -- See https://wiki.hypr.land/configuring/core/monitors/
--- Each screen's mode, scale and adaptive sync, as kept in Settings → Displays
--- (waybar/scripts/monitors.py): "desc:<make model serial>" lines follow that
+-- Each screen's mode, scale, adaptive sync and colour profile, as kept in Settings →
+-- Displays (desktop/monitors.vala): "desc:<make model serial>" lines follow that
 -- monitor to any port, so another monitor in the same port starts fresh; the
--- laptop panel is kept by its port. Older "<port> <mode> <scale> <vrr>" lines
--- still load. Rules go in the file's order, so an old port line and the newer
--- desc: line for the same monitor always apply the same way round.
+-- laptop panel is kept by its port. A line without a profile is sRGB. Older
+-- "<port> <mode> <scale> <vrr>" lines still load. Rules go in the file's order, so an
+-- old port line and the newer desc: line for the same monitor always apply the same
+-- way round.
 local saved_monitors, saved_order = {}, {}
 for _, line in ipairs(state_lines("monitors")) do
-    local screen, mode, scale, vrr = line:match("^([^\t]+)\t(%S+)\t(%S+)\t(%d)$")
+    local screen, mode, scale, vrr, profile = line:match("^([^\t]+)\t(%S+)\t(%S+)\t(%d)\t?([^\t]*)$")
     if not screen then screen, mode, scale, vrr = line:match("^(%S+)%s+(%S+)%s+(%S+)%s+(%d)$") end
     if screen then
         if not saved_monitors[screen] then saved_order[#saved_order + 1] = screen end
-        saved_monitors[screen] = { mode = mode, scale = scale, vrr = tonumber(vrr) }
+        saved_monitors[screen] = { mode = mode, scale = scale, vrr = tonumber(vrr), profile = profile }
     end
+end
+
+-- A colour profile as hl.monitor takes it (cm, icc): one of Hyprland's colour spaces by
+-- name, or the path of an ICC file. A file that's gone is left out, so the screen is sRGB
+-- again: Hyprland would cover it with an error. Third, supports_wide_color: Hyprland 0.57
+-- takes "edid" for BT.2020, tells the screen so, and warns that it isn't in 10-bit mode.
+-- The colours sent are the screen's own, so that's off (-1).
+local function colours(profile)
+    if not profile or profile == "" then return nil, nil end
+    if profile:sub(1, 1) ~= "/" then return profile, nil, profile == "edid" and -1 or nil end
+    local f = io.open(profile, "r")
+    if not f then return nil, nil end
+    f:close()
+    return nil, profile
 end
 
 -- A screen nobody has set up yet: its preferred mode, scaled for its size.
@@ -72,37 +97,62 @@ hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" 
 for _, screen in ipairs(saved_order) do
     local s = saved_monitors[screen]
     if not screen:match("^eDP") then   -- the laptop panel: below
-        hl.monitor({ output = screen, mode = s.mode, position = "auto", scale = s.scale, vrr = s.vrr })
+        local cm, icc, wide = colours(s.profile)
+        hl.monitor({ output = screen, mode = s.mode, position = "auto", scale = s.scale, vrr = s.vrr,
+                     cm = cm, icc = icc, supports_wide_color = wide })
     end
 end
 
 -- The laptop panel is off while an external screen is plugged in (unless
 -- rice.toml [displays] laptop_screen), so the laptop alone still has a display.
--- The glob matches DP-*/HDMI-* connectors but not eDP-1.
+-- The glob matches DP-*/HDMI-* connectors but not eDP-*.
 -- With boot autologin Hyprland starts (~5 s) before nvidia-drm has probed DP-2,
 -- so the start-up check sees no external screen. DP-2 then arrives as a hotplug,
--- and the handlers below react to external outputs only (reacting to eDP-1's own
--- event while DP-2 is still unprobed would light eDP-1).
+-- and the handlers below react to external outputs only (reacting to the panel's own
+-- event while DP-2 is still unprobed would light it).
 local displays = theme.displays or {}
 local function external_connected()
     local status = shell_output("cat /sys/class/drm/card*-DP-*/status /sys/class/drm/card*-HDMI-*/status 2>/dev/null")
     return ("\n" .. status):find("\nconnected") ~= nil
 end
 
-local function laptop_panel()   -- returns whether the panel is on
-    local s = saved_monitors["eDP-1"] or {}
+-- The laptop panel's port: eDP-1, or eDP-2 on the other graphics card. nil without one.
+local function panel_port()
+    return shell_output("grep -lx connected /sys/class/drm/card*-eDP-*/status 2>/dev/null"):match("(eDP%-%w+)/status")
+end
+
+-- Some laptop panels have two sets of modes (1920x1200 or 3840x2400) and can change
+-- from one to the other over a restart. Hyprland would force a saved size the panel
+-- no longer has. No list from the kernel: the saved mode is trusted.
+local function panel_has(port, mode)
+    local size = mode:match("^%d+x%d+")
+    local sizes = shell_output("cat /sys/class/drm/card*-" .. port .. "/modes 2>/dev/null")
+    return not size or sizes == "" or ("\n" .. sizes):find("\n" .. size .. "\n", 1, true) ~= nil
+end
+
+local function laptop_panel()   -- returns "on" or "off", or "none" on a computer without one
+    local found = panel_port()
+    local port = found or "eDP-1"
+    local s = saved_monitors[port] or {}
+    if s.mode and not panel_has(port, s.mode) then   -- the scale was for that size too
+        s = { vrr = s.vrr, profile = s.profile }
+    end
     local off = external_connected() and not displays.laptop_screen
+    local cm, icc, wide = colours(s.profile)
     hl.monitor({
-        output   = "eDP-1",
+        output   = port,
         mode     = s.mode or "preferred",
         position = "auto",
         scale    = s.scale or "auto",
         vrr      = s.vrr,
+        cm       = cm,
+        icc      = icc,
+        supports_wide_color = wide,
         disabled = off,
     })
-    return not off
+    return not found and "none" or off and "off" or "on"
 end
-laptop_panel()
+local laptop_was = laptop_panel()
 
 -- Plugged in or out: the laptop panel follows, the bar's brightness looks for the
 -- screen in use again, and a notification says what happened
@@ -112,9 +162,11 @@ local function hotplug(event)
         local name = type(m) == "string" and m or (m and m.name) or ""
         -- external outputs only, and only names that are safe in a shell command
         if not (name:match("^DP%-[%w-]*$") or name:match("^HDMI%-[%w-]*$")) then return end
-        local laptop = laptop_panel() and "on" or "off"
-        hl.exec_cmd("~/.config/waybar/scripts/brightness.py sync")
-        hl.exec_cmd("~/.config/hypr/scripts/display-notify.sh " .. event .. " " .. name .. " " .. laptop)
+        local laptop = laptop_panel()
+        local now = laptop == "on" and laptop_was == "on" and "still" or laptop   -- it was never off: nothing to say of it
+        laptop_was = laptop
+        hl.exec_cmd("~/.config/hypr/../bin/brightness sync")
+        hl.exec_cmd("~/.config/hypr/scripts/display-notify.sh " .. event .. " " .. name .. " " .. now)
     end
 end
 hl.on("monitor.added", hotplug("added"))
@@ -126,7 +178,7 @@ hl.on("monitor.removed", hotplug("removed"))
 -- These rules move them to the main display when it arrives; without it they
 -- stay wherever they are.
 -- Each workspace also gets its tiling layout: rice.toml [tiling] default, or the
--- one picked by clicking its number in Waybar (waybar/scripts/workspaces.py saves
+-- one picked by clicking its number in the bar (desktop/workspaces.vala saves
 -- the picks as "<workspace> <layout>" lines).
 local saved_layouts = {}
 for _, line in ipairs(state_lines("workspace-layouts")) do
@@ -147,8 +199,8 @@ end
 ---------------------
 
 local terminal    = "kitty"
-local fileManager = "~/.config/hypr/scripts/files.py"   -- Super + E: the file manager you install (hyppuccin has none), or put its command here
-local menu        = "~/.config/rofi/scripts/launcher.sh"   -- app drawer, in the order from Settings → Launcher
+local fileManager = "~/.config/hypr/../bin/file-manager"   -- Super + E: the file manager you install, or put its command here (Files, hyppuccin's own, is in the app drawer and runs as files)
+local menu        = "~/.config/hypr/../bin/desktop show apps"   -- app drawer (menus.vala), in the order from Settings → Launcher
 
 
 -------------------
@@ -157,16 +209,15 @@ local menu        = "~/.config/rofi/scripts/launcher.sh"   -- app drawer, in the
 
 hl.on("hyprland.start", function()
     -- the text setting (ENVIRONMENT VARIABLES below) for what systemd starts: first, and
-    -- waited for (~4 ms), as waybar may D-Bus-start swaync before the line below does
+    -- waited for (~4 ms), so what starts below has it
     shell_output("systemctl --user import-environment FREETYPE_PROPERTIES")
-    hl.exec_cmd("waybar")
     hl.exec_cmd("hyprpaper")
     hl.exec_cmd("hypridle")
-    -- via systemd, not a bare exec: waybar's swaync-client D-Bus-activates
-    -- swaync.service too, and the two copies raced ("already running", unit failed).
-    hl.exec_cmd("systemctl --user start swaync")
+    -- The notifications: via systemd, as an app that has something to say starts them the same
+    -- way, so there's one. Without the service (install.sh copies it), they start by themselves
+    hl.exec_cmd("systemctl --user start hyppuccin-notifications || ~/.config/hypr/../bin/notifications")
     hl.exec_cmd("systemctl --user start hyprpolkitagent")
-    hl.exec_cmd("swayosd-server")   -- volume pop-up (swayosd/, media keys below)
+    hl.exec_cmd("~/.config/hypr/../bin/desktop")   -- the bar, the menus, the volume pop-up (keys below)
     -- Clipboard history (pick.sh clipboard, in the app drawer): wiped at every login and capped at 100
     -- items, so copied passwords don't pile up on disk across reboots.
     hl.exec_cmd("cliphist wipe; wl-paste --type text --watch cliphist -max-items 100 store")
@@ -214,7 +265,7 @@ hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
 -- darkening-parameters: stem width → how much darker, in 1/1000 px; a little more than
 -- FreeType's own (500,400,1000,275,1667,275,2333,0), for the weight macOS gives text.
 -- It needs slight hinting (fonts.conf): with none, FreeType skips the darkening.
--- The services systemd starts (swaync, the password pop-up) get it at login (AUTOSTART).
+-- The services systemd starts (the notifications, the password pop-up) get it at login (AUTOSTART).
 local darken = "darkening-parameters=500,500,1000,450,1667,400,2333,100"
 hl.env("FREETYPE_PROPERTIES", "autofitter:no-stem-darkening=0 cff:no-stem-darkening=0"
     .. " autofitter:" .. darken .. " cff:" .. darken)
@@ -248,8 +299,8 @@ hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 -- See https://wiki.hypr.land/configuring/core/config-options/
 hl.config({
     general = {
-        gaps_in  = theme.gaps_in,
-        gaps_out = theme.gaps_out,
+        gaps_in  = focus and 0 or theme.gaps_in,
+        gaps_out = focus and 0 or theme.gaps_out,
 
         border_size = theme.border_size,
 
@@ -269,7 +320,7 @@ hl.config({
     },
 
     decoration = {
-        rounding       = theme.radius,
+        rounding       = focus and 0 or theme.radius,
         rounding_power = 3,   -- 2 = quarter circles; 3 eases the curve into the straight edges
 
         active_opacity   = 1.0,
@@ -427,11 +478,13 @@ end
 ---------------------
 
 local scripts = "~/.config/hypr/scripts/"
-local waybar_scripts = "~/.config/waybar/scripts/"
+-- the project's programs (bin/, built by make): ~/.config/hypr links into the project, and .. leads out of it
+local bin = "~/.config/hypr/../bin/"
+local desktop = bin .. "desktop show "   -- the menus, the drawers, the volume pop-up (desktop --help)
 
 -- Every shortcut has a name. Its keys and description come from theme.lua:
 -- rice.toml [shortcuts.desktop] holds the keys (Settings → Shortcuts),
--- tools/shortcuts.py every name with its default keys and description
+-- tools/shortcuts.vala every name with its default keys and description
 -- ("Category|What it does", as `hyprctl binds` shows it).
 local shortcuts = theme.shortcuts or {}
 local function bind(name, action, opts)
@@ -456,7 +509,7 @@ bind("app_drawer",   hl.dsp.exec_cmd(menu))
 bind("file_manager", hl.dsp.exec_cmd(fileManager))
 -- No key unless you give one: Settings and the notification centre, as the bar's buttons open them
 bind("settings",      hl.dsp.exec_cmd("setsid -f ~/.local/bin/rice-settings"))
-bind("notifications", hl.dsp.exec_cmd("swaync-client -t -sw"))
+bind("notifications", hl.dsp.exec_cmd(bin .. "notifications show"))
 
 -- Windows
 bind("close_window", hl.dsp.window.close())
@@ -473,7 +526,7 @@ bind("drag_resize", hl.dsp.window.resize(), { mouse = true })
 
 -- No key unless you give one (Settings → Shortcuts → Desktop → Windows)
 bind("fullscreen",      hl.dsp.window.fullscreen())
-bind("window_switcher", hl.dsp.exec_cmd("rofi -show window"))
+bind("window_switcher", hl.dsp.exec_cmd(desktop .. "windows"))
 for _, dir in ipairs({ "left", "right", "up", "down" }) do
     bind("move_window_" .. dir, hl.dsp.window.move({ direction = dir }))
 end
@@ -496,24 +549,29 @@ bind("scroll_previous_workspace", hl.dsp.focus({ workspace = "e-1" }))
 bind("scratchpad",         hl.dsp.workspace.toggle_special("magic"))
 bind("move_to_scratchpad", hl.dsp.window.move({ workspace = "special:magic" }))
 
--- hyppuccin's own: the wallpaper picker, and the VPN + DNS leak check in a floating
--- kitty window (popup.sh, window rule "vpncheck")
-bind("wallpaper", hl.dsp.exec_cmd(scripts .. "setwall.sh"))
+-- hyppuccin's own: the wallpaper picker (menus.vala), and the VPN + DNS leak check in a
+-- floating kitty window (popup.sh, window rule "vpncheck")
+bind("wallpaper", hl.dsp.exec_cmd(desktop .. "wallpapers"))
 bind("vpn_check", hl.dsp.exec_cmd(scripts .. "popup.sh vpncheck 'VPN check' " .. scripts .. "vpncheck.sh --popup"))
 
 -- The tools: in the app drawer (install.sh writes their entries), no key unless you
 -- give one. Screenshots go to ~/Pictures/Screenshots and the clipboard; satty
--- (satty/config.toml) draws on one. The quick note is a floating Neovim, appended to
--- quicknotes.md (window rule "quicknote"); focus mode hides the bar, the gaps and
--- notifications.
+-- (satty/config.toml) draws on one. Notes (bin/notes) writes and finds your notes in
+-- kitty; the quick note is a floating Notes, appended to quicknotes.md (window rule
+-- "quicknote"); focus mode hides the bar, the gaps and notifications.
 local shot = scripts .. "screenshot.sh "
 bind("screenshot_region", hl.dsp.exec_cmd(shot .. "region"))
 bind("screenshot_window", hl.dsp.exec_cmd(shot .. "window"))
 bind("screenshot_screen", hl.dsp.exec_cmd(shot .. "screen"))
 bind("screenshot_draw",   hl.dsp.exec_cmd(shot .. "draw"))
-bind("clipboard_history", hl.dsp.exec_cmd(scripts .. "pick.sh clipboard"))
-bind("emoji",             hl.dsp.exec_cmd(scripts .. "pick.sh emoji"))
-bind("calculator",        hl.dsp.exec_cmd(scripts .. "pick.sh calculator"))
+bind("clipboard_history", hl.dsp.exec_cmd(desktop .. "clipboard"))
+bind("emoji",             hl.dsp.exec_cmd(desktop .. "emoji"))
+bind("calculator",        hl.dsp.exec_cmd(desktop .. "calculator"))
+bind("notes",             hl.dsp.exec_cmd(terminal .. " --class notes -e " .. bin .. "notes"))
+bind("files",             hl.dsp.exec_cmd(terminal .. " --class files -e " .. bin .. "files"))
+bind("music",             hl.dsp.exec_cmd(terminal .. " --class music -e " .. bin .. "music"))
+bind("videos",            hl.dsp.exec_cmd(terminal .. " --class videos -e " .. bin .. "videos"))
+bind("logs",              hl.dsp.exec_cmd(terminal .. " --class logs -e " .. bin .. "logs"))
 bind("quick_note",        hl.dsp.exec_cmd(scripts .. "quicknote.sh"))
 bind("focus_mode",        hl.dsp.exec_cmd(scripts .. "focus.sh"))
 
@@ -525,24 +583,24 @@ bind("on_screen_keyboard", hl.dsp.exec_cmd(scripts .. "a11y.sh keyboard"))
 -- Session: lock and the power menu have no key unless you give one. Log out is the
 -- example config's exit key; logging out can't be undone, so it asks first (DESIGN.md)
 bind("lock",       hl.dsp.exec_cmd(scripts .. "lock.sh"))
-bind("power_menu", hl.dsp.exec_cmd("~/.config/rofi/scripts/powermenu.sh"))
-bind("log_out",    hl.dsp.exec_cmd("~/.config/rofi/scripts/powermenu.sh logout"))
+bind("power_menu", hl.dsp.exec_cmd(desktop .. "power"))
+bind("log_out",    hl.dsp.exec_cmd(desktop .. "logout"))
 
 -- Volume and media keys
--- swayosd-client changes the value and shows the pop-up (swayosd/style.css);
--- the ceiling is max_volume in swayosd/config.toml
-local osd = "swayosd-client --monitor \"$(hyprctl activeworkspace -j | jq -r .monitor)\" "
-bind("volume_up",      hl.dsp.exec_cmd(osd .. "--output-volume raise"),       { locked = true, repeating = true })
-bind("volume_down",    hl.dsp.exec_cmd(osd .. "--output-volume lower"),       { locked = true, repeating = true })
-bind("mute",           hl.dsp.exec_cmd(osd .. "--output-volume mute-toggle"), { locked = true })
-bind("mute_mic",       hl.dsp.exec_cmd(osd .. "--input-volume mute-toggle"),  { locked = true })
+-- The example config's own commands (wpctl: 5% a step, up to 100%, like scrolling on the
+-- bar's volume), then the desktop shows the pop-up on the screen in use (osd.vala)
+local show = "; " .. desktop
+bind("volume_up",      hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+" .. show .. "volume"), { locked = true, repeating = true })
+bind("volume_down",    hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-" .. show .. "volume"),      { locked = true, repeating = true })
+bind("mute",           hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" .. show .. "volume"),     { locked = true })
+bind("mute_mic",       hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle" .. show .. "mic"),      { locked = true })
 bind("next_track",     hl.dsp.exec_cmd("playerctl next"),       { locked = true })
 bind("play_pause",     hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 bind("previous_track", hl.dsp.exec_cmd("playerctl previous"),   { locked = true })
 
--- Brightness of the screen in use (waybar/scripts/brightness.py: an external one over
+-- Brightness of the screen in use (desktop/brightness.vala: an external one over
 -- DDC/CI, or the laptop backlight)
-local brightness = waybar_scripts .. "brightness.py "
+local brightness = bin .. "brightness "
 bind("brightness_up",   hl.dsp.exec_cmd(brightness .. "up"),   { locked = true, repeating = true })
 bind("brightness_down", hl.dsp.exec_cmd(brightness .. "down"), { locked = true, repeating = true })
 
@@ -576,26 +634,9 @@ end)
 
 -- See https://wiki.hypr.land/configuring/core/rules/
 
--- Frosted layers (rice.toml [glass]): blur what's behind their see-through
--- backgrounds. GTK4 apps (the drawers, swaync, swayosd) don't need a rule:
--- they ask for blur themselves via ext-background-effect, from the
--- `backdrop-filter` in their CSS, and that overrides any layer rule.
-hl.layer_rule({
-    name         = "glass-waybar",
-    match        = { namespace = "^waybar(-islands)?$" },   -- the bar and its end islands
-    blur         = true,
-    blur_popups  = true,                    -- tooltips and tray menus
-    -- Blur only where something is drawn: GTK3 tooltips have an invisible
-    -- margin around them, which otherwise shows as a blurred band ("shadow").
-    -- Keep it tiny: the bar itself is see-through glass and must stay blurred.
-    ignore_alpha = 0.01,
-})
-hl.layer_rule({
-    name         = "glass-rofi",            -- full-screen layer: blur only where the menu draws
-    match        = { namespace = "^rofi$" },
-    blur         = true,
-    ignore_alpha = 0.05,
-})
+-- Frosted layers (rice.toml [glass]) need no rule: what hyppuccin draws is GTK4
+-- (the bar, the drawers, the menus, the notifications, the volume pop-up), and it asks for
+-- blur itself via ext-background-effect, from the `backdrop-filter` in its CSS.
 
 hl.window_rule({
     -- Ignore maximize requests from all apps
@@ -631,6 +672,16 @@ hl.window_rule({
     center = true,
 })
 
+-- A video popped out of the browser tiles like any window. It asks for a largest size
+-- smaller than the space it would take, and dwindle floats a window that does: this
+-- drops that limit. Helium and Vivaldi call it "Picture in picture", Firefox
+-- "Picture-in-Picture".
+hl.window_rule({
+    name        = "pip-tiles",
+    match       = { title = "^Picture.in.[Pp]icture$" },
+    no_max_size = true,
+})
+
 -- Windows that float, centred: the portal's file pickers and the password dialog,
 -- and hyppuccin's own windows at a size that suits each (popup.sh and quicknote.sh give
 -- their kittys these classes).
@@ -642,7 +693,7 @@ for _, w in ipairs({
     -- so small regions get room around them
     { "satty",                "^com.gabm.satty$",      min_size = "1000 600" },
     { "quicknote",            "^quicknote$",           "720 420" },    -- quick note
-    { "sysupdate",            "^sysupdate$",           "980 640" },    -- system update (Waybar)
+    { "sysupdate",            "^sysupdate$",           "980 640" },    -- system update (the bar)
     { "rice-popup",           "^rice-popup$",          "900 560" },    -- Settings' sudo commands, passwd, virus scan
     { "rice-settings",        "^rice\\.settings$",     "1000 700" },   -- the Settings app
     { "health-popups",        "^(sysmon|healthlog)$",  "1200 760" },   -- btop and the logs: the health drawer, Settings → Health check

@@ -39,18 +39,21 @@ au("FileType", {
   end,
 })
 
--- Markdown: notes and todos (lua/hyppuccin/notes.lua)
+-- Markdown is prose: long lines wrap, and its marks hide where they're drawn
+-- (render-markdown). For this file only: the next one in the window keeps its own
 au("FileType", {
   pattern = "markdown",
   callback = function()
-    require("hyppuccin.notes").attach()
+    vim.wo[0][0].wrap = true
+    vim.wo[0][0].conceallevel = 2
   end,
 })
 
 -- a short flash on what was yanked
 au("TextYankPost", {
   callback = function()
-    vim.hl.on_yank({ timeout = 180 })
+    local flash = vim.hl.hl_op or vim.hl.on_yank -- its name since Neovim 0.13, and before
+    flash({ timeout = 180 })
   end,
 })
 
@@ -101,23 +104,9 @@ au("VimResized", {
 -- hyppuccin's parts open with commands: the keys are all Neovim's own (DESIGN.md →
 -- Stock keys only), and a command has a key only when you give it one (Settings →
 -- Shortcuts → Neovim; shortcuts.lua). The cheatsheet (cheatsheet.lua) and Settings
--- (tools/shortcuts.py) keep their own lists of them.
+-- (tools/shortcuts.vala) keep their own lists of them.
 local cmd = vim.api.nvim_create_user_command
-local function notes(fn, ...)
-  local args = { ... }
-  return function()
-    require("hyppuccin.notes")[fn](unpack(args))
-  end
-end
 cmd("Dashboard", function() require("hyppuccin.dashboard").open() end, { desc = "Start screen" })
 cmd("Cheatsheet", function() require("hyppuccin.cheatsheet").open() end, { desc = "Keys and commands" })
 cmd("Themes", function(a) require("hyppuccin.themepicker").open(a.bang) end,
   { bang = true, desc = "Neovim theme (! the desktop theme)" })
-cmd("Note", function(a) require("hyppuccin.notes").new(a.args) end, { nargs = "?", desc = "New note" })
-cmd("Today", notes("daily"), { desc = "Today's note" })
-cmd("Yesterday", notes("daily", -1), { desc = "Yesterday's note" })
-cmd("Todos", notes("pick_todos"), { desc = "Open todos" })
-cmd("TodoList", notes("todo_list"), { desc = "Todo list" })
-cmd("FindNote", notes("find"), { desc = "Find a note" })
-cmd("SearchNotes", notes("grep"), { desc = "Search notes" })
-cmd("QuickNotes", notes("quick"), { desc = "Quick notes" })

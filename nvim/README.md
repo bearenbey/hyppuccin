@@ -13,8 +13,8 @@ key you gave a command in its place.
 |---|---|
 | Colours | hyppuccin's own scheme, made from the desktop theme's colour roles (`themes/*.toml`). Neovim follows the desktop: `rice theme`, the bar or Settings restyle every open Neovim. With the desktop's theme the background is see-through, so kitty's frosted glass shows |
 | Theme picker | all themes, shown live as you move; Enter picks one, Esc goes back. **`:Themes`** picks Neovim's own (saved as `[nvim] theme` in `rice.toml`), and its "Follow the desktop" undoes that. **`:Themes!`** picks the whole desktop's, and Neovim follows it |
-| Statusline | mode · file · git branch · todos done in this file · LSP progress · diagnostics · language server · folder · position |
-| Dashboard | the mug, buttons with their commands and your open todos; j/k and Enter. **`:Dashboard`** brings it back |
+| Statusline | mode · file · git branch · todos done in a Markdown file · LSP progress · diagnostics · language server · folder · position |
+| Dashboard | the mug, and buttons with their commands; j/k and Enter. **`:Dashboard`** brings it back |
 | Cheatsheet | **`:Cheatsheet`**: hyppuccin's commands, and the Neovim keys worth knowing |
 | Files | nvim-tree (**`:NvimTreeToggle`**, q closes it); `nvim FOLDER` opens the tree. Buffers: `]b` / `[b` |
 | Search | Telescope: **`:Telescope find_files`**, `live_grep`, `oldfiles`, `buffers`, `help_tags` |
@@ -23,27 +23,14 @@ key you gave a command in its place.
 | Language servers | Mason (**`:Mason`**); every server installed there starts by itself. lua_ls and marksman are installed on first start. Completion: blink.cmp with Neovim's own keys (Ctrl + N / Ctrl + P to move, Ctrl + Y to take, Ctrl + E to close) |
 | Syntax | treesitter; a missing parser is built in the background the first time a file type needs one |
 
-## Notes and todos
+## Markdown
 
-Plain Markdown in `~/Notes` (`[nvim] notes` in `rice.toml`). Quick notes land
-there too.
+Long lines wrap, and headings, todos, tables and code are drawn in place; the line
+you're on and insert mode show the raw text. `:RenderMarkdown toggle` switches it off
+and on. **gf** on the file's name in `[text](file.md)` opens it, and **gx** opens a URL
+in the browser.
 
-| Command | |
-|---|---|
-| `:Note` | new note (asks for a title, or `:Note Title`) |
-| `:Today` / `:Yesterday` | today's / yesterday's note (`daily/YYYY-MM-DD.md`) |
-| `:TodoList` | the todo list (`todo.md`) |
-| `:Todos` | open todos across every note |
-| `:FindNote` / `:SearchNotes` | find a note / search inside notes |
-| `:QuickNotes` | quick notes |
-
-In a Markdown file:
-
-- `- [ ]` is a todo, `- [-]` started, `- [x]` done.
-- **gf** (go to file) on `[text](file.md)` opens the file; **gx** opens a URL
-  in the browser.
-- Notes are drawn in place (headings, todos, tables, code); the line you're on
-  and insert mode show the raw text. `:RenderMarkdown toggle` switches it off and on.
+Your notes have an app of their own: Notes, in the app drawer.
 
 ## Files
 
@@ -53,10 +40,10 @@ lua/hyppuccin/options.lua   Neovim's options: look, editing, the statusline
 colors/hyppuccin.lua        :colorscheme hyppuccin
 lua/hyppuccin/rice.lua      reads rice.toml and themes/, runs `rice`
 lua/hyppuccin/theme.lua     loads the theme, preview/choose, watches for changes
-lua/hyppuccin/highlights.lua  colour roles → highlight groups (editor, syntax, plugins, our UI)
-lua/hyppuccin/statusline.lua, dashboard.lua, cheatsheet.lua, themepicker.lua, notes.lua
+lua/hyppuccin/highlights.lua  colour roles → highlight groups (editor, syntax, plugins, hyppuccin's own pieces)
+lua/hyppuccin/statusline.lua, dashboard.lua, cheatsheet.lua, themepicker.lua
 lua/hyppuccin/lsp.lua       diagnostics, language servers
-lua/hyppuccin/autocmds.lua  what happens on its own, and the commands (:Themes, :Note …)
+lua/hyppuccin/autocmds.lua  what happens on its own, and the commands (:Dashboard, :Themes …)
 lua/hyppuccin/shortcuts.lua the keys you gave the commands (keys.lua, drawn from keys.lua.tmpl)
 lua/hyppuccin/plugins.lua   telescope, nvim-tree, mason, blink.cmp, treesitter, render-markdown
 lazy-lock.json              plugin versions (`:Lazy` → update, restore)

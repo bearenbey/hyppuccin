@@ -123,7 +123,7 @@ function M.choose_desktop(name)
   end
   M.previewing = name -- shown at once; rice.toml catches up when `rice theme` is done
   M.apply()
-  vim.notify("Desktop theme: " .. name .. " …")
+  vim.notify("Desktop theme: " .. name .. "…")
   rice.run({ "theme", name }, function(done, out)
     M.previewing = nil
     M.apply()

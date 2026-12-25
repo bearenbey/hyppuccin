@@ -24,6 +24,7 @@ esac
 
 src=$here/rice
 mode=${1:-boot}
+title "Boot splash" "a preview in a window"
 
 install -d /usr/share/plymouth/themes/rice
 install -m644 "$src"/rice.plymouth "$src"/rice.script "$src"/*.png /usr/share/plymouth/themes/rice/
@@ -34,25 +35,25 @@ export GDK_BACKEND=x11
 unset WAYLAND_DISPLAY
 # XWayland only lets its own user in: allow root until the preview ends
 # (like `xhost +si:localuser:root`, without needing xorg-xhost).
-xallow() { sudo -u "${SUDO_USER:?run with sudo}" env DISPLAY="$DISPLAY" python3 -I "$here/xallow.py" "$1" root; }
+xallow() { sudo -u "${SUDO_USER:?run with sudo}" env DISPLAY="$DISPLAY" "$here/../bin/xallow" "$1" root; }
 xallow add
 cleanup() {
     timeout 3 plymouth quit 2>/dev/null || true
     sleep 0.5
     pkill -9 -x plymouthd 2>/dev/null || true
     [[ -z ${pty_pid:-} ]] || kill "$pty_pid" 2>/dev/null || true   # the pseudo-terminal's holder
-    exec 3<&- 2>/dev/null || true
-    xallow remove || true
+    { exec 3<&-; } 2>/dev/null || true   # in braces: exec would keep the 2>/dev/null for all that follows
+    xallow remove || warn "Root can still open windows on your screen. Log out and in again, and it can't."
     [[ -n ${keep_log:-} || -z ${log:-} ]] || rm -f "$log"   # kept only when plymouthd died
 }
 trap cleanup EXIT
 log=$(mktemp /tmp/plymouth-preview.XXXXXX)
 # plymouthd needs a real terminal; give it a throwaway pseudo-terminal so it
 # never touches a VT (and so can't take over the screen).
-exec 3< <(python3 -Ic 'import os, pty, time; m, s = pty.openpty(); print(os.ttyname(s), flush=True); time.sleep(60)')
+exec 3< <("$here/../bin/holdpty")
 pty_pid=$!
 read -r pts <&3
-plymouthd --mode="$mode" --tty="$pts" --debug --debug-file="$log" >>"$log" 2>&1
+plymouthd --mode="$mode" --tty="$pts" --debug --debug-file="$log" >>"$log" 2>&1 || true   # the ping below says whether it runs
 chmod 644 "$log" 2>/dev/null || true
 sleep 0.5
 plymouth --ping || { keep_log=1; die "plymouthd stopped as soon as it started. What it printed is in $log."; }
@@ -69,3 +70,4 @@ else
     step "Shutdown splash for 6 s"
     sleep 6
 fi
+last "The preview is over"

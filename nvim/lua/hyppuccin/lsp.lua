@@ -1,6 +1,6 @@
 -- Language servers: install them with Mason (:Mason); every installed server
 -- starts on its own (mason-lspconfig). lua_ls and marksman (Markdown: links
--- between notes, headings) are installed on first start. Their keys are Neovim's
+-- between files, headings) are installed on first start. Their keys are Neovim's
 -- own: K, grn, gra, grr, gri, grt, gO, Ctrl + S in insert mode, ]d and [d.
 local M = {}
 

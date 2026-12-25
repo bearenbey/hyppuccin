@@ -29,7 +29,8 @@ set -g display-panes-active-colour "{{ c.accent }}"
 # messages, command prompt, selections
 set -g message-style         "bg={{ c.base }},fg={{ c.fg }}"
 set -g message-command-style "bg={{ c.base }},fg={{ c.accent }}"
-set -g mode-style            "bg={{ c.selection }},fg={{ c.bright }}"
+set -g mode-style            "bg={{ c.selection }},fg={{ c.bright }}"   # a chosen row (a list of sessions)
+set -g copy-mode-selection-style "bg={{ c.accent_bg }},fg={{ c.bright }}"   # selected text (DESIGN.md → Colour)
 set -g copy-mode-match-style         "bg={{ c.accent_dim }},fg={{ c.fg }}"
 set -g copy-mode-current-match-style "bg={{ c.yellow }},fg={{ c.base }}"
 set -g copy-mode-mark-style          "bg={{ c.yellow }},fg={{ c.base }}"
@@ -40,4 +41,4 @@ set -g menu-style          "bg={{ c.base }},fg={{ c.fg }}"
 set -g menu-selected-style "bg={{ c.selection }},fg={{ c.bright }}"   # keyboard selection (DESIGN.md → States)
 set -g menu-border-style   "fg={{ c.border_hi }}"
 set -g popup-style         "bg={{ c.base }},fg={{ c.fg }}"
-set -g popup-border-style  "fg={{ c.accent }}"
+set -g popup-border-style  "fg={{ c.border_hi }}"

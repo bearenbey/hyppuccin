@@ -10,7 +10,8 @@ case "$#:${1:-}" in
     1:-h|1:--help) sed -n '2,/^[^#]/ { /^#/ s/^# \{0,1\}//p }' "$0"; exit 0 ;;   # the header comment
     *) echo "usage: lid.sh suspend | --help" >&2; exit 2 ;;
 esac
-if ! hyprctl monitors -j | jq -e 'any(.[]; .name | test("^(eDP|LVDS|DSI)") | not)' >/dev/null; then
+hyprctl monitors -j | jq -e 'any(.[]; .name | test("^(eDP|LVDS|DSI)") | not)' >/dev/null
+if (( $? == 1 )); then   # it answered: none. No answer isn't that, and you may be at that screen
     exec systemctl suspend   # hypridle locks first (before_sleep_cmd, inhibit_sleep)
 fi
 exec "$HOME/.config/hypr/scripts/lock.sh"

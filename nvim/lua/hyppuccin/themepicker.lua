@@ -67,6 +67,8 @@ function M.open(desktop)
     prompt_title = desktop and "Desktop theme" or "Neovim theme",
     results_title = desktop and ":Themes for Neovim only" or ":Themes! for the desktop",
     default_selection_index = selected,
+    -- the preview is what shows a theme as you move, so it stays in a narrow window too
+    layout_config = { horizontal = { preview_cutoff = 1 } },
     sorting_strategy = "ascending",
     finder = finders.new_table({
       results = items,

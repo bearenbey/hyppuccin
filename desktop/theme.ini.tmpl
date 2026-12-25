@@ -1,0 +1,45 @@
+# Theme for the desktop's own pieces ({{ theme }}), for its programs (theme.vala):
+# colours by role, fonts and the design values (DESIGN.md), px; motion in s.
+# {{ generated }}
+[font]
+ui={{ font.ui }}
+mono={{ font.mono }}
+weight={{ font.weight }}
+
+[shape]
+radius={{ shape.radius }}
+outline={{ shape.border_opacity }}
+
+[glass]
+opacity={{ glass.opacity }}
+blur={{ glass.blur_size }}
+bar={{ glass.bar }}
+notifications={{ glass.notifications }}
+
+[layout]
+gaps_out={{ layout.gaps_out }}
+bar_height={{ bar.height }}
+
+[tiling]
+default={{ tiling.default }}
+<% for name, role in tiling.colors.items() %>{{ name }}={{ role }}
+<% endfor %>
+[weather]
+city={{ weather.city }}
+units={{ weather.units }}
+
+[type]
+<% for name, px in type.items() %>{{ name }}={{ px }}
+<% endfor %>
+[space]
+<% for name, px in space.items() %>{{ name }}={{ px }}
+<% endfor %>
+[size]
+<% for name, px in size.items() %>{{ name }}={{ px }}
+<% endfor %>
+[motion]
+duration={{ motion.duration }}
+
+[colors]
+<% for name, value in c.items() %>{{ name }}={{ value }}
+<% endfor %>

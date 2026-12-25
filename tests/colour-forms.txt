@@ -1,5 +1,5 @@
-# What rice check must find (find) and let pass (pass), one per line: tests/quick.py
-# colour_forms() plants each in a scratch copy and runs the real rice check. Kept in a
+# What rice check must find (find) and let pass (pass), one per line: tests/quick_test.vala
+# colour_forms () plants each in a scratch copy and runs the real rice check. Kept in a
 # .txt file, which rice check doesn't read, so these aren't problems of the project.
 # Colours as the apps take them: CSS, GTK, Hyprland, Qt (#aarrggbb), a terminal.
 find #89b4fa

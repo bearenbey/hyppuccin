@@ -21,7 +21,7 @@ function M.groups(c, o)
     Normal = { fg = c.fg, bg = bg },
     NormalNC = { link = "Normal" },
     NormalFloat = { fg = c.fg, bg = float },
-    FloatBorder = { fg = c.border, bg = float },
+    FloatBorder = { fg = c.border_hi, bg = float },
     FloatTitle = { fg = c.bright, bg = float, bold = true },
     FloatFooter = { fg = c.muted, bg = float },
     WinSeparator = { fg = c.border },
@@ -49,7 +49,7 @@ function M.groups(c, o)
     SpecialKey = { fg = c.overlay },
     Directory = { fg = c.accent },
     Title = { fg = c.accent, bold = true },
-    Visual = { bg = c.selection },
+    Visual = { bg = c.accent_bg },
     VisualNOS = { link = "Visual" },
     Search = { fg = c.crust, bg = c.yellow },
     IncSearch = { fg = c.crust, bg = c.yellow_hi },
@@ -62,7 +62,7 @@ function M.groups(c, o)
     MoreMsg = { fg = c.teal },
     MsgArea = { fg = c.fg },
     MsgSeparator = { fg = c.border },
-    ErrorMsg = { fg = c.red_hi, bold = true },
+    ErrorMsg = { fg = c.red, bold = true },
     WarningMsg = { fg = c.yellow },
     OkMsg = { fg = c.green },
     StderrMsg = { link = "ErrorMsg" },
@@ -87,7 +87,7 @@ function M.groups(c, o)
     PmenuMatchSel = { fg = c.accent_hi, bold = true },
     PmenuSbar = { bg = c.hover },
     PmenuThumb = { bg = c.overlay },
-    PmenuBorder = { fg = c.border, bg = c.header },
+    PmenuBorder = { fg = c.border_hi, bg = c.header },
     ComplMatchIns = { fg = c.comment },
     SpellBad = { sp = c.red, undercurl = true },
     SpellCap = { sp = c.yellow, undercurl = true },
@@ -141,7 +141,7 @@ function M.groups(c, o)
     Italic = {}, -- cleared: Neovim's own (0.13 on) is italic, and there's none (DESIGN.md → Type)
     BoldItalic = { bold = true }, -- the same, bold kept
     Ignore = { fg = c.muted },
-    Error = { fg = c.red_hi },
+    Error = { fg = c.red },
     Todo = { fg = c.crust, bg = c.yellow, bold = true },
 
     -- ── Treesitter ──────────────────────────────────────────────────────
@@ -205,7 +205,7 @@ function M.groups(c, o)
     ["@diff.minus"] = { link = "Removed" },
     ["@diff.delta"] = { link = "Changed" },
 
-    -- Markdown and other markup: the notes
+    -- Markdown and other markup
     ["@markup.heading"] = { fg = c.accent, bold = true },
     ["@markup.heading.1"] = { fg = c.accent, bold = true },
     ["@markup.heading.2"] = { fg = c.magenta, bold = true },
@@ -261,7 +261,7 @@ function M.groups(c, o)
 
     -- ── Telescope ───────────────────────────────────────────────────────
     TelescopeNormal = { fg = c.fg, bg = float },
-    TelescopeBorder = { fg = c.border, bg = float },
+    TelescopeBorder = { fg = c.border_hi, bg = float },
     TelescopePromptNormal = { fg = c.bright, bg = float },
     TelescopePromptBorder = { fg = c.accent, bg = float },
     TelescopePromptPrefix = { fg = c.teal },
@@ -271,7 +271,7 @@ function M.groups(c, o)
     TelescopePreviewTitle = { fg = c.bright, bg = float, bold = true },
     TelescopeSelection = { fg = c.bright, bg = c.selection, bold = true },
     TelescopeSelectionCaret = { fg = c.accent, bg = c.selection },
-    TelescopeMultiSelection = { fg = c.accent },
+    TelescopeMultiSelection = { bg = c.accent_bg }, -- marked rows (DESIGN.md → States)
     TelescopeMultiIcon = { fg = c.accent },
     TelescopeMatching = { fg = c.accent, bold = true },
     TelescopeResultsComment = { fg = c.subtle },
@@ -282,7 +282,7 @@ function M.groups(c, o)
     NvimTreeNormalNC = { link = "NvimTreeNormal" },
     NvimTreeEndOfBuffer = { fg = side == NONE and c.base or side, bg = side },
     NvimTreeWinSeparator = { fg = c.border, bg = bg },
-    NvimTreeCursorLine = { bg = c.hover },
+    NvimTreeCursorLine = { bg = c.selection },
     NvimTreeRootFolder = { fg = c.accent, bold = true },
     NvimTreeFolderName = { fg = c.subtle },
     NvimTreeOpenedFolderName = { fg = c.fg, bold = true },
@@ -319,7 +319,7 @@ function M.groups(c, o)
 
     -- ── Completion menu (blink.cmp) ─────────────────────────────────────
     BlinkCmpMenu = { fg = c.fg, bg = float },
-    BlinkCmpMenuBorder = { fg = c.border, bg = float },
+    BlinkCmpMenuBorder = { fg = c.border_hi, bg = float },
     BlinkCmpMenuSelection = { fg = c.bright, bg = c.selection, bold = true },
     BlinkCmpScrollBarThumb = { bg = c.overlay },
     BlinkCmpScrollBarGutter = { bg = float },
@@ -353,10 +353,10 @@ function M.groups(c, o)
     BlinkCmpKindOperator = { fg = c.cyan },
     BlinkCmpKindTypeParameter = { fg = c.yellow },
     BlinkCmpDoc = { fg = c.fg, bg = float },
-    BlinkCmpDocBorder = { fg = c.border, bg = float },
+    BlinkCmpDocBorder = { fg = c.border_hi, bg = float },
     BlinkCmpDocSeparator = { fg = c.border, bg = float },
     BlinkCmpSignatureHelp = { fg = c.fg, bg = float },
-    BlinkCmpSignatureHelpBorder = { fg = c.border, bg = float },
+    BlinkCmpSignatureHelpBorder = { fg = c.border_hi, bg = float },
     BlinkCmpSignatureHelpActiveParameter = { link = "LspSignatureActiveParameter" },
     BlinkCmpGhostText = { fg = c.overlay },
 
@@ -430,7 +430,6 @@ function M.groups(c, o)
     RenderMarkdownTodo = { fg = c.yellow },
     RenderMarkdownTableHead = { fg = c.border_hi },
     RenderMarkdownTableRow = { fg = c.border },
-    RenderMarkdownTableFill = { link = "Conceal" },
     RenderMarkdownSuccess = { fg = c.green },
     RenderMarkdownInfo = { fg = c.teal },
     RenderMarkdownHint = { fg = c.green },
@@ -458,7 +457,7 @@ function M.groups(c, o)
     HyStatusHint = { fg = c.teal, bg = bar },
     HyStatusPos = { fg = c.bright, bg = bar, bold = true },
 
-    -- dashboard: the mug is the bar's launcher (waybar/mug.svg), the rows are a menu
+    -- dashboard: the mug is the bar's launcher (desktop/mug.svg), the rows are a menu
     HyDashMug = { fg = c.accent },
     HyDashHeart = { fg = c.magenta },
     HyDashName = { fg = c.bright, bold = true },
@@ -467,10 +466,6 @@ function M.groups(c, o)
     HyDashKey = { fg = c.muted },
     HyDashSelected = { fg = c.bright, bg = c.selection },
     HyDashMark = { fg = c.accent, bg = c.selection },
-    HyDashSection = { fg = c.teal, bold = true },
-    HyDashTodo = { fg = c.fg },
-    HyDashTodoBox = { fg = c.teal },
-    HyDashTodoFile = { fg = c.muted },
     HyDashFooter = { fg = c.muted },
 
     -- cheatsheet
@@ -482,9 +477,7 @@ function M.groups(c, o)
     HyCheatKey = { fg = c.bright, bold = true },
     HyCheatDots = { fg = c.border },
 
-    -- notes and the theme picker
-    HyNoteTodoBox = { link = "HyDashTodoBox" },
-    HyNoteTodoFile = { link = "HyDashTodoFile" },
+    -- the theme picker
     HyPickCurrent = { fg = c.accent },
   }
 end

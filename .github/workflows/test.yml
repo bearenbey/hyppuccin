@@ -1,7 +1,7 @@
 # ./test on GitHub: the quick and update tiers, on every push and pull request, on Arch.
 # There's no Hyprland session here, so the Settings pages and the Settings tier are left
 # out (run `./test all` on the desktop for those), and rice doctor checks the project
-# but not an installed desktop (tests/quick.py).
+# but not an installed desktop (tests/quick_test.vala).
 name: test
 
 on:
@@ -16,13 +16,16 @@ jobs:
   test:
     runs-on: ubuntu-latest
     container: archlinux:latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      # python-jinja for rice; lua (luac) and fish so the templates' Lua and fish are parsed too;
-      # python-gobject for Super + E's hypr/scripts/files.py (Gio finds the file manager);
+      # base-devel (make, cc) and vala build the programs, and the libraries after them are the
+      # ones they use; lua (luac) and fish so the templates' Lua and fish are parsed too;
       # jq for tools/term.sh's on_screen (the pop-ups' notifications), as on the desktop
       - name: Install what the tests use
-        run: pacman -Syu --noconfirm --needed git python python-jinja python-gobject lua fish jq
+        run: >
+          pacman -Syu --noconfirm --needed git base-devel vala
+          gtk4 gtk4-layer-shell json-glib glycin poppler-glib gst-plugins-base gst-plugins-good taglib
+          lua fish jq curl librsvg ffmpeg neovim tmux
 
       - uses: actions/checkout@v5
 

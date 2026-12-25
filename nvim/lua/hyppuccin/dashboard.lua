@@ -1,10 +1,10 @@
--- The start screen: the hyppuccin mug, buttons for its parts, and your open todos.
+-- The start screen: the hyppuccin mug, and buttons for its parts.
 -- Move with j/k (or the mouse), Enter opens. :Dashboard brings it back.
 local M = {}
 
 local ns = vim.api.nvim_create_namespace("hyppuccin.dashboard")
 
--- the bar's launcher button (waybar/mug.svg) in half blocks: a heart over the mug
+-- the bar's launcher button (desktop/mug.svg) in half blocks: a heart over the mug
 local LOGO = {
   { "    ▄███▄███▄          ", "HyDashHeart" },
   { "    █████████          ", "HyDashHeart" },
@@ -26,19 +26,14 @@ local BUTTONS = {
   { "\u{F0349}", "Find file", "Telescope find_files" },
   { "\u{F021A}", "Recent files", "Telescope oldfiles" },
   { "\u{F022D}", "Find word", "Telescope live_grep" },
-  { "\u{F039E}", "New note", "Note" },
-  { "\u{F00ED}", "Today's note", "Today" },
-  { "\u{F0756}", "Todo list", "TodoList" },
   { "\u{F03D8}", "Neovim theme", "Themes" },
   { "\u{F03D8}", "Desktop theme", "Themes!" },
   { "\u{F030C}", "Cheatsheet", "Cheatsheet" },
   { "\u{F03D6}", "Language servers", "Mason" },
 }
-local TODO_OPEN, TODO_STARTED = "\u{F0131}", "\u{F0954}" -- - [ ] and - [-]
 local MARK = "\u{258E}" -- the keyboard selection's accent mark, left of the row
 
 local WIDTH = 46 -- of a button row
-local TODOS = 5 -- open todos shown
 
 -- extmark priorities: a row's text < the selection < the row's icon and key
 local TEXT, SELECTED, KEEP = 100, 150, 200
@@ -95,37 +90,6 @@ local function render()
     button(b[1], b[2], given[b[3]] or (":" .. b[3]), { cmd = b[3] })
   end
 
-  local todos = require("hyppuccin.notes").todos(TODOS + 1)
-  if #todos > 0 then
-    add("")
-    add("")
-    local title = "OPEN TODOS"
-    add(left .. title, { { #left, #left + #title, "HyDashSection" } })
-    add("")
-    for i, t in ipairs(todos) do
-      if i > TODOS then
-        local more = "… more: " .. (given.Todos or ":Todos")
-        add(left .. more, { { #left, #left + #more, "HyDashTodoFile" } })
-        break
-      end
-      local box = t.state == "-" and TODO_STARTED or TODO_OPEN
-      local file = vim.fn.fnamemodify(t.rel, ":r")
-      local room = WIDTH - 3 - vim.fn.strdisplaywidth(file) - 2
-      local text = t.text
-      if vim.fn.strdisplaywidth(text) > room then
-        text = vim.fn.strcharpart(text, 0, room - 1) .. "…"
-      end
-      local head = left .. box .. "  " .. text
-      local fill = WIDTH - vim.fn.strdisplaywidth(box .. "  " .. text) - vim.fn.strdisplaywidth(file)
-      local line = head .. string.rep(" ", math.max(1, fill)) .. file
-      add(line, {
-        { #left, #left + #box, "HyDashTodoBox", KEEP },
-        { #left + #box, #head, "HyDashTodo" },
-        { #line - #file, #line, "HyDashTodoFile", KEEP },
-      }, { path = t.path, lnum = t.lnum })
-    end
-  end
-
   if state.footer ~= "" then
     add("")
     add("")
@@ -153,6 +117,7 @@ local function render()
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.bo[buf].modifiable = false
   vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
+  state.marks = nil -- gone with the rest: Neovim gives their ids to the next marks
   for i, r in ipairs(rows) do
     for _, m in ipairs(r.marks) do
       vim.api.nvim_buf_set_extmark(buf, ns, top + i - 1, m[1], { end_col = m[2], hl_group = m[3], priority = m[4] or TEXT })
@@ -193,9 +158,7 @@ function M.select(i)
   end
   local win = vim.fn.bufwinid(buf)
   if win ~= -1 then
-    state.moving = true
     vim.api.nvim_win_set_cursor(win, { it.lnum_dash, it.col })
-    state.moving = false
   end
 end
 
@@ -204,18 +167,12 @@ local function activate()
   if not it then
     return
   end
-  if it.cmd then
-    vim.cmd(it.cmd)
-  elseif it.path then
-    vim.cmd.edit(vim.fn.fnameescape(it.path))
-    pcall(vim.api.nvim_win_set_cursor, 0, { it.lnum, 0 })
-    vim.cmd("normal! zz")
-  end
+  vim.cmd(it.cmd)
 end
 
 -- j/k, arrows and the mouse: snap to the nearest item in the direction moved
 local function snap()
-  if state.moving or #state.items == 0 then
+  if #state.items == 0 then
     return
   end
   local lnum = vim.api.nvim_win_get_cursor(0)[1]
@@ -237,12 +194,16 @@ local function snap()
 end
 
 function M.open()
+  if vim.bo.filetype == "NvimTree" then
+    vim.cmd.wincmd("p") -- the window beside the file tree, not the tree's own
+  end
   local prev = vim.api.nvim_get_current_buf()
   local buf = vim.api.nvim_create_buf(false, true)
   state.buf, state.index = buf, 1
   vim.api.nvim_win_set_buf(0, buf)
-  -- the empty [No Name] buffer Neovim starts with (or left by closing the last file)
-  if vim.api.nvim_buf_is_valid(prev) and vim.api.nvim_buf_get_name(prev) == "" and not vim.bo[prev].modified and vim.bo[prev].buftype == ""
+  -- the empty [No Name] buffer Neovim starts with (or left by closing the last file),
+  -- unless another window shows it: deleting it would close that window
+  if vim.api.nvim_buf_is_valid(prev) and #vim.fn.win_findbuf(prev) == 0 and vim.api.nvim_buf_get_name(prev) == "" and not vim.bo[prev].modified and vim.bo[prev].buftype == ""
     and vim.api.nvim_buf_line_count(prev) == 1 and vim.api.nvim_buf_get_lines(prev, 0, 1, false)[1] == "" then
     pcall(vim.api.nvim_buf_delete, prev, {})
   end

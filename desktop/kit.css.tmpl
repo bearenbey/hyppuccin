@@ -1,0 +1,195 @@
+/* The kit's stylesheet ({{ theme }}): every drawer, menu, the notifications, the volume
+   pop-up, Settings and the viewer share it (kit.vala). {{ generated }} */
+window { background: transparent; }
+/* the see-through mark that makes a drawer's Outside layer show at all (panel.vala) */
+.outside-mark { min-width: 1px; min-height: 1px; }
+.panel {
+  background: rgba({{ c.base.rgb }}, {{ glass.opacity }});
+  /* GTK4 asks Hyprland for blur itself (ext-background-effect): only the areas
+     with a backdrop-filter get it, and Hyprland's layer rules can't add any. */
+  backdrop-filter: blur({{ glass.blur_size }}px);
+  border: 1px solid rgba({{ c.border.rgb }}, {{ shape.border_opacity }});
+  border-radius: {{ shape.radius }}px;
+  padding: {{ space.l }}px;
+  font-family: "{{ font.ui }}";
+  font-size: {{ type.body }}px;
+  font-weight: {{ font.weight }};
+  color: {{ c.fg }};
+}
+/* an app window's surface (Settings, the viewer): give the window class "root" */
+.root {
+  background: rgba({{ c.base.rgb }}, {{ glass.opacity }});
+  backdrop-filter: blur({{ glass.blur_size }}px);
+  font-family: "{{ font.ui }}"; font-size: {{ type.body }}px; font-weight: {{ font.weight }}; color: {{ c.fg }};
+}
+/* every hover and state change fades over the one duration (DESIGN.md → Motion); GTK's own theme
+   lets only the outline fade, so the properties are named */
+button, switch, scale slider, .item, .item .title, .row, entry, spinbutton, .field,
+.menu listview > row, .menu gridview > child, .menu .title {
+  transition-property: background-color, color, border-color, box-shadow;
+  transition-duration: {{ motion.duration }}s; transition-timing-function: ease;
+}
+/* a tooltip is a surface (DESIGN.md → Shape, lines and glass) with the Inset, like the bar's */
+tooltip {
+  background: rgba({{ c.base.rgb }}, {{ glass.opacity }}); backdrop-filter: blur({{ glass.blur_size }}px);
+  border: 1px solid {{ c.border_hi }}; border-radius: {{ shape.radius }}px; box-shadow: none;
+  padding: {{ space.s }}px {{ space.m }}px;
+  font-family: "{{ font.ui }}"; font-size: {{ type.body }}px; font-weight: {{ font.weight }}; color: {{ c.fg }};
+}
+tooltip label { color: {{ c.fg }}; }
+
+/* ── Text: the five sizes, bold, the text colours (DESIGN.md → Type, Colour) ── */
+.text-small   { font-size: {{ type.small }}px; }
+.text-body    { font-size: {{ type.body }}px; }
+.text-large   { font-size: {{ type.large }}px; }
+.text-title   { font-size: {{ type.title }}px; }
+.text-display { font-size: {{ type.display }}px; }
+.bold     { font-weight: 700; }
+.bright   { color: {{ c.bright }}; }
+.subtle   { color: {{ c.subtle }}; }
+.muted    { color: {{ c.muted }}; }
+.disabled { color: {{ c.black_hi }}; }
+.teal     { color: {{ c.teal }}; }
+.accent   { color: {{ c.accent }}; }
+.mono     { font-family: "{{ font.mono }}"; }
+.icon     { font-family: "Symbols Nerd Font"; }
+/* the "chosen" state: the current pick among options */
+.chosen   { background: {{ c.accent }}; color: {{ c.crust }}; font-weight: 700; border-radius: {{ shape.radius }}px; }
+
+/* ── Pieces (DESIGN.md → The kit) ── */
+/* keyboard focus is accent (DESIGN.md → Colour), in GTK's own 2px ring; on an accent fill,
+   where accent wouldn't show, it's crust */
+:focus-visible, scale:focus-visible > trough { outline-color: {{ c.accent }}; }
+button.pill.on:focus-visible, button.primary:focus-visible { outline-color: {{ c.crust }}; }
+switch:focus-visible { outline-offset: 2px; }   /* clear of the switch, which is accent when it's on */
+selection { background-color: {{ c.accent_bg }}; color: {{ c.bright }}; }   /* selected text */
+.card {
+  background: rgba({{ c.header.rgb }}, 0.5);
+  border: 1px solid {{ c.border }};
+  border-radius: {{ shape.radius }}px;
+  padding: {{ space.s }}px {{ space.m }}px;
+}
+.caption { color: {{ c.teal }}; font-size: {{ type.small }}px; font-weight: 700; letter-spacing: 2px; }
+button.flat {
+  background: none; border: none; box-shadow: none;
+  color: {{ c.subtle }}; min-width: {{ size.control }}px; min-height: {{ size.control }}px; padding: 0 {{ space.s }}px;
+  border-radius: {{ shape.radius }}px;
+}
+button.flat:hover { background: {{ c.hover }}; color: {{ c.bright }}; }
+button.flat:disabled { color: {{ c.black_hi }}; }
+button.pill {
+  background: {{ c.header }}; border: 1px solid {{ c.border }}; box-shadow: none;
+  color: {{ c.fg }}; min-height: {{ size.control }}px; padding: 0 {{ space.m }}px; border-radius: {{ shape.radius }}px;
+}
+button.pill:hover { background: {{ c.hover }}; border-color: {{ c.border_hi }}; color: {{ c.bright }}; }
+button.pill.on { background: {{ c.accent }}; border-color: {{ c.accent }}; color: {{ c.crust }}; font-weight: 700; }
+button.pill.on:hover { background: {{ c.accent_hi }}; border-color: {{ c.accent_hi }}; color: {{ c.crust }}; }
+/* a text field (DESIGN.md → The kit): field fill, 1px edge, accent edge on focus. .field is
+   one made of parts: a menu's search (menu.vala), the search glyph before its text */
+entry, spinbutton, .field { background: {{ c.field }}; border: 1px solid {{ c.border }}; border-radius: {{ shape.radius }}px;
+                            color: {{ c.fg }}; box-shadow: none; min-height: {{ size.control }}px; }
+entry, spinbutton > text, .field { padding: 0 {{ space.m }}px; }
+entry:focus-within, spinbutton:focus-within, .field:focus-within { border-color: {{ c.accent }}; outline: none; }   /* GTK's ring off */
+.field .sicon { font-family: "Symbols Nerd Font"; font-size: {{ type.title }}px; color: {{ c.muted }}; }
+.field text { color: {{ c.bright }}; caret-color: {{ c.accent }}; }
+.field text placeholder, .field .count { color: {{ c.muted }}; }
+spinbutton button { background: none; border: none; box-shadow: none; color: {{ c.subtle }}; }
+spinbutton button:hover { color: {{ c.bright }}; background: {{ c.hover }}; }
+/* a big glyph button (a player's controls); .primary: the view's main action */
+button.flat.big { font-size: {{ type.title }}px; min-width: {{ size.row }}px; min-height: {{ size.row }}px; }
+button.primary { background: {{ c.accent }}; color: {{ c.crust }}; }
+button.primary:hover { background: {{ c.accent_hi }}; color: {{ c.crust }}; }
+button.pill.primary { border-color: {{ c.accent }}; }
+button.pill.primary:hover { border-color: {{ c.accent_hi }}; }
+/* a picture's frame (cover art); empty, it shows a muted glyph */
+.picture { border-radius: {{ shape.radius }}px; background: {{ c.header }}; color: {{ c.muted }}; font-size: {{ type.display }}px; }
+
+.head       { margin-bottom: {{ space.s }}px; }
+.head .hicon { color: {{ c.teal }}; font-size: {{ type.large }}px; }
+.hero-big   { font-size: {{ type.display }}px; font-weight: 700; color: {{ c.bright }}; }
+.hero-sub   { color: {{ c.subtle }}; }
+.section    { margin: {{ space.l }}px 0 {{ space.xs }}px {{ space.xxs }}px; }
+.kv         { padding: {{ space.xxs }}px 0; }
+.kv .k      { color: {{ c.muted }}; }
+.kv .v      { color: {{ c.bright }}; }   /* a value (a status colour, when it has one, is its own) */
+.list       { background: rgba({{ c.header.rgb }}, 0.5); border: 1px solid {{ c.border }}; border-radius: {{ shape.radius }}px; padding: {{ space.xs }}px; }
+.item       { padding: {{ space.xs }}px {{ space.s }}px; border-radius: {{ shape.radius }}px; min-height: {{ size.row }}px; }
+button.item { background: none; border: none; box-shadow: none; color: {{ c.fg }}; }
+button.item:hover, row.item:hover { background: {{ c.hover }}; }
+/* keyboard selection (DESIGN.md → States): a drawer's rows, and a GtkListBox's */
+button.item:focus-visible, row.item:selected, row.item:focus { background: {{ c.selection }}; box-shadow: inset 2px 0 0 0 {{ c.accent }}; outline: none; }
+.item .iicon { font-size: {{ type.large }}px; min-width: {{ size.icon }}px; color: {{ c.muted }}; }
+.item.active .iicon { color: {{ c.teal }}; }
+.item .title { color: {{ c.fg }}; }
+button.item:hover .title, row.item:hover .title, button.item:focus-visible .title, row.item:selected .title { color: {{ c.bright }}; }
+.item.active .title { color: {{ c.bright }}; font-weight: 700; }
+.item .sub  { color: {{ c.muted }}; font-size: {{ type.small }}px; }
+.item .right { color: {{ c.muted }}; font-size: {{ type.small }}px; }
+.ctl        { padding: {{ space.xs }}px 0; }
+.ctl .cicon { font-size: {{ type.large }}px; min-width: {{ size.control }}px; }
+.ctl .cval  { color: {{ c.bright }}; font-weight: 700; min-width: 3.5em; }
+.footer     { margin-top: {{ space.m }}px; }
+.footer button { font-size: {{ type.small }}px; }
+.note       { color: {{ c.yellow }}; font-size: {{ type.small }}px; margin-top: {{ space.s }}px; }   /* attention */
+.note.bad   { color: {{ c.red }}; }   /* something failed, like Settings' red status line */
+.empty      { color: {{ c.muted }}; padding: {{ space.s }}px; }
+.empty.bad  { color: {{ c.red }}; }   /* it can't be read */
+.hint       { color: {{ c.muted }}; font-size: {{ type.small }}px; margin-top: {{ space.xs }}px; }
+
+scale       { padding: {{ space.s }}px {{ space.xs }}px; }
+scale trough { background: {{ c.border }}; border-radius: {{ shape.radius }}px; min-height: {{ size.track }}px; border: none; }
+scale highlight { background: {{ c.accent }}; border-radius: {{ shape.radius }}px; }
+scale.warm highlight { background: {{ c.yellow }}; }
+scale.dim highlight  { background: {{ c.black_hi }}; }
+scale slider {
+  background: {{ c.bright }}; border: none; box-shadow: none;
+  min-width: {{ (size.control // 2) }}px; min-height: {{ (size.control // 2) }}px; margin: -{{ ((size.control // 2) - size.track) // 2 }}px; border-radius: {{ shape.radius }}px;
+}
+switch { background: {{ c.border }}; border: none; border-radius: {{ shape.radius }}px; box-shadow: none; }
+switch:checked { background: {{ c.accent }}; }
+switch slider { background: {{ c.bright }}; border-radius: {{ shape.radius }}px; min-width: {{ size.control - 2 * space.xs }}px;
+                min-height: {{ size.control - 2 * space.xs }}px; margin: 0; border: none; box-shadow: none; }
+scrolledwindow, viewport { background: none; }
+progressbar { margin: {{ space.s }}px 0 {{ space.xs }}px 0; }
+progressbar trough { background: {{ c.border }}; border-radius: {{ shape.radius }}px; min-height: {{ size.track }}px; border: none; }
+progressbar progress { background: {{ c.teal }}; border-radius: {{ shape.radius }}px; min-height: {{ size.track }}px;
+                       min-width: {{ size.track }}px; border: none; }   /* a meter: teal (information) or a status colour */
+progressbar.green progress { background: {{ c.green }}; }
+progressbar.yellow progress { background: {{ c.yellow }}; }
+progressbar.red progress { background: {{ c.red }}; }
+progressbar.teal progress { background: {{ c.teal }}; }
+/* ── A menu (menu.vala): it finds something and takes you there. A surface with a menu's
+   edge, the search field, a line of its own, then rows or tiles (DESIGN.md → The kit) ── */
+.panel.menu { border-color: {{ c.border_hi }}; font-size: {{ type.large }}px; }   /* menu text: large */
+.panel.menu.wide { padding: {{ space.xl }}px; }                                     /* the app drawer */
+.menu .line { padding: 0 {{ space.xs }}px; color: {{ c.muted }}; }   /* the power menu's: how long it's been up */
+.menu listview, .menu gridview { background: none; color: {{ c.fg }}; }   /* GTK's own lists set theirs */
+/* a row: the Inset; with the 2px keyboard mark inside it, its text starts at m (DESIGN.md → States) */
+.menu listview > row { padding: {{ space.s }}px {{ space.m }}px; border-radius: {{ shape.radius }}px; margin-bottom: {{ space.xxs }}px; }
+.menu listview > row:selected { background: {{ c.selection }}; box-shadow: inset 2px 0 0 0 {{ c.accent }}; }
+/* a list just filled or searched doesn't fade: its rows are new, and the selection would blink
+   at every letter (View.refilter) */
+.menu .fresh > row, .menu .fresh > child, .menu .fresh .title { transition: none; }
+.menu listview > row .right { color: {{ c.muted }}; }
+/* a tile (the app drawer, the power menu, the wallpaper picker): its keyboard mark is a 2px
+   accent border all round; the power menu's tiles are controls (header) */
+.menu gridview > child { border: 2px solid transparent; border-radius: {{ shape.radius }}px; margin: {{ space.s // 2 }}px; padding: 0; }
+/* the tiles' gap is s between them, none at the edge; the grid is never narrower than that
+   margin, even empty (GTK warns of a size below nothing) */
+.menu scrolledwindow.tiles { margin: -{{ space.s // 2 }}px; }
+.menu scrolledwindow.tiles > gridview { min-width: {{ space.s }}px; min-height: {{ space.s }}px; }
+.menu gridview > child:selected { background: {{ c.selection }}; border-color: {{ c.accent }}; }
+.menu gridview.controls > child { background: {{ c.header }}; }
+.menu gridview.controls > child:selected { background: {{ c.selection }}; }
+.menu .tile .title { color: {{ c.subtle }}; font-size: {{ type.body }}px; }
+.menu gridview.controls .tile .title { color: {{ c.fg }}; font-size: {{ type.large }}px; }
+.menu .tile .glyph { font-family: "Symbols Nerd Font"; font-size: {{ type.title }}px; }
+.menu listview > row:selected, .menu gridview > child:selected { color: {{ c.bright }}; }   /* GTK's own sets theirs */
+.menu row:selected .title, .menu child:selected .title { color: {{ c.bright }}; }
+.menu .active .title { color: {{ c.bright }}; font-weight: 700; }   /* in use (DESIGN.md → States) */
+.menu .empty { color: {{ c.muted }}; }
+/* the volume pop-up's level (osd.vala): a slider's track with nothing to drag, so it has a
+   slider's fill (accent; dim: black_hi while muted) and sits in its row like one */
+progressbar.level { margin: 0; }
+progressbar.level progress { background: {{ c.accent }}; }
+progressbar.level.dim progress { background: {{ c.black_hi }}; }

@@ -1,7 +1,7 @@
 # rice.toml — the lead file. Everything shared across the desktop lives here.
 #
 # Change a value, then run `rice apply`. It renders every *.tmpl file in this
-# project into the file next to it (waybar/theme.css.tmpl → waybar/theme.css …)
+# project into the file next to it (kitty/theme.conf.tmpl → kitty/theme.conf …)
 # and reloads what can be reloaded. Each app's own config imports its generated
 # module, so app configs never contain colours or shared sizes themselves.
 #
@@ -9,19 +9,19 @@
 #   rice theme              list themes (* = active)
 #   rice theme NAME         switch theme (themes/NAME.toml) and apply
 #   rice set SECTION.KEY V  set one value here from a script, keeping its type (e.g. wallpaper.path)
-#   rice wallpaper [IMAGE]  set the wallpaper (rofi picker without IMAGE)
+#   rice wallpaper [IMAGE]  set the wallpaper (the wallpaper picker without IMAGE)
 #   rice check              find colours and sizes typed in by hand that should come from here
 #   rice plymouth           redraw the boot splash and print its sudo install commands
-#   hyppuccin doctor        rice check + every bar script run once, the drawers' names, scripts, paths
+#   hyppuccin doctor        rice check + the bar's programs run once, the drawers' names, scripts, paths
 #   hyppuccin greeter       print the sudo commands that install greetd/config.toml
 #
-# A setting you delete is back at hyppuccin's default (tools/leadfile.py, DEFAULTS).
+# A setting you delete is back at hyppuccin's default (tools/leadfile.vala, DEFAULTS).
 
 theme = "catppuccin-mocha"
 
 [font]
-ui   = "Ubuntu Nerd Font"                # bar, menus, notifications, dialogs, login
-mono = "UbuntuMono Nerd Font Mono"         # terminal, numbers that change
+ui   = "Ubuntu Nerd Font"                       # bar, menus, notifications, dialogs, login
+mono = "UbuntuMono Nerd Font Mono"              # terminal, numbers that change
 size = 13                            # px, hyppuccin's own text: the bar, drawers, menus, Settings
 gtk_size = 16                        # px, text in GTK apps (16 px = 12 pt)
 qt_size  = 16                        # px, text in Qt/KDE apps (restart them to see it)
@@ -31,8 +31,8 @@ weight   = 500                       # regular text in the bar, drawers, Setting
 # large = size + 2, title = size × 1.5, display = size × 2.
 
 [shape]
-radius = 4       # px, every rounded corner: windows, bar, menus, notifications, login, lock
-border_opacity = 0.6   # the 1px outlines of windows, bar, menus, notifications: 1 = solid, lower blends
+radius = 4         # px, every rounded corner: windows, bar, menus, notifications, login, lock
+border_opacity = 0.6     # the outlines of windows, bar, menus, notifications: 1 = solid, lower blends
                        # them in, so big rounded corners look smoother
 
 [space]
@@ -57,8 +57,8 @@ drawer  = 360   # width of a bar drawer, a notification and the notification cen
 duration = 0.25   # s, every hover and state change (accessibility.reduce_motion: 0)
 
 [layout]
-gaps_in     = 5     # px between windows
-gaps_out    = 10    # px between windows and the screen edge
+gaps_in     = 5     # px round each window: two side by side are twice this apart
+gaps_out    = 10     # px between windows and the screen edge
 border_size = 1    # px window border
 
 [tiling]
@@ -74,28 +74,28 @@ master    = "magenta"   # one big window + a stack
 scrolling = "green"     # columns on a strip that scrolls sideways
 
 [glass]
-# Frosted surfaces: the bar and its tooltips/menus, drawers, rofi menus,
-# notifications, the volume pop-up and kitty. Their background is see-through
+# Frosted surfaces: the bar and its tooltips/menus, drawers, the menus,
+# notifications, the volume pop-up, Settings, the viewer and kitty. Their background is see-through
 # and Hyprland blurs what's behind it.
-opacity       = 0.70   # background opacity (1 = solid, lower = more glass)
-notifications = 0.95    # notification cards: they pop up over anything, so more solid
-bar           = 0.90   # the bar sits on the wallpaper, so it's more solid or it takes the wallpaper's colour
+opacity       = 0.70                      # background opacity (1 = solid, lower = more glass)
+notifications = 0.95       # notification cards: they pop up over anything, so more solid
+bar           = 0.90               # the bar sits on the wallpaper, so it's more solid or it takes the wallpaper's colour
 blur_size     = 12     # blur radius (also behind see-through windows)
 blur_passes   = 3      # more passes = smoother, stronger blur
 
 [bar]
-# Waybar. Also editable in Settings (rice-settings) → Desktop → Bar.
+# The bar at the top of the screen. Also editable in Settings (rice-settings) → Desktop → Bar.
 height        = 30      # px
 clock_24h     = true    # false: 03:05 PM
 clock_seconds = true
 second_clock      = ""                  # the clock drawer's second clock: a time zone, "" for none
 second_clock_name = ""                  # what it's called there ("" = the time zone's city)
 hidden        = []      # items to hide: media, weather, health, upd, idle, night, bright, audio, net, bt, bat, notif, tray
-collapsed     = ["idle", "night", "bright", "audio", "net", "bt", "bat"]                                     # status items kept behind the ‹ button (click it to show them): health … notif
+collapsed     = ["idle", "night", "bright", "audio", "net", "bt", "bat"]                      # status items kept behind the ‹ button (click it to show them): health … notif
 
 [idle]
 # hypridle timers, minutes of no input (0 = never). Settings → Power.
-dim        = 5    # dim the screen in use (an external monitor over DDC/CI, or the laptop backlight)
+dim        = 5     # dim the screen in use (an external monitor over DDC/CI, or the laptop backlight)
 lock       = 10
 screen_off = 15
 
@@ -116,15 +116,15 @@ path = "~/Pictures/wallpapers/hyppuccin-hacker-clean-catppuccin-mocha-4k.png"
 
 [launcher]
 # Settings → Desktop → Launcher: the order of the app drawer. Which apps
-# it shows is rofi/apps.txt.
-sort  = "used"       # used: most used first (rofi remembers) · name: A to Z · custom: the order below
-order = []                                                                                                                                                                                                                                                                                                       # app IDs (the .desktop file names) for sort = "custom"; the rest follow A to Z
+# it shows is desktop/apps.txt.
+sort  = "used"       # used: most used first (the app drawer remembers) · name: A to Z · custom: the order below
+order = []   # app IDs (the .desktop file names) for sort = "custom"; the rest follow A to Z
 
 [displays]
 # Settings → Displays. Each screen's mode, scale and adaptive sync are kept in
 # ~/.local/state/rice/monitors, per monitor, so they follow it to any port.
 main          = ""                               # workspaces 1–10 open on this screen when it's connected ("" = wherever)
-laptop_screen = false    # keep the laptop screen on next to an external one (false: off while one is connected)
+laptop_screen = false       # keep the laptop screen on next to an external one (false: off while one is connected)
 
 [graphics]
 # Settings → Displays → Graphics. Only where the card runs on NVIDIA's own driver:
@@ -144,7 +144,7 @@ sensitivity    = 0.0                     # pointer speed, -1 … 1 (0 = unchange
 accel          = "adaptive"              # adaptive (pointer acceleration) or flat (1:1)
 left_handed    = false                   # swap the mouse buttons
 natural_scroll = false                   # mouse wheel scrolls the content, like a phone
-cursor_theme   = "Adwaita"                        # mouse cursor theme: its folder in /usr/share/icons or ~/.icons (size: [accessibility])
+cursor_theme   = "Adwaita"                         # mouse cursor theme: its folder in /usr/share/icons, ~/.local/share/icons or ~/.icons (size: [accessibility])
 
 [input.touchpad]
 natural_scroll       = false
@@ -153,9 +153,9 @@ disable_while_typing = true
 scroll_factor        = 1.0               # scroll speed
 
 [input.mice]
-# A mouse with its own speed and acceleration (Settings → Input devices lists the
-# ones connected). Keyed by model; names = the device names it shows up as, one per
-# way it's connected (receiver, cable, Bluetooth).
+# A mouse with its own speed and acceleration (Settings → Input devices lists each
+# mouse once you've moved it). Keyed by model; names = the device names it shows up as,
+# one per way it's connected (receiver, cable, Bluetooth).
 
 [accessibility]
 # Settings → Accessibility. `rice apply` also sets the GNOME settings GTK/Qt apps read.
@@ -171,7 +171,11 @@ keyboard      = false   # on-screen keyboard (squeekboard), shows when you type 
 # the whole desktop's.
 theme       = ""          # "" = the desktop's theme, or a name from themes/ for Neovim only
 transparent = true        # kitty's frosted glass shows through (with the desktop's theme)
-notes       = "~/Notes"   # notes and todos (:Note, :Today, :Todos); quick notes go here too
+
+[notes]
+# Notes (the app drawer, or `notes` in a terminal) keeps your notes here, as Markdown
+# files, and quick notes go to quicknotes.md in it.
+folder = "~/Notes"
 
 [shortcuts]
 # The shortcuts of the desktop, kitty, tmux and Neovim, by name, at their keys:
@@ -182,7 +186,7 @@ notes       = "~/Notes"   # notes and todos (:Note, :Today, :Todos); quick notes
 # after another with a space between them ("Ctrl + Shift + A M"); a list for more
 # than one key; "" turns a shortcut off. In tmux and Neovim a letter is what it
 # types (R is Shift + r). What each one does, and every key name:
-# tools/shortcuts.py. Neovim keeps all its own keys; its section gives hyppuccin's
+# tools/shortcuts.vala. Neovim keeps all its own keys; its section gives hyppuccin's
 # commands keys of yours.
 
 [shortcuts.desktop]
@@ -250,6 +254,11 @@ screenshot_draw   = ""
 clipboard_history = ""
 emoji             = ""
 calculator        = ""
+notes             = ""
+files             = ""
+music             = ""
+videos            = ""
+logs              = ""
 quick_note        = ""
 focus_mode        = ""
 # Accessibility
@@ -394,15 +403,6 @@ dashboard     = ""
 themes        = ""
 desktop_theme = ""
 cheatsheet    = ""
-# Notes
-new_note     = ""
-today        = ""
-yesterday    = ""
-todos        = ""
-todo_list    = ""
-find_note    = ""
-search_notes = ""
-quick_notes  = ""
 # Finding
 find_file    = ""
 recent_files = ""
