@@ -176,7 +176,7 @@ cd ~/.hyppuccin
 
 It installs what the desktop needs: Hyprland, what the bar, the drawers, the menus and the apps need, kitty, fonts and icons, and greetd. It builds hyppuccin's programs with `make`, links the configs into `~/.config` (symlinks, so the project folder is the single copy of every config), writes the GTK/Qt settings and makes the icon theme. It then runs `rice apply` and enables NetworkManager, Bluetooth and the login screen.
 
-Where hyppuccin 2 was, it also removes what the desktop doesn't use any more: Waybar, rofi, SwayNotificationCenter, SwayOSD and paru. One with a config of your own stays, and so does one that another app needs. On a first install, nothing is removed.
+Where hyppuccin 2 was, it also removes the programs the desktop doesn't use any more. One with a config of your own stays, and so does one that another app needs. On a first install, nothing is removed.
 
 It also copies the hyppuccin wallpapers into `~/Pictures/wallpapers`, without overwriting anything already there. Add `--with-printing` for printing (CUPS, plus avahi to find network printers); Settings shows a Printing page once it's installed. If your shell is bash, it switches you to fish with the hyppuccin prompt. A shell you chose yourself stays. Your other apps, your drivers and your own wallpapers stay as they are.
 

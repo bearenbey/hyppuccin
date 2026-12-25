@@ -566,6 +566,43 @@ esac
         r = c.go ("project/install.sh", {}, {"RUN_AS=1000"});
         check ("…and a waybar you install later stays", r.status == 0 && !c.called (removes) && read (c.in_it ("old-apps")) == "waybar\n",
                last_lines (r));
+
+        // `hyppuccin update` from 2.x makes the old folders copies of your own, and the first 3.01 took them for yours
+        foreach (var before in new string[] {null, ""}) {
+            if (before == null) FileUtils.unlink (marker);
+            else FileUtils.set_contents (marker, before);   // 3.01's install.sh was here already
+            var after = before == null ? "after an update from 2.x" : "after 3.01's install.sh";
+            foreach (var one in new string[] {"waybar", "swaync", "swayosd"}) {
+                Lib.run ({"rm", "-rf", "--", c.in_it ("home/ann/.config/" + one)});
+                c.put ("home/ann/.config/%s/theme.css.tmpl".printf (one), "hyppuccin's\n");
+                c.put ("home/ann/.config/%s/style.css".printf (one), "changed by ann\n");
+            }
+            c.put ("home/ann/.config/rofi/config.rasi", "mine\n");
+            FileUtils.unlink (c.in_it ("home/ann/.config/rofi/theme.rasi.tmpl"));
+            c.put ("old-apps", all);
+            r = c.go ("project/install.sh", {"--dry-run"}, {"RUN_AS=1000"});
+            check ("%s, a dry run says the copies' programs go, and moves nothing".printf (after), r.status == 0
+                   && "Would remove waybar, swaync" in r.out_text && read (c.in_it ("old-apps")) == all
+                   && read (c.in_it ("home/ann/.config/waybar/style.css")) == "changed by ann\n", last_lines (r));
+            r = c.go ("project/install.sh", {}, {"RUN_AS=1000"});
+            check ("%s, the programs whose folder is hyppuccin's old one go".printf (after), r.status == 0
+                   && read (c.in_it ("old-apps")) == "rofi-calc\nrofi-emoji\nrofi\n" + (before == null ? "" : "paru-bin\n"),
+                   last_lines (r) + read (c.in_it ("old-apps")));
+            var kept = "";
+            try {
+                var state = Dir.open (c.in_it ("home/ann/.local/state"));
+                string? name;
+                while ((name = state.read_name ()) != null)
+                    if (name.has_prefix ("rice-install-backup-"))
+                        kept += read (c.in_it ("home/ann/.local/state/" + name + "/.config/waybar/style.css"));
+            } catch (FileError e) { kept = e.message; }
+            check ("…their folders are in the backup, with your changes, and your own rofi stays", "changed by ann" in kept
+                   && !FileUtils.test (c.in_it ("home/ann/.config/waybar"), FileTest.EXISTS)
+                   && !FileUtils.test (c.in_it ("home/ann/.config/swayosd"), FileTest.EXISTS)
+                   && read (c.in_it ("home/ann/.config/rofi/config.rasi")) == "mine\n", kept + last_lines (r));
+            r = c.go ("project/install.sh", {}, {"RUN_AS=1000"});
+            check ("…once", r.status == 0 && !c.called (removes), read (c.in_it ("calls")));
+        }
     }
 
     /* A copy that's cut short: the disk is full, or the power goes. */

@@ -103,7 +103,9 @@ LOOK=(      # fonts and icons
 )
 
 # What the desktop used before 3.0, and its folder in ~/.config. hyppuccin installed them, so it
-# removes them too: once, where it was set up already. One with a config of your own there is yours
+# removes them too: once, where it was set up already. One with a config of your own there is yours.
+# An update from 2.x leaves hyppuccin's old folder there as a copy (its theme.*.tmpl tells): that's
+# not one of your own, and it goes to the backup folder, with what you may have changed in it
 OLD=( waybar:waybar rofi-calc:rofi rofi-emoji:rofi rofi:rofi swaync:swaync swayosd:swayosd paru-bin:paru )
 
 # ── Config links: project path → ~/.config path ─────────────────────────
@@ -328,16 +330,21 @@ if (( PACKAGES )); then
     fi
 fi
 OLD_GONE=$HOME/.local/state/rice/before-3.0-removed   # it's done, or there was nothing of hyppuccin's
-if [[ ! -e $OLD_GONE && ! $CONFIG/hypr -ef $ROOT/hypr ]]; then   # a first install: a waybar that's here is yours
+old_done() {   # with a word in it: the first 3.01 left it empty, and had kept the ones with a copy
     run mkdir -p "${OLD_GONE%/*}"
-    run touch "$OLD_GONE"
-elif [[ ! -e $OLD_GONE ]] && (( PACKAGES && ${#OLD[@]} )); then
-    old=()
+    (( DRY )) || echo done > "$OLD_GONE"
+}
+if [[ ! -e $OLD_GONE && ! $CONFIG/hypr -ef $ROOT/hypr ]]; then   # a first install: a waybar that's here is yours
+    old_done
+elif [[ ! -s $OLD_GONE ]] && (( PACKAGES && ${#OLD[@]} )); then
+    old=() copies=()
     for pair in "${OLD[@]}"; do
         dir=$CONFIG/${pair#*:}
         if [[ -L $dir && $(readlink "$dir") == "$ROOT"/* ]]; then   # hyppuccin's own link, to a folder that's gone
             [[ -e $dir ]] || run rm -f "$dir"
-        elif [[ -e $dir || -L $dir ]]; then continue; fi
+        elif [[ ! -L $dir && ( -e $dir/theme.css.tmpl || -e $dir/theme.rasi.tmpl ) ]]; then
+            [[ " ${copies[*]} " == *" ${pair#*:} "* ]] || copies+=( "${pair#*:}" )
+        elif [[ -e $dir || -L $dir || -e $OLD_GONE ]]; then continue; fi
         if pacman -Qq "${pair%%:*}" &>/dev/null; then old+=( "${pair%%:*}" ); fi
     done
     # -u leaves one that another app needs, and -s takes along the parts nobody else does
@@ -350,7 +357,10 @@ elif [[ ! -e $OLD_GONE ]] && (( PACKAGES && ${#OLD[@]} )); then
         done
         if (( ${#gone[@]} && DRY )); then did "Would remove $(names "${gone[@]}"), which the desktop used before 3.0"
         elif (( ${#gone[@]} )); then did "Removed $(names "${gone[@]}"), which the desktop used before 3.0"; fi
-        run touch "$OLD_GONE"
+        for one in "${copies[@]}"; do   # one that another app needs keeps its folder
+            if (( DRY )) || ! pacman -Qq "$one" &>/dev/null; then backup "$CONFIG/$one"; fi
+        done
+        old_done
     fi
 fi
 (( PACKAGES )) || note "Skipped (--no-packages)"
