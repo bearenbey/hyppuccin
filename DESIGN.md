@@ -35,7 +35,7 @@ flowchart TD
     build --> check["Check it: rice check, the tests, and pictures<br>in a dark and a light theme, at two text sizes"]
 ```
 
-> Agreed on 2026-12-25. The date moves whenever this page changes, but not for
+> Agreed on 2026-12-27. The date moves whenever this page changes, but not for
 > its last section, which lists what's still open.
 
 
@@ -562,9 +562,10 @@ Some sizes are worked out from these, and never typed:
 - The bar's buttons stand `xxs` in from its edges, inside its 1px outline, so
   they're `bar.height − 2 − 2 × xxs` high. A workspace button is as wide as
   it's high, and the active one half as wide again.
-- The end islands (the launcher, the power button) are squares as high as the
-  bar, `xs` from it. The launcher's mug is a glyph-sized picture (`type.large`),
-  like the power button's glyph.
+- The bar is one strip across the top of the screen, from edge to edge, with its
+  outline along the bottom. The launcher and the power button are squares at its
+  ends, in the screen's corners. The launcher's mug is a glyph-sized picture
+  (`type.large`), like the power button's glyph.
 
 Widths that line up with text, such as a column of values, are in em: every
 slider in Settings and the volume pop-up is 20 em wide, so they line up, and the
@@ -577,11 +578,12 @@ pop-up near its bottom.
 
 ### Shape, lines and glass
 
-- **One radius:** `shape.radius`, on every corner. Three exceptions stand here,
+- **One radius:** `shape.radius`, on every corner. Four exceptions stand here,
   and the rest are in [Exceptions](#exceptions). 0 where two shapes join: linked
-  pills, the weather half of the clock. 0 for windows in focus mode, which takes
-  the gaps away too. And fully round for your picture on the lock screen, and
-  its password dots. Hyprland eases its windows' corners into the straight edges
+  pills. 0 for the bar, whose corners are the screen's. 0 for windows
+  in focus mode, which takes the gaps away too. And fully round for your
+  picture on the lock screen, and its password dots.
+  Hyprland eases its windows' corners into the straight edges
   (`rounding_power = 3` in `hypr/hyprland.lua`); GTK draws quarter circles.
 - **Lines are 1px:** outlines, hairlines and card edges. A text field in focus
   turns its 1px edge `accent`. **Marks are 2px:** selection marks, the focus

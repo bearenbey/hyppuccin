@@ -53,6 +53,20 @@ rules, so they survive reloads and logins.""";
     public delegate void OtherScreen ();
     public OtherScreen? other_screen = null;
 
+    /* Told the class of the window in use, "" for none (bard: the bar names its app). */
+    public delegate void InFront (string cls);
+    public InFront? in_front = null;
+
+    /* An event line, activewindow>>CLASS,TITLE: its class goes to cls. → whether it was one */
+    bool class_in (string line, ref string cls) {
+        if (!line.has_prefix ("activewindow>>"))
+            return false;
+        var rest = line.substring ("activewindow>>".length);
+        var comma = rest.index_of (",");
+        cls = comma >= 0 ? rest.substring (0, comma) : rest;
+        return true;
+    }
+
     /* run ()'s show: the buttons, "1".."10" and "special". */
     public delegate void Show (HashTable<string, Button> buttons);
 
@@ -313,6 +327,11 @@ rules, so they survive reloads and logins.""";
         try {
             sock.connect (new UnixSocketAddress (@"$(Common.RUNTIME_DIR ())/hypr/$sig/.socket2.sock"));
             show (buttons ());
+            if (in_front != null) {
+                var now = hypr ({"activewindow"});   // held while its class is read
+                var cls = string_member (as_object (now), "class");
+                in_front (cls != null ? cls : "");
+            }
             var buf = "";
             var chunk = new uint8[65536];
             while (true) {
@@ -325,13 +344,19 @@ rules, so they survive reloads and logins.""";
                 var events = last >= 0 ? buf.substring (0, last).split ("\n") : new string[0];
                 buf = buf.substring (last + 1);
                 var wanted = false, moved = false;
+                var front = "";
+                var told = false;   // the window in use changed: front is its class
                 foreach (var e in events) {
                     if (e == "")
                         continue;
                     var event = e.split (">>", 2)[0].make_valid ();
                     wanted = wanted || has (EVENTS, event);
                     moved = moved || event == "focusedmon";
+                    told = class_in (e, ref front) || told;
                 }
+                if (told && in_front != null)
+                    in_front (front);
+                told = false;
                 if (!wanted)
                     continue;
                 // merge a burst into one render, for 0.2 s at most: a title that keeps changing has no end
@@ -343,8 +368,13 @@ rules, so they survive reloads and logins.""";
                     var text = ((string) chunk).make_valid (more);
                     moved = moved || "focusedmon>>" in text;
                     buf += text;
-                    buf = buf.substring (buf.last_index_of ("\n") + 1);
+                    var whole = buf.last_index_of ("\n") + 1;
+                    foreach (var e in buf.substring (0, whole).split ("\n"))
+                        told = class_in (e, ref front) || told;
+                    buf = buf.substring (whole);
                 }
+                if (told && in_front != null)
+                    in_front (front);
                 show (buttons ());
                 if (moved && other_screen != null)
                     other_screen ();

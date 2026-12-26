@@ -98,7 +98,7 @@ namespace Kit {
     };
 
     /* The bar's stylesheet (bar.vala): a frosted bar across the top, with the launcher and
-     * the power button as square islands at its ends. Things in it stand `xxs` in from
+     * the power button square at its ends. Things in it stand `xxs` in from
      * its edges, inside its 1px outline, so they're `bar.height - 2 - 2 × xxs` high
      * (DESIGN.md → Space and size); a workspace button is that wide, the active one half
      * as wide again. Buttons side by side are `xxs` apart. */
@@ -138,27 +138,25 @@ namespace Kit {
         var font = "\"%s\", \"Symbols Nerd Font\", sans-serif".printf (Theme.FONT_UI);
         var css = new StringBuilder ("\n");
         css.append (".bar-window { background: transparent; }\n");
-        css.append ("/* the bar and its end islands: glass.bar, blurred behind (GTK4 asks Hyprland itself) */\n");
-        css.append (".bar, .island {\n");
+        css.append ("/* the bar, a strip from edge to edge: glass.bar, blurred behind (GTK4 asks Hyprland itself) */\n");
+        css.append (".strip {\n");
         css.append ("  background: %s;\n".printf (glass ("base", Theme.GLASS_BAR)));
         css.append ("  backdrop-filter: blur(%dpx);\n".printf (Theme.GLASS_BLUR));
-        css.append ("  border: 1px solid %s;\n".printf (glass ("border", Theme.OUTLINE)));
-        css.append ("  border-radius: %dpx;\n".printf (r));
+        css.append ("  border-bottom: 1px solid %s;\n".printf (glass ("border", Theme.OUTLINE)));
         css.append ("  font-family: %s;\n".printf (font));
         css.append ("  font-size: %dpx;\n".printf (ty["body"]));
         css.append ("  font-weight: %d;\n".printf (Theme.WEIGHT));
         css.append ("  color: %s;\n".printf (C["fg"]));
         css.append ("}\n");
-        css.append (".bar { margin: 0 %dpx; }   /* xs from each island */\n".printf (xs));
-        css.append (".island { transition: background-color %ss ease, color %ss ease; }\n".printf (motion, motion));
-        css.append (".island:hover { background: %s; }\n".printf (C["hover"]));
-        css.append (".island.power { font-size: %dpx; color: %s; }\n".printf (ty["large"], C["subtle"]));
-        css.append (".island.power:hover { color: %s; }\n".printf (C["bright"]));
+        css.append (".bar { padding-top: 1px; }   /* as the outline below: its buttons stay in the middle */\n");
+        css.append (".end { transition: background-color %ss ease, color %ss ease; }\n".printf (motion, motion));
+        css.append (".end:hover { background: %s; }\n".printf (C["hover"]));
+        css.append (".end.power { font-size: %dpx; color: %s; }\n".printf (ty["large"], C["subtle"]));
+        css.append (".end.power:hover { color: %s; }\n".printf (C["bright"]));
         css.append (".bar .part { border-radius: %dpx; margin: 0 %dpx; }\n".printf (r, xs));
         css.append (".bar .part.left { padding: 0 %dpx 0 %dpx; }\n".printf (xs, xxs));
         css.append (".bar .part.time, .bar .part.media { padding: 0 %dpx; }\n".printf (xs));
-        css.append ("/* the right-hand parts are split by hairlines */\n");
-        css.append (".bar .part.status, .bar .part.tray { border-left: 1px solid %s; margin: %dpx 0; }\n".printf (C["border"], inset));
+        css.append (".bar .part.status, .bar .part.tray { margin: %dpx 0; }\n".printf (inset));
         css.append (".bar .part.status { padding: 0 %dpx 0 %dpx; }\n".printf (xs, xxs));
         css.append (".bar .part.tray { padding: 0 %dpx; }\n".printf (xs));
         css.append ("\n");
@@ -174,17 +172,20 @@ namespace Kit {
         css.append (".bar .ws:hover { background: %s; color: %s; }\n".printf (C["hover"], C["bright"]));
         css.append (".bar .ws.active:hover { color: %s; }\n".printf (C["crust"]));
         css.append (layouts.str + "\n");
-        css.append ("/* the clock (the date slides out on hover) and the weather beside it */\n");
+        css.append ("/* the app in use */\n");
+        css.append (".bar .app { color: %s; font-weight: 700; padding: 0 %dpx; }\n".printf (C["bright"], s));
+        css.append ("\n");
+        css.append ("/* the date and the time, and the weather to their left */\n");
         css.append (".bar .clock {\n");
         css.append ("  color: %s; font-weight: 700; padding: 0 %dpx; margin: %dpx 0;\n".printf (C["bright"], s, inset));
         css.append ("  border-radius: %dpx; %s\n".printf (r, fade));
         css.append ("}\n");
-        css.append (".bar .clock.date { color: %s; font-weight: %d; padding-left: 0; }\n".printf (C["subtle"], Theme.WEIGHT));
+        css.append (".bar .clock.date { color: %s; font-weight: %d; padding-right: 0; }\n".printf (C["subtle"], Theme.WEIGHT));
         css.append (".bar .clock-group:hover { background: %s; }\n".printf (C["hover"]));
         css.append (".bar .clock-group:hover .clock.date { color: %s; }\n".printf (C["bright"]));
         css.append (".bar .weather {\n");
-        css.append ("  color: %s; padding: 0 %dpx 0 %dpx; margin: %dpx 0 %dpx %dpx;\n".printf (C["fg"], s, m, inset, inset, xxs));
-        css.append ("  border-left: 1px solid %s; border-radius: 0 %dpx %dpx 0; %s\n".printf (C["border"], r, r, fade));
+        css.append ("  color: %s; padding: 0 %dpx; margin: %dpx %dpx %dpx 0;\n".printf (C["fg"], s, inset, xxs, inset));
+        css.append ("  border-radius: %dpx; %s\n".printf (r, fade));
         css.append ("}\n");
         css.append (".bar .weather.offline { color: %s; }\n".printf (C["muted"]));
         css.append (".bar .weather:hover { background: %s; color: %s; }\n".printf (C["hover"], C["bright"]));

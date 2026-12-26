@@ -1,8 +1,8 @@
 /* The bar: hyppuccin's own, across the top of every screen. The
- * desktop draws it. It looks as DESIGN.md says: a frosted bar with the launcher and the
- * power button as square islands at its ends. The workspaces sit on the left, the clock
- * and the weather in the middle. On the right: what's playing, the status items,
- * Settings and the tray.
+ * desktop draws it. It looks as DESIGN.md says: a frosted strip from edge to edge, the launcher
+ * and the power button square at its ends. On the left, the workspaces and the name
+ * of the app in use. On the right: what's playing, the status items, Settings, the tray,
+ * and last the weather, the date and the time.
  *
  * What it shows comes from the bar's watchers (Bard.watchers). Each runs in a thread of
  * its own and hands its view over; the bar shows it on GTK's thread. A click opens a
@@ -19,8 +19,7 @@
 namespace Bar {
     // The status items, in the bar's order; rice.toml [bar] hides some, or keeps them behind ‹
     public const string[] STATUS = {"health", "upd", "idle", "night", "bright", "audio", "net", "bt", "bat", "notif"};
-    public const string CLOCK = "\xf3\xb0\xa5\x94";      // U+F0954
-    public const string CALENDAR = "\xf3\xb0\x83\xad";   // U+F00ED
+    public const int APP_LONGEST = 24;   // characters of the app's name
     public const string SETTINGS = "\xf3\xb0\x98\xae";   // U+F062E
     public const string MORE = "\xf3\xb0\x85\x81";       // U+F0141
     public const string POWER = "\xf3\xb0\x90\xa5";      // U+F0425
@@ -269,7 +268,7 @@ namespace Bar {
         }
     }
 
-    /* One screen's bar: the launcher's island, the bar, the power button's island.
+    /* One screen's bar: the launcher, the bar's parts, the power button.
      * act (name, button, x) does what a click asks (Bars.act); update (name, view) shows
      * a watcher's view. */
     public class BarView : Gtk.Box {
@@ -277,6 +276,7 @@ namespace Bar {
         public HashTable<string, Status> status = new HashTable<string, Status> (str_hash, str_equal);
         public HashTable<string, Gtk.Label> ws = new HashTable<string, Gtk.Label> (str_hash, str_equal);
         public string[] ws_names = {};   // ws's keys, in the bar's order
+        public Gtk.Label? app = null;   // the name of the app in use
         public Gtk.Label time;
         public Gtk.Label date;
         public Gtk.Label? weather = null;
@@ -290,9 +290,10 @@ namespace Bar {
             var hidden = names_in (settings, "hidden");
             var collapsed = names_in (settings, "collapsed");
             asked = new Asked ((owned) act);
+            add_css_class ("strip");
             Theme.load ();
 
-            var launcher = box_of ({"island", "launcher"});   // a square, however wide the screen
+            var launcher = box_of ({"end", "launcher"});   // a square, however wide the screen
             launcher.hexpand = false;
             launcher.set_size_request (Theme.BAR_HEIGHT, -1);
             var mug = new Gtk.Image.from_file (MUG ());
@@ -302,7 +303,7 @@ namespace Bar {
             launcher.append (mug);
             launcher.set_tooltip_text ("App drawer");
             Asked.click (asked, launcher, "launcher");
-            var power = Kit.label (POWER, {"island", "power"}, 0.5f);
+            var power = Kit.label (POWER, {"end", "power"}, 0.5f);
             power.set_size_request (Theme.BAR_HEIGHT, -1);
             power.set_tooltip_text ("Power menu");
             Asked.click (asked, power, "power");
@@ -310,8 +311,14 @@ namespace Bar {
             var bar = new Gtk.CenterBox ();
             bar.add_css_class ("bar");
             bar.hexpand = true;
-            bar.set_start_widget (workspaces_part ());
-            bar.set_center_widget (time_part (hidden));
+            var left = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+            left.append (workspaces_part ());
+            if (!("app" in hidden)) {
+                app = Kit.label ("", {"app"}, 0.5f);
+                app.visible = false;   // until a window is in use
+                left.append (app);
+            }
+            bar.set_start_widget (left);
             var right = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
             if (!("media" in hidden))
                 right.append (media_part ());
@@ -326,6 +333,7 @@ namespace Bar {
             tray.visible = false;
             if (!("tray" in hidden))
                 right.append (tray);
+            right.append (time_part (hidden));
             bar.set_end_widget (right);
 
             append (launcher);
@@ -355,21 +363,19 @@ namespace Bar {
 
         Gtk.Box time_part (string[] hidden) {
             var part = box_of ({"part", "time"});
-            var group = box_of ({"clock", "clock-group"});
-            time = Kit.label ("", {"clock", "time"}, 0.5f);
-            date = Kit.label ("", {"clock", "date"}, 0.5f);
-            var slide = revealer (date);
-            group.append (time);
-            group.append (slide);
-            on_hover (group, slide);
-            Asked.click (asked, group, "clock", true);
-            part.append (group);
             weather = null;
             if (!("weather" in hidden)) {
                 weather = Kit.label ("", {"weather"}, 0.5f);
                 Asked.click (asked, weather, "weather", true);
                 part.append (weather);
             }
+            var group = box_of ({"clock", "clock-group"});
+            date = Kit.label ("", {"clock", "date"}, 0.5f);
+            time = Kit.label ("", {"clock", "time"}, 0.5f);
+            group.append (date);
+            group.append (time);
+            Asked.click (asked, group, "clock", true);
+            part.append (group);
             return part;
         }
 
@@ -445,9 +451,12 @@ namespace Bar {
         public void update (string name, string[] view) {
             if (name == "workspaces") {
                 show_buttons (at (view, 0));
+            } else if (name == "app" && app != null) {
+                app.set_text (Common.trunc (at (view, 0), APP_LONGEST));
+                app.set_visible (at (view, 0) != "");   // an empty workspace: no app
             } else if (name == "clock") {
-                time.set_markup (at (view, 0));
-                date.set_markup (at (view, 1));
+                time.set_text (at (view, 0));
+                date.set_text (at (view, 1));
             } else if (name == "weather" && weather != null) {
                 weather.set_markup (at (view, 0));
                 string[] css = {"weather"};
@@ -523,32 +532,28 @@ namespace Bar {
         }
     }
 
-    /* A screen's bar window: a see-through top layer across the screen, a window gap
-     * from its edges. Hyprland keeps windows off it: the room it asks for (bar.height)
-     * counts from its margin, so windows start a gap below it. What's behind its frosted
+    /* A screen's bar window: a see-through top layer across the screen, from edge to
+     * edge. Hyprland keeps windows off it: the room it asks for is bar.height, so
+     * windows start a gap below it. What's behind its frosted
      * parts is blurred: they ask for that themselves. With RICE_TEST_WINDOWS=1 it's an
      * ordinary window, the tests' kind, never a layer. */
     public class Bar : Gtk.Window {
         public bool layered = !Kit.test_windows ();
         public int zone;   // the room it asks for: bar.height
-        public int gap;    // its margin from the top, left and right edges: the window gap
 
         public Bar (Gtk.Application? app, Gdk.Monitor? monitor, Gtk.Widget view) {
             Object (application: app);
             add_css_class ("bar-window");
             Theme.load ();
             zone = Theme.BAR_HEIGHT;
-            gap = Theme.GAPS_OUT;
             if (layered) {
                 GtkLayerShell.init_for_window (this);
                 GtkLayerShell.set_namespace (this, "bar");
                 GtkLayerShell.set_layer (this, GtkLayerShell.Layer.TOP);
                 GtkLayerShell.set_monitor (this, monitor);
                 foreach (var edge in new GtkLayerShell.Edge[] {GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.LEFT,
-                                                               GtkLayerShell.Edge.RIGHT}) {
+                                                               GtkLayerShell.Edge.RIGHT})
                     GtkLayerShell.set_anchor (this, edge, true);
-                    GtkLayerShell.set_margin (this, edge, gap);
-                }
                 GtkLayerShell.set_exclusive_zone (this, zone);
                 GtkLayerShell.set_keyboard_mode (this, GtkLayerShell.KeyboardMode.NONE);
             }
@@ -557,16 +562,13 @@ namespace Bar {
         }
     }
 
-    /* (the time, the date) of t as the bar shows them, as Pango markup (rice.toml [bar]). */
+    /* (the time, the date) of t as the bar shows them (rice.toml [bar]). */
     public string[] clock_view (Json.Object settings, DateTime t) {
         var h24_node = settings.get_member ("clock_24h");
         var h24 = !(h24_node != null && h24_node.get_value_type () == typeof (bool) && !h24_node.get_boolean ());
         var seconds = Common.truthy (settings.get_member ("clock_seconds"));
         var fmt = (h24 ? "%H:%M" : "%I:%M") + (seconds ? ":%S" : "") + (h24 ? "" : " %p");
-        Theme.load ();
-        var teal = Theme.COLORS["teal"];   // status icons are teal
-        return {"<span color='%s'>%s</span>  %s".printf (teal, CLOCK, t.format (fmt)),
-                "<span color='%s'>%s</span>  %s".printf (teal, CALENDAR, t.format ("%a %d %b"))};
+        return {t.format (fmt), t.format ("%a %d %b")};
     }
 
     public delegate void OpenMenu (string name);
@@ -774,15 +776,14 @@ namespace Bar {
         }
 
         /* What a click ("1", "2", "3") or a scroll ("up", "down") on `name` asks for. x:
-         * where across its bar it was, so a drawer opens under it (the bar is a gap in from
-         * the edge). */
+         * where across its bar it was, so a drawer opens under it. */
         public void act (string name, string button, double? x = null, Gdk.Monitor? screen = null) {
             var drawers = DRAWER_OF ();
             var drawer = drawers[name];
             if (button == "1" && drawer != null) {
                 Theme.load ();
                 if (x != null && screen != null) {
-                    double at = Theme.GAPS_OUT + (double) x;
+                    double at = (double) x;
                     open_drawer (drawer, Panel.Where () { x = at, monitor = screen });
                 } else
                     open_drawer (drawer, null);

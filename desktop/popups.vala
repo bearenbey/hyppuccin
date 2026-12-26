@@ -362,7 +362,7 @@ namespace Popups {
             }
             if (least == null)   // no screen for a moment: none is in the way
                 return int.MAX;
-            return (int) least - Theme.BAR_HEIGHT - 3 * Theme.GAPS_OUT;
+            return (int) least - Theme.BAR_HEIGHT - 2 * Theme.GAPS_OUT;
         }
 
         public void count_down (Notice.Notice n) {

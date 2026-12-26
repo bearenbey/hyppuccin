@@ -207,6 +207,7 @@ void bar_steps (Gtk.Application app) {
     var clock = Bar.clock_view (SETTINGS, new DateTime.local (2026, 12, 17, 15, 5, 9));
     view.update ("clock", clock);
     view.update ("weather", {g (0xF0590) + "  9°", "cloudy stale"});
+    view.update ("app", {"Firefox"});
     view.update ("media", {g (0xF075A) + "  A song", g (0xF075A) + "  A song", "playing"});
     foreach (var name in Bar.STATUS)
         view.update (name, {g (0xF0001), name + " value", ""});
@@ -225,11 +226,12 @@ void bar_steps (Gtk.Application app) {
     var launcher = view.get_first_child ();
     var power = view.get_last_child ();
     var lb = bounds (launcher, view), pb = bounds (power, view);
-    check ("the end islands are squares as high as the bar", lb != null && pb != null && lb[2] == H && lb[3] == H
-           && pb[2] == H && pb[3] == H, said (lb) + " " + said (pb));
+    check ("the launcher and the power button are squares at the strip's ends, as high as it is inside its outline",
+           lb != null && pb != null && lb[0] == 0 && lb[1] == 0 && lb[2] == H && lb[3] == H - 1
+           && pb[0] + pb[2] == 1900 && pb[1] == 0 && pb[2] == H && pb[3] == H - 1, said (lb) + " " + said (pb));
     var main_box = launcher.get_next_sibling ();
     var mb = bounds (main_box, view);
-    check ("…xs from the bar", mb != null && pb != null && mb[0] == H + XS && pb[0] == mb[0] + mb[2] + XS, said (mb));
+    check ("…and the bar's parts fill the room between them", mb != null && pb != null && mb[0] == H && pb[0] == mb[0] + mb[2], said (mb));
 
     // ── what the watchers said ──
     string[] there = {};
@@ -244,6 +246,19 @@ void bar_steps (Gtk.Application app) {
            ws["special"].get_tooltip_text () == "Scratchpad");
     check ("the clock: 24-hour with seconds, the date beside it", "15:05:09" in view.time.get_label ()
            && "Thu 17 Dec" in view.date.get_label (), view.time.get_label () + " " + view.date.get_label ());
+    var ab = bounds (view.app, view), sb = bounds (ws["special"], view), wb = bounds (view.weather, view);
+    var db = bounds (view.date, view), tb = bounds (view.time, view), cb = bounds (view.media, view);
+    check ("the app in use is named after the workspaces", view.app.get_visible () && view.app.get_text () == "Firefox"
+           && ab != null && sb != null && ab[0] >= sb[0] + sb[2], said (sb) + " " + said (ab));
+    check ("the right end: what's playing, then the weather, the date and the time last", cb != null && wb != null
+           && db != null && tb != null && mb != null && cb[0] < wb[0] && wb[0] + wb[2] <= db[0] && db[0] + db[2] <= tb[0]
+           && mb[0] + mb[2] - tb[0] - tb[2] == 2 * XS + Kit.S (), @"$(said (cb)) $(said (wb)) $(said (db)) $(said (tb)) $(said (mb))");
+    view.update ("app", {"A name that is far too long for a bar"});
+    check ("…a long name is cut", view.app.get_text ().char_count () == Bar.APP_LONGEST, view.app.get_text ());
+    view.update ("app", {"R&D <b>"});
+    check ("…a name with & or < is shown as it is", view.app.get_text () == "R&D <b>", view.app.get_text ());
+    view.update ("app", {""});
+    check ("…and with no window in use there's no name", !view.app.get_visible ());
     var t12 = Bar.clock_view (bar_settings ({}, {}, false, false),
                               new DateTime.local (2026, 12, 17, 15, 5, 9))[0];
     check ("…or 03:05 PM", t12.has_suffix ("03:05 PM"), t12);
@@ -292,15 +307,15 @@ void bar_steps (Gtk.Application app) {
     // its window, set up but never shown, and never a layer here (RICE_TEST_WINDOWS)
     var screen = (Gdk.Monitor) Gdk.Display.get_default ().get_monitors ().get_item (0);
     var layer = new Bar.Bar (app, screen, new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0));
-    check ("the bar asks for its height, which Hyprland counts from its gap: windows start a gap below it",
-           layer.zone == H && layer.gap == Theme.GAPS_OUT, "%d %d".printf (layer.zone, layer.gap));
+    check ("the bar asks for its height: windows start a gap below it", layer.zone == H, layer.zone.to_string ());
     check ("…and a test's bar is an ordinary window, never a layer (RICE_TEST_WINDOWS)",
            !layer.layered && !GtkLayerShell.is_layer_window (layer) && layer.has_css_class ("bar-window"));
     layer.destroy ();
     layer_settings (app, screen);
 
-    var trimmed = new Bar.BarView ((n, b, x) => {}, bar_settings ({"media", "weather", "tray", "notif"}, {}));
-    check ("[bar] hidden: those items aren't built", !("notif" in trimmed.status) && trimmed.weather == null
+    var trimmed = new Bar.BarView ((n, b, x) => {}, bar_settings ({"app", "media", "weather", "tray", "notif"}, {}));
+    trimmed.update ("app", {"Firefox"});
+    check ("[bar] hidden: those items aren't built", !("notif" in trimmed.status) && trimmed.app == null && trimmed.weather == null
            && trimmed.media == null && trimmed.more == null && trimmed.tray.get_parent () == null);
 
     // ── clicks: what each would start ──
@@ -313,7 +328,7 @@ void bar_steps (Gtk.Application app) {
            joined (noted.opened) == "apps, power", joined (noted.opened));
     b.act ("upd", "1", 100.0, screen);
     b.act ("clock", "1");
-    var want_drawn = "updates %g on the screen, clock nowhere".printf (Theme.GAPS_OUT + 100.0);
+    var want_drawn = "updates %g on the screen, clock nowhere".printf (100.0);
     check ("a left click opens its drawer in the desktop, under the spot clicked (the bar is a gap in)",
            joined (noted.drawn) == want_drawn, joined (noted.drawn));
     noted.ran = {};
@@ -377,10 +392,9 @@ void layer_settings (Gtk.Application app, Gdk.Monitor screen) {
     foreach (var e in new GtkLayerShell.Edge[] {GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT,
                                                 GtkLayerShell.Edge.BOTTOM})
         edges += GtkLayerShell.get_anchor (bar, e) ? GtkLayerShell.get_margin (bar, e).to_string () : "no";
-    var gap = Theme.GAPS_OUT.to_string ();
-    check ("the bar's layer lies along the top of its screen, a window gap from the edges, and keeps its height free",
+    check ("the bar's layer lies along the top of its screen, from edge to edge, and keeps its height free",
            GtkLayerShell.is_layer_window (bar) && GtkLayerShell.get_monitor (bar) == screen
-           && joined (edges) == @"$gap, $gap, $gap, no" && GtkLayerShell.get_exclusive_zone (bar) == Theme.BAR_HEIGHT,
+           && joined (edges) == "0, 0, 0, no" && GtkLayerShell.get_exclusive_zone (bar) == Theme.BAR_HEIGHT,
            @"$(joined (edges)); $(GtkLayerShell.get_exclusive_zone (bar))");
     check ("…under what's full screen, and it never takes a key", GtkLayerShell.get_layer (bar) == GtkLayerShell.Layer.TOP
            && GtkLayerShell.get_keyboard_mode (bar) == GtkLayerShell.KeyboardMode.NONE
@@ -425,14 +439,11 @@ void items (Bar.BarView view, Json.Object settings) {
     var now = new DateTime.local (2026, 1, 2, 9, 3, 4);
     var c = Bar.clock_view (settings, now);
     view.update ("clock", c);
-    var teal = Theme.COLORS["teal"];
-    check ("the clock shows clock_view's time and date, their glyphs teal (status icons are teal)",
-           view.time.get_label () == "<span color='%s'>%s</span>  09:03:04".printf (teal, Bar.CLOCK)
-           && view.date.get_label () == "<span color='%s'>%s</span>  Fri 02 Jan".printf (teal, Bar.CALENDAR)
-           && view.time.get_text () == Bar.CLOCK + "  09:03:04",
+    check ("the clock shows clock_view's time and date", view.time.get_text () == "09:03:04"
+           && view.date.get_text () == "Fri 02 Jan",
            view.time.get_label () + " " + view.date.get_label ());
     var plain = Bar.clock_view (new Json.Object (), now)[0];
-    check ("…24-hour without seconds when rice.toml [bar] says nothing", plain.has_suffix ("  09:03"), plain);
+    check ("…24-hour without seconds when rice.toml [bar] says nothing", plain == "09:03", plain);
 
     view.update ("weather", {"<span color='#" + "123456'>x</span>  21°", "clear"});   // rice check reads this file
     check ("the weather shows its markup and its kind as a class", view.weather.get_text () == "x  21°"
@@ -632,7 +643,7 @@ void screens (Gtk.Application app, Gdk.Monitor screen) {
     b.tick ();
     var t = b.windows[0].view.time.get_text ();
     MatchInfo mi;
-    var shape = /^.  \d\d:\d\d:\d\d$/.match (t, 0, out mi);
+    var shape = /^\d\d:\d\d:\d\d$/.match (t, 0, out mi);
     check ("the clock ticks: shown at once, as rice.toml [bar] says (seconds)", shape, t);
     var noon = new DateTime.local (2026, 12, 17, 12, 0, 0);
     check ("…again at the next minute, looking every 5 s: after a sleep it's right within that",
@@ -1225,7 +1236,7 @@ void bar_goes () {
     check ("a bar whose screen is gone is freed", left == 0);
 }
 
-/* The tray's icons stand in from the hairline before them (DESIGN.md → Space and size). */
+/* The tray's icons stand in from the edges of their part (DESIGN.md → Space and size). */
 void tray_room (Gtk.Application app) {
     var view = new Bar.BarView ((name, button, x) => {}, bar_settings ({}, {}));
     var win = new Gtk.Window ();
@@ -1239,8 +1250,8 @@ void tray_room (Gtk.Application app) {
     win.present ();
     wait_until (() => icon.get_width () > 0, 3);
     var around = bounds (view.tray, view), at = bounds (icon, view);
-    check ("the tray's icons stand xs in from its hairline, and from its end", around != null && at != null
-           && at[0] - around[0] == 1 + Kit.XS () && around[0] + around[2] - at[0] - at[2] == Kit.XS (),
+    check ("the tray's icons stand xs in from its start, and from its end", around != null && at != null
+           && at[0] - around[0] == Kit.XS () && around[0] + around[2] - at[0] - at[2] == Kit.XS (),
            said (around) + " " + said (at));
     win.destroy ();
 }

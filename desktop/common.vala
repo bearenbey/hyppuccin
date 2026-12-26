@@ -1080,6 +1080,34 @@ namespace Common {
         return s.substring (0, s.index_of_nth_char (n - 1)) + "…";
     }
 
+    /* The app a window's class names, or null; a window with no class has none (every app
+     * without a StartupWMClass would match it). */
+    public DesktopAppInfo? app_of (string cls) {
+        if (cls == "")
+            return null;
+        foreach (var id in new string[] {cls, lower (cls)}) {
+            DesktopAppInfo? found = new DesktopAppInfo (id + ".desktop");   // null: no such entry
+            if (found != null)
+                return found;
+        }
+        foreach (var a in AppInfo.get_all ())
+            if (a is DesktopAppInfo && (((DesktopAppInfo) a).get_startup_wm_class () ?? "") == cls)
+                return (DesktopAppInfo) a;
+        return null;
+    }
+
+    /* That app's name; without an app, the last word of the class: rice.settings → Settings. */
+    public string app_name (string cls) {
+        var app = app_of (cls);
+        if (app != null)
+            return app.get_name ();
+        var word = cls.substring (cls.last_index_of (".") + 1);
+        if (word == "")
+            return cls;
+        var first = word.index_of_nth_char (1);
+        return word.substring (0, first).up () + word.substring (first);
+    }
+
     // ── Asking Hyprland, and the tests' events ──
 
     /* The name of the screen in use (DP-3), or null: the volume pop-up and the menus

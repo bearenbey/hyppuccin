@@ -263,26 +263,12 @@ namespace Menus {
             }
         }
 
-        /* The icon of the app a window's class names; a window with no class has none (every
-         * app without a StartupWMClass would match it). */
+        /* The icon of the app a window's class names; a window with no class has none. */
         public Icon? icon (string cls) {
             if (cls == "")
                 return null;
             if (!icons.contains (cls)) {
-                DesktopAppInfo? found = null;
-                foreach (var id in new string[] {cls, Common.lower (cls)}) {
-                    found = new DesktopAppInfo (id + ".desktop");   // null: no such entry
-                    if (found != null)
-                        break;
-                }
-                if (found == null) {
-                    foreach (var a in AppInfo.get_all ()) {
-                        if (a is DesktopAppInfo && (((DesktopAppInfo) a).get_startup_wm_class () ?? "") == cls) {
-                            found = (DesktopAppInfo) a;
-                            break;
-                        }
-                    }
-                }
+                var found = Common.app_of (cls);
                 icons[cls] = found != null && found.get_icon () != null
                     ? found.get_icon () : new ThemedIcon.from_names ({Common.lower (cls), "application-x-executable"});
             }

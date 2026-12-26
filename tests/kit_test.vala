@@ -974,6 +974,8 @@ void kit_css () {
            && ".bar .status-item.notif .glyph { color: %s; }".printf (C["subtle"]) in bar);
     check ("bar_css: a critical battery blinks, unless motion is reduced",
            (Theme.MOTION != 0) == ("@keyframes blink" in bar));
+    check ("bar_css: the weather's hover is a whole pill, every corner rounded",
+           ".bar .weather {" in bar && "border-radius: %dpx;".printf (Theme.RADIUS) in bar.split (".bar .weather {")[1].split ("}")[0]);
     check ("bar_css: the bar's glass is glass.bar", "background: %s;".printf (Kit.glass ("base", Theme.GLASS_BAR)) in bar);
     var notice = Kit.notice_css ();
     check ("notice_css: a notification's glass, and its urgency mark on the left",

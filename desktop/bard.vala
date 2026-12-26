@@ -146,6 +146,8 @@ and the others carry on. What it follows ends with the desktop.""";
             ws_out = (b) => as_text ({Workspaces.buttons_json (b)});
         }
         Workspaces.other_screen = () => wake_event ("bright").set ();
+        var app = deliver ("app");   // from the same socket: the app in use
+        Workspaces.in_front = (cls) => app ({Common.app_name (cls)});
         found.add (new Entry ("workspaces", () => Workspaces.run (ws_out)));
         var health = deliver ("health");
         found.add (new Entry ("health", () => Health.run (health)));

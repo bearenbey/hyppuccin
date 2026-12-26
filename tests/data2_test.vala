@@ -913,6 +913,13 @@ void socket_checks () {
         return;
     }
     int shown = 0, ended = 0, screens = 0;
+    string[] fronts = {};
+    var turn = Mutex ();
+    Workspaces.in_front = (cls) => {
+        turn.lock ();
+        fronts += cls;
+        turn.unlock ();
+    };
     new Thread<void> ("workspaces", () => {
         try {
             Workspaces.other_screen = () => AtomicInt.inc (ref screens);
@@ -953,6 +960,16 @@ void socket_checks () {
         check ("workspaces: the buttons at once, again after a change, a burst merged into one, other events ignored",
                at_start == 1 && after_noise == 1 && after_burst == before_burst + 1,
                @"$at_start $after_noise $before_burst $after_burst");
+        conn.send ("activewindow>>rice.settings,Bar, then more\nworkspacev2>>4,4\n".data);
+        Thread.usleep (10000);
+        conn.send ("activewindow>>,\n".data);
+        Thread.usleep (400000);
+        turn.lock ();
+        var heard = string.joinv ("|", fronts);
+        turn.unlock ();
+        check ("workspaces: the class of the window in use is told, in a burst too, and none as nothing",
+               heard.has_suffix ("kitty|rice.settings|"), heard);
+        after_burst = AtomicInt.get (ref shown);
         check ("workspaces: another screen in use is told (the bar shows its brightness)", AtomicInt.get (ref screens) >= 1);
         conn.send ("workspacev2>>3,3\n".data);
         for (var i = 0; i < 50 && AtomicInt.get (ref shown) == after_burst; i++) {   // 1 s of a title counting on

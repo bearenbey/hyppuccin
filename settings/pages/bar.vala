@@ -14,6 +14,7 @@ namespace PageBar {
         {"bat", "\xf3\xb0\x81\xb9", "Battery"}, {"notif", "\xf3\xb0\x82\x9a", "Notifications"}
     };
     public const string[,] OTHER_ITEMS = {
+        {"app", "\xf3\xb0\xa3\x86", "App name"},
         {"media", "\xf3\xb0\x9d\x9a", "Now playing"}, {"weather", "\xf3\xb0\x96\x90", "Weather"},
         {"tray", "\xf3\xb0\xae\xac", "Tray (app icons)"}
     };
