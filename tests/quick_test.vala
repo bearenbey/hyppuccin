@@ -512,7 +512,7 @@ esac
         var without_logs = "";   // a log for each second it was started in
         foreach (var line in home.split ("\n"))
             if (line != "" && !line.has_prefix ("ann/.local/state/rice/install-")
-                && !line.has_prefix ("ann/.local/state/rice/before-3.0-removed"))   // went with the logs just now
+                && !line.has_prefix ("ann/.local/state/rice/before-3.0"))   // went with the logs just now
                 without_logs += line + "\n";
         check ("a second install.sh changes nothing and backs up nothing", again.status == 0
                && tree_state (c.in_it ("home")) == without_logs && tree_state (c.in_it ("etc")) == etc
@@ -562,6 +562,42 @@ esac
                && read (c.in_it ("old-apps")) == "rofi-calc\nrofi-emoji\nrofi\n", last_lines (r) + read (c.in_it ("old-apps")));
         check ("…and hyppuccin's old link to a folder that's gone goes too", !FileUtils.test (c.in_it ("home/ann/.config/waybar"), FileTest.IS_SYMLINK)
                && read (c.in_it ("home/ann/.config/rofi/config.rasi")) == "mine\n");
+        // hyprshot and satty went with 3.03: once, and a satty you've set up stays
+        var shots_marker = c.in_it ("home/ann/.local/state/rice/before-3.03-removed");
+        var both = "hyprshot\nsatty\n";
+        check ("a first install leaves a hyprshot and a satty that were there, and so does every one after it",
+               FileUtils.test (shots_marker, FileTest.EXISTS));
+        for (var kind = 0; kind < 3; kind++) {   // hyppuccin's link, its copy after an update, a folder of your own
+            FileUtils.unlink (shots_marker);     // as after an update from 3.02
+            c.put ("old-apps", both);
+            var folder = c.in_it ("home/ann/.config/satty");
+            if (kind == 0)
+                FileUtils.symlink (c.in_it ("project/satty"), folder);
+            else
+                c.put ("home/ann/.config/satty/config.toml", "mine\n");
+            if (kind == 1)
+                c.put ("home/ann/.config/satty/config.toml.tmpl", "hyppuccin's\n");
+            var what = new string[] {"hyppuccin's link", "hyppuccin's old folder", "a folder of your own"}[kind];
+            r = c.go ("project/install.sh", {"--dry-run"}, {"RUN_AS=1000"});
+            check (@"satty with $what: a dry run removes nothing", r.status == 0 && !c.called (removes)
+                   && (kind == 2 ? "Would remove hyprshot, which the desktop used before 3.03"
+                       : "Would remove hyprshot and satty, which the desktop used before 3.03") in r.out_text
+                   && read (c.in_it ("old-apps")) == both && !FileUtils.test (shots_marker, FileTest.EXISTS), last_lines (r));
+            r = c.go ("project/install.sh", {"--no-packages"}, {"RUN_AS=1000"});
+            check (@"satty with $what: --no-packages removes none", r.status == 0 && !c.called (removes)
+                   && !FileUtils.test (shots_marker, FileTest.EXISTS), last_lines (r));
+            if (kind == 0)   // --no-packages took the link
+                FileUtils.symlink (c.in_it ("project/satty"), folder);
+            r = c.go ("project/install.sh", {}, {"RUN_AS=1000"});
+            check (@"satty with $what: $(kind == 2 ? "only hyprshot goes" : "both go, and the folder too")", r.status == 0
+                   && (read (c.in_it ("old-apps")) ?? "") == (kind == 2 ? "satty\n" : "")
+                   && FileUtils.test (folder + "/config.toml", FileTest.EXISTS) == (kind == 2)
+                   && !FileUtils.test (folder, FileTest.IS_SYMLINK), last_lines (r) + read (c.in_it ("old-apps")));
+            c.put ("old-apps", both);
+            r = c.go ("project/install.sh", {}, {"RUN_AS=1000"});
+            check (@"satty with $what: once, so one you install later stays", r.status == 0 && !c.called (removes), last_lines (r));
+            Lib.run ({"rm", "-rf", "--", folder});
+        }
         // Draw on screenshot, and satty's folder, went in 3.03
         var satty = c.in_it ("home/ann/.config/satty");
         var drawing = "home/ann/.local/share/applications/hyppuccin-screenshot-draw.desktop";

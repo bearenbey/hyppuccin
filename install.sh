@@ -22,7 +22,7 @@
 # ~/.local/state/rice/install-<date>.log (the last five).
 #
 # What it does:
-#   1. packages      what the desktop uses. Once, it also removes what it used before 3.0 (OLD, below)
+#   1. packages      what the desktop uses. Once, it also removes what it used before (OLD, below)
 #   2. programs      builds hyppuccin's own programs into bin/
 #   3. links         ~/.config/<app> → this project, `rice` and `hyppuccin` on PATH
 #   4. settings      GTK / Qt / KDE settings files (first-run fonts), icon theme
@@ -107,6 +107,7 @@ LOOK=(      # fonts and icons
 # An update from 2.x leaves hyppuccin's old folder there as a copy (its theme.*.tmpl tells): that's
 # not one of your own, and it goes to the backup folder, with what you may have changed in it
 OLD=( waybar:waybar rofi-calc:rofi rofi-emoji:rofi rofi:rofi swaync:swaync swayosd:swayosd paru-bin:paru )
+OLD_SHOTS=( hyprshot:hyprshot satty:satty )     # the same for screenshots, before 3.03
 
 # ── Config links: project path → ~/.config path ─────────────────────────
 # Whole folders where the app's config lives entirely in the project; single
@@ -293,6 +294,7 @@ fi
 
 # ── 1. Packages ─────────────────────────────────────────────────────────
 step "Packages"
+REMOVE=$PACKAGES
 if (( PACKAGES )); then
     # pipewire-pulse replaces pulseaudio: --noconfirm alone
     # answers "no" to "remove the conflicting package?" and the whole install stops.
@@ -324,44 +326,49 @@ if (( PACKAGES )); then
             did "Set ${#came_along[@]} package$( (( ${#came_along[@]} == 1 )) || echo s) to stay when you remove another app: $(names "${came_along[@]}")"
         else
             warn "pacman couldn't mark $(names "${came_along[@]}") as wanted. Removing another app could take them along."
-            OLD=()   # so nothing is removed now either: the next run asks again
+            REMOVE=0   # so nothing is removed now either: the next run asks again
         fi
     fi
 fi
-OLD_GONE=$HOME/.local/state/rice/before-3.0-removed   # it's done, or there was nothing of hyppuccin's
-old_done() {   # with a word in it: the first 3.01 left it empty, and had kept the ones with a copy
-    run mkdir -p "${OLD_GONE%/*}"
-    (( DRY )) || echo done > "$OLD_GONE"
-}
-if [[ ! -e $OLD_GONE && ! $CONFIG/hypr -ef $ROOT/hypr ]]; then   # a first install: a waybar that's here is yours
-    old_done
-elif [[ ! -s $OLD_GONE ]] && (( PACKAGES && ${#OLD[@]} )); then
-    old=() copies=()
-    for pair in "${OLD[@]}"; do
+remove_old() {   # remove_old <version> <package>:<its folder in ~/.config>…
+    local before=$1 pair dir one old=() copies=() gone=()
+    local marker=$HOME/.local/state/rice/before-$before-removed   # it's done, or there was nothing of hyppuccin's
+    shift
+    if [[ ! -e $marker && ! $CONFIG/hypr -ef $ROOT/hypr ]]; then   # a first install: a waybar that's here is yours
+        old_done "$marker"
+        return 0
+    fi
+    if [[ -s $marker ]] || (( ! REMOVE )); then return 0; fi
+    for pair in "$@"; do
         dir=$CONFIG/${pair#*:}
         if [[ -L $dir && $(readlink "$dir") == "$ROOT"/* ]]; then   # hyppuccin's own link, to a folder that's gone
             [[ -e $dir ]] || run rm -f "$dir"
-        elif [[ ! -L $dir && ( -e $dir/theme.css.tmpl || -e $dir/theme.rasi.tmpl ) ]]; then
+        elif [[ ! -L $dir && ( -e $dir/theme.css.tmpl || -e $dir/theme.rasi.tmpl || -e $dir/config.toml.tmpl ) ]]; then
             [[ " ${copies[*]} " == *" ${pair#*:} "* ]] || copies+=( "${pair#*:}" )
-        elif [[ -e $dir || -L $dir || -e $OLD_GONE ]]; then continue; fi
+        elif [[ -e $dir || -L $dir || -e $marker ]]; then continue; fi
         if pacman -Qq "${pair%%:*}" &>/dev/null; then old+=( "${pair%%:*}" ); fi
     done
     # -u leaves one that another app needs, and -s takes along the parts nobody else does
     if (( ${#old[@]} )) && ! live sudo pacman -Rsu --noconfirm "${old[@]}"; then
-        warn "pacman couldn't remove $(names "${old[@]}"), which the desktop used before 3.0. They do no harm, and the next install.sh tries again."
-    else
-        gone=()
-        for one in "${old[@]}"; do
-            if (( DRY )) || ! pacman -Qq "$one" &>/dev/null; then gone+=( "$one" ); fi
-        done
-        if (( ${#gone[@]} && DRY )); then did "Would remove $(names "${gone[@]}"), which the desktop used before 3.0"
-        elif (( ${#gone[@]} )); then did "Removed $(names "${gone[@]}"), which the desktop used before 3.0"; fi
-        for one in "${copies[@]}"; do   # one that another app needs keeps its folder
-            if (( DRY )) || ! pacman -Qq "$one" &>/dev/null; then backup "$CONFIG/$one"; fi
-        done
-        old_done
+        warn "pacman couldn't remove $(names "${old[@]}"), which the desktop used before $before. They do no harm, and the next install.sh tries again."
+        return 0
     fi
-fi
+    for one in "${old[@]}"; do
+        if (( DRY )) || ! pacman -Qq "$one" &>/dev/null; then gone+=( "$one" ); fi
+    done
+    if (( ${#gone[@]} && DRY )); then did "Would remove $(names "${gone[@]}"), which the desktop used before $before"
+    elif (( ${#gone[@]} )); then did "Removed $(names "${gone[@]}"), which the desktop used before $before"; fi
+    for one in "${copies[@]}"; do   # one that another app needs keeps its folder
+        if (( DRY )) || ! pacman -Qq "$one" &>/dev/null; then backup "$CONFIG/$one"; fi
+    done
+    old_done "$marker"
+}
+old_done() {   # with a word in it: the first 3.01 left it empty, and had kept the ones with a copy
+    run mkdir -p "${1%/*}"
+    (( DRY )) || echo done > "$1"
+}
+remove_old 3.0 "${OLD[@]}"
+remove_old 3.03 "${OLD_SHOTS[@]}"
 (( PACKAGES )) || note "Skipped (--no-packages)"
 
 # ── 2. Programs ─────────────────────────────────────────────────────────
