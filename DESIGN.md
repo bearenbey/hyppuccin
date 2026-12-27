@@ -693,17 +693,18 @@ pieces on top in `settings/ui.vala`. The menus are built from it too
 volume pop-up is built from the GTK kit (`osd.vala`). The viewer is a Window
 with a Status line under it that names the file, and an Empty state when a file
 can't be shown. Browser is a Window too: back, forward, a Text field and its
-buttons on top, the page, and a Status line under it. Clearing what sites left
-can't be undone, so it's a Confirm pill. Notes, Files, Music, Videos and Logs
-draw the same pieces in terminal cells (`tools/tui.vala`). Notes' list, Music's
-list, Videos' list, Logs' list and each of Files' panes is a Menu. Music's views
-are Linked pills beside its search field. A Slider shows where the song is. A
-playlist is named in a Text field, in its own row. A pane sits in a rounded box,
-`accent` round the one in use and `surface` round the other, as tmux and
-Hyprland draw theirs. An empty folder is an Empty state, and a long copy a
-Meter. Deleting from the Trash can't be undone, so it's a Confirm pill. The line
-above the last is a Status line with Undo, and the last line a Key bar. F1 opens
-a Cheatsheet.
+buttons on top, the page, and a Status line over the page's corner. While a page
+loads, a 2px `teal` line grows along the field's bottom edge. Clearing what
+sites left can't be undone, so it's a Confirm pill. Notes, Files, Music, Videos
+and Logs draw the same pieces in terminal cells (`tools/tui.vala`). Notes' list,
+Music's list, Videos' list, Logs' list and each of Files' panes is a Menu.
+Music's views are Linked pills beside its search field. A Slider shows where the
+song is. A playlist is named in a Text field, in its own row. A pane sits in a
+rounded box, `accent` round the one in use and `surface` round the other, as
+tmux and Hyprland draw theirs. An empty folder is an Empty state, and a long
+copy a Meter. Deleting from the Trash can't be undone, so it's a Confirm pill.
+The line above the last is a Status line with Undo, and the last line a Key bar.
+F1 opens a Cheatsheet.
 
 | Piece | Use it for | Where | Built from |
 |---|---|---|---|
@@ -872,9 +873,9 @@ its reason:
   paper, as they'd print, each with a 1px `border` edge.
 - **What Browser shows** is the site's own: its colours, type and shapes. With
   dark websites on, Browser darkens a site that has no dark look, and leaves its
-  pictures as they are. The bookmark list and Browser's settings lie over the
-  site, so they're solid `base`, not glass: a site can be white, and their text
-  has to stay readable.
+  pictures as they are. The bookmark list, Browser's settings and its Status
+  line lie over the site, so they're solid `base`, not glass: a site can be
+  white, and their text has to stay readable.
 - **Other people's apps** (Firefox, Qt and GTK apps) get colours, fonts and
   sizes through their own theming. Their layout is their own.
 

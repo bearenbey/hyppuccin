@@ -1,6 +1,6 @@
 /* bin/browser [ADDRESS or WORDS]: a small browser, for looking something up and reading
  * it. A window of the kit (DESIGN.md → The kit → Window): back, forward and one field on
- * top, the page, and a status line. The field takes words to search for or a site's
+ * top (loading.vala), the page, and a status line that lies over it. The field takes words to search for or a site's
  * address, and names the site you're on. No tabs: each page that wants one gets a window,
  * and Hyprland lays them out. WebKit (webkitgtk-6.0) reads and draws the pages, each site
  * in a sandboxed process of its own. Browser keeps cookies, so you stay logged in, and no
@@ -8,6 +8,7 @@
  * them in on a site. Beside it are your bookmarks (saved.vala) and the settings (panels.vala),
  * and between them a button for dark or light websites (dark.vala). */
 namespace Browser {
+    const int STAYS = 5;   // s, a word about a download or the zoom
     public const string USAGE = """usage: browser [ADDRESS or WORDS]
 
 Opens a site, or searches for the words. Ctrl + L goes to the field, Alt + Left
@@ -84,13 +85,17 @@ Alt + Home opens your homepage, and F11 fills the screen.
         public string page = "";         // the address of the page that's shown
         public string? problem = null;   // why there's none, in words
         public Gtk.Box top;
-        public Gtk.Box line;
+        public Gtk.Box line;             // over the page, while it has something to say
+        public LoadingField box;
         public Gtk.Overlay over;                // the page, and what's said where there's none
         Gtk.Label question;
         WebKit.PermissionRequest? request = null;
         string guessed = "";             // typed, and taken for a site by its looks
         string pointed = "";             // the link under the pointer
         string told = "";                // what a download said last
+        string zoomed = "";              // the page's size, just changed
+        uint soon = 0;                   // when told and zoomed go
+        bool bars = true;                // not the page alone, on all of the screen
         WebKit.UserContentManager content = new WebKit.UserContentManager ();
         bool shielded = false;           // the blocker is on for the page that's loading
         bool typing = false;             // the keys are in the field
@@ -110,8 +115,9 @@ Alt + Home opens your homepage, and F11 fills the screen.
             field.hexpand = true;
             field.input_purpose = Gtk.InputPurpose.URL;
             field.activate.connect (() => go (field.text));
-            var box = Kit.hbox ({mark, field}, Kit.S ());
-            box.add_css_class ("field");
+            box = new LoadingField ();
+            box.append (mark);
+            box.append (field);
             box.hexpand = true;
             shield = button (SHIELD (), {"flat", "icon", "text-title"}, turn_shield);
             marked = button (UNMARKED (), {"flat", "icon", "text-title"}, () => list.show_list ());
@@ -162,20 +168,33 @@ Alt + Home opens your homepage, and F11 fills the screen.
             over.overflow = Gtk.Overflow.HIDDEN;   // the page is cut to its corners
 
             says = Kit.label ("", {"text-small", "muted"});
-            says.hexpand = true;
             says.ellipsize = Pango.EllipsizeMode.MIDDLE;
+            says.max_width_chars = 80;   // own size: a long address keeps its ends
             side = Kit.label ("", {"text-small", "muted"});
-            line = Kit.hbox ({says, side}, Kit.L ());
-            line.margin_top = Kit.S ();
-            line.margin_bottom = Kit.S ();
-            line.margin_start = line.margin_end = Kit.M ();
+            line = Kit.hbox ({says, side}, Kit.S ());
+            line.add_css_class ("over-page");
+            line.valign = Gtk.Align.END;
+            line.halign = Gtk.Align.START;
+            line.margin_bottom = line.margin_start = line.margin_end = Kit.XS ();
+            line.can_target = false;   // a click goes to the page
+            over.add_overlay (line);
+            var pointer = new Gtk.EventControllerMotion ();
+            pointer.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+            pointer.motion.connect (make_way);
+            over.add_controller (pointer);
 
             var root = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-            foreach (var w in new Gtk.Widget[] {top, asking, finding, over, line})
+            foreach (var w in new Gtk.Widget[] {top, asking, finding, over})
                 root.append (w);
             root.add_css_class ("root");
             child = root;
             show_bars (true);
+            close_request.connect (() => {
+                if (soon != 0)
+                    Source.remove (soon);
+                soon = 0;
+                return false;
+            });
 
             var keys = new Gtk.EventControllerKey ();
             keys.propagation_phase = Gtk.PropagationPhase.CAPTURE;   // before the page, which may keep a key to itself
@@ -246,11 +265,14 @@ Alt + Home opens your homepage, and F11 fills the screen.
             });
             view.notify["estimated-load-progress"].connect (tell);
             view.notify["is-loading"].connect (tell);
-            view.notify["zoom-level"].connect (tell);
+            view.notify["zoom-level"].connect (() => {
+                zoomed = "Zoom %d%%".printf ((int) Math.round (view.zoom_level * 100));
+                tell ();
+                for_a_while ();
+            });
             view.get_back_forward_list ().changed.connect (() => steps ());
             view.mouse_target_changed.connect ((hit, mods) => {
-                pointed = hit.context_is_link () ? hit.get_link_uri () : "";
-                tell ();
+                point_at (hit.context_is_link () ? hit.get_link_uri () : "");
             });
             view.decide_policy.connect (decide);
             view.create.connect (wants_window);
@@ -525,27 +547,49 @@ Alt + Home opens your homepage, and F11 fills the screen.
             forward.sensitive = view.can_go_forward ();
         }
 
-        /* The status line: the link under the pointer, else a download, else what's loading. */
+        /* The status line: the link under the pointer, else a download; and the page's size, when
+         * it changes. How far a page has loaded shows in the field. */
         void tell () {
             if (says == null)
                 return;
-            if (pointed != "")
-                says.label = pointed;
-            else if (told != "")
-                says.label = told;
-            else
-                says.label = view.is_loading ? "Loading…" : "";
-            string[] right = {};
-            if (view.is_loading)
-                right += "%d%%".printf ((int) (view.estimated_load_progress * 100));
-            if ((view.zoom_level - 1).abs () > 0.001)
-                right += "Zoom %d%%".printf ((int) Math.round (view.zoom_level * 100));
-            side.label = string.joinv ("  ", right);
+            says.label = pointed != "" ? pointed : told;
+            says.visible = says.label != "";
+            side.label = zoomed;
+            side.visible = zoomed != "";
+            line.visible = bars && (says.visible || side.visible);
+            box.tell (view.estimated_load_progress, !view.is_loading);
+        }
+
+        public void point_at (string uri) {
+            pointed = uri;
+            tell ();
         }
 
         public void say (string text) {
             told = text;
             tell ();
+            for_a_while ();
+        }
+
+        /* What was said leaves by itself, so it doesn't stay in front of the page. */
+        void for_a_while () {
+            if (soon != 0)
+                Source.remove (soon);
+            soon = Timeout.add_seconds (STAYS, () => {
+                soon = 0;
+                told = zoomed = "";
+                tell ();
+                return Source.REMOVE;
+            });
+        }
+
+        /* The pointer comes near the status line: it goes to the other corner. */
+        public void make_way (double x, double y) {
+            var near = line.visible && y > over.get_height () - line.get_height () - 2 * Kit.S ();
+            var left = near && x < line.get_width () + 2 * Kit.S ();
+            var to = left ? Gtk.Align.END : Gtk.Align.START;
+            if (line.halign != to)
+                line.halign = to;
         }
 
         // ── What a page asks for ──
@@ -668,8 +712,9 @@ Alt + Home opens your homepage, and F11 fills the screen.
         /* The page in its frame, with the window's glass around it; or the page alone, on all of the screen. */
         public void show_bars (bool on) {
             top.visible = on;
-            line.visible = on;
-            over.margin_start = over.margin_end = on ? Kit.S () : 0;
+            bars = on;
+            tell ();
+            over.margin_start = over.margin_end = over.margin_bottom = on ? Kit.S () : 0;
             if (on)
                 over.add_css_class ("sheet");
             else

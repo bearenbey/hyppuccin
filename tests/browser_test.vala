@@ -366,6 +366,14 @@ esac
             asked += path + " ";
             msg.set_response ("text/javascript", Soup.MemoryUse.COPY, "".data);
             return;
+        case "/slow":
+            html = "<title>Slow</title>slow";
+            msg.pause ();
+            Timeout.add (700, () => {
+                msg.unpause ();
+                return Source.REMOVE;
+            });
+            break;
         case "/two":
             html = "<title>Two</title>two";
             break;
@@ -640,14 +648,14 @@ esac
         return wait_until (() => w.title == title && !w.view.is_loading, 20);
     }
 
-    /* 5 px at least between the page and the field, the status line and the window's edges. */
+    /* The same gap between the page and the field, and the window's other three edges. */
     bool framed (Browser.Window w) {
-        var page = Graphene.Rect (), field = Graphene.Rect (), line = Graphene.Rect ();
-        wait_until (() => w.top.get_height () > 0 && w.over.get_height () > 0 && w.line.get_height () > 0, 5);
+        var page = Graphene.Rect (), field = Graphene.Rect ();
+        wait_until (() => w.top.get_height () > 0 && w.over.get_height () > 0, 5);
         wait_until (() => false, 0.2);
-        return w.over.compute_bounds (w, out page) && w.top.compute_bounds (w, out field) && w.line.compute_bounds (w, out line)
-               && page.origin.x >= 5 && page.origin.x + page.size.width <= w.get_width () - 5
-               && page.origin.y - (field.origin.y + field.size.height) >= 5 && line.origin.y - (page.origin.y + page.size.height) >= 5
+        return w.over.compute_bounds (w, out page) && w.top.compute_bounds (w, out field)
+               && page.origin.x == Kit.S () && page.origin.x + page.size.width == w.get_width () - Kit.S ()
+               && page.origin.y - (field.origin.y + field.size.height) == Kit.S () && page.origin.y + page.size.height == w.get_height () - Kit.S ()
                && w.over.has_css_class ("sheet") && w.over.overflow == Gtk.Overflow.HIDDEN;
     }
 
@@ -694,11 +702,32 @@ esac
         w.go (site + "/one");
         check ("a page opens, and names the window", shows (w, "One"), said (w));
         check ("the page is there, and the hint gone", w.view.visible && !w.empty.visible);
-        check ("the page has a gap on every side, and the theme's corners", framed (w));
+        check ("the page has the same gap on every side, and the theme's corners", framed (w));
         w.show_bars (false);
-        check ("…and none when it fills the screen", w.over.margin_start == 0 && w.over.margin_end == 0 && !w.over.has_css_class ("sheet"));
+        check ("…and none when it fills the screen", w.over.margin_start == 0 && w.over.margin_end == 0 && w.over.margin_bottom == 0 && !w.over.has_css_class ("sheet"));
         w.show_bars (true);
         check ("…and they come back", framed (w));
+        check ("the status line is out of the way while it has nothing to say", !w.line.visible);
+        w.point_at (site + "/two");
+        check ("…and names a link, over the page, in its corner", w.line.visible && w.says.label == site + "/two" && !w.side.visible
+               && w.line.parent == w.over && w.line.halign == Gtk.Align.START && !w.line.can_target);
+        wait_until (() => w.line.get_height () > 0, 5);
+        w.make_way (5, w.over.get_height () - 5);
+        check ("…and makes way for the pointer", w.line.halign == Gtk.Align.END);
+        w.make_way (5, 5);
+        check ("…and comes back", w.line.halign == Gtk.Align.START);
+        w.show_bars (false);
+        check ("…and isn't there when the page fills the screen", !w.line.visible);
+        w.show_bars (true);
+        w.point_at ("");
+        check ("…and goes with the link", !w.line.visible);
+        check ("a page that's there leaves no line in the field", wait_until (() => w.box.strength == 0, 5));
+        w.go (site + "/slow");
+        check ("a page that loads draws one", wait_until (() => w.box.strength == 1 && w.box.shown > 0 && w.box.shown < 1, 5) && w.view.is_loading
+               && !w.line.visible);
+        check ("…and it goes when the page is there", shows (w, "Slow") && wait_until (() => w.box.strength == 0, 5) && w.box.shown == 1, said (w));
+        w.go (site + "/one");
+        shows (w, "One");
         check ("the field names the site", w.field.text == site.substring (7), said (w));
         w.on_key (Gdk.Key.l, 0, Gdk.ModifierType.CONTROL_MASK);
         check ("Ctrl + L: the field, with the whole address, chosen", wait_until (() => {
@@ -728,7 +757,8 @@ esac
         check ("Ctrl + plus zooms, and the status line says so", (w.view.zoom_level - 1.1).abs () < 0.001
                && w.side.label == "Zoom 110%", w.side.label);
         w.on_key (Gdk.Key.@0, 0, Gdk.ModifierType.CONTROL_MASK);
-        check ("Ctrl + 0 is its own size again", w.view.zoom_level == 1 && w.side.label == "", w.side.label);
+        check ("Ctrl + 0 is its own size again", w.view.zoom_level == 1 && w.side.label == "Zoom 100%", w.side.label);
+        check ("…and the line about it leaves by itself", wait_until (() => !w.line.visible, 8), w.side.label);
 
         w.go (site + "/file");
         check ("a download goes to Downloads, with no folder in its name", wait_until (() =>

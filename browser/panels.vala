@@ -18,6 +18,8 @@ namespace Browser {
              + "button.pill.danger { background: %s; border-color: %s; color: %s; font-weight: 700; }\n".printf (   // as in Settings
                    Theme.COLORS["red_dark"], Theme.COLORS["red_dark"], Theme.COLORS["crust"])
              + ".sheet { border: 1px solid %s; border-radius: %dpx; }\n".printf (Theme.COLORS["border"], Theme.RADIUS)   // the page
+             + ".over-page { background: %s; border: 1px solid %s; border-radius: %dpx; padding: %dpx %dpx; }\n".printf (
+                   Theme.COLORS["base"], Theme.COLORS["border"], Theme.RADIUS, Kit.XS (), Kit.S ())   // the status line
              + list_css ();
     }
 
