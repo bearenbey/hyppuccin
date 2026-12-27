@@ -1,16 +1,18 @@
-/* userdirs.vala — your music and videos folders: the desktop's own setting for them
- * (~/.config/user-dirs.dirs, which xdg-user-dirs keeps and every app can read). Music and
- * Videos open on them, Files lists them as places, and Settings → Default apps chooses
- * them.
+/* userdirs.vala — your music, videos and downloads folders: the desktop's own setting for
+ * them (~/.config/user-dirs.dirs, which xdg-user-dirs keeps and every app can read). Music
+ * and Videos open on theirs, Browser downloads into its own, Files lists them as places, and
+ * Settings → Default apps chooses them. So do Browser's settings, for the downloads.
  *
  *   UserDirs.music ()            your music folder, else ~/Music
  *   UserDirs.videos ()           your videos folder, else ~/Videos
- *   UserDirs.folder (which)      the same, by UserDirectory.MUSIC or .VIDEOS
+ *   UserDirs.downloads ()        your downloads folder as it is now, else ~/Downloads: another
+ *                                program may have changed it
+ *   UserDirs.folder (which)      the same, by UserDirectory.MUSIC, .VIDEOS or .DOWNLOAD
  *   UserDirs.choose (which, to)  make `to` the one (a full path). Throws, in words, when it
  *                                can't be, and then it's the one it was
  *
  * The home folder itself stands for "none chosen" there, and at login a folder that's gone
- * goes back to it: then it's ~/Music or ~/Videos again. */
+ * goes back to it: then it's ~/Music, ~/Videos or ~/Downloads again. */
 namespace UserDirs {
 
     [CCode (cname = "g_reload_user_special_dirs_cache")]
@@ -28,6 +30,11 @@ namespace UserDirs {
         return folder (UserDirectory.VIDEOS);
     }
 
+    public string downloads () {
+        reload ();
+        return folder (UserDirectory.DOWNLOAD);
+    }
+
     public string folder (UserDirectory which) {
         var xdg = Environment.get_user_special_dir (which);
         return xdg != null && xdg != "" && xdg != home () ? xdg : usual (which);
@@ -35,7 +42,7 @@ namespace UserDirs {
 
     /* Where it is when none was chosen. */
     public string usual (UserDirectory which) {
-        return Path.build_filename (home (), which == UserDirectory.MUSIC ? "Music" : "Videos");
+        return Path.build_filename (home (), which == UserDirectory.MUSIC ? "Music" : which == UserDirectory.VIDEOS ? "Videos" : "Downloads");
     }
 
     const string UNREADABLE = "Apps can't read a folder with \", $, ` or \\ in its name. Rename it, or choose another.";
@@ -57,7 +64,7 @@ namespace UserDirs {
     /* Only its own line changes, where the file is (a link stays one): xdg-user-dirs-update
      * writes the whole file again, without your comments. It makes the file when there's none. */
     void save (UserDirectory which, string path) throws GLib.Error {
-        var name = which == UserDirectory.MUSIC ? "MUSIC" : "VIDEOS";
+        var name = which == UserDirectory.MUSIC ? "MUSIC" : which == UserDirectory.VIDEOS ? "VIDEOS" : "DOWNLOAD";
         var file = Path.build_filename (Environment.get_user_config_dir (), "user-dirs.dirs");
         if (FileUtils.test (file, FileTest.EXISTS)) {
             string text;

@@ -1098,6 +1098,14 @@ void folders_checks (Window.Window win) {
     click_pill (win, "Videos folder");
     check ("folders: and back to ~/Videos, chosen like any other", UserDirs.videos () == home + "/Videos",
            UserDirs.videos ());
+
+    answer = Path.build_filename (home, "Kept");
+    click_pill (win, "Downloads folder");
+    check ("folders: the downloads folder, from where it is", asked == "Choose your downloads folder | " + home + "/Downloads", asked);
+    check ("folders: …and the line says where downloads go", UserDirs.downloads () == answer
+           && "Downloads go to ~/Kept." in lines_said (page_of (win)) && undo_offered (page_of (win)), lines_said (page_of (win)));
+    check ("folders: …and Ctrl + Z puts it back", ctrl_z (win) && UserDirs.downloads () == home + "/Downloads"
+           && "Downloads go to ~/Downloads again." in lines_said (page_of (win)), lines_said (page_of (win)));
 }
 
 // ── new keys through the window's key hook ──
@@ -3715,7 +3723,7 @@ void default_apps_words (Window.Window win) {
     } catch (GLib.Error e) {
     }
     Environment.set_variable ("PATH", path, true);
-    check ("default apps: without xdg-user-dirs, the row says which package", "Media folders\nNeeds the xdg-user-dirs package."
+    check ("default apps: without xdg-user-dirs, the row says which package", "Folders\nNeeds the xdg-user-dirs package."
            in texts (page), texts (page));
     win.forget ("defaults");
 }

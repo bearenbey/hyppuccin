@@ -840,15 +840,13 @@ Alt + Home opens your homepage, and F11 fills the screen.
 
     // ── Downloads ──
 
-    /* Into your Downloads folder, under a name that's free. The window it came from says how it
+    /* Into your downloads folder (tools/userdirs.vala), under a name that's free. The window it came from says how it
      * goes; it goes on when that window closes. */
     public class Downloads : Object {
         Gtk.Application app;
-        public string dir;
 
-        public Downloads (Gtk.Application app, WebKit.NetworkSession session, string dir) {
+        public Downloads (Gtk.Application app, WebKit.NetworkSession session) {
             this.app = app;
-            this.dir = dir;
             session.download_started.connect (started);
         }
 
@@ -860,6 +858,7 @@ Alt + Home opens your homepage, and F11 fills the screen.
         void started (WebKit.Download d) {
             app.hold ();
             var failed = false;
+            var dir = UserDirs.downloads ();
             var from = window_of (d);
             if (from != null && from.page == "") {   // a window opened for it, with nothing to show
                 foreach (var w in app.get_windows ())
@@ -873,7 +872,10 @@ Alt + Home opens your homepage, and F11 fills the screen.
             if (from != null)
                 from.weak_ref (() => told = null);
             d.decide_destination.connect ((suggested) => {
-                DirUtils.create_with_parents (dir, 0755);
+                if (DirUtils.create_with_parents (dir, 0755) != 0) {   // on a drive that isn't there
+                    dir = UserDirs.usual (UserDirectory.DOWNLOAD);
+                    DirUtils.create_with_parents (dir, 0755);
+                }
                 d.set_destination (Address.free_path (dir, Address.file_name (suggested)));
                 return true;
             });
@@ -993,8 +995,7 @@ Alt + Home opens your homepage, and F11 fills the screen.
             Dark.tell (settings.dark != "" ? settings.dark == "yes" : dark_theme ());
             blocker = new Blocker.Shield (choice, compiled, data_dir () + "/let-in");
             blocker.start.begin ({"/proc/self/exe", "--blocker"});
-            downloads = new Downloads (app, net, Environment.get_user_special_dir (UserDirectory.DOWNLOAD)
-                                       ?? Path.build_filename (Environment.get_home_dir (), "Downloads"));
+            downloads = new Downloads (app, net);
         });
         app.command_line.connect ((cmd) => {
             string[] words = {};

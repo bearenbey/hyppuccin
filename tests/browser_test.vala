@@ -538,6 +538,46 @@ esac
         Browser.settings.set_home ("");
     }
 
+    string picked;
+
+    /* The downloads folder, in a home of the checks' own. */
+    void downloading (Browser.SettingsWindow s, Browser.Window w) {
+        if (!Environment.get_user_config_dir ().has_prefix (tmp + "/")) {
+            check ("the downloads folder is chosen in the checks' own home", false, Environment.get_user_config_dir ());
+            return;
+        }
+        if (s.choose == null) {
+            check ("without xdg-user-dirs, the downloads folder says what it needs", "xdg-user-dirs" in s.folder.label, s.folder.label);
+            return;
+        }
+        check ("the settings say where downloads go", s.folder.label == "They go to ~/Downloads.", s.folder.label);
+        picked = "";
+        Browser.ask_folder = (over, start, got) => got (picked == "" ? null : picked);
+        picked = tmp + "/me/Kept here";
+        s.choose.clicked ();
+        check ("a folder chosen is the one, with Undo", UserDirs.downloads () == picked && s.folder.label == "They go to ~/Kept here."
+               && s.undo.visible && !s.said.has_css_class ("bad"), s.folder.label + " " + s.said.label);
+        w.go (site + "/file");
+        check ("…and the next download goes there", wait_until (() => FileUtils.test (picked + "/note.txt", FileTest.EXISTS)
+               && w.says.label == "Downloaded note.txt. It's in ~/Kept here.", 20), said (w));
+        s.undo.clicked ();
+        check ("Undo puts the old one back", UserDirs.downloads () == tmp + "/me/Downloads" && !s.undo.visible, s.folder.label);
+        picked = "";
+        s.choose.clicked ();
+        check ("a folder on a phone isn't taken, and it says why", UserDirs.downloads () == tmp + "/me/Downloads" && s.said.has_css_class ("bad"), s.said.label);
+        picked = tmp + "/me";
+        s.choose.clicked ();
+        check ("…nor is the home folder", UserDirs.downloads () == tmp + "/me/Downloads" && s.said.has_css_class ("bad") && !s.undo.visible, s.said.label);
+        picked = "/proc/gone/Downloads";
+        s.choose.clicked ();
+        w.go (site + "/file");
+        check ("a folder that isn't there: into ~/Downloads, and it says so", wait_until (() =>
+               w.says.label == "Downloaded note.txt. It's in ~/Downloads." || w.says.label == "Downloaded note (1).txt. It's in ~/Downloads."
+               || w.says.label.has_suffix ("It's in ~/Downloads.") && w.says.label.has_prefix ("Downloaded"), 20), said (w));
+        s.undo.clicked ();
+        Browser.ask_folder = null;
+    }
+
     void setting (Gtk.Application app, WebKit.NetworkSession net, Browser.Window w) {
         var s = new Browser.SettingsWindow (w);
         s.present ();
@@ -550,6 +590,7 @@ esac
         s.search.text = site + "/one?q=";
         s.search.activate ();
         check ("…and the search engine", Browser.settings.search == site + "/one?q=%s" && s.search.text == site + "/one?q=%s", s.said.label);
+        downloading (s, w);
         s.close ();
         var n = new Browser.Window (app, net);
         n.present ();
@@ -689,8 +730,8 @@ esac
         asked = "";
         var net = Browser.session ();
         check ("the tests' cookies are kept nowhere", net.is_ephemeral);
-        var down = tmp + "/Downloads";
-        var downloads = new Browser.Downloads (app, net, down);
+        var down = tmp + "/me/Downloads";
+        var downloads = new Browser.Downloads (app, net);
         Browser.blocker = new Blocker.Shield (package (), tmp + "/store", tmp + "/let-in");
         Browser.bookmarks = new Saved.Bookmarks (tmp + "/bookmarks");
         Browser.settings = new Saved.Settings (tmp + "/settings");
@@ -820,7 +861,7 @@ esac
         check ("…and the settings have no lists to show", s.to_lists == null && s.lists == null);
         s.destroy ();   // never shown, so there's nothing to close
         bare.destroy ();
-        downloads.dir = "";
+        downloads = null;
         server.disconnect ();
     }
 
@@ -840,6 +881,10 @@ esac
             printerr ("browser-test: %s\n", e.message);
             return 2;
         }
+        foreach (var f in new string[] {"me", "config"})
+            DirUtils.create_with_parents (tmp + "/" + f, 0755);
+        Environment.set_variable ("HOME", tmp + "/me", true);   // never your folders
+        Environment.set_variable ("XDG_CONFIG_HOME", tmp + "/config", true);
         if (args[2] == "core") {
             core ();
             lists ();

@@ -123,7 +123,37 @@ namespace Browser {
         }
     }
 
+    /* Asks for a folder, starting at one: the file dialog, unless a check answers (ask_folder). */
+    public delegate void Got (string? path);   // null: it isn't on this computer
+    [CCode (has_target = false)]
+    public delegate void AskFolder (Gtk.Window over, string start, owned Got got);
+    public AskFolder? ask_folder = null;
+
+    void choose_folder (Gtk.Window over, string start, owned Got got) {
+        if (ask_folder != null) {
+            ask_folder (over, start, (owned) got);
+            return;
+        }
+        var dialog = new Gtk.FileDialog ();
+        dialog.title = "Choose your downloads folder";
+        if (FileUtils.test (start, FileTest.IS_DIR))
+            dialog.initial_folder = File.new_for_path (start);
+        dialog.select_folder.begin (over, null, (o, r) => {
+            string? path;
+            try {
+                path = dialog.select_folder.end (r).get_path ();
+            } catch (Error e) {   // cancelled
+                return;
+            }
+            got (path);
+        });
+    }
+
     public class SettingsWindow : Gtk.Window {
+        public Gtk.Button? choose = null;     // the downloads folder; none without xdg-user-dirs
+        public Gtk.Label folder;
+        public Gtk.Button undo;
+        string before = "";                   // the folder Undo goes back to
         public Gtk.Entry home;
         public Gtk.Entry search;
         public Gtk.Button clear;
@@ -175,6 +205,18 @@ namespace Browser {
             } else {
                 box.append (Kit.label ("Needs the ublock-origin package", {"hint"}));
             }
+            var down = Kit.label ("Downloads", {"bright"});
+            down.margin_top = Kit.M ();
+            box.append (down);
+            folder = Kit.label ("Needs the xdg-user-dirs package", {"hint"});
+            folder.ellipsize = Pango.EllipsizeMode.MIDDLE;
+            box.append (folder);
+            if (Environment.find_program_in_path ("xdg-user-dirs-update") != null) {
+                folder.label = where_to ();
+                choose = button ("Choose…", {"pill"}, () => choose_folder (this, UserDirs.downloads (), (path) => picked (path)));
+                choose.halign = Gtk.Align.START;
+                box.append (choose);
+            }
             var third = Kit.label ("What sites left here", {"bright"});
             third.margin_top = Kit.M ();
             box.append (third);
@@ -182,7 +224,10 @@ namespace Browser {
             clear = button (CLEAR, {"pill"}, ask_clear);
             clear.halign = Gtk.Align.START;
             box.append (clear);
-            box.append (said);
+            said.hexpand = true;
+            undo = button ("Undo", {"flat", "text-small"}, put_back);
+            undo.visible = false;
+            box.append (Kit.hbox ({said, undo}, Kit.S ()));
             box.margin_top = box.margin_bottom = box.margin_start = box.margin_end = Kit.L ();
             var root = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
             pages = new Gtk.Stack ();   // as big as the first page: the lists scroll
@@ -201,6 +246,10 @@ namespace Browser {
             keys.key_pressed.connect ((kv, code, state) => {
                 if (lists != null && pages.visible_child == lists && lists.on_key (kv, state))
                     return true;
+                if (kv == Gdk.Key.z && (state & Gdk.ModifierType.CONTROL_MASK) != 0 && undo.visible && !(get_focus () is Gtk.Text)) {
+                    put_back ();
+                    return true;
+                }
                 if (kv != Gdk.Key.Escape)
                     return false;
                 close ();
@@ -213,6 +262,41 @@ namespace Browser {
                 sure = 0;
                 return false;
             });
+        }
+
+        string where_to () {
+            return "They go to " + Common.home_path (UserDirs.downloads ()) + ".";
+        }
+
+        /* The folder every app downloads into, not only Browser: Settings → Default apps has it too. */
+        void picked (string? path) {
+            var was = UserDirs.downloads ();
+            if (path == was)
+                return;
+            if (path == null) {   // a phone, a server
+                tell ("That folder isn't on this computer. Choose one that is.", "");
+                return;
+            }
+            if (move_to (path, "Saved. Other apps that ask for it use it too.")) {
+                before = was;
+                undo.visible = true;
+            }
+        }
+
+        void put_back () {
+            move_to (before, "Back as it was.");
+        }
+
+        bool move_to (string path, string done) {
+            string? why = null;
+            try {
+                UserDirs.choose (UserDirectory.DOWNLOAD, path);
+            } catch (Error e) {
+                why = e.message;
+            }
+            folder.label = where_to ();
+            tell (why, done);
+            return why == null;
         }
 
         const string CLEAR = "Clear";
@@ -245,6 +329,7 @@ namespace Browser {
         }
 
         void tell (string? why, string done) {
+            undo.visible = false;
             said.label = why ?? done;
             said.css_classes = why != null ? new string[] {"note", "bad"} : new string[] {"hint"};
             if (why == null) {   // as it's kept: with https:// in front

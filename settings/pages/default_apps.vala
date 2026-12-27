@@ -4,8 +4,9 @@
  * also Super + E's when it's a file manager (Mimeapps.on_super_e), and the line says so
  * then. Settings installs nothing: a kind no installed app opens says so.
  *
- * And where your music and videos are (tools/userdirs.vala): Choose… asks for a folder,
- * and Music and Videos open on it from then on, with Undo too. */
+ * And where your music, videos and downloads are (tools/userdirs.vala): Choose… asks for a
+ * folder. Music and Videos open on theirs from then on, and Browser and other apps download
+ * into the last, with Undo too. */
 namespace PageDefaultApps {
     const string DONE = "\xf3\xb0\x84\xac";   // U+F012C
 
@@ -162,7 +163,7 @@ namespace PageDefaultApps {
         return Ui.group (title, rows);
     }
 
-    // ── Your music and videos folders ──
+    // ── Your music, videos and downloads folders ──
 
     /* Asks for a folder, starting at one: the file dialog, unless a check answers (ask). */
     public delegate void Got (string? path);   // null: it isn't on this computer
@@ -193,15 +194,15 @@ namespace PageDefaultApps {
     /* One folder's row: where it is, Choose… and its status line. */
     class Place : Object {
         UserDirectory which;
-        string app;      // the app that opens on it
+        string form;     // what it's for: "Music opens on %s"
         string title;
         string glyph;
         Gtk.Label? sub = null;
         Ui.Line line = Ui.message ();
 
-        public Place (UserDirectory which, string app, string title, string glyph) {
+        public Place (UserDirectory which, string form, string title, string glyph) {
             this.which = which;
-            this.app = app;
+            this.form = form;
             this.title = title;
             this.glyph = glyph;
         }
@@ -211,10 +212,10 @@ namespace PageDefaultApps {
         }
 
         /* The row says where it is now. → the line that says so too */
-        string moved (string form) {
+        string moved (string end) {
             if (sub != null)
                 sub.set_label (here ());
-            return DONE + "  " + form.printf (app, here ());
+            return DONE + "  " + form.printf (here ()) + end;
         }
 
         void picked (string? path) {
@@ -231,12 +232,12 @@ namespace PageDefaultApps {
                 line.say (e.message, true);
                 return;
             }
-            var said = moved ("%s opens on %s.");
+            var said = moved (".");
             if (path.has_prefix ("/run/media/"))   // a drive you plug in: not there at login, it's forgotten
                 said += " Log in without that drive, and it goes back to %s.".printf (Term.home (UserDirs.usual (which)));
             line.say (said, false, () => {
                 UserDirs.choose (which, before);
-                return moved ("%s opens on %s again.");
+                return moved (" again.");
             });
         }
 
@@ -255,15 +256,16 @@ namespace PageDefaultApps {
 
     Gtk.Widget places (Gtk.Window win) {
         if (Environment.find_program_in_path ("xdg-user-dirs-update") == null)
-            return Ui.group ("Your folders", {Ui.needs ("Media folders", "xdg-user-dirs")});
+            return Ui.group ("Your folders", {Ui.needs ("Folders", "xdg-user-dirs")});
         return Ui.group ("Your folders", {
-            new Place (UserDirectory.MUSIC, "Music", "Music folder", "\xf3\xb0\x9d\x9a").row (win),      // U+F075A music, as in Files' places
-            new Place (UserDirectory.VIDEOS, "Videos", "Videos folder", "\xf3\xb0\x95\xa7").row (win)    // U+F0567 video
+            new Place (UserDirectory.MUSIC, "Music opens on %s", "Music folder", "\xf3\xb0\x9d\x9a").row (win),      // U+F075A music, as in Files' places
+            new Place (UserDirectory.VIDEOS, "Videos opens on %s", "Videos folder", "\xf3\xb0\x95\xa7").row (win),    // U+F0567 video
+            new Place (UserDirectory.DOWNLOAD, "Downloads go to %s", "Downloads folder", "\xf3\xb0\x87\x9a").row (win)    // U+F01DA download
         });
     }
 
     public Gtk.Widget default_apps_page (Window.Window win) throws GLib.Error {
-        return Ui.page ("Default apps", "What opens your files and links, and where your music and videos are.", {
+        return Ui.page ("Default apps", "What opens your files and links, and where your music, videos and downloads are.", {
             group ("Internet", {"browser", "mail"}),
             group ("Files", {"folders", "text", "images", "pdf"}),
             group ("Media", {"video", "music"}),
