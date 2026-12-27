@@ -106,7 +106,8 @@ namespace BrowserTest {
     /* Everything a few filters come out as. */
     string rules (string net, string hide = "", string danger = "") {
         var set = new Rules.Set ();
-        set.take (Rules.filters (net), Rules.filters (danger), Rules.filters (hide));
+        set.take ({new Rules.Source ("net", Rules.filters (net), false), new Rules.Source ("danger", Rules.filters (danger), true),
+                   new Rules.Source ("hide", Rules.filters (hide), false)});
         var all = set.written ();
         var text = "";
         foreach (var k in all.get_keys ()) {
@@ -156,6 +157,121 @@ namespace BrowserTest {
              {"\"unless-domain\":[\"*a.com\"]"}, {"\".x\"", "\".y\""});
         has ("hiding: what WebKit can't pick out is left out", rules ("", "a.com##.b:has-text(Ad)\na.com##+js(x)\na.com##^script\na.com#?#.c\n##.z"),
              {"\".z\""}, {"Ad", "js", "script", "\".c\""});
+        has ("a hosts file's sites are kept out, and this computer isn't",
+             rules ("# hosts\n127.0.0.1 localhost\n127.0.0.1 localhost.localdomain\n0.0.0.0 0.0.0.0\n127.0.0.1 a.com\n0.0.0.0 b.com # b"),
+             {"a\\\\.com[/:]", "b\\\\.com[/:]"}, {"localhost", "0\\\\.0"});
+        var many = new StringBuilder ();
+        for (var i = 0; i < 40001; i++)
+            many.append (@"##.a$i\n");
+        has ("a long list is cut in parts, each with the exceptions", rules ("@@||b.com^$ehide", many.str),
+             {"hiding: ", "hiding-2: ", "\".a0\"", "\".a40000\""});
+        foreach (var good in new string[] {"example.org##.banner", "||ads.example.com^", "ads.example.com", "@@||a.com^", "a.com#@#.ad"})
+            check (@"a filter of yours works: $good", Rules.works (good));
+        foreach (var bad in new string[] {"", "! a note", "*", "a.com##+js(x)", "a.com##.b:has-text(Ad)", "||a.com^$removeparam=x"})
+            check (@"…and one that can't doesn't: $bad", !Rules.works (bad));
+    }
+
+    // ── the filter lists ──
+
+    void put (string file, string text) {
+        DirUtils.create_with_parents (Path.get_dirname (file), 0755);
+        try {
+            FileUtils.set_contents (file, text);
+        } catch (FileError e) {
+            printerr ("%s\n", e.message);
+        }
+    }
+
+    /* A small ublock-origin package, and a curl that has only good.txt. */
+    Lists.Choice package () {
+        var from = tmp + "/assets";
+        put (from + "/ublock/filters.min.txt", "/banner.js\n##.ad\na.com##+js(x)\n");
+        put (from + "/ublock/badware.min.txt", "/evil.html\n");
+        put (from + "/assets.json", """{
+"assets.json": {"content": "internal"},
+"ublock-filters": {"content": "filters", "group": "default", "title": "Ads", "contentURL": ["https://x.test/f.txt", "assets/ublock/filters.min.txt"]},
+"ublock-badware": {"content": "filters", "group": "default", "title": "Badware", "contentURL": "assets/ublock/badware.min.txt"},
+"cookies": {"content": "filters", "group": "annoyances", "group2": "cookies", "off": true, "title": "Cookies",
+            "contentURL": "https://x.test/parts.txt", "cdnURLs": ["https://x.test/gone.txt", "https://x.test/good.txt"]},
+"spa-0": {"content": "filters", "group": "regions", "off": true, "title": "🇪🇸es 🇲🇽mx: EasyList Spanish", "contentURL": "https://x.test/login.txt"},
+"plain": {"content": "filters", "group": "ads", "off": true, "title": "Not safe", "contentURL": "http://x.test/good.txt"},
+"../up": {"content": "filters", "group": "ads", "off": true, "title": "Up", "contentURL": "https://x.test/good.txt"},
+"odd": 3
+}""");
+        put (tmp + "/path/curl", """#!/bin/sh
+echo "$*" >> '%s/curls'
+while [ $# -gt 1 ]; do [ "$1" = -o ] && out=$2; shift; done
+case $1 in
+    */good.txt) echo '##.cookie' > "$out" ;;
+    */login.txt) echo '<html>Log in</html>' > "$out" ;;
+    *) echo 'curl: 404' >&2; exit 22 ;;
+esac
+""".printf (tmp));
+        FileUtils.chmod (tmp + "/path/curl", 0755);
+        if (!Environment.get_variable ("PATH").has_prefix (tmp))
+            Environment.set_variable ("PATH", tmp + "/path:" + Environment.get_variable ("PATH"), true);
+        return choice ();
+    }
+
+    Lists.Choice choice () {
+        return new Lists.Choice (tmp + "/assets", tmp + "/chosen", tmp + "/downloaded");
+    }
+
+    Lists.List list (Lists.Choice c, string id) {
+        foreach (var l in c.all.data)
+            if (l.id == id)
+                return l;
+        error ("no list %s", id);
+    }
+
+    string ids (Lists.List[] some) {
+        string[] all = {};
+        foreach (var l in some)
+            all += l.id;
+        return string.joinv (" ", all);
+    }
+
+    void choosing () {
+        check ("no package, no lists", new Lists.Choice (tmp + "/nothing", tmp + "/chosen", tmp + "/downloaded").all.length == 0);
+        var c = package ();
+        check ("the lists are the package's, with a safe name and address", ids (c.all.data) == "ublock-filters ublock-badware cookies spa-0", ids (c.all.data));
+        check ("those that are on are uBlock Origin's choice", ids (c.chosen ()) == "ublock-filters ublock-badware", ids (c.chosen ()));
+        var spa = list (c, "spa-0");
+        check ("a region's list has its name and countries", spa.title == "EasyList Spanish" && spa.about == "ES, MX", @"$(spa.title) $(spa.about)");
+        check ("cookie notices are a group", list (c, "cookies").group == "cookies");
+        c.fetch (true);
+        check ("what the package has isn't downloaded", !FileUtils.test (tmp + "/curls", FileTest.EXISTS));
+
+        var before = c.state ();
+        c.turn (list (c, "cookies"), true);
+        c.turn (spa, true);
+        c.turn (list (c, "ublock-badware"), false);
+        c = choice ();
+        check ("your choice is remembered", ids (c.chosen ()) == "ublock-filters cookies spa-0", ids (c.chosen ()));
+        c.fetch (false);
+        check ("a list is downloaded, from the next address when one fails", c.there (list (c, "cookies")) && c.state () != before);
+        check ("a page to log in isn't a list", !c.there (spa) && string.joinv (" ", c.failed ()) == "spa-0", string.joinv (" ", c.failed ()));
+        FileUtils.unlink (tmp + "/curls");
+        c.turn (spa, false);
+        c.fetch (false);
+        check ("a list that's here isn't downloaded again", !FileUtils.test (tmp + "/curls", FileTest.EXISTS) && c.failed ().length == 0);
+        c.fetch (true);
+        check ("…unless you ask, and only over https", "--proto =https --proto-redir =https" in Saved.kept (tmp + "/curls"), Saved.kept (tmp + "/curls"));
+
+        check ("a filter of yours is kept", c.add_own (" b.com##.x ") == null && choice ().own.length == 1 && choice ().own[0] == "b.com##.x");
+        check ("…once", c.add_own ("b.com##.x") != null && c.add_own ("") != null && c.add_own ("a.com##+js(x)") != null && c.own.length == 1);
+        c.add_own ("c.com");
+        var sources = c.sources ();
+        var set = new Rules.Set ();
+        set.take (sources);
+        check ("each list says how many of its filters can't work", sources.length == 3 && sources[0].id == "ublock-filters" && sources[0].left_out == 1
+               && sources[1].left_out == 0 && sources[2].id == Lists.MINE && sources[2].net.length + sources[2].hide.length == 2);
+        c.remove_own ("b.com##.x");
+        c.remove_own ("c.com");
+        check ("…and removed", choice ().own.length == 0);
+        c.turn (list (c, "cookies"), false);
+        c.turn (list (c, "ublock-badware"), true);
+        check ("back as it was, nothing is kept of it", Saved.kept (tmp + "/chosen/lists") == "", Saved.kept (tmp + "/chosen/lists"));
     }
 
     void typed_engine (string typed, string? want) {
@@ -442,17 +558,7 @@ namespace BrowserTest {
 
     /* The blocker, with lists of our own: /banner.js, .ad, and a harmful page. */
     void blocking (Browser.Window w) {
-        var from = tmp + "/lists";
-        foreach (var f in Rules.files ()) {
-            DirUtils.create_with_parents (Path.get_dirname (from + "/" + f), 0755);
-            try {
-                FileUtils.set_contents (from + "/" + f, f == "ublock/filters.min.txt" ? "/banner.js\n##.ad\n"
-                                        : f == "ublock/badware.min.txt" ? "/evil.html\n" : "! none\n");
-            } catch (FileError e) {
-                printerr ("%s\n", e.message);
-            }
-        }
-        check ("the lists are compiled", Blocker.compile (from, tmp + "/store") == 0);
+        check ("the lists are compiled", Blocker.compile (choice (), tmp + "/store") == 0);
         Browser.blocker.start.begin ({"false"});   // they're there: nothing to make
         check ("…and loaded", wait_until (() => Browser.blocker.ready (), 10));
 
@@ -467,7 +573,7 @@ namespace BrowserTest {
                && "let in on 127.0.0.1" in w.shield.tooltip_text, asked);
         run_js (w, "document.title=getComputedStyle(document.querySelector('.ad')).display");
         check ("…and nothing is hidden", wait_until (() => w.title == "block", 5), w.title);
-        check ("the site is remembered", !new Blocker.Shield (from, tmp + "/store", tmp + "/let-in").on_for (site.substring (7)));
+        check ("the site is remembered", !new Blocker.Shield (choice (), tmp + "/store", tmp + "/let-in").on_for (site.substring (7)));
         asked = "";
         w.shield.clicked ();
         check ("clicked again, they're out again", wait_until (() => "/fine.js" in asked, 10) && shows (w, "Ads") && !("/banner.js" in asked),
@@ -478,8 +584,71 @@ namespace BrowserTest {
         shows (w, "One");
     }
 
+    /* The settings' page of filter lists. browser-test itself compiles them (main, --blocker). */
+    void listing (Browser.Window w) {
+        var s = new Browser.SettingsWindow (w);
+        s.present ();
+        wait_until (() => s.get_height () > 0, 5);
+        int wide = s.get_width (), high = s.get_height ();
+        var c = Browser.blocker.choice;
+        s.to_lists.clicked ();
+        var l = s.lists;
+        check ("Filter lists opens in the settings window", s.pages.visible_child == l && l.switches.size () == 4);
+        wait_until (() => false, 0.4);
+        check ("…which stays as big as it was", s.get_width () == wide && s.get_height () == high && high < 640, @"$wide×$high, $(s.get_width ())×$(s.get_height ())");
+
+        Browser.blocker.start.begin ({"/proc/self/exe", tmp, "--blocker"});
+        l.switches["cookies"].active = true;
+        check ("a switch has its list read", Browser.blocker.working && c.on (list (c, "cookies")), l.said.label);
+        check ("…and says when it's done", wait_until (() => !Browser.blocker.working, 30) && l.said.label.has_prefix ("Done"), l.said.label);
+        int all, left_out;
+        check ("the list says how many filters it has", Browser.blocker.counts ("cookies", out all, out left_out) && all == 1 && left_out == 0);
+        l.switches["spa-0"].active = true;
+        check ("a list that can't be downloaded says so", wait_until (() => !Browser.blocker.working, 30) && "couldn't be downloaded" in l.said.label
+               && Browser.blocker.ready (), l.said.label);
+        l.switches["spa-0"].active = false;
+        l.typed.text = "a.com##+js(x)";
+        l.typed.activate ();
+        check ("a filter that can't work isn't taken", l.said.has_css_class ("bad") && c.own.length == 0, l.said.label);
+        l.typed.text = "127.0.0.1##p";
+        l.typed.activate ();
+        check ("a filter of yours is", c.own.length == 1 && l.typed.text == "" && count (l.mine) == 1);
+        check ("…and it works", wait_until (() => !Browser.blocker.working, 30));
+        w.go (site + "/light");
+        shows (w, "Light");
+        run_js (w, "document.title=getComputedStyle(document.getElementById('t')).display");
+        check ("…on the next page", wait_until (() => w.title == "none", 5), w.title);
+        last_button (l.mine.get_first_child ()).clicked ();
+        check ("removed, it offers Undo", c.own.length == 0 && count (l.mine) == 1);
+        l.on_key (Gdk.Key.z, Gdk.ModifierType.CONTROL_MASK);
+        check ("Ctrl + Z puts it back", c.own.length == 1, l.said.label);
+        last_button (l.mine.get_first_child ()).clicked ();
+        foreach (var sw in l.switches.get_values ())
+            sw.active = false;
+        check ("with every list off, nothing is kept out, and nothing is wrong", wait_until (() => !Browser.blocker.working, 30)
+               && Browser.blocker.none && !Browser.blocker.failed && !w.shield.sensitive && "No filter list" in w.shield.tooltip_text, w.shield.tooltip_text);
+        l.switches["ublock-filters"].active = l.switches["ublock-badware"].active = true;
+        check ("on again, they're back", wait_until (() => !Browser.blocker.working, 30) && Browser.blocker.ready ());
+        l.on_key (Gdk.Key.Escape, 0);
+        check ("Esc goes back to the settings", s.pages.visible_child != l);
+        s.close ();
+        w.go (site + "/one");
+        shows (w, "One");
+    }
+
     bool shows (Browser.Window w, string title) {
         return wait_until (() => w.title == title && !w.view.is_loading, 20);
+    }
+
+    /* 5 px at least between the page and the field, the status line and the window's edges. */
+    bool framed (Browser.Window w) {
+        var page = Graphene.Rect (), field = Graphene.Rect (), line = Graphene.Rect ();
+        wait_until (() => w.top.get_height () > 0 && w.over.get_height () > 0 && w.line.get_height () > 0, 5);
+        wait_until (() => false, 0.2);
+        return w.over.compute_bounds (w, out page) && w.top.compute_bounds (w, out field) && w.line.compute_bounds (w, out line)
+               && page.origin.x >= 5 && page.origin.x + page.size.width <= w.get_width () - 5
+               && page.origin.y - (field.origin.y + field.size.height) >= 5 && line.origin.y - (page.origin.y + page.size.height) >= 5
+               && w.over.has_css_class ("sheet") && w.over.overflow == Gtk.Overflow.HIDDEN;
     }
 
     string said (Browser.Window w) {
@@ -514,11 +683,10 @@ namespace BrowserTest {
         check ("the tests' cookies are kept nowhere", net.is_ephemeral);
         var down = tmp + "/Downloads";
         var downloads = new Browser.Downloads (app, net, down);
-        Browser.blocker = new Blocker.Shield (tmp + "/lists", tmp + "/store", tmp + "/let-in");
+        Browser.blocker = new Blocker.Shield (package (), tmp + "/store", tmp + "/let-in");
         Browser.bookmarks = new Saved.Bookmarks (tmp + "/bookmarks");
         Browser.settings = new Saved.Settings (tmp + "/settings");
         var w = new Browser.Window (app, net);
-        check ("without the lists, the shield is off and says what it needs", !w.shield.sensitive && "ublock-origin" in w.shield.tooltip_text);
         w.present ();
         check ("a new window says what to type, and can't go back or on", w.empty.visible && !w.view.visible
                && !w.back.sensitive && !w.forward.sensitive && w.title == "Browser", said (w));
@@ -526,6 +694,11 @@ namespace BrowserTest {
         w.go (site + "/one");
         check ("a page opens, and names the window", shows (w, "One"), said (w));
         check ("the page is there, and the hint gone", w.view.visible && !w.empty.visible);
+        check ("the page has a gap on every side, and the theme's corners", framed (w));
+        w.show_bars (false);
+        check ("…and none when it fills the screen", w.over.margin_start == 0 && w.over.margin_end == 0 && !w.over.has_css_class ("sheet"));
+        w.show_bars (true);
+        check ("…and they come back", framed (w));
         check ("the field names the site", w.field.text == site.substring (7), said (w));
         w.on_key (Gdk.Key.l, 0, Gdk.ModifierType.CONTROL_MASK);
         check ("Ctrl + L: the field, with the whole address, chosen", wait_until (() => {
@@ -569,6 +742,7 @@ namespace BrowserTest {
         check ("…and the next page takes its place", shows (w, "Two") && w.problem == null && w.view.visible && !w.empty.visible, said (w));
 
         blocking (w);
+        listing (w);
         bookmarking (w);
         darkness (w);
         setting (app, net, w);
@@ -609,11 +783,22 @@ namespace BrowserTest {
         foreach (var x in app.get_windows ().copy ())
             x.close ();
         check ("every window closes", wait_until (() => app.get_windows ().length () == 0, 10));
+        Browser.blocker = new Blocker.Shield (new Lists.Choice (tmp + "/nothing", tmp + "/chosen", tmp + "/downloaded"), tmp + "/store", tmp + "/let-in");
+        var bare = new Browser.Window (app, net);
+        check ("without the package, the shield is off and says what it needs", !bare.shield.sensitive && "ublock-origin" in bare.shield.tooltip_text);
+        var s = new Browser.SettingsWindow (bare);
+        check ("…and the settings have no lists to show", s.to_lists == null && s.lists == null);
+        s.destroy ();   // never shown, so there's nothing to close
+        bare.destroy ();
         downloads.dir = "";
         server.disconnect ();
     }
 
     int main (string[] args) {
+        if (args.length >= 3 && args[2] == "--blocker") {   // Browser's errand, for the window's checks
+            tmp = args[1];
+            return Blocker.compile (choice (), tmp + "/store", "again" in args);
+        }
         if (args.length != 3 || !(args[2] in new string[] {"core", "window"})) {
             printerr ("usage: browser-test TREE core|window\n");
             return 2;
@@ -628,6 +813,7 @@ namespace BrowserTest {
         if (args[2] == "core") {
             core ();
             lists ();
+            choosing ();
             kept ();
         } else {
             Environment.set_variable ("RICE_TEST_WINDOWS", "1", true);
@@ -640,7 +826,11 @@ namespace BrowserTest {
                 var app = new Gtk.Application (null, ApplicationFlags.NON_UNIQUE);
                 app.activate.connect (() => {
                     app.hold ();
-                    Kit.load_style ();
+                    Theme.load ();
+                    var style = new Gtk.CssProvider ();
+                    style.parsing_error.connect ((part, e) => check ("Browser's stylesheet is read", false, e.message));
+                    style.load_from_string (Browser.css ());
+                    Kit.add_provider_for_display (Gdk.Display.get_default (), style, Gtk.STYLE_PROVIDER_PRIORITY_USER);
                     window (app);
                     app.release ();
                 });

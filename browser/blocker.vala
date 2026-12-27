@@ -1,23 +1,30 @@
-/* Ads and trackers, kept out with uBlock Origin's lists (rules.vala) by WebKit's own blocker.
- * WebKit wants the lists compiled: some seconds of work, done by a Browser of its own
- * (browser --blocker) the first time and after an update of the lists. Until then, the
- * ones from before are used. A site you've turned it off for is remembered. */
+/* Ads and trackers, kept out with the lists you chose (filters.vala, rules.vala) by WebKit's own
+ * blocker. WebKit wants the lists compiled: some seconds of work, done by a Browser of its own
+ * (browser --blocker) the first time and when the lists change. It downloads the ones that
+ * aren't here too. Until it's done, the ones from before are used. A site you've turned it off for is remembered. */
 namespace Blocker {
-    const string VERSION = "1";   // up by one when rules.vala writes something else
+    const string VERSION = "2";   // up by one when rules.vala writes something else
 
     public class Shield : Object {
-        string lists;
+        public Lists.Choice choice;
         string store_dir;
         string off_file;
         WebKit.UserContentFilter[] filters = {};
         GenericSet<string> off = new GenericSet<string> (str_hash, str_equal);
         public bool working = false;   // the lists are being compiled
+        public bool failed = false;    // …and that went wrong
+        public bool none = false;      // no list is on, and no filter of yours
+        string[] make = {};
+        bool wanted = false;           // the choice changed while it was working
+        bool wanted_again = false;
 
         /* The filters are there, or others are. */
         public signal void changed ();
+        /* It starts reading the lists, or it's done. */
+        public signal void progress ();
 
-        public Shield (string lists, string store_dir, string off_file) {
-            this.lists = lists;
+        public Shield (Lists.Choice choice, string store_dir, string off_file) {
+            this.choice = choice;
             this.store_dir = store_dir;
             this.off_file = off_file;
             try {
@@ -32,7 +39,7 @@ namespace Blocker {
         }
 
         public bool installed () {
-            return FileUtils.test (lists, FileTest.IS_DIR);
+            return choice.all.length > 0;
         }
 
         public bool ready () {
@@ -68,39 +75,85 @@ namespace Blocker {
 
         /* Loads what's compiled, and has the lists compiled when they've changed. make: how. */
         public async void start (string[] make) {
+            this.make = make;
             if (!installed ())
                 return;
             var kept = made (store_dir);
-            if (kept.length > 0)
-                yield load (kept);
-            if (kept.length > 0 && filters.length > 0 && kept[0].has_prefix (stamp (lists) + "-"))
+            var loaded = kept.length > 0 && yield load (kept);
+            if (loaded && kept[0].has_prefix (stamp (choice) + "-") && !missing ())
+                return;
+            yield read ();
+        }
+
+        bool missing () {
+            foreach (var l in choice.chosen ())
+                if (!choice.there (l))
+                    return true;
+            return false;
+        }
+
+        /* Reads the lists you chose; again: downloads them once more first. */
+        public async void read (bool again = false) {
+            wanted = true;
+            wanted_again = wanted_again || again;
+            if (working)
                 return;
             working = true;
-            try {
-                yield new Subprocess.newv (make, SubprocessFlags.NONE).wait_check_async (null);
-                yield load (made (store_dir));
-            } catch (GLib.Error e) {
-                printerr ("browser: the blocker's lists: %s\n", e.message);
+            progress ();
+            while (wanted) {
+                var argv = make;
+                if (wanted_again)
+                    argv += "again";
+                wanted = wanted_again = false;
+                try {
+                    yield new Subprocess.newv (argv, SubprocessFlags.NONE).wait_check_async (null);
+                    failed = !yield load (made (store_dir));
+                } catch (GLib.Error e) {
+                    printerr ("browser: the blocker's lists: %s\n", e.message);
+                    failed = true;
+                }
             }
             working = false;
             changed ();
+            progress ();
         }
 
-        async void load (string[] names) {
+        async bool load (string[] names) {
             var store = new WebKit.UserContentFilterStore (store_dir);
             WebKit.UserContentFilter[] got = {};
+            var nothing = names.length == 1 && names[0].has_suffix (NONE);
             foreach (var n in names) {
+                if (nothing)
+                    break;
                 try {
                     got += yield store.load (n, null);
                 } catch (GLib.Error e) {
                     printerr ("browser: the blocker's %s: %s\n", n, e.message);
-                    return;   // all of them, or none: an exception may be in the one that's missing
+                    return false;   // all of them, or none: an exception may be in the one that's missing
                 }
             }
             filters = got;
+            none = nothing;
             changed ();
+            return nothing || got.length > 0;
+        }
+
+        /* How many filters a list has, and how many of them can't work here; false when it isn't in use. */
+        public bool counts (string id, out int all, out int left_out) {
+            all = left_out = 0;
+            foreach (var line in Saved.kept (store_dir + "/report").split ("\n")) {
+                var p = line.split ("\t");
+                if (p.length == 3 && p[0] == id) {
+                    all = int.parse (p[1]);
+                    left_out = int.parse (p[2]);
+                    return true;
+                }
+            }
+            return false;
         }
     }
+
+    const string NONE = "-none";   // the name that stands for no list at all
 
     /* The compiled lists in store_dir, by name. */
     string[] made (string store_dir) {
@@ -115,31 +168,34 @@ namespace Blocker {
     }
 
     /* Which lists, which WebKit and which rules.vala: another one, and they're compiled again. */
-    string stamp (string lists) {
-        var sum = new Checksum (ChecksumType.SHA256);
-        var text = "%s %u.%u.%u".printf (VERSION, WebKit.get_major_version (), WebKit.get_minor_version (), WebKit.get_micro_version ());
-        foreach (var f in Rules.files ()) {
-            Posix.Stat s;
-            if (Posix.stat (lists + "/" + f, out s) == 0)
-                text += " %s %lld %lld".printf (f, (int64) s.st_size, (int64) s.st_mtime);
-        }
-        sum.update (text.data, text.length);
-        return sum.get_string ().substring (0, 16);
+    string stamp (Lists.Choice choice) {
+        var text = "%s %u.%u.%u".printf (VERSION, WebKit.get_major_version (), WebKit.get_minor_version (), WebKit.get_micro_version ())
+                   + choice.state ();
+        return Checksum.compute_for_string (ChecksumType.SHA256, text).substring (0, 16);
     }
 
-    /* browser --blocker: compiles the lists, then says so in `ready` and clears the old ones. */
-    public int compile (string lists, string store_dir) {
+    /* browser --blocker: downloads what's missing, compiles the lists, then says so in `ready`, how
+     * many filters each has in `report`, and clears the old ones. */
+    public int compile (Lists.Choice choice, string store_dir, bool again = false) {
         DirUtils.create_with_parents (store_dir, 0700);
+        choice.fetch (again);
+        var id = stamp (choice);
+        var before = made (store_dir);
+        if (before.length > 0 && before[0].has_prefix (id + "-"))
+            return 0;
+        var sources = choice.sources ();
         var set = new Rules.Set ();
-        set.read (lists);
+        set.take (sources);
+        var report = "";
+        foreach (var s in sources)
+            report += "%s\t%d\t%d\n".printf (s.id, s.net.length + s.hide.length, s.left_out);
         var lists_json = set.written ();
-        var id = stamp (lists);
         var store = new WebKit.UserContentFilterStore (store_dir);
         string[] names = {};
         foreach (var n in lists_json.get_keys_as_array ())
             names += id + "-" + n;
         var left = names.length;
-        var failed = left == 0;
+        var failed = false;
         var loop = new MainLoop ();
         foreach (var name in names) {
             var n = name;
@@ -158,7 +214,10 @@ namespace Blocker {
             loop.run ();
         if (failed)
             return 1;
+        if (names.length == 0)
+            names = {id + NONE};
         try {
+            FileUtils.set_contents (store_dir + "/report", report);
             FileUtils.set_contents (store_dir + "/ready", string.joinv ("\n", names) + "\n");
         } catch (FileError e) {
             printerr ("browser: %s\n", e.message);

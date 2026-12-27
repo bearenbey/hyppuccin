@@ -83,9 +83,9 @@ Alt + Home opens your homepage, and F11 fills the screen.
         public Gtk.Label find_count;
         public string page = "";         // the address of the page that's shown
         public string? problem = null;   // why there's none, in words
-        Gtk.Box top;
-        Gtk.Box line;
-        Gtk.Overlay over;                // the page, and what's said where there's none
+        public Gtk.Box top;
+        public Gtk.Box line;
+        public Gtk.Overlay over;                // the page, and what's said where there's none
         Gtk.Label question;
         WebKit.PermissionRequest? request = null;
         string guessed = "";             // typed, and taken for a site by its looks
@@ -119,7 +119,7 @@ Alt + Home opens your homepage, and F11 fills the screen.
             list = new BookmarkList (this);
             list.set_parent (marked);
             cog = button (SETTINGS (), {"flat", "icon", "text-title"}, () => new SettingsWindow (this).present ());
-            cog.tooltip_text = "Homepage, search engine and clearing";
+            cog.tooltip_text = "Homepage, search engine, filter lists and clearing";
             tone = button ("", {"flat", "icon", "text-title"}, turn_tone);
             show_tone ();
             var follow_tone = Gtk.Settings.get_default ().notify["gtk-interface-color-scheme"].connect (show_tone);
@@ -159,13 +159,14 @@ Alt + Home opens your homepage, and F11 fills the screen.
             over.child = view;
             over.add_overlay (empty);
             over.vexpand = true;
+            over.overflow = Gtk.Overflow.HIDDEN;   // the page is cut to its corners
 
             says = Kit.label ("", {"text-small", "muted"});
             says.hexpand = true;
             says.ellipsize = Pango.EllipsizeMode.MIDDLE;
             side = Kit.label ("", {"text-small", "muted"});
             line = Kit.hbox ({says, side}, Kit.L ());
-            line.margin_top = Kit.XS ();
+            line.margin_top = Kit.S ();
             line.margin_bottom = Kit.S ();
             line.margin_start = line.margin_end = Kit.M ();
 
@@ -174,6 +175,7 @@ Alt + Home opens your homepage, and F11 fills the screen.
                 root.append (w);
             root.add_css_class ("root");
             child = root;
+            show_bars (true);
 
             var keys = new Gtk.EventControllerKey ();
             keys.propagation_phase = Gtk.PropagationPhase.CAPTURE;   // before the page, which may keep a key to itself
@@ -255,11 +257,11 @@ Alt + Home opens your homepage, and F11 fills the screen.
             view.close.connect (() => close ());
             view.permission_request.connect (ask);
             view.enter_fullscreen.connect (() => {
-                bars (false);
+                show_bars (false);
                 return false;
             });
             view.leave_fullscreen.connect (() => {
-                bars (!filled);
+                show_bars (!filled);
                 return false;
             });
             var found = view.get_find_controller ();
@@ -473,7 +475,8 @@ Alt + Home opens your homepage, and F11 fills the screen.
             if (blocker == null || !blocker.installed ())
                 shield.tooltip_text = "Blocking ads needs the ublock-origin package";
             else if (!blocker.ready ())
-                shield.tooltip_text = blocker.working ? "The lists of ads and trackers are being read" : "The lists of ads and trackers couldn't be read";
+                shield.tooltip_text = blocker.working ? "The lists of ads and trackers are being read"
+                                      : blocker.none ? "No filter list is on. They're in Browser's settings" : "The lists of ads and trackers couldn't be read";
             else if (!web)
                 shield.tooltip_text = "Keeps ads and trackers out";
             else
@@ -662,9 +665,15 @@ Alt + Home opens your homepage, and F11 fills the screen.
             }
         }
 
-        void bars (bool on) {
+        /* The page in its frame, with the window's glass around it; or the page alone, on all of the screen. */
+        public void show_bars (bool on) {
             top.visible = on;
             line.visible = on;
+            over.margin_start = over.margin_end = on ? Kit.S () : 0;
+            if (on)
+                over.add_css_class ("sheet");
+            else
+                over.remove_css_class ("sheet");
         }
 
         void zoom (int by) {
@@ -752,7 +761,7 @@ Alt + Home opens your homepage, and F11 fills the screen.
             }
             if (kv == Gdk.Key.F11) {
                 filled = !filled;
-                bars (!filled);
+                show_bars (!filled);
                 if (filled)
                     fullscreen ();
                 else
@@ -910,8 +919,9 @@ Alt + Home opens your homepage, and F11 fills the screen.
             return 0;
         }
         var compiled = cache_dir () + "/blocker";
-        if (args.length == 2 && args[1] == "--blocker")   // Browser's own errand (blocker.vala), not for you
-            return Blocker.compile (Rules.LISTS, compiled);
+        var choice = new Lists.Choice (Rules.LISTS, data_dir (), cache_dir () + "/lists");
+        if (args.length >= 2 && args[1] == "--blocker")   // Browser's own errand (blocker.vala), not for you
+            return Blocker.compile (choice, compiled, "again" in args);
         for (var i = 1; i < args.length && args[i] != "--"; i++) {
             if (args[i].has_prefix ("-")) {
                 printerr ("browser: there's no option called %s\n\n%s", args[i], USAGE);
@@ -936,7 +946,7 @@ Alt + Home opens your homepage, and F11 fills the screen.
             bookmarks = new Saved.Bookmarks (data_dir () + "/bookmarks");
             settings = new Saved.Settings (data_dir () + "/settings");
             Dark.tell (settings.dark != "" ? settings.dark == "yes" : dark_theme ());
-            blocker = new Blocker.Shield (Rules.LISTS, compiled, data_dir () + "/let-in");
+            blocker = new Blocker.Shield (choice, compiled, data_dir () + "/let-in");
             blocker.start.begin ({"/proc/self/exe", "--blocker"});
             downloads = new Downloads (app, net, Environment.get_user_special_dir (UserDirectory.DOWNLOAD)
                                        ?? Path.build_filename (Environment.get_home_dir (), "Downloads"));

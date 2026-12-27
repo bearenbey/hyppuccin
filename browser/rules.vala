@@ -1,25 +1,43 @@
-/* uBlock Origin's filter lists (Arch's ublock-origin package), written as the rules WebKit's own
+/* Filter lists (filters.vala says which), written as the rules WebKit's own
  * blocker reads. Three kinds of list come out: harmful (sites that aren't opened at all), ads
  * (what a page may not load) and hiding (what's left of an ad on a page). What WebKit's
  * blocker has no word for is left out: scripts that change a page, picking parts by their
  * text, changing addresses. A filter that would be read half is left out whole. */
 namespace Rules {
     public const string LISTS = "/usr/lib/ublock-origin/assets";
-    /* uBlock Origin's own choice; the names are its files. */
-    const string[] ADS = {"ublock/filters.min.txt", "ublock/privacy.min.txt", "ublock/quick-fixes.min.txt", "ublock/unbreak.min.txt",
-                          "thirdparties/easylist/easylist.txt", "thirdparties/easylist/easyprivacy.txt"};
-    const string[] HARMFUL = {"ublock/badware.min.txt", "thirdparties/urlhaus-filter/urlhaus-filter-online.txt"};
     const int MOST = 40000;   // rules in one of WebKit's lists; it takes several
 
     const string[] TYPES = {"image", "style-sheet", "script", "font", "media", "fetch", "websocket", "ping", "other", "svg-document"};
 
-    public string[] files () {
-        string[] all = {};
-        foreach (var f in ADS)
-            all += f;
-        foreach (var f in HARMFUL)
-            all += f;
-        return all;
+    /* One list's filters: what may load, and what's hidden. */
+    public class Source : Object {
+        public string id;
+        public string[] net = {};
+        public string[] hide = {};
+        public bool danger;    // of harmful sites
+        public bool hosts;     // a name on its own is a site, as in a list of harmful ones
+        public int left_out = 0;
+
+        public Source (string id, string[] lines, bool danger, bool hosts = false) {
+            this.id = id;
+            this.danger = danger;
+            this.hosts = danger || hosts;
+            string[] net = {}, hide = {};
+            foreach (var line in lines)
+                if (is_hiding (line))
+                    hide += line;
+                else
+                    net += line;
+            this.net = net;
+            this.hide = hide;
+        }
+    }
+
+    /* Whether a filter comes out as anything, all of it. */
+    public bool works (string line) {
+        var set = new Set ();
+        set.take ({new Source ("", filters (line), false, true)});
+        return set.left_out == 0 && set.says_something ();
     }
 
     public class Set : Object {
@@ -38,57 +56,60 @@ namespace Rules {
         HashTable<string, string> shown = new HashTable<string, string> (str_hash, str_equal);   // selector → sites it isn't hidden on
         public int left_out = 0;
 
-        /* What each list file says; the exceptions first, as one file's can be for another's. */
-        public void read (string dir) {
-            string[] net = {}, hide = {}, danger = {};
-            foreach (var f in ADS)
-                foreach (var line in lines (dir + "/" + f))
-                    if (is_hiding (line))
-                        hide += line;
-                    else
-                        net += line;
-            foreach (var f in HARMFUL)
-                foreach (var line in lines (dir + "/" + f))
-                    if (is_hiding (line))
-                        hide += line;
-                    else
-                        danger += line;
-            take (net, danger, hide);
+        /* What the lists say; the exceptions first, as one list's can be for another's. */
+        public void take (Source[] from) {
+            foreach (var s in from)
+                foreach (var l in s.net)
+                    note_bad (l);
+            foreach (var s in from)
+                foreach (var l in s.hide)
+                    note_shown (l);
+            foreach (var s in from) {
+                var before = left_out;
+                foreach (var l in s.net)
+                    network (l, s.danger, s.hosts);
+                foreach (var l in s.hide)
+                    hiding (l);
+                s.left_out = left_out - before;
+            }
         }
 
-        public void take (string[] net, string[] danger, string[] hide) {
-            foreach (var l in net)
-                note_bad (l);
-            foreach (var l in danger)
-                note_bad (l);
-            foreach (var l in net)
-                network (l, false);
-            foreach (var l in danger)
-                network (l, true);
-            foreach (var l in hide)
-                note_shown (l);
-            foreach (var l in hide)
-                hiding (l);
+        public bool says_something () {
+            return block.length + important.length + allow.length + popup.length + harmful.length + harmful_allow.length + generic_off.length
+                   + hiding_off.length + generic.length + own.length > 0 || bad.size () > 0 || shown.size () > 0;
+        }
+
+        /* The part of all that goes in WebKit's list number i. */
+        string[] part (string[] all, int i) {
+            return all[int.min (all.length, i * MOST):int.min (all.length, (i + 1) * MOST)];
+        }
+
+        int parts (int length) {
+            return (length + MOST - 1) / MOST;
+        }
+
+        string numbered (string name, int i) {
+            return i == 0 ? name : @"$name-$(i + 1)";
         }
 
         /* name → the list, as WebKit's JSON. */
         public HashTable<string, string> written () {
             var all = new HashTable<string, string> (str_hash, str_equal);
-            if (harmful.length > 0)
-                all["harmful"] = json ({new Lines (harmful), new Lines (harmful_allow)});
+            for (var i = 0; i < parts (harmful.length); i++)   // WebKit's exceptions only reach their own list
+                all[numbered ("harmful", i)] = json ({new Lines (part (harmful, i)), new Lines (harmful_allow)});
             // a page you go to yourself is never an ad: that's harmful's to say
             string[] page = {"{\"trigger\":{\"url-filter\":\".*\",\"resource-type\":[\"document\"],\"load-context\":[\"top-frame\"]},"
                              + "\"action\":{\"type\":\"ignore-previous-rules\"}}"};
-            var parts = (block.length + MOST - 1) / MOST;
-            for (var i = 0; i < parts; i++)   // WebKit's exceptions only reach their own list
-                all[@"ads-$(i + 1)"] = json ({new Lines (block[i * MOST:int.min (block.length, (i + 1) * MOST)]), new Lines (allow),
+            for (var i = 0; i < int.max (parts (block.length), important.length + popup.length > 0 ? 1 : 0); i++)
+                all[@"ads-$(i + 1)"] = json ({new Lines (part (block, i)), new Lines (allow),
                                               new Lines (i == 0 ? important : new string[0]), new Lines (page),
                                               new Lines (i == 0 ? popup : new string[0])});
             string[] everywhere = {};
             for (var i = 0; i < generic.length; i++)
                 everywhere += hide_rule (".*", "", generic_not[i], generic[i]);
-            if (everywhere.length + own.length > 0)
-                all["hiding"] = json ({new Lines (everywhere), new Lines (generic_off), new Lines (own), new Lines (hiding_off)});
+            for (var i = 0; i < int.max (parts (everywhere.length), parts (own.length)); i++)
+                all[numbered ("hiding", i)] = json ({new Lines (part (everywhere, i)), new Lines (generic_off), new Lines (part (own, i)),
+                                                     new Lines (hiding_off)});
             return all;
         }
 
@@ -110,7 +131,7 @@ namespace Rules {
             return pattern + "$" + string.joinv (",", rest);
         }
 
-        void network (string line, bool danger) {
+        void network (string line, bool danger, bool hosts) {
             string text;
             var opts = options (line, out text);
             if ("badfilter" in opts)
@@ -182,7 +203,7 @@ namespace Rules {
                         types += type;
                 }
             }
-            var where = regex (pattern, danger);
+            var where = regex (pattern, hosts);
             if (where == null || (allowed && is_popup)) {
                 left_out++;
                 return;
@@ -349,8 +370,15 @@ namespace Rules {
                        || (line.has_prefix ("#") && !is_hiding (line));
             foreach (var o in on)
                 skip = skip || !o;
-            if (!skip)
-                found += line;
+            if (skip)
+                continue;
+            if (Regex.match_simple ("^(127\\.0\\.0\\.1|0\\.0\\.0\\.0|::1?)\\s", line)) {   // a hosts file: an address, then a site
+                var site = Regex.split_simple ("\\s+", line)[1];
+                if (Regex.match_simple ("^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*\\.[A-Za-z][A-Za-z0-9-]*$", site) && site != "localhost.localdomain")
+                    found += "||" + site + "^";
+                continue;
+            }
+            found += line;
         }
         return found;
     }

@@ -1,4 +1,5 @@
-/* What Browser's buttons open: the bookmarks, under their button, and the small settings window. */
+/* What Browser's buttons open: the bookmarks, under their button, and the small settings window
+ * (its filter lists are in listpage.vala). */
 namespace Browser {
     string REMOVE () { return Kit.glyph (0xF0A7A); }   // trash-can-outline, as in Files
 
@@ -15,7 +16,9 @@ namespace Browser {
                    Theme.FONT_UI, Theme.TYPE["body"], Theme.WEIGHT, Theme.COLORS["fg"])
              + "#browser-settings { background: %s; backdrop-filter: none; }\n".printf (Theme.COLORS["base"])
              + "button.pill.danger { background: %s; border-color: %s; color: %s; font-weight: 700; }\n".printf (   // as in Settings
-                   Theme.COLORS["red_dark"], Theme.COLORS["red_dark"], Theme.COLORS["crust"]);
+                   Theme.COLORS["red_dark"], Theme.COLORS["red_dark"], Theme.COLORS["crust"])
+             + ".sheet { border: 1px solid %s; border-radius: %dpx; }\n".printf (Theme.COLORS["border"], Theme.RADIUS)   // the page
+             + list_css ();
     }
 
     public class BookmarkList : Gtk.Popover {
@@ -123,6 +126,9 @@ namespace Browser {
         public Gtk.Entry search;
         public Gtk.Button clear;
         public Gtk.Label said;
+        public Gtk.Button? to_lists = null;   // none without the package
+        public ListPage? lists = null;
+        public Gtk.Stack pages;
         uint sure = 0;   // the second click is waited for
 
         public SettingsWindow (Gtk.Window over) {
@@ -153,6 +159,20 @@ namespace Browser {
             box.append (search);
             var how = Kit.label ("Its address, with %s where your words go.", {"hint"});
             box.append (how);
+            var ads = Kit.label ("Ads and trackers", {"bright"});
+            ads.margin_top = Kit.M ();
+            box.append (ads);
+            if (blocker != null && blocker.installed ()) {
+                box.append (Kit.label ("What's kept out, by lists you can turn on and off.", {"hint"}));
+                to_lists = button ("Filter lists", {"pill"}, () => {
+                    lists.fill ();
+                    pages.visible_child = lists;
+                });
+                to_lists.halign = Gtk.Align.START;
+                box.append (to_lists);
+            } else {
+                box.append (Kit.label ("Needs the ublock-origin package", {"hint"}));
+            }
             var third = Kit.label ("What sites left here", {"bright"});
             third.margin_top = Kit.M ();
             box.append (third);
@@ -163,12 +183,22 @@ namespace Browser {
             box.append (said);
             box.margin_top = box.margin_bottom = box.margin_start = box.margin_end = Kit.L ();
             var root = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-            root.append (box);
+            pages = new Gtk.Stack ();   // as big as the first page: the lists scroll
+            pages.add_child (box);
+            if (to_lists != null) {
+                lists = new ListPage (blocker, () => {
+                    pages.visible_child = box;
+                });
+                pages.add_child (lists);
+            }
+            root.append (pages);
             root.add_css_class ("root");
             root.name = "browser-settings";
             child = root;
             var keys = new Gtk.EventControllerKey ();
             keys.key_pressed.connect ((kv, code, state) => {
+                if (lists != null && pages.visible_child == lists && lists.on_key (kv, state))
+                    return true;
                 if (kv != Gdk.Key.Escape)
                     return false;
                 close ();
