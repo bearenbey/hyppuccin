@@ -1,4 +1,4 @@
-/* The drawers' checks (desktop/drawers.vala and the twelve drawers, audiopanel.vala …
+/* The drawers' checks (desktop/drawers.vala and the thirteen drawers, audiopanel.vala …
  * weatherpanel.vala), for ./test. Each check is a line, "PASS name" or "FAIL
  * name<TAB>detail".
  *
@@ -137,7 +137,8 @@ exit 0
 const string[] STAND_INS = {"pactl", "wpctl", "powerprofilesctl", "bluetoothctl", "nmcli", "nmtui", "nmtui-connect",
                             "playerctl", "hyprctl", "hyprsunset", "ddcutil", "brightnessctl", "systemd-inhibit",
                             "systemctl", "journalctl", "curl", "kitty", "checkupdates", "pacman", "nvidia-smi",
-                            "btop", "notify-send", "gdbus", "sensors", "rfkill", "loginctl", "hypridle", "swayosd-client"};
+                            "btop", "notify-send", "gdbus", "sensors", "rfkill", "loginctl", "hypridle", "swayosd-client",
+                            "wl-copy", "xdg-open"};
 
 void make_stand_ins () {
     foreach (var name in STAND_INS)
@@ -1955,6 +1956,184 @@ void weather_page () {
                "wttr.in/%s?%s".printf (Uri.escape_string (Theme.WEATHER_CITY, "/", false), Weather.IMPERIAL ? "u" : "mM")}), said ());
 }
 
+/* A gocryptfs that opens a plain folder with the password "made-up one", and its way back. */
+const string VAULT_OPENS = """#!/bin/sh
+[ "$1" = -init ] && exit 0
+[ "$(cat)" = "made-up one" ] || { echo "Password incorrect." >&2; exit 12; }
+for to in "$@"; do :; done
+echo "1 2 0:8 / $to rw - fuse.gocryptfs vault rw" > "$DRAWERS_TEST_VAULT"
+""";
+
+string[] vault_asked;   // what its file chooser was opened for
+
+/* The search and the fields, in order. */
+GenericArray<Gtk.Entry> entries (Gtk.Widget w) {
+    var found = new GenericArray<Gtk.Entry> ();
+    var held = all (w);   // held: .data is the array's own
+    foreach (var x in held.data)
+        if (x is Gtk.Entry)
+            found.add ((Gtk.Entry) x);
+    return found;
+}
+
+bool settled () {
+    return wait_until (() => Vaultpanel.working == null, 5);
+}
+
+void vault (Gtk.Application app) {
+    var mounts = Path.build_filename (scratch, "mounts");
+    var folder = Path.build_filename (home, "Documents/Vault");
+    Environment.set_variable ("DRAWERS_TEST_VAULT", mounts, true);
+    Vault.mounts = mounts;
+    write (Path.build_filename (stand, "gocryptfs"), VAULT_OPENS, true);
+    write (Path.build_filename (stand, "fusermount3"), "#!/bin/sh\nrm -r \"$2/Logins\" \"$2/Documents\"\n: > \"$DRAWERS_TEST_VAULT\"\n", true);
+
+    var w = new Vaultpanel.View ();
+    var typed = entries (w);
+    check ("vault: with none yet, it asks for a password twice, in dots, and says nobody can bring it back", typed.length == 2
+           && !typed[0].visibility && !typed[1].visibility && "nobody can open the vault" in shown (w) && button (w, "Lock") == null, shown (w));
+    typed[0].text = "made-up one";
+    typed[1].text = "made-up two";
+    click (button (w, "Make the vault"));
+    check ("vault: two that differ make nothing, and stay to be mended", "The two aren't the same." in shown (w)
+           && typed[0].text == "made-up one" && typed[0].root == w.root && !FileUtils.test (folder, FileTest.EXISTS), shown (w));
+    typed[1].text = "made-up one";
+    click (button (w, "Make the vault"));
+    settled ();
+    write (Path.build_filename (folder, "gocryptfs.conf"), "{}");   // the stand-in's -init makes nothing
+    check ("vault: made, it's open and empty", w.state == Vault.State.OPEN && shows (w, "No passwords yet") && shows (w, "No documents yet")
+           && button (w, "Lock") != null, shown (w));
+
+    // a password
+    click (button (w, "Add"));
+    var f = entries (w);
+    check ("vault: Add asks for the website, the name and the password", f.length == 3 && "ADD A PASSWORD" in shown (w).up () && !f[2].visibility, shown (w));
+    f[0].text = "example.org & <b>co</b>";
+    f[1].text = "ann";
+    click (button (w, "Save"));
+    check ("vault: without a password it isn't saved, and what was typed stays", "Type the password." in shown (w)
+           && entries (w)[0].text == "example.org & <b>co</b>", shown (w));
+    click (button (w, "Make one"));
+    var made = f[2].text;
+    check ("vault: Make one makes a strong one, and shows it", made.length == 20 && f[2].visibility, made);
+    click (button (w, "Save"));
+    var r = row (w, "example.org & <b>co</b>");
+    check ("vault: saved, the website is listed with its name, and the password isn't on it", r != null && row_text (r, "sub") == "ann"
+           && !(made in shown (w)), shown (w));
+    forget_calls ();
+    click (r);
+    check ("vault: a click copies the password, and says when it's gone from the clipboard", wait_called ({"wl-copy", "--foreground", "--sensitive",
+           "--type", "text/plain"}) && "30 seconds" in shown (w) && !(made in said ()), said () + shown (w));
+    click (button (w, "Copy the username"));
+    check ("vault: the person copies the username", "Username copied" in shown (w), shown (w));
+    click (button (w, "Show the password"));
+    var bare = made in shown (w);
+    click (button (w, "Hide the password"));
+    check ("vault: the eye shows it, and hides it again", bare && !(made in shown (w)), shown (w));
+    entries (w)[0].text = "nothing like it";
+    var none = shows (w, "No match");
+    entries (w)[0].text = "EXAMPLE an";
+    check ("vault: the search goes by website and name", none && row (w, "example.org & <b>co</b>") != null, shown (w));
+    click (button (w, "Change it"));
+    click (button (w, "Delete"));
+    var gone = row (w, "example.org & <b>co</b>") == null;
+    w.undo ();
+    settled ();
+    check ("vault: a deleted one comes back with Undo", gone && row (w, "example.org & <b>co</b>") != null, shown (w));
+
+    // a document, with the drawer closed for the file chooser and opened again
+    var file = Path.build_filename (home, "Lease & keys.pdf");
+    write (file, "the lease");
+    vault_asked = {};
+    var closed = 0, reopened = 0;
+    Panel.closer = () => { closed++; };
+    var before = (owned) Vaultpanel.reopen;
+    Vaultpanel.reopen = () => { reopened++; };
+    Vaultpanel.ask = (folder, got) => {
+        vault_asked += folder ? "folder" : "files";
+        got (folder ? new string[] {home} : new string[] {file});
+        Vaultpanel.reopen ();
+    };
+    click (button (w, "Add…"));
+    settled ();
+    r = row (w, "Lease & keys.pdf");
+    check ("vault: Add… closes the drawer, moves the file in, and opens it again", closed == 1 && reopened == 1 && r != null
+           && !FileUtils.test (file, FileTest.EXISTS) && "moved in" in shown (w), shown (w));
+    w.undo ();
+    settled ();
+    var undone = FileUtils.test (file, FileTest.EXISTS) && row (w, "Lease & keys.pdf") == null;
+    click (button (w, "Add…"));
+    settled ();
+    click (button (w, "Move it out of the vault"));
+    settled ();
+    check ("vault: Undo puts it back where it was, and the arrow moves it out", undone && (Common.read (file) ?? "") == "the lease"
+           && row (w, "Lease & keys.pdf") == null && "Moved to" in shown (w) && string.joinv (" ", vault_asked) == "files files folder", shown (w));
+    click (button (w, "Add…"));
+    settled ();
+    forget_calls ();
+    click (row (w, "Lease & keys.pdf"));
+    check ("vault: a click opens a document", wait_called ({"xdg-open", Path.build_filename (Vault.DOCUMENTS (), "Lease & keys.pdf")}), said ());
+    var more = Path.build_filename (home, "two.txt");
+    write (file, "again");
+    write (more, "two");
+    Vaultpanel.add_files ({file, more});
+    settled ();
+    check ("vault: two files are two files", "2 files moved in" in shown (w), shown (w));
+    w.undo ();
+    settled ();
+    check ("vault: …and one Undo puts both back", (Common.read (file) ?? "") == "again" && (Common.read (more) ?? "") == "two", shown (w));
+    Vaultpanel.add_files ({more, Path.build_filename (home, "not there")});
+    settled ();
+    check ("vault: when the second can't go, it says the first did", "1 file moved in, then" in shown (w) && row (w, "two.txt") != null, shown (w));
+    var given = 0;
+    Vaultpanel.picked ({File.new_for_uri ("http://localhost/x")}, (paths) => { given++; });
+    w.fill ();
+    check ("vault: a file that isn't on this computer is said, and not tried", given == 0 && "isn't on this computer" in shown (w), shown (w));
+    Vaultpanel.picked ({File.new_for_path (more)}, (paths) => { given += paths.length; });
+    check ("vault: one that is, is", given == 1);
+    Vaultpanel.ask = null;
+    Vaultpanel.reopen = (owned) before;
+    Panel.closer = null;
+
+    // locked, and nothing of it left in the drawer
+    click (button (w, "Lock"));
+    settled ();
+    check ("vault: Lock leaves only the password's field", w.state == Vault.State.LOCKED && entries (w).length == 1
+           && !("example.org" in shown (w)) && !("Lease" in shown (w)), shown (w));
+    entries (w)[0].text = "wrong one";
+    entries (w)[0].activate ();
+    settled ();
+    check ("vault: a wrong password is said, and the field is empty again", "That isn't the password." in shown (w)
+           && entries (w)[0].text == "" && w.state == Vault.State.LOCKED, shown (w));
+    entries (w)[0].text = "made-up one";
+    entries (w)[0].activate ();
+    settled ();
+    check ("vault: Enter opens it", w.state == Vault.State.OPEN, shown (w));
+
+    // shown, on the tests' hidden workspace: it can be typed in at once, and sees that the vault locked by itself
+    if (Environment.get_variable ("HYPRLAND_INSTANCE_SIGNATURE") != null) {
+        try {   // the stand-in's lock emptied it
+            Vault.save (new Vault.Login ("", "example.org", "ann", "made-up"));
+        } catch (Vault.Error e) {
+        }
+        var d = new Drawers.Drawers (app);
+        d.present = (panel) => {
+            opened += panel.title;
+            panel.open ();
+        };
+        d.show ("vault", Panel.Where () { x = 300, monitor = Kit.monitor_named (null) });
+        var ready = wait_until (() => d.win != null && d.win.get_mapped () && d.win.get_focus () is Gtk.Text, 5);
+        var was = d.win != null && button (d.win, "Lock") != null;
+        write (mounts, "");
+        var seen = wait_until (() => d.win != null && button (d.win, "Lock") == null && entries (d.win).length == 1, 4);
+        check ("vault: open, its field is ready to type in, and it sees when the vault locks by itself", ready && was && seen,
+               @"$ready $was $seen " + (d.win != null ? shown (d.win) : "closed"));
+        d.close ();
+    }
+    write (mounts, "");
+    Vault.mounts = null;
+}
+
 string complained;
 
 /* A name that's no drawer: said where the desktop's messages go. */
@@ -2046,6 +2225,7 @@ int main (string[] args) {
             night_bar ();
             updates_page ();
             weather_page ();
+            vault (app);
             idle_for (0.5);   // the last commands in the background
             if (Environment.get_variable ("HYPRLAND_INSTANCE_SIGNATURE") != null) {
                 int layers;

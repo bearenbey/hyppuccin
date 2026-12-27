@@ -14,7 +14,7 @@ bus, as org.hyppuccin.Desktop.
                           logout, windows, wallpapers, clipboard, emoji, calculator
   desktop show DRAWER     open a drawer, or close it if it's open: audio, battery,
                           bright, bt, clock, health, idle, media, net, night,
-                          updates, weather
+                          updates, vault, weather
   desktop screenshot region   drag over a region: it's saved as a PNG in
                               Pictures/Screenshots, and copied (Esc: no picture)
   desktop screenshot window   click a window: the same

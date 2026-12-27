@@ -355,7 +355,7 @@ namespace Common {
         "ffprobe", "ffmpeg", "curl", "curl", "git", "git", "makepkg", "base-devel", "sudo", "sudo", "ip", "iproute2", "fc-list", "fontconfig",
         "vainfo", "libva-utils", "pacman", "pacman", "pacman-conf", "pacman", "checkupdates", "pacman-contrib",
         "lp", "cups", "lpstat", "cups", "lpinfo", "cups", "lpadmin", "cups", "kitty", "kitty", "tmux", "tmux",
-        "udisksctl", "udisks2", "fwupdmgr", "fwupd"
+        "udisksctl", "udisks2", "fwupdmgr", "fwupd", "gocryptfs", "gocryptfs", "fusermount3", "fuse3"
     };
 
     /* The package `program` comes with, or null when hyppuccin doesn't know it. */

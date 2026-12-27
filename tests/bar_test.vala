@@ -461,7 +461,7 @@ void items (Bar.BarView view, Json.Object settings) {
 
 /* The bar's DRAWER_OF and ACTIONS, written out by hand: what bar.vala's tables must
  * say. */
-const string[] PY_DRAWERS = {"idle=idle", "night=night", "health=health", "upd=updates", "bat=battery",
+const string[] PY_DRAWERS = {"idle=idle", "night=night", "health=health", "upd=updates", "vault=vault", "bat=battery",
                              "bright=bright", "audio=audio", "net=net", "bt=bt", "clock=clock", "weather=weather",
                              "media=media"};
 const string[] PY_ACTIONS = {
@@ -476,6 +476,7 @@ const string[] PY_ACTIONS = {
     "net 2\tkitty\t-e\tnmtui",
     "bt 2\tkitty\t-e\tbluetoothctl",
     "bt 3\tsh\t-c\tif bluetoothctl show | grep -q 'Powered: yes'; then bluetoothctl power off; else bluetoothctl power on; fi",
+    "vault 2\t{bin}/vault\tlock",
     "notif 1\t{bin}/notifications\tshow", "notif 3\t{bin}/notifications\tdnd\ttoggle",
     "media 2\t{bin}/media\tctl\tplay-pause", "media 3\t{bin}/media\tctl\tnext",
     "prev 1\t{bin}/media\tctl\tprevious", "play 1\t{bin}/media\tctl\tplay-pause", "next 1\t{bin}/media\tctl\tnext",
@@ -553,7 +554,7 @@ void clicks (Noted noted, Gdk.Monitor screen) {
     var table = Bar.DRAWER_OF ();
     foreach (var d in table.get_values ())
         vala_drawers += d;
-    check ("…the drawers are the twelve", same_set (vala_drawers, drawers), joined (vala_drawers));
+    check ("…the drawers are the thirteen", same_set (vala_drawers, drawers), joined (vala_drawers));
 
     // from each widget: a click (no real button: 0) and a scroll
     string[] acted = {};

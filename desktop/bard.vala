@@ -23,7 +23,7 @@ and the others carry on. What it follows ends with the desktop.""";
     /* The programs behind the watchers: hyppuccin doctor reads their names here, and runs
      * each once. */
     public const string[] SCRIPTS = {"audio", "battery", "bluetooth", "brightness", "health", "idle", "media",
-                                     "nightlight", "notif", "updates", "wifi"};
+                                     "nightlight", "notif", "updates", "vault", "wifi"};
 
     /* A watcher: follows one thing until it ends (keep_running starts it again). */
     public delegate void Watcher () throws Error;
@@ -166,6 +166,7 @@ and the others carry on. What it follows ends with the desktop.""";
         found.add (new Entry ("idle", polled ("idle", Idle.view, 60, deliver ("idle"))));
         found.add (new Entry ("night", polled ("night", Nightlight.view, 300, deliver ("night"))));
         found.add (new Entry ("bright", polled ("bright", Brightness.view, 60, deliver ("bright"))));
+        found.add (new Entry ("vault", polled ("vault", Vault.view, 5, deliver ("vault"))));   // it also locks by itself
         found.add (new Entry ("upd", polled ("upd", Updates.view, 600, deliver ("upd"))));
         return found;
     }

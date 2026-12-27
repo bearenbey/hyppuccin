@@ -19,4 +19,6 @@ $(eval $(call program,notif,desktop/notif.vala $(DATA_BASE),$(GLIB) -D NOTIF_MAI
 $(eval $(call program,updates,desktop/updates.vala tools/aurweb.vala $(DATA_BASE),$(GLIB) -D UPDATES_MAIN))
 $(eval $(call program,wifi,desktop/wifi.vala $(DATA_BASE),$(GLIB) -D WIFI_MAIN))
 $(eval $(call program,monitors,desktop/monitors.vala desktop/profiles.vala $(DATA_BASE),$(GLIB) -D MONITORS_MAIN))
+$(eval $(call program,vault,desktop/vault.vala $(DATA_BASE),$(GLIB) -D VAULT_MAIN))
+$(eval $(call checks,vault-test,tests/vault_test.vala desktop/vault.vala $(DATA_BASE),$(GLIB)))
 $(eval $(call checks,data-test,tests/data_test.vala tests/icc_lib.vala $(DATA_BASE) $(DATA_FILES),$(GLIB)))

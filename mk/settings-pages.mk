@@ -23,7 +23,7 @@ SETTINGS2_FIRST = settings/core.vala settings/ui.vala settings/window.vala \
 SETTINGS2_DEPS  = desktop/drawers.vala $(filter-out desktop/panel.vala,$(wildcard desktop/*panel.vala)) \
                   desktop/audio.vala desktop/battery.vala desktop/bluetooth.vala desktop/brightness.vala \
                   desktop/idle.vala desktop/media.vala desktop/nightlight.vala \
-                  desktop/updates.vala tools/aurweb.vala desktop/wifi.vala desktop/health.vala desktop/gpu.vala desktop/weather.vala \
+                  desktop/updates.vala desktop/vault.vala tools/aurweb.vala desktop/wifi.vala desktop/health.vala desktop/gpu.vala desktop/weather.vala \
                   desktop/monitors.vala desktop/profiles.vala desktop/applist.vala \
                   tools/sysinfo.vala tools/source.vala tools/checkup.vala tools/cleanup.vala tools/trash.vala
 SETTINGS2_MENUS = desktop/menu.vala desktop/menus.vala tools/launch.vala

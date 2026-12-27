@@ -8,7 +8,7 @@ namespace Names {
     public const string[] MENUS = {"apps", "power", "logout", "windows", "wallpapers", "clipboard", "emoji",
                                    "calculator"};
     public const string[] DRAWERS = {"audio", "battery", "bright", "bt", "clock", "health", "idle", "media", "net",
-                                     "night", "updates", "weather"};
+                                     "night", "updates", "vault", "weather"};
 
     public const string[] SCREENSHOTS = {"region", "window", "screen"};
 

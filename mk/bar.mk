@@ -6,5 +6,5 @@
 BAR_SOURCES = desktop/bar.vala desktop/tray.vala desktop/bard.vala desktop/workspaces.vala desktop/media.vala \
               desktop/weather.vala desktop/health.vala desktop/gpu.vala desktop/audio.vala desktop/battery.vala \
               desktop/bluetooth.vala desktop/brightness.vala desktop/idle.vala desktop/nightlight.vala \
-              desktop/notif.vala desktop/updates.vala tools/aurweb.vala desktop/wifi.vala
+              desktop/notif.vala desktop/vault.vala desktop/updates.vala tools/aurweb.vala desktop/wifi.vala
 $(eval $(call checks,bar-test,tests/bar_test.vala $(sort $(DESKTOP_KIT) tools/toml.vala) $(BAR_SOURCES),$(GTK)))

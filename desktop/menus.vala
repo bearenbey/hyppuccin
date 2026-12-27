@@ -217,7 +217,8 @@ namespace Menus {
                 return false;
             if (item.data != null && item.data != "") {   // the answer to "…?"
                 if (item.data == "Log out")
-                    Common.spawn ({"sh", "-c", "hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"});
+                    Common.spawn ({"sh", "-c", "\"$1\" lock; hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'", "_",
+                                   Path.build_filename (ROOT (), "bin/vault")});
                 else if (item.data == "Reboot")
                     ask_systemd ("reboot", "reboot");
                 else if (item.data == "Shut down")

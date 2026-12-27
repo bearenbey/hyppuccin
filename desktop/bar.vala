@@ -18,7 +18,7 @@
  * one text, their JSON object (Workspaces.buttons_json), as bard prints it. */
 namespace Bar {
     // The status items, in the bar's order; rice.toml [bar] hides some, or keeps them behind ‹
-    public const string[] STATUS = {"health", "upd", "idle", "night", "bright", "audio", "net", "bt", "bat", "notif"};
+    public const string[] STATUS = {"health", "upd", "idle", "night", "bright", "audio", "net", "bt", "bat", "notif", "vault"};   // the last is beside Settings
     public const int APP_LONGEST = 24;   // characters of the app's name
     public const string SETTINGS = "\xf3\xb0\x98\xae";   // U+F062E
     public const string MORE = "\xf3\xb0\x85\x81";       // U+F0141
@@ -55,7 +55,7 @@ namespace Bar {
 
     // The drawer a left click opens (the desktop's drawers): asked again, it closes.
     const string[] DRAWERS = {"idle", "idle", "night", "night", "health", "health", "upd", "updates",
-                              "bat", "battery", "bright", "bright", "audio", "audio", "net", "net", "bt", "bt",
+                              "bat", "battery", "bright", "bright", "audio", "audio", "net", "net", "bt", "bt", "vault", "vault",
                               "clock", "clock", "weather", "weather", "media", "media"};
 
     /* A status item's name → its drawer (the clock, the weather and media too). */
@@ -103,6 +103,7 @@ namespace Bar {
             new Action ("bt", "2", {"kitty", "-e", "bluetoothctl"}),
             new Action ("bt", "3", {"sh", "-c", "if bluetoothctl show | grep -q 'Powered: yes'; then bluetoothctl power off; "
                                                 + "else bluetoothctl power on; fi"}),
+            new Action ("vault", "2", here ("vault", {"lock"})),
             new Action ("notif", "1", here ("notifications", {"show"})),
             new Action ("notif", "3", here ("notifications", {"dnd", "toggle"})),
             new Action ("media", "2", here ("media", {"ctl", "play-pause"})),

@@ -11,7 +11,7 @@
  * Panel.close () close it; the desktop keeps running. */
 namespace Drawers {
     public const string[] NAMES = {"audio", "battery", "bright", "bt", "clock", "health", "idle", "media", "net",
-                                   "night", "updates", "weather"};   // each NAMEpanel.vala
+                                   "night", "updates", "vault", "weather"};   // each NAMEpanel.vala
 
     /* How a drawer opens: get, build and interval for a live
      * one, its content a Panel.Live (width: < 0 is rice.toml size.drawer); else
@@ -40,6 +40,7 @@ namespace Drawers {
         case "net": return Netpanel.DRAWER ();
         case "night": return Nightpanel.DRAWER ();
         case "updates": return Updatespanel.DRAWER ();
+        case "vault": return Vaultpanel.DRAWER ();
         case "weather": return Weatherpanel.DRAWER ();
         default: return null;
         }
@@ -53,6 +54,7 @@ namespace Drawers {
         public Panel.Panel? win = null;
         public string? name = null;
         public Gtk.CssProvider? style = null;
+        Panel.Where? last = null;       // where the latest one opened, for one that opens itself again
         public string? wanted = null;   // the drawer whose first reading is on its way
         // The tests' seams: their own drawers, and windows that are built but never shown
         public Module module;
@@ -62,7 +64,14 @@ namespace Drawers {
             this.app = app;
             module = (n) => spec_of (n);
             present = (w) => w.open ();
+            Vaultpanel.reopen = () => again (Vaultpanel.NAME);   // after its file chooser, which can't lie over a drawer
             Panel.drawer = true;   // a drawer's switches skip their on/off marks (Panel.switch)
+        }
+
+        /* Drawer `name` once more, where the last one was; one that's open stays. */
+        void again (string name) {
+            if (this.name != name && wanted != name)
+                show (name, last);
         }
 
         /* Open drawer `name`, or close it if it's open. where: (x, monitor) to open it
@@ -79,6 +88,7 @@ namespace Drawers {
                 return;
             }
             wanted = name;
+            last = where;
             Panel.Where? at = where;
             new Thread<void> ("drawer-first", () => {
                 Panel.Live.Fetched? data = spec.get != null ? Panel.Live.fetch (spec.get) : null;

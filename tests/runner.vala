@@ -103,6 +103,8 @@ check failed. A group that can't run here is skipped, and the last line counts t
             p.add (new Prog ("The desktop's data", "data-test", {}, Needs.BUS,
                              "battery, Bluetooth, brightness, keep-awake, media, night light, the bell, updates, "
                              + "the network, the app list, the screens"));
+            p.add (new Prog ("The vault", "vault-test", {}, Needs.NONE,
+                             "opening and locking, passwords kept, files moved in and out, nothing left unencrypted"));
             p.add (new Prog ("The bar's data", "data2-test", {}, Needs.NONE,
                              "graphics cards, health, weather, workspaces, bard"));
             p.add (new Prog ("Health check, home cleanup, shortcuts", "tools2-test", {}, Needs.NONE,

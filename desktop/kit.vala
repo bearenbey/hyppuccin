@@ -94,7 +94,8 @@ namespace Kit {
         "net teal disconnected=red off=muted vpn=green",
         "bt teal off=muted disabled=muted",
         "bat teal charging=green plugged=green warning=yellow",
-        "notif subtle notification=teal dnd-none=muted dnd-notification=muted"
+        "notif subtle notification=teal dnd-none=muted dnd-notification=muted",
+        "vault muted open=yellow"
     };
 
     /* The bar's stylesheet (bar.vala): a frosted bar across the top, with the launcher and

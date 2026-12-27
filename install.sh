@@ -88,6 +88,7 @@ BAR=(       # the bar, its drawers, the menus and the volume pop-up (desktop/)
     rtkit       # realtime priority for PipeWire (no crackle under load)
     power-profiles-daemon   # battery drawer: Saver / Balanced / Performance
     networkmanager bluez bluez-utils
+    gocryptfs   # the vault: encrypts what's in it
 )
 VALA=( vala )                                   # hyppuccin's programs are built from Vala (make, in base-devel)
 SH=( fish starship )                            # the shell: fish (fish/) with the starship prompt (starship/)

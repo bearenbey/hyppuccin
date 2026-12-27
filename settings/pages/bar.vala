@@ -11,7 +11,8 @@ namespace PageBar {
         {"idle", "\xf3\xb0\x92\xb3", "Keep awake"}, {"night", "\xf3\xb0\x96\x94", "Night light"},
         {"bright", "\xf3\xb0\x83\x9f", "Brightness"}, {"audio", "\xf3\xb0\x95\xbe", "Volume"},
         {"net", "\xf3\xb0\x96\xa9", "Network"}, {"bt", "\xf3\xb0\x82\xaf", "Bluetooth"},
-        {"bat", "\xf3\xb0\x81\xb9", "Battery"}, {"notif", "\xf3\xb0\x82\x9a", "Notifications"}
+        {"bat", "\xf3\xb0\x81\xb9", "Battery"}, {"notif", "\xf3\xb0\x82\x9a", "Notifications"},
+        {"vault", "\xf3\xb0\xa9\xaa", "Vault"}
     };
     public const string[,] OTHER_ITEMS = {
         {"app", "\xf3\xb0\xa3\x86", "App name"},

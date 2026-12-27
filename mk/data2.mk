@@ -4,7 +4,7 @@
 DATA2_BASE = $(sort $(DESKTOP_BASE) tools/toml.vala)
 DATA2_BARD = desktop/bard.vala desktop/health.vala desktop/gpu.vala desktop/workspaces.vala desktop/audio.vala \
              desktop/battery.vala desktop/bluetooth.vala desktop/brightness.vala desktop/idle.vala \
-             desktop/media.vala desktop/nightlight.vala desktop/notif.vala desktop/updates.vala tools/aurweb.vala desktop/wifi.vala
+             desktop/media.vala desktop/nightlight.vala desktop/notif.vala desktop/vault.vala desktop/updates.vala tools/aurweb.vala desktop/wifi.vala
 
 $(eval $(call program,gpu,desktop/gpu.vala $(DATA2_BASE),$(GLIB) -D GPU_MAIN))
 $(eval $(call program,health,desktop/health.vala desktop/gpu.vala $(DATA2_BASE),$(GLIB) -D HEALTH_MAIN))

@@ -15,7 +15,7 @@ SETTINGS_PAGES1  = settings/pages/a11y.vala settings/pages/about.vala settings/p
 SETTINGS_DRAWERS = desktop/drawers.vala $(filter-out desktop/panel.vala,$(wildcard desktop/*panel.vala))
 SETTINGS_DATA    = desktop/audio.vala desktop/battery.vala desktop/bluetooth.vala desktop/brightness.vala \
                    desktop/idle.vala desktop/media.vala desktop/nightlight.vala \
-                   desktop/updates.vala tools/aurweb.vala desktop/wifi.vala desktop/health.vala desktop/gpu.vala desktop/weather.vala \
+                   desktop/updates.vala desktop/vault.vala tools/aurweb.vala desktop/wifi.vala desktop/health.vala desktop/gpu.vala desktop/weather.vala \
                    desktop/monitors.vala desktop/profiles.vala desktop/applist.vala
 SETTINGS_TOOLS   = tools/sysinfo.vala tools/source.vala tools/checkup.vala tools/cleanup.vala tools/trash.vala
 SETTINGS_ALL     = $(sort $(DESKTOP_KIT) $(TOOLS_BASE) tools/toml.vala tools/shortcuts.vala $(SETTINGS_CORE) \

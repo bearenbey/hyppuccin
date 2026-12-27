@@ -999,8 +999,8 @@ void bard_checks () {
     var names = string.joinv (" ", shown);
     var scripts = string.joinv (" ", Bard.SCRIPTS);
     check ("bard's watchers, in the bar's order; the module programs behind them, as the doctor runs them",
-           names == "workspaces health audio net bt bat notif media idle night bright upd"
-           && scripts == "audio battery bluetooth brightness health idle media nightlight notif updates wifi",
+           names == "workspaces health audio net bt bat notif media idle night bright vault upd"
+           && scripts == "audio battery bluetooth brightness health idle media nightlight notif updates vault wifi",
            names + " | " + scripts);
 
     check ("a view that's offline or stale is asked again in a minute, any other when it's time",
@@ -1398,7 +1398,7 @@ void programs () {
     var r = run ({"bard", "nope", "health"}, env);
     check ("bard NAME it doesn't have: says so, and lists the watchers, exit 2",
            r.status == 2 && r.err_text == "bard: No watcher is called nope. The watchers: workspaces, health, audio, net, bt, "
-           + "bat, notif, media, idle, night, bright, upd. See bard --help.\n", r.err_text);
+           + "bat, notif, media, idle, night, bright, vault, upd. See bard --help.\n", r.err_text);
 
     // the doctor's run of each bar script: its first line, a JSON view with a text
     put (tmp + "/failed-system", "0\n");

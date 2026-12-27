@@ -6,7 +6,9 @@
 # acts on it (hypridle crashed or is restarting), and after a logout greetd runs
 # the desktop as its default_session, which logind classes as "greeter" and
 # refuses to lock. So: ask logind, then make sure hyprlock really is running,
-# and start it directly if it isn't. Never two at once.
+# and start it directly if it isn't. Never two at once. The vault locks too, beside it:
+# the screen never waits for it.
+"$HOME/.config/hypr/../bin/vault" lock &
 pidof hyprlock >/dev/null && exit 0
 if loginctl lock-session 2>/dev/null; then
     for _ in 1 2 3 4 5 6 7 8 9 10; do   # up to 1 s for hypridle to start it

@@ -374,9 +374,10 @@ Doug McIlroy, E. N. Pinson and B. A. Tague.
   `rice wallpaper IMAGE`, `rice set SECTION.KEY VALUE`, and `arch-install.sh`
   takes its answers from the environment. A picker or a question appears only
   when the answer wasn't given, or before something that can't be undone.
-  Passwords are always typed, because one kept in the environment or in a file
-  would leak. Everything Settings changes is also a file, or a command of its
-  own.
+  A command's password is always typed, because one kept in the environment or
+  in a plain file would leak. The vault keeps yours encrypted, and only a typed
+  password opens it. Everything Settings changes is also a file, or a command of
+  its own.
 
 ### Try it early, rebuild what's clumsy
 

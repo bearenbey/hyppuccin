@@ -3,7 +3,8 @@
 # Timers: rice.toml [idle] and [power] (Settings → Power); 0 leaves a stage out.
 
 general {
-    lock_cmd = pidof hyprlock || hyprlock       # don't start a second hyprlock
+    # the vault locks with the screen, and never holds it up; don't start a second hyprlock
+    lock_cmd = ~/.config/hypr/../bin/vault lock & pidof hyprlock || hyprlock
     before_sleep_cmd = ~/.config/hypr/scripts/lock.sh   # lock before suspend
     inhibit_sleep = 3                           # suspend waits until the lock screen is up
     after_sleep_cmd = hyprctl dispatch 'hl.dsp.dpms({ action = "on" })'  # avoid pressing a key twice to wake the display

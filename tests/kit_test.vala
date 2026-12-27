@@ -955,7 +955,7 @@ void kit_css () {
     string[] names = {};
     foreach (var row in Kit.STATUS)
         names += row.split (" ")[0];
-    check ("STATUS: the bar's status items, in its order", joined (names) == "health upd idle night bright audio net bt bat notif",
+    check ("STATUS: the bar's status items, in its order", joined (names) == "health upd idle night bright audio net bt bat notif vault",
            joined (names));
     var bar = Kit.bar_css ();
     var C = Theme.COLORS;

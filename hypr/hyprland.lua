@@ -217,6 +217,7 @@ hl.on("hyprland.start", function()
     -- way, so there's one. Without the service (install.sh copies it), they start by themselves
     hl.exec_cmd("systemctl --user start hyppuccin-notifications || ~/.config/hypr/../bin/notifications")
     hl.exec_cmd("systemctl --user start hyprpolkitagent")
+    hl.exec_cmd("~/.config/hypr/../bin/vault lock")   -- left open by a session that ended badly
     hl.exec_cmd("~/.config/hypr/../bin/desktop")   -- the bar, the menus, the volume pop-up (keys below)
     -- Clipboard history (pick.sh clipboard, in the app drawer): wiped at every login and capped at 100
     -- items, so copied passwords don't pile up on disk across reboots.
