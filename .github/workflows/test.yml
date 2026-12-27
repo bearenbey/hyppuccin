@@ -24,7 +24,7 @@ jobs:
       - name: Install what the tests use
         run: >
           pacman -Syu --noconfirm --needed git base-devel vala
-          gtk4 gtk4-layer-shell json-glib glycin poppler-glib gst-plugins-base gst-plugins-good taglib
+          gtk4 gtk4-layer-shell json-glib glycin poppler-glib webkitgtk-6.0 ublock-origin gst-plugins-base gst-plugins-good taglib
           lua fish jq curl librsvg ffmpeg neovim tmux
 
       - uses: actions/checkout@v5

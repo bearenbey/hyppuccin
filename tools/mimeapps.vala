@@ -23,7 +23,8 @@
  *
  * Files, Music, Videos and the viewer list their kind's types (install.sh), so they open
  * them until someone chooses another app. Notes lists none, so it never opens a text file
- * until it's chosen: it's offered here as `also`, and gets every type of the kind.
+ * until it's chosen: it's offered here as `also`, and gets every type of the kind. Browser
+ * is offered the same way, so links stay with the browser you use.
  * The viewer keeps out of the app drawer (NoDisplay), and so out of
  * the apps GIO shows: it's offered as `also` for images and PDFs. */
 namespace Mimeapps {
@@ -47,7 +48,7 @@ namespace Mimeapps {
         if (kinds_made == null)
             kinds_made = {
                 new Kind ("browser", {"x-scheme-handler/https", "x-scheme-handler/http", "text/html",
-                                      "application/xhtml+xml"}),
+                                      "application/xhtml+xml"}, {"hyppuccin-browser.desktop"}),
                 new Kind ("mail", {"x-scheme-handler/mailto"}),
                 new Kind ("folders", {"inode/directory"}, {"hyppuccin-files.desktop"}),
                 new Kind ("text", {"text/plain", "text/markdown"}, {"hyppuccin-notes.desktop"}),

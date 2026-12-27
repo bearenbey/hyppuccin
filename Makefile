@@ -17,6 +17,7 @@ GTK  = --pkg gtk4-layer-shell-0 --pkg gtk4 $(GLIB)
 DESKTOP_BASE = desktop/common.vala desktop/theme.vala tools/toml.vala
 DESKTOP_KIT  = $(DESKTOP_BASE) desktop/kit.vala desktop/panel.vala
 TOOLS_BASE   = $(DESKTOP_BASE) tools/term.vala tools/leadfile.vala tools/shortcuts.vala
+TESTS_LIB    = $(sort tests/lib.vala rice.vala tools/template.vala $(TOOLS_BASE) tools/toml.vala tools/shortcuts.vala)
 TUI          = $(DESKTOP_BASE) tools/tui.vala   # the kit in terminal cells (Notes, Files, Music, Videos, Logs)
 
 PROGRAMS :=

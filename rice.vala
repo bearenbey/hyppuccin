@@ -2216,7 +2216,7 @@ Templates use {{ … }} (Jinja2). In a template:
     // Sizes (DESIGN.md): hyppuccin's own UI takes every padding, margin, gap and text
     // size from rice.toml ([space], [size], font.size → type). These are the files that
     // draw it; the lock screen, the boot splash and other people's apps are exceptions.
-    public const string[] SIZED = {"desktop/*.vala", "settings/*.vala", "settings/pages/*.vala", "viewer/*.vala",
+    public const string[] SIZED = {"desktop/*.vala", "settings/*.vala", "settings/pages/*.vala", "viewer/*.vala", "browser/*.vala",
                                    "desktop/kit.css.tmpl"};
 
     public Regex PX_RE () {   // 12px (not {{ x }}px or {X}px)

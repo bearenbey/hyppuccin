@@ -96,6 +96,10 @@ check failed. A group that can't run here is skipped, and the last line counts t
                              "a folder's pictures in order, fitting and zooming, pictures and PDFs read, the words"));
             p.add (new Prog ("The viewer's window", "viewer-test", {"window"}, WINDOWS,
                              "the keys, the status line, what's drawn, changes on disk"));
+            p.add (new Prog ("Browser", "browser-test", {"core"}, Needs.NONE,
+                             "what's typed and where it goes, a site's name, the names downloads get"));
+            p.add (new Prog ("Browser's window", "browser-test", {"window"}, WINDOWS,
+                             "back and forward, the field, finding, zooming, downloads, permissions, new windows"));
             p.add (new Prog ("The desktop's data", "data-test", {}, Needs.BUS,
                              "battery, Bluetooth, brightness, keep-awake, media, night light, the bell, updates, "
                              + "the network, the app list, the screens"));

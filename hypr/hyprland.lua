@@ -572,6 +572,7 @@ bind("notes",             hl.dsp.exec_cmd(terminal .. " --class notes -e " .. bi
 bind("files",             hl.dsp.exec_cmd(terminal .. " --class files -e " .. bin .. "files"))
 bind("music",             hl.dsp.exec_cmd(terminal .. " --class music -e " .. bin .. "music"))
 bind("videos",            hl.dsp.exec_cmd(terminal .. " --class videos -e " .. bin .. "videos"))
+bind("browser",           hl.dsp.exec_cmd(bin .. "browser"))
 bind("logs",              hl.dsp.exec_cmd(terminal .. " --class logs -e " .. bin .. "logs"))
 bind("quick_note",        hl.dsp.exec_cmd(scripts .. "quicknote.sh"))
 bind("focus_mode",        hl.dsp.exec_cmd(scripts .. "focus.sh"))

@@ -243,6 +243,14 @@ namespace MimeappsTest {
                    line (list, "Default Applications", "text/plain") == "hyppuccin-notes.desktop"
                    && line (list, "Default Applications", "text/markdown") == "hyppuccin-notes.desktop",
                    read (list));
+            var links = kind ("browser");
+            check ("links: they stay with the browser that lists them, and Browser is offered",
+                   id_of (current (links)) == "fox.desktop" && string.joinv (", ", names (apps (links))) == "Browser, Fox",
+                   "%s; current %s".printf (string.joinv (", ", names (apps (links))), id_of (current (links))));
+            choose (links, find (apps (links), "hyppuccin-browser.desktop"));
+            check ("links: chosen, Browser opens them all", id_of (current (links)) == "hyppuccin-browser.desktop"
+                   && line (list, "Default Applications", "x-scheme-handler/http") == "hyppuccin-browser.desktop"
+                   && line (list, "Default Applications", "text/html") == "hyppuccin-browser.desktop", read (list));
             choose (text, find (apps (text), "editor.desktop"));
             check ("text: an editor that lists plain text opens Markdown too (a kind of text)",
                    line (list, "Default Applications", "text/plain") == "editor.desktop"
@@ -393,6 +401,8 @@ namespace MimeappsTest {
         var own = Path.build_filename (data, "applications");   // as install.sh writes them
         app (own, "hyppuccin-files", "Files", "inode/directory;");
         app (own, "hyppuccin-notes", "Notes", "");
+        app (own, "hyppuccin-browser", "Browser", "", "Categories=Network;WebBrowser;\n");
+        app (system, "fox", "Fox", "x-scheme-handler/https;x-scheme-handler/http;text/html;");
         app (own, "hyppuccin-music", "Music", string.joinv (";", kind ("music").types) + ";");
         app (own, "hyppuccin-videos", "Videos", string.joinv (";", kind ("video").types) + ";");
         // the viewer lists its types, and keeps out of the app drawer, as install.sh writes it

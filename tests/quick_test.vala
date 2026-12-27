@@ -436,7 +436,7 @@ esac
                                         "btop", "starship", "fish", "systemd", "dbus", "logind", "greetd", "tools", "VERSION"})
             FileUtils.symlink (QuickTest.at (d), c.in_it ("project/" + d));
         c.put ("project/gtk-4.0/gtk.css", "the project's\n");
-        foreach (var p in new string[] {"rice", "hyppuccin", "rice-settings", "aur", "notes", "files", "viewer", "music", "videos", "logs"})
+        foreach (var p in new string[] {"rice", "hyppuccin", "rice-settings", "aur", "notes", "files", "viewer", "browser", "music", "videos", "logs"})
             c.put ("project/bin/" + p, p == "rice" ? "#!/bin/sh\necho 'Everything is up to date'\n" : "", 0755);
         c.put ("project/wallpapers/hyppuccin-hacker-clean-catppuccin-mocha-4k.png", "png");
         c.put ("project/rice.toml", read (QuickTest.at ("rice.toml")));
@@ -844,7 +844,7 @@ exec REAL "$@"
         Lib.run ({"rm", "-rf", "--", c.in_it ("project/bin")});
         r = c.go ("project/install.sh", {"--dry-run"}, {"RUN_AS=1000"});
         check ("a dry run on a fresh clone warns about nothing a real one would have built, installed or copied by then", r.status == 0
-               && "and 11 commands into ~/.local/bin" in r.out_text && !("isn't linked" in r.out_text) && !("isn't installed" in r.out_text)
+               && "and 12 commands into ~/.local/bin" in r.out_text && !("isn't linked" in r.out_text) && !("isn't installed" in r.out_text)
                && !("aren't installed" in r.out_text) && !("wasn't found" in r.out_text), joined (findall ("(?m)^.*(Linked|linked|installed|found).*$", r.out_text)));
 
         c = install_computer ("install-packages");
@@ -1226,6 +1226,13 @@ exec REAL "$@"
                r.out_text + r.err_text);
         r = run ({"make", "-C", tree, "-n", "-B", "bin/logs", "CURDIR=/a b"}, null, null, 20);
         check ("the build takes a project folder with a space in it", "-o \"/a b/bin/logs\"" in r.out_text, r.out_text + r.err_text);
+        // an update builds before install.sh has brought WebKit: Browser waits for it, and the rest builds
+        var no_webkit = DirUtils.make_tmp ("hyppuccin-no-webkit-XXXXXX");
+        write (Path.build_filename (no_webkit, "pkg-config"), "#!/bin/sh\ncase \"$*\" in *webkitgtk*) exit 1;; esac\nexec /usr/bin/pkg-config \"$@\"\n", 0755);
+        r = run ({"env", "PATH=" + no_webkit + ":/usr/bin", "make", "-C", tree, "-n", "-B", "all"}, null, null, 20);
+        check ("without WebKit, everything but Browser is built", r.status == 0 && "bin/viewer" in r.out_text && !("bin/browser" in r.out_text),
+               last_lines (r));
+        run ({"rm", "-r", no_webkit});
         r = run ({"bash", "-c", "set -e; . \"$1\"; DRY=0; LOG=/nowhere/at/all.log; did one; did two; echo end", "_", at ("tools/term.sh")}, null, null, 10);
         check ("a log that can't be written is said once, and doesn't end the script", r.status == 0 && "end" in r.out_text
                && (r.out_text + r.err_text).split ("The log can't be written any more").length == 2, r.out_text + r.err_text);

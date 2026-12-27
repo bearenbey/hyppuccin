@@ -96,6 +96,7 @@ LOGIN=( greetd )                                # autologin into a locked Hyprla
 HEALTH=( udisks2 fwupd )                        # Settings → Health check: the drives' own health reports, firmware updates
 VIEWER=( glycin poppler-glib )                  # the viewer: pictures (glycin, which GTK reads them with too) and PDFs
 MUSIC=( gst-plugins-base gst-plugins-good gst-libav taglib )   # Music: plays MP3, FLAC, Ogg, Opus, WAV, AAC; reads their tags
+BROWSER=( webkitgtk-6.0 ublock-origin )           # Browser: WebKit draws the sites; uBlock Origin's lists keep ads out
 VIDEOS=( mpv )                                  # Videos: plays them
 LOOK=(      # fonts and icons
     ttf-ubuntu-nerd ttf-ubuntu-mono-nerd ttf-nerd-fonts-symbols
@@ -131,6 +132,7 @@ LINKS=(
     "bin/notes:$HOME/.local/bin/notes"   # Notes: writes and finds your notes, in the terminal
     "bin/files:$HOME/.local/bin/files"   # Files: finds, copies and moves your files, in the terminal
     "bin/viewer:$HOME/.local/bin/viewer"   # the viewer: shows a picture or a PDF
+    "bin/browser:$HOME/.local/bin/browser"   # Browser: opens a site
     "bin/music:$HOME/.local/bin/music"   # Music: plays your music, in the terminal
     "bin/videos:$HOME/.local/bin/videos"   # Videos: finds your videos and plays them in mpv, from the terminal
     "bin/logs:$HOME/.local/bin/logs"   # Logs: shows the logs hyppuccin keeps, in the terminal
@@ -306,7 +308,7 @@ if (( PACKAGES )); then
         ask=( --ask 4 )                     # 4 = ALPM_QUESTION_CONFLICT_PKG: yes, replace
     fi
     # base-devel and git: aur builds packages from the AUR with them
-    PKGS=( base-devel git "${HYPRLAND[@]}" "${BAR[@]}" "${VALA[@]}" "${SH[@]}" "${PRINT[@]}" "${LOGIN[@]}" "${HEALTH[@]}" "${VIEWER[@]}" "${MUSIC[@]}" "${VIDEOS[@]}" "${LOOK[@]}" )
+    PKGS=( base-devel git "${HYPRLAND[@]}" "${BAR[@]}" "${VALA[@]}" "${SH[@]}" "${PRINT[@]}" "${LOGIN[@]}" "${HEALTH[@]}" "${VIEWER[@]}" "${MUSIC[@]}" "${VIDEOS[@]}" "${BROWSER[@]}" "${LOOK[@]}" )
     mapfile -t new < <(pacman -T "${PKGS[@]}" 2>/dev/null || true)   # the ones not installed yet
     live sudo pacman -Syu --needed --noconfirm "${ask[@]}" "${PKGS[@]}" ||
         die "pacman couldn't install the packages. Fix what it says above, then run install.sh again."
@@ -521,6 +523,9 @@ desktop_entry hyppuccin-logs "Logs" "Shows the logs hyppuccin keeps" "kitty --cl
 pictures="image/png;image/jpeg;image/gif;image/webp;image/bmp;image/tiff;image/svg+xml;image/avif;image/heif;image/jxl"
 desktop_entry hyppuccin-viewer "Viewer" "Shows a picture or a PDF" "$(exec_path "$ROOT/bin/viewer") %f" \
     image-viewer "Graphics;Viewer;" rice.viewer "MimeType=$pictures;application/pdf;" "NoDisplay=true"
+# Browser lists no types, so links keep opening where they do: Settings → Default apps offers it
+desktop_entry hyppuccin-browser "Browser" "Opens a site, to look something up and read it" "$(exec_path "$ROOT/bin/browser") %u" \
+    web-browser "Network;WebBrowser;" rice.browser
 desktop_entry hyppuccin-quick-note "Quick note" "Write something down. It goes in quicknotes.md, in your notes" \
     "$(exec_path "$tools/quicknote.sh")" accessories-notes "Utility;" quicknote
 desktop_entry hyppuccin-focus-mode "Focus mode" "Hides the bar and the gaps, and silences notifications. Open it again, and they come back" \

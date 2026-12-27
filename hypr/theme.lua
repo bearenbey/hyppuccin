@@ -133,6 +133,7 @@ M.shortcuts = {
     files = { desc = "Tools|Files", keys = {  } },
     music = { desc = "Tools|Music", keys = {  } },
     videos = { desc = "Tools|Videos", keys = {  } },
+    browser = { desc = "Tools|Browser", keys = {  } },
     logs = { desc = "Tools|Logs", keys = {  } },
     quick_note = { desc = "Tools|Quick note", keys = {  } },
     focus_mode = { desc = "Tools|Focus mode", keys = {  } },

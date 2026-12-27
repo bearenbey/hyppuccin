@@ -159,6 +159,7 @@ namespace Shortcuts {
             S ("files", "", "Tools|Files"),
             S ("music", "", "Tools|Music"),
             S ("videos", "", "Tools|Videos"),
+            S ("browser", "", "Tools|Browser"),
             S ("logs", "", "Tools|Logs"),
             S ("quick_note", "", "Tools|Quick note"),
             S ("focus_mode", "", "Tools|Focus mode"),

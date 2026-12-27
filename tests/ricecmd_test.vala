@@ -664,10 +664,10 @@ void rice_check (string tree) {
     FileUtils.unlink (root + "/tools/planted.vala");
 
     // sizes typed into a file that draws the UI: Vala (desktop/, settings/ and its pages,
-    // viewer/), the kit's CSS; in tools/ only the colours count
+    // viewer/, browser/), the kit's CSS; in tools/ only the colours count
     var planted = PLANTED_VALA.replace ("\"C1\"", "\"" + colour + "\"").replace ("\"C2\"", "\"" + hypr + "\"")
                               .replace ("TQ", "\"\"\"");
-    foreach (var file in new string[] {"desktop/zz.vala", "settings/zz.vala", "settings/pages/zz.vala", "viewer/zz.vala", "tools/zz.vala"})
+    foreach (var file in new string[] {"desktop/zz.vala", "settings/zz.vala", "settings/pages/zz.vala", "viewer/zz.vala", "browser/zz.vala", "tools/zz.vala"})
         save (Path.build_filename (root, file), planted);
     save (root + "/desktop/kit.css.tmpl", PLANTED_CSS);
     var sizes = said (() => { exit_status = Rice.cmd_check (); });
@@ -678,7 +678,7 @@ void rice_check (string tree) {
         both += n;
     foreach (var n in colours)
         both += n;
-    foreach (var file in new string[] {"desktop/zz.vala", "settings/zz.vala", "settings/pages/zz.vala", "viewer/zz.vala", "tools/zz.vala"}) {
+    foreach (var file in new string[] {"desktop/zz.vala", "settings/zz.vala", "settings/pages/zz.vala", "viewer/zz.vala", "browser/zz.vala", "tools/zz.vala"}) {
         var want = file.has_prefix ("tools/") ? colours : both;
         var got = flagged (sizes.out_text, file);
         string[] missed = {}, wrong = {};
@@ -700,7 +700,7 @@ void rice_check (string tree) {
            "  desktop/zz.vala:4: Box (Gtk.Orientation.VERTICAL, 8) (use a value from rice.toml, DESIGN.md)\n" in sizes.out_text
            && "  desktop/zz.vala:24: 12px (use a value from rice.toml, DESIGN.md)\n" in sizes.out_text
            && "  desktop/kit.css.tmpl:1: 3px (use a value from rice.toml, DESIGN.md)\n" in sizes.out_text, sizes.out_text);
-    foreach (var file in new string[] {"desktop/zz.vala", "settings/zz.vala", "settings/pages/zz.vala", "viewer/zz.vala", "tools/zz.vala",
+    foreach (var file in new string[] {"desktop/zz.vala", "settings/zz.vala", "settings/pages/zz.vala", "viewer/zz.vala", "browser/zz.vala", "tools/zz.vala",
                                        "desktop/kit.css.tmpl"})
         FileUtils.unlink (Path.build_filename (root, file));
 

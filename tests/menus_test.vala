@@ -311,8 +311,8 @@ void drawer_tools () {
     foreach (var cmd in named.get_values ()) {
         var script = cmd.split (" ")[0];
         var path = Path.build_filename (tree, "hypr/scripts", script);
-        if (script == "$ROOT/bin/desktop") {   // the desktop's own: desktop screenshot region
-            path = Path.build_filename (tree, "bin/desktop");
+        if (script.has_prefix ("$ROOT/bin/")) {   // a program of its own: desktop screenshot region, browser
+            path = Path.build_filename (tree, script.substring (6));
         } else if (script == "kitty") {   // a program in the terminal: kitty … -e $ROOT/bin/NAME
             var at = cmd.index_of (" -e $ROOT/");
             var words = cmd.substring (at >= 0 ? at + 10 : 0).split (" ");

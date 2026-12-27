@@ -2,12 +2,12 @@
 
 Everything hyppuccin draws itself follows this page. The bar and its drawers,
 Settings, the menus, the notifications, the volume pop-up, the lock screen, the
-terminal apps, the viewer, the website at hyppuccin.org, and the programs behind
-them all. First, what hyppuccin won't do, because anything new meets it first.
-Then who changes hyppuccin, the principles, and the rules for programs. Then the
-values, the icons and the words, and the kit they make. Then the places that
-differ and why, how to build something new, and the website. And last, what
-doesn't follow this page yet.
+terminal apps, the viewer, Browser, the website at hyppuccin.org, and the
+programs behind them all. First, what hyppuccin won't do, because anything new
+meets it first. Then who changes hyppuccin, the principles, and the rules for
+programs. Then the values, the icons and the words, and the kit they make. Then
+the places that differ and why, how to build something new, and the website. And
+last, what doesn't follow this page yet.
 
 **The rule:** what's new is made from what's here. When a piece is missing, it
 comes here first, then into the kit, and only then into use. When a rule is in
@@ -144,6 +144,7 @@ hyppuccin's words, each with what it means here. Thank you, GNOME design team.
     music. Videos finds your videos and plays them in mpv. Logs shows the logs
     hyppuccin keeps.
   - The viewer shows a picture or a PDF.
+  - Browser opens a site, for looking something up and reading it.
 
   When a feature needs a second subject, it gets a drawer or a Settings page of
   its own.
@@ -165,6 +166,7 @@ flowchart TD
     job -- "finding something<br>and going there" --> menu["A menu"]
     job -- "work that fits<br>in text and lists" --> terminal["A terminal app"]
     job -- "showing a picture<br>or a PDF" --> viewer["The viewer"]
+    job -- "looking something up<br>on a site" --> browser["Browser"]
     bar -. "a click opens more" .-> drawer
     drawer -. "rare actions" .-> settings
 ```
@@ -206,6 +208,9 @@ flowchart TD
     picture in its folder, or page, Home and End to the first and the last, and
     Ctrl + plus, Ctrl + minus and Ctrl + 0 zoom in, zoom out and fit, as in a
     browser.
+  - In Browser, keys are the ones browsers share: Ctrl + L goes to the field,
+    Ctrl + F finds in the page, Ctrl + D bookmarks it, Ctrl + R loads it again,
+    Ctrl + N opens a window, and Alt + Left and Alt + Right go back and forward.
   - In Notes, text keys do what they do in any text field: Shift + an arrow
     selects, Ctrl + A selects all, Ctrl + C, Ctrl + X and Ctrl + V copy, cut and
     paste, Ctrl + F finds, and Ctrl + Y redoes (kitty keeps Ctrl + Shift + Z for
@@ -283,10 +288,10 @@ flowchart TD
 
 Behind every surface is a program: the ones in `hypr/scripts/`, `desktop/`,
 `tools/` and `plymouth/`, `rice`, `hyppuccin`, the installers, Settings, Notes,
-Files, Music, Videos, Logs, the viewer and the tests. Eight rules shape them,
-and the rules are older than all of it: the
-[Unix philosophy](https://en.wikipedia.org/wiki/Unix_philosophy). The first four
-come from Dennis Ritchie and Ken Thompson's 1974 paper, *The UNIX Time-Sharing
+Files, Music, Videos, Logs, the viewer, Browser and the tests. Eight rules shape
+them, and the rules are older than all of it: the [Unix
+philosophy](https://en.wikipedia.org/wiki/Unix_philosophy). The first four come
+from Dennis Ritchie and Ken Thompson's 1974 paper, *The UNIX Time-Sharing
 System*: its three design considerations, the first in two parts. The other four
 come from the foreword Doug McIlroy, E. N. Pinson and B. A. Tague wrote for the
 Bell System Technical Journal's Unix issue (1978). They're here in hyppuccin's
@@ -415,9 +420,9 @@ but the themes, their palettes, `rice.toml` and `rice` itself. Plain black and
 white pass: they make a shade darker or lighter, and light in a picture, and
 nothing in the UI is typed in them. It reports a typed size in the files that
 draw hyppuccin's own UI: the Vala of the bar's programs, the drawers, the menus,
-the notifications, the volume pop-up, Settings and the viewer, Pango markup
-included, and the kit's CSS (`desktop/kit.css.tmpl`). It can't see a number
-inside a drawing, or in a template's maths, so those take a read.
+the notifications, the volume pop-up, Settings, the viewer and Browser, Pango
+markup included, and the kit's CSS (`desktop/kit.css.tmpl`). It can't see a
+number inside a drawing, or in a template's maths, so those take a read.
 
 ```mermaid
 flowchart LR
@@ -425,7 +430,7 @@ flowchart LR
     commands["rice set, rice theme,<br>rice wallpaper"] --> lead
     lead[("rice.toml:<br>every shared value")] --> apply["rice apply,<br>which reloads what's running"]
     apply -- "draws the templates" --> configs["The lock screen, Hyprland,<br>kitty, tmux"]
-    apply -- "draws theme.ini and kit.css" --> kit["The kit (kit.vala):<br>the bar, drawers, menus,<br>notifications, the volume pop-up,<br>Settings and the viewer"]
+    apply -- "draws theme.ini and kit.css" --> kit["The kit (kit.vala):<br>the bar, drawers, menus,<br>notifications, the volume pop-up,<br>Settings, the viewer and Browser"]
     apply -- "sets their own theming" --> apps["GTK and Qt apps"]
     check["rice check"] -. "a colour or size typed<br>by hand is a bug" .-> configs
     check -.-> kit
@@ -687,20 +692,23 @@ pieces on top in `settings/ui.vala`. The menus are built from it too
 `Kit.notice_css ()`. Each piece there looks like its twin in the drawers. The
 volume pop-up is built from the GTK kit (`osd.vala`). The viewer is a Window
 with a Status line under it that names the file, and an Empty state when a file
-can't be shown. Notes, Files, Music, Videos and Logs draw the same pieces in
-terminal cells (`tools/tui.vala`). Notes' list, Music's list, Videos' list,
-Logs' list and each of Files' panes is a Menu. Music's views are Linked pills
-beside its search field. A Slider shows where the song is. A playlist is named
-in a Text field, in its own row. A pane sits in a rounded box, `accent` round
-the one in use and `surface` round the other, as tmux and Hyprland draw theirs.
-An empty folder is an Empty state, and a long copy a Meter. Deleting from the
-Trash can't be undone, so it's a Confirm pill. The line above the last is a
-Status line with Undo, and the last line a Key bar. F1 opens a Cheatsheet.
+can't be shown. Browser is a Window too: back, forward, a Text field and its
+buttons on top, the page, and a Status line under it. Clearing what sites left
+can't be undone, so it's a Confirm pill. Notes, Files, Music, Videos and Logs
+draw the same pieces in terminal cells (`tools/tui.vala`). Notes' list, Music's
+list, Videos' list, Logs' list and each of Files' panes is a Menu. Music's views
+are Linked pills beside its search field. A Slider shows where the song is. A
+playlist is named in a Text field, in its own row. A pane sits in a rounded box,
+`accent` round the one in use and `surface` round the other, as tmux and
+Hyprland draw theirs. An empty folder is an Empty state, and a long copy a
+Meter. Deleting from the Trash can't be undone, so it's a Confirm pill. The line
+above the last is a Status line with Undo, and the last line a Key bar. F1 opens
+a Cheatsheet.
 
 | Piece | Use it for | Where | Built from |
 |---|---|---|---|
 | Surface | anything floating | `.panel` (the drawers, the menus, the notifications, the volume pop-up), bar `tooltip`/`menu` | glass layer, radius, padding `l`; a tooltip has the Inset, the bar's `menu` `xs` around its items |
-| Window | an app's window (Settings, the viewer) | class `root` | `base` as glass, blur, the UI font at `body` |
+| Window | an app's window (Settings, the viewer, Browser) | class `root` | `base` as glass, blur, the UI font at `body` |
 | Menu | finding something and going there | `menu.vala` (`.panel.menu`) | a surface with a `border_hi` edge and text at `large`, in the middle of the screen: a search field that counts matches, a `muted` line of its own (the power menu's uptime), then rows or tiles |
 | Notification | what an app has to tell | `Popups.NoticeBox`, on screen (`popups.vala`) and in the notification centre (`centre.vala`) | a surface on screen, a card in the centre. Its urgency is a 2px mark on the left: `teal`, `border_hi` when it's low, `red` on `critical_bg` when it's critical. A picture or an app icon, a `large` bold title, the text, a meter, its actions as pills. Its close button shows under the pointer. On screen, it puts the notification away, and the centre keeps it |
 | Header | the top line of a drawer | `Panel.header` | `teal` glyph, caption, `muted` text on the right |
@@ -862,6 +870,11 @@ its reason:
 - **What the viewer shows** is the file's own: a picture as it is (square
   corners, and its first frame when it moves), and a PDF's pages on white
   paper, as they'd print, each with a 1px `border` edge.
+- **What Browser shows** is the site's own: its colours, type and shapes. With
+  dark websites on, Browser darkens a site that has no dark look, and leaves its
+  pictures as they are. The bookmark list and Browser's settings lie over the
+  site, so they're solid `base`, not glass: a site can be white, and their text
+  has to stay readable.
 - **Other people's apps** (Firefox, Qt and GTK apps) get colours, fonts and
   sizes through their own theming. Their layout is their own.
 
@@ -871,7 +884,7 @@ its reason:
 1. **Check it against [the won't-do list](#what-hyppuccin-wont-do).** If it
    breaks one, it doesn't get built.
 2. **Pick the surface** by its job: bar, drawer, Settings, a menu, a terminal
-   app or the viewer, or none at all when a command will do
+   app, the viewer or Browser, or none at all when a command will do
    ([Programs](#programs)).
 3. **Write its program by [the rules for programs](#programs):** one job, output
    another program can read, arguments before questions.
