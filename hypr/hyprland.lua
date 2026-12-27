@@ -262,11 +262,13 @@ hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
 
 -- Text: FreeType's stem darkening thickens thin strokes a little before smoothing,
 -- so light text on the dark glass reads fuller at ~90 DPI (GTK, Qt, kitty, browsers).
--- darkening-parameters: stem width → how much darker, in 1/1000 px; a little more than
+-- darkening-parameters: stem width → how much darker, in 1/1000 px; more than
 -- FreeType's own (500,400,1000,275,1667,275,2333,0), for the weight macOS gives text.
+-- The last pairs are for wide stems: headings, and all text at scale 2.
+-- 500 is the most FreeType takes; one value above it and the whole line is ignored.
 -- It needs slight hinting (fonts.conf): with none, FreeType skips the darkening.
 -- The services systemd starts (the notifications, the password pop-up) get it at login (AUTOSTART).
-local darken = "darkening-parameters=500,500,1000,450,1667,400,2333,100"
+local darken = "darkening-parameters=500,500,1000,500,1667,450,2333,250"
 hl.env("FREETYPE_PROPERTIES", "autofitter:no-stem-darkening=0 cff:no-stem-darkening=0"
     .. " autofitter:" .. darken .. " cff:" .. darken)
 
@@ -555,15 +557,14 @@ bind("wallpaper", hl.dsp.exec_cmd(desktop .. "wallpapers"))
 bind("vpn_check", hl.dsp.exec_cmd(scripts .. "popup.sh vpncheck 'VPN check' " .. scripts .. "vpncheck.sh --popup"))
 
 -- The tools: in the app drawer (install.sh writes their entries), no key unless you
--- give one. Screenshots go to ~/Pictures/Screenshots and the clipboard; satty
--- (satty/config.toml) draws on one. Notes (bin/notes) writes and finds your notes in
+-- give one. Screenshots (desktop/screenshot.vala) go to ~/Pictures/Screenshots and the
+-- clipboard. Notes (bin/notes) writes and finds your notes in
 -- kitty; the quick note is a floating Notes, appended to quicknotes.md (window rule
 -- "quicknote"); focus mode hides the bar, the gaps and notifications.
-local shot = scripts .. "screenshot.sh "
+local shot = bin .. "desktop screenshot "
 bind("screenshot_region", hl.dsp.exec_cmd(shot .. "region"))
 bind("screenshot_window", hl.dsp.exec_cmd(shot .. "window"))
 bind("screenshot_screen", hl.dsp.exec_cmd(shot .. "screen"))
-bind("screenshot_draw",   hl.dsp.exec_cmd(shot .. "draw"))
 bind("clipboard_history", hl.dsp.exec_cmd(desktop .. "clipboard"))
 bind("emoji",             hl.dsp.exec_cmd(desktop .. "emoji"))
 bind("calculator",        hl.dsp.exec_cmd(desktop .. "calculator"))
@@ -689,9 +690,6 @@ for _, w in ipairs({
     -- rule name              class                    size (own size: a window's first size)
     { "float-portal-pickers", "^(xdg-desktop-portal-gtk|hyprpolkitagent)$" },
     { "vpncheck",             "^vpncheck$",            "760 560" },    -- VPN check (Super + D)
-    -- screenshot annotation: its toolbars float over the image,
-    -- so small regions get room around them
-    { "satty",                "^com.gabm.satty$",      min_size = "1000 600" },
     { "quicknote",            "^quicknote$",           "720 420" },    -- quick note
     { "sysupdate",            "^sysupdate$",           "980 640" },    -- system update (the bar)
     { "rice-popup",           "^rice-popup$",          "900 560" },    -- Settings' sudo commands, passwd, virus scan
@@ -699,5 +697,5 @@ for _, w in ipairs({
     { "health-popups",        "^(sysmon|healthlog)$",  "1200 760" },   -- btop and the logs: the health drawer, Settings → Health check
 }) do
     hl.window_rule({ name = w[1], match = { class = w[2] }, float = true, center = true,
-                     size = w[3], min_size = w.min_size })
+                     size = w[3] })
 end

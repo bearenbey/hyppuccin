@@ -262,9 +262,8 @@ flowchart TD
   the status line under the control, or the icon in the bar. A notification is
   only for when they're looking somewhere else: a job that finished in the
   background, a change from outside (a monitor plugged in), or a problem. Only a
-  critical battery may blink. A screenshot keeps hyprshot's own "saved"
-  notification, because nothing else on screen shows that it worked. One drawn
-  on in satty keeps satty's, and hyprshot stays silent.
+  critical battery may blink. A screenshot has a notification when it's saved,
+  because nothing else on screen shows that it worked.
 
 ```mermaid
 flowchart TD
@@ -342,7 +341,7 @@ Doug McIlroy, E. N. Pinson and B. A. Tague.
 ### One program, one job
 
 - **A program does one job, and does it well.** `setwall.sh` sets the wallpaper,
-  `vpncheck.sh` checks the VPN, and `screenshot.sh` takes screenshots. A command
+  `vpncheck.sh` checks the VPN, and `focus.sh` turns focus mode on and off. A command
   with subcommands keeps to one subject: `rice` is the look and the shared
   settings, `hyppuccin` is the desktop's own code (its updates,
   `hyppuccin doctor`, `hyppuccin fetch`, the login screen). Settings is one app,
@@ -588,7 +587,8 @@ pop-up near its bottom.
 - **Lines are 1px:** outlines, hairlines and card edges. A text field in focus
   turns its 1px edge `accent`. **Marks are 2px:** selection marks, the focus
   mark of a list row, the focus ring of a button, a switch or a slider, the
-  notification urgency stripe. Window borders follow `layout.border_size`.
+  notification urgency stripe, the mark round what a screenshot takes. Window
+  borders follow `layout.border_size`.
 - **Depth comes from glass.** Floating surfaces sit on the wallpaper in layers:
 
   | Layer | Look |
@@ -728,6 +728,7 @@ Status line with Undo, and the last line a Key bar. F1 opens a Cheatsheet.
 | Form | fields that make one new thing together (Launcher's "Add your own", Security's "Allow a port") | `Ui.group` with a main action | rows of fields and switches; nothing happens until the main action |
 | List row (GtkListBox) | a row you pick with the keyboard | `row` with class `item` | like an item; hover, and keyboard selection as in [States](#states) |
 | Tile | one of a few big choices in a grid (the app drawer, the power menu, the wallpaper picker) | `menu.vala` (`gridview`) | an app icon (`icon_lg`), a picture or a `title` glyph, its name under it; a 2px edge, `accent` when chosen by key; the power menu's are controls (`header` fill) |
+| Screenshot mark | picking a region or a window to take | `Screenshot.Picker` (`screenshot.vala`) | a see-through layer over every screen, with a 2px `accent` mark round what's picked. It's gone before the picture is taken |
 | Dropdown | one of many | `Ui.dropdown`, `Ui.choice` | like a pill; a set width is in em (`em=`) |
 | Disclosure | rows shown on request | `Ui.disclosure` | a row with a chevron |
 | Drawer in a page | a bar drawer's own view inside Settings (Brightness on Displays, the Night light page) | `Ui.framed`, `Ui.live_page` with `frame` true | the drawer's view as a group; its own header names it, so no caption; its sliders 20 em, at the right |

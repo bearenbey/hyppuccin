@@ -152,7 +152,6 @@ namespace Shortcuts {
             S ("screenshot_region", "", "Tools|Region screenshot"),
             S ("screenshot_window", "", "Tools|Window screenshot"),
             S ("screenshot_screen", "", "Tools|Full screenshot"),
-            S ("screenshot_draw", "", "Tools|Draw on screenshot"),
             S ("clipboard_history", "", "Tools|Clipboard history"),
             S ("emoji", "", "Tools|Emoji"),
             S ("calculator", "", "Tools|Calculator"),

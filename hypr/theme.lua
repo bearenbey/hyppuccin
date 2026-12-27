@@ -126,7 +126,6 @@ M.shortcuts = {
     screenshot_region = { desc = "Tools|Region screenshot", keys = {  } },
     screenshot_window = { desc = "Tools|Window screenshot", keys = {  } },
     screenshot_screen = { desc = "Tools|Full screenshot", keys = {  } },
-    screenshot_draw = { desc = "Tools|Draw on screenshot", keys = {  } },
     clipboard_history = { desc = "Tools|Clipboard history", keys = {  } },
     emoji = { desc = "Tools|Emoji", keys = {  } },
     calculator = { desc = "Tools|Calculator", keys = {  } },

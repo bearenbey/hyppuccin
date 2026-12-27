@@ -4,8 +4,8 @@
  * half loads no GTK, so a held volume key stays quick. */
 
 const string HELP = """desktop runs hyppuccin's own desktop pieces: the bar, its drawers, the
-volume pop-up and the menus. Other programs reach it on the session bus, as
-org.hyppuccin.Desktop.
+volume pop-up, the menus and the screenshots. Other programs reach it on the session
+bus, as org.hyppuccin.Desktop.
 
   desktop                 run it (one at a time: a second one stops at once)
   desktop show volume     show the volume pop-up (the volume keys, after wpctl)
@@ -15,6 +15,10 @@ org.hyppuccin.Desktop.
   desktop show DRAWER     open a drawer, or close it if it's open: audio, battery,
                           bright, bt, clock, health, idle, media, net, night,
                           updates, weather
+  desktop screenshot region   drag over a region: it's saved as a PNG in
+                              Pictures/Screenshots, and copied (Esc: no picture)
+  desktop screenshot window   click a window: the same
+  desktop screenshot screen   the screen in use: the same
   desktop hide bar        hide the bar and give its room to the windows (focus mode)
   desktop show bar        bring it back
   desktop hide drawer     close the open drawer, if there is one
@@ -70,6 +74,8 @@ int main (string[] argv) {
     if (args.length == 2 && (args[0] == "show" || args[0] == "hide") && args[1] == "bar")
         return answer (call (args[0] == "show" ? "Show" : "Hide", "bar"),
                        "it isn't running, so there's no bar to %s.".printf (args[0]));
+    if (args.length == 2 && args[0] == "screenshot" && args[1] in Names.SCREENSHOTS)
+        return answer (call ("Screenshot", args[1]), "it isn't running, so there's no screenshot.");
     if (cmd == "hide drawer")
         return answer (call ("Hide", "drawer"), "it isn't running, so there's no drawer to close.");
     if (cmd == "reload")

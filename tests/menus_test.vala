@@ -311,7 +311,9 @@ void drawer_tools () {
     foreach (var cmd in named.get_values ()) {
         var script = cmd.split (" ")[0];
         var path = Path.build_filename (tree, "hypr/scripts", script);
-        if (script == "kitty") {   // a program in the terminal: kitty … -e $ROOT/bin/NAME
+        if (script == "$ROOT/bin/desktop") {   // the desktop's own: desktop screenshot region
+            path = Path.build_filename (tree, "bin/desktop");
+        } else if (script == "kitty") {   // a program in the terminal: kitty … -e $ROOT/bin/NAME
             var at = cmd.index_of (" -e $ROOT/");
             var words = cmd.substring (at >= 0 ? at + 10 : 0).split (" ");
             script = at >= 0 ? words[0] : cmd.dup ();
@@ -327,12 +329,10 @@ void drawer_tools () {
             long_names += n;
     check ("…with a name the drawer shows whole (18 characters)", long_names.length == 0, joined (long_names));
 
-    // the scripts, in a copy of their own with stand-ins for hyprshot, satty and the desktop
+    // the scripts, in a copy of their own with a stand-in for the desktop
     var bins = base_dir + "/drawer/bin", drawer_calls = base_dir + "/drawer/calls";
     var home = base_dir + "/drawer/home", mini = base_dir + "/drawer/tree";
     var log = "echo \"$(basename \"$0\") $*\" >> %s\n".printf (drawer_calls);
-    stand_in (bins, "hyprshot", log);
-    stand_in (bins, "satty", log + "cat >/dev/null\n");
     stand_in (mini + "/bin", "desktop", log);   // pick.sh's: never the real one, never your screen
     DirUtils.create_with_parents (home, 0755);
     try {
@@ -349,21 +349,6 @@ void drawer_tools () {
         check ("the scripts are copied", false, e.message);
         return;
     }
-    var shots = "-o %s/Pictures/Screenshots ".printf (home);
-    string[,] cases = {{"screenshot.sh region", "hyprshot " + shots + "-m region", "", "region"},
-                       {"screenshot.sh window", "hyprshot " + shots + "-m window", "", "window"},
-                       {"screenshot.sh screen", "hyprshot " + shots + "-m active -m output", "", "active -m output"},
-                       {"screenshot.sh draw", "hyprshot -m region --raw", "satty --filename -", "satty draws on a region"}};
-    for (var i = 0; i < cases.length[0]; i++) {
-        string err;
-        string[] noted;
-        var code = run_script (mini, bins, home, drawer_calls, cases[i, 0], out err, out noted);
-        string[] want = {cases[i, 1]};
-        if (cases[i, 2] != "")
-            want += cases[i, 2];
-        check (@"$(cases[i, 0]): $(cases[i, 3])", code == 0 && same (sorted_copy (noted), sorted_copy (want)),
-               @"exit $code, ran $(joined (noted))");
-    }
     foreach (var menu in new string[] {"clipboard", "emoji", "calculator"}) {
         string err;
         string[] noted;
@@ -372,7 +357,7 @@ void drawer_tools () {
                && noted[0] == @"desktop show $menu",
                @"exit $code, ran $(joined (noted))");
     }
-    foreach (var cmd in new string[] {"screenshot.sh", "pick.sh"}) {
+    foreach (var cmd in new string[] {"pick.sh"}) {
         string err;
         string[] noted;
         var code = run_script (mini, bins, home, drawer_calls, cmd, out err, out noted);

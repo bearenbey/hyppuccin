@@ -10,6 +10,8 @@ namespace Names {
     public const string[] DRAWERS = {"audio", "battery", "bright", "bt", "clock", "health", "idle", "media", "net",
                                      "night", "updates", "weather"};
 
+    public const string[] SCREENSHOTS = {"region", "window", "screen"};
+
     public bool shows (string what) {
         return what in POPUPS || what in MENUS || what in DRAWERS;
     }

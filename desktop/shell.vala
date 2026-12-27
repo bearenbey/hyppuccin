@@ -1,6 +1,6 @@
 /* The desktop's resident half, which `desktop` starts at login: the
  * bar (bar.vala), its drawers (drawers.vala), the volume pop-up (osd.vala) and the menus
- * (menus.vala), each built once, in one process. Other programs reach it on the session
+ * (menus.vala), each built once, and the screenshots (screenshot.vala), in one process. Other programs reach it on the session
  * bus, as org.hyppuccin.Desktop: `desktop --help` says how. One at a time: a second one
  * stops at once. */
 
@@ -32,6 +32,13 @@ public class Front : Object {
         }
     }
 
+    public void screenshot (string what) throws DesktopError, DBusError, IOError {
+        Common.event ("ASKED screenshot " + what);
+        if (!(what in Names.SCREENSHOTS))
+            throw new DesktopError.UNKNOWN ("No screenshot called %s.", what);
+        own.shots.take (what);
+    }
+
     public void hide (string what) throws DesktopError, DBusError, IOError {
         Common.event ("ASKED hide " + what);
         if (what == "bar")
@@ -56,7 +63,8 @@ public class Front : Object {
 
 namespace DesktopShell {
     const string DOC = """
-desktop-shell is the desktop: the bar, its drawers, the menus and the volume pop-up.
+desktop-shell is the desktop: the bar, its drawers, the menus, the volume pop-up and the
+screenshots.
 
   desktop-shell           run it (the session starts it at login, through desktop)
   desktop-shell --help    this text
@@ -72,12 +80,14 @@ One runs at a time. desktop --help says how to reach the running one.
         public DBusConnection conn;
         public Osd.Popup popup;
         public Menus.Menus menus;
+        public Screenshot.Taker shots;
         public Drawers.Drawers drawers;
         public Bar.Bars? bars = null;
 
         public Pieces (Gtk.Application app) {
             popup = new Osd.Popup (app);
             menus = new Menus.Menus (app);
+            shots = new Screenshot.Taker (app);
             drawers = new Drawers.Drawers (app);
             GLib.Idle.add (menus.warm);   // the app drawer, ready before it's asked for
         }

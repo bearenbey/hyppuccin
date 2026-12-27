@@ -432,7 +432,7 @@ esac
     Computer install_computer (string name) throws Error {
         var c = new Computer (name);
         c.take ("install.sh", "project/install.sh");
-        foreach (var d in new string[] {"hypr", "satty", "kitty", "nvim", "tmux", "hyprpolkitagent", "gtk-3.0", "qt6ct",
+        foreach (var d in new string[] {"hypr", "kitty", "nvim", "tmux", "hyprpolkitagent", "gtk-3.0", "qt6ct",
                                         "btop", "starship", "fish", "systemd", "dbus", "logind", "greetd", "tools", "VERSION"})
             FileUtils.symlink (QuickTest.at (d), c.in_it ("project/" + d));
         c.put ("project/gtk-4.0/gtk.css", "the project's\n");
@@ -562,6 +562,19 @@ esac
                && read (c.in_it ("old-apps")) == "rofi-calc\nrofi-emoji\nrofi\n", last_lines (r) + read (c.in_it ("old-apps")));
         check ("…and hyppuccin's old link to a folder that's gone goes too", !FileUtils.test (c.in_it ("home/ann/.config/waybar"), FileTest.IS_SYMLINK)
                && read (c.in_it ("home/ann/.config/rofi/config.rasi")) == "mine\n");
+        // Draw on screenshot, and satty's folder, went in 3.03
+        var satty = c.in_it ("home/ann/.config/satty");
+        var drawing = "home/ann/.local/share/applications/hyppuccin-screenshot-draw.desktop";
+        FileUtils.symlink (c.in_it ("project/satty"), satty);
+        c.put (drawing, "[Desktop Entry]\nExec=" + c.in_it ("home/ann/.config") + "/hypr/scripts/screenshot.sh draw\n");
+        r = c.go ("project/install.sh", {}, {"RUN_AS=1000"});
+        check ("Draw on screenshot leaves the app drawer, and hyppuccin's link to satty's old folder goes", r.status == 0
+               && !FileUtils.test (satty, FileTest.IS_SYMLINK) && !FileUtils.test (c.in_it (drawing), FileTest.EXISTS), last_lines (r));
+        c.put ("home/ann/.config/satty/config.toml", "mine\n");
+        c.put (drawing, "[Desktop Entry]\nExec=satty --filename -\n");
+        r = c.go ("project/install.sh", {}, {"RUN_AS=1000"});
+        check ("…and a satty folder or an entry of your own stays", r.status == 0 && FileUtils.test (satty + "/config.toml", FileTest.EXISTS)
+               && FileUtils.test (c.in_it (drawing), FileTest.EXISTS), last_lines (r));
         c.put ("old-apps", "waybar\n");
         r = c.go ("project/install.sh", {}, {"RUN_AS=1000"});
         check ("…and a waybar you install later stays", r.status == 0 && !c.called (removes) && read (c.in_it ("old-apps")) == "waybar\n",

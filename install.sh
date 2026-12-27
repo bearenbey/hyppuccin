@@ -70,7 +70,7 @@ done
 # Everything the desktop's configs, shortcuts and scripts call.
 
 HYPRLAND=(  # the session, and what its config starts or binds
-    hyprland hypridle hyprlock hyprpaper hyprshot hyprshutdown hyprsunset
+    hyprland hypridle hyprlock hyprpaper hyprshutdown hyprsunset
     hyprpolkitagent polkit xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
     xdg-user-dirs kitty tmux qt6ct
     cliphist wl-clipboard libnotify desktop-file-utils
@@ -78,7 +78,7 @@ HYPRLAND=(  # the session, and what its config starts or binds
     libqalculate   # the calculator menu (qalc)
     neovim      # the editor (nvim/, hyppuccin's own setup)
     ripgrep fd tree-sitter-cli unzip   # Neovim: search in files, find files, syntax parsers, Mason
-    satty       # screenshot annotation
+    grim        # screenshots: reads the screen
     btop        # the system monitor the health drawer opens
     less        # the health drawer's and Settings' lists of errors
 )
@@ -113,7 +113,6 @@ OLD=( waybar:waybar rofi-calc:rofi rofi-emoji:rofi rofi:rofi swaync:swaync swayo
 # files where the app also keeps its own state next to them.
 LINKS=(
     "hypr:$CONFIG/hypr"
-    "satty:$CONFIG/satty"
     "kitty:$CONFIG/kitty"
     "nvim:$CONFIG/nvim"
     "tmux:$CONFIG/tmux"
@@ -477,17 +476,19 @@ StartupWMClass=$7}$more"
 SUM=1
 desktop_entry rice-settings Settings "Appearance, bar, weather, displays, night light, sound, Wi-Fi and Bluetooth" \
     "$(exec_path "$HOME/.local/bin/rice-settings")" preferences-system "Settings;" rice.settings
-# hyppuccin's tools (hypr/scripts): no keys of their own (DESIGN.md → Stock keys only),
+# hyppuccin's tools (bin/desktop, hypr/scripts): no keys of their own (DESIGN.md → Stock keys only),
 # so they open from here; Settings → Shortcuts gives them keys
 tools="$CONFIG/hypr/scripts"
 desktop_entry hyppuccin-screenshot-region "Region screenshot" "Drag over it, and it's saved to Pictures/Screenshots and copied" \
-    "$(exec_path "$tools/screenshot.sh") region" accessories-screenshot "Utility;"
+    "$(exec_path "$ROOT/bin/desktop") screenshot region" accessories-screenshot "Utility;"
 desktop_entry hyppuccin-screenshot-window "Window screenshot" "Click it, and it's saved to Pictures/Screenshots and copied" \
-    "$(exec_path "$tools/screenshot.sh") window" accessories-screenshot "Utility;"
+    "$(exec_path "$ROOT/bin/desktop") screenshot window" accessories-screenshot "Utility;"
 desktop_entry hyppuccin-screenshot-screen "Full screenshot" "The screen in use, saved to Pictures/Screenshots and copied" \
-    "$(exec_path "$tools/screenshot.sh") screen" accessories-screenshot "Utility;"
-desktop_entry hyppuccin-screenshot-draw "Draw on screenshot" "Drag over a region, then draw on it. Enter saves and copies" \
-    "$(exec_path "$tools/screenshot.sh") draw" accessories-screenshot "Utility;"
+    "$(exec_path "$ROOT/bin/desktop") screenshot screen" accessories-screenshot "Utility;"
+# Draw on screenshot and satty went in 3.03: its entry, and the link to a folder that's gone
+drawing="$HOME/.local/share/applications/hyppuccin-screenshot-draw.desktop"
+if grep -qs '^Exec=.*/screenshot\.sh"\{0,1\} draw$' "$drawing"; then run rm -f "$drawing"; fi
+if [[ -L $CONFIG/satty && ! -e $CONFIG/satty && $(readlink "$CONFIG/satty") == "$ROOT"/* ]]; then run rm -f "$CONFIG/satty"; fi
 desktop_entry hyppuccin-clipboard "Clipboard history" "What you copied since you logged in. Pick one to copy it again" \
     "$(exec_path "$tools/pick.sh") clipboard" diodon "Utility;"
 desktop_entry hyppuccin-emoji Emoji "Pick one to copy it" "$(exec_path "$tools/pick.sh") emoji" face-smile-big "Utility;"

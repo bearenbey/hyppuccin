@@ -241,7 +241,6 @@ Every key belongs to its app. The desktop has the keys of Hyprland's example con
 | 🧰 In the app drawer | |
 |---|---|
 | Region, Window, Full screenshot | Saved to `~/Pictures/Screenshots` and copied |
-| Draw on screenshot | A region, opened in satty |
 | Clipboard history, Emoji, Calculator | Copy what you pick |
 | Quick note | A floating Notes, into `quicknotes.md` |
 | Files, Notes, Music, Videos, Logs | hyppuccin's own apps, in the terminal |
@@ -449,7 +448,6 @@ Some files are generated whole, because they are nothing but theme settings. To 
 - `hypr/hypridle.conf` (timers from `rice.toml` `[idle]`)
 - `gtk-3.0/gtk.css` and `gtk-4.0/gtk.css`
 - `qt6ct/colors/rice.conf`
-- `satty/config.toml` (screenshot annotation: *Draw on screenshot* in the app drawer)
 - `starship/starship.toml` (the prompt) and `btop/themes/rice.theme`
 
 What hyppuccin draws itself takes every size from `rice.toml`'s design values. The bar, the drawers, the menus, the notifications, the volume pop-up, Settings and the viewer share one GTK stylesheet, and the same values, through `desktop/kit.vala`.

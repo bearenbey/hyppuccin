@@ -266,7 +266,7 @@ string make_stand_ins () throws Error {
     foreach (var quiet in new string[] {"nmcli", "bluetoothctl", "playerctl", "checkupdates", "curl",
                                          "brightnessctl", "ddcutil", "powerprofilesctl", "systemctl", "journalctl",
                                          "hyprsunset", "hypridle", "notify-send", "setsid", "nvidia-smi",
-                                         "upower", "busctl", "cliphist", "wl-copy", "qalc"})
+                                         "upower", "busctl", "cliphist", "wl-copy", "grim", "qalc"})
         write_program (dir, quiet, "exit 1\n");
     return dir;
 }
@@ -400,6 +400,160 @@ void remove_tree (string path) {
     DirUtils.remove (path);
 }
 
+// ── Screenshots: what there is to pick, picking, and the file ──
+
+const string TWO_SCREENS = """[{"id": 0, "activeWorkspace": {"id": 1}, "specialWorkspace": {"id": 0}},
+                              {"id": 1, "activeWorkspace": {"id": 4}, "specialWorkspace": {"id": -98}}]""";
+
+string a_window (int at, int workspace, string more) {
+    return """{"at": [%d, 10], "size": [100, 80], "workspace": {"id": %d}, %s}""".printf (at, workspace, more);
+}
+
+string places (Screenshot.Box[] boxes) {
+    string[] xs = {};
+    foreach (var b in boxes)
+        xs += b.x.to_string ();
+    return string.joinv (" ", xs);
+}
+
+void windows_to_pick () {
+    string[] all = {
+        a_window (1, 1, "\"focusHistoryID\": 5, \"floating\": false, \"mapped\": true, \"hidden\": false, \"fullscreen\": 0"),
+        a_window (2, 1, "\"focusHistoryID\": 2, \"floating\": false, \"mapped\": true, \"hidden\": false, \"fullscreen\": 0"),
+        a_window (3, 1, "\"focusHistoryID\": 6, \"floating\": true, \"mapped\": true, \"hidden\": false, \"fullscreen\": 0"),
+        a_window (4, 4, "\"focusHistoryID\": 7, \"floating\": false, \"mapped\": true, \"hidden\": false, \"fullscreen\": 2"),
+        a_window (5, -98, "\"focusHistoryID\": 8, \"floating\": false, \"mapped\": true, \"hidden\": false, \"fullscreen\": 0"),
+        a_window (6, 2, "\"focusHistoryID\": 0, \"floating\": true, \"mapped\": true, \"hidden\": false, \"fullscreen\": 0"),
+        a_window (7, 1, "\"focusHistoryID\": 1, \"floating\": true, \"mapped\": true, \"hidden\": true, \"fullscreen\": 0"),
+        a_window (8, 1, "\"focusHistoryID\": 3, \"floating\": true, \"mapped\": false, \"hidden\": false, \"fullscreen\": 0")};
+    var got = places (Screenshot.windows ("[" + string.joinv (", ", all) + "]", TWO_SCREENS));
+    check ("a window to take: the ones on the screens, the topmost first (scratchpad, fullscreen, floating, last used)",
+           got == "5 4 3 2 1", got);
+    got = places (Screenshot.windows ("not JSON", TWO_SCREENS)) + places (Screenshot.windows ("[{}, 3, {\"at\": 1}]", "{}"));
+    check ("…and none from an answer that makes no sense", got == "", got);
+    var b = Screenshot.Box.between (50, 40, 10, 20);
+    check ("a region dragged up and to the left is the same region", b.text () == "10,20 40x20", b.text ());
+    b = Screenshot.Box (-20, 10, 100, 50).inside (Screenshot.Box (0, 0, 60, 30));
+    check ("what's off the screens is left out", b.text () == "0,10 60x20", b.text ());
+}
+
+/* What a picker says, driven as its layers drive it. */
+class Said : Object {
+    public string text = "";
+
+    public Said (Screenshot.Picker p) {
+        p.picked.connect (picked);
+        p.ended.connect (ended);
+    }
+
+    void picked (Screenshot.Box box) {
+        text += "[%s]".printf (box.text ());
+    }
+
+    void ended () {
+        text += "[nothing]";
+    }
+}
+
+void picking (Gtk.Application app) {
+    var p = new Screenshot.Picker (app, null);
+    var said = new Said (p);
+    p.open ();
+    p.press (30, 30);
+    p.release (30, 30);
+    idle_for (0.3);
+    check ("region: a click with no drag takes nothing, and waits for a drag", said.text == "", said.text);
+    p.press (40, 50);
+    p.drag (20, 20);
+    check ("region: the mark follows the drag", p.chosen != null && p.chosen.text () == "20,20 20x30");
+    p.enter ();
+    p.release (10, 10);
+    p.release (90, 90);
+    check ("region: its mark goes before the picture is taken", p.chosen == null && said.text == "", said.text);
+    wait_until (() => said.text != "", 3);
+    idle_for (0.2);
+    check ("region: what was dragged over is picked, once", said.text == "[10,10 30x40]", said.text);
+
+    Screenshot.Box[] two = {Screenshot.Box (10, 10, 50, 50), Screenshot.Box (0, 0, 200, 100)};
+    p = new Screenshot.Picker (app, two);
+    said = new Said (p);
+    p.open ();
+    check ("window: the topmost has the mark first, for Enter", p.chosen != null && p.chosen.text () == two[0].text ());
+    p.hover (150, 90);
+    check ("window: the mark follows the pointer", p.chosen != null && p.chosen.text () == two[1].text ());
+    p.hover (20, 20);
+    check ("window: where two overlap, it's the one on top", p.chosen != null && p.chosen.text () == two[0].text ());
+    p.hover (400, 400);
+    p.press (400, 400);
+    p.release (400, 400);
+    idle_for (0.3);
+    check ("window: a click beside them all takes nothing", p.chosen == null && said.text == "", said.text);
+    p.press (150, 90);
+    p.release (150, 90);
+    wait_until (() => said.text != "", 3);
+    check ("window: the one clicked is picked", said.text == "[0,0 200x100]", said.text);
+
+    p = new Screenshot.Picker (app, two);
+    said = new Said (p);
+    p.open ();
+    p.cancel ();
+    p.enter ();
+    p.cancel ();
+    idle_for (0.3);
+    check ("Esc ends it with nothing, once", said.text == "[nothing]", said.text);
+}
+
+/* save () with stand-ins for grim and wl-copy, in a home of its own. */
+void saving () throws Error {
+    var top = DirUtils.make_tmp ("desktop-test-shot-XXXXXX");
+    var bins = Path.build_filename (top, "bin"), noted = Path.build_filename (top, "calls");
+    DirUtils.create_with_parents (bins, 0755);
+    var was_path = Environment.get_variable ("PATH");
+    Environment.set_variable ("PATH", bins + ":" + was_path, true);
+    write_program (bins, "grim", "echo \"$1 $2\" >> '%s'\nprintf picture > \"$3\"\n".printf (noted));
+    write_program (bins, "wl-copy", "cat >> '%s'\n".printf (noted));
+    var dir = Path.build_filename (top, "Pictures/Screenshots");
+    var when = new DateTime.local (2026, 12, 27, 13, 5, 1);
+    var one = Screenshot.claim (dir, when), two = Screenshot.claim (dir, when);
+    check ("a screenshot is named after its moment, in a folder made for it", one == dir + "/2026-12-27-130501.png", one);
+    check ("…and two in the same second are two files", two == dir + "/2026-12-27-130501-2.png", two);
+    check ("they go to Screenshots in your Pictures folder", Screenshot.folder ().has_suffix ("/Screenshots"), Screenshot.folder ());
+
+    bool copied;
+    var path = Screenshot.save ({"-g", "1,2 3x4"}, out copied, dir);
+    check ("what's picked is saved as a PNG and copied", copied && path.has_suffix (".png") && Common.read (path) == "picture"
+           && Common.read (noted) == "-g 1,2 3x4\npicture", Common.read (noted));
+    write_program (bins, "wl-copy", "exit 1\n");
+    path = Screenshot.save ({"-o", "TEST-1"}, out copied, dir);
+    check ("one that can't be copied is still saved, and it says so", !copied && Common.read (path) == "picture");
+    write_program (bins, "grim", "printf half > \"$3\"\necho 'no space left' >&2\nexit 1\n");
+    var before = files_in (dir);
+    var why = "";
+    try {
+        Screenshot.save ({"-o", "TEST-1"}, out copied, dir);
+    } catch (Error e) {
+        why = e.message;
+    }
+    check ("one that fails leaves no half picture, and says why", why == "no space left" && files_in (dir) == before, why);
+    why = "";
+    try {
+        Screenshot.claim (Path.build_filename (one, "in-a-file"), when);
+    } catch (FileError e) {
+        why = e.message;
+    }
+    check ("a folder that can't be made is said, by its name", why.has_prefix ("Couldn't make ") && "in-a-file" in why, why);
+    Environment.set_variable ("PATH", was_path, true);
+    remove_tree (top);
+}
+
+int files_in (string dir) throws Error {
+    var n = 0;
+    var d = Dir.open (dir);
+    while (d.read_name () != null)
+        n++;
+    return n;
+}
+
 void programs () throws Error {
     scratch = DirUtils.make_tmp ("desktop-test-XXXXXX");
     var env = env_for_programs (make_stand_ins ());
@@ -434,6 +588,13 @@ void programs () throws Error {
     }
     if (!hyprland)
         print ("# not in Hyprland: whether the menu, the drawer and the bar show and go wasn't looked at\n");
+    status = run_desktop ({"screenshot", "region"}, env, out err);
+    check ("desktop screenshot region opens the picker in the running desktop",
+           status == 0 && shell.wait_for ("PICKING"), @"$status $err");
+    status = run_desktop ({"screenshot", "screen"}, env, out err);
+    check ("…and asked for another, that one goes", status == 0 && shell.wait_for ("PICKED nothing"), @"$status $err");
+    status = run_desktop ({"screenshot", "draw"}, env, out err);
+    check ("desktop screenshot of something it doesn't take: exit 2", status == 2 && "unknown option" in err, @"$status $err");
     status = run_desktop ({"hide", "drawer"}, env, out err);
     check ("desktop hide drawer closes the open drawer", status == 0 && shell.wait_for ("ASKED hide drawer")
            && (!hyprland || comes (() => !("audiopanel" in windows_of (pid, true)))), @"$status $err");
@@ -510,6 +671,13 @@ int main (string[] args) {
         reads (app);
         on_a_screen (app);
         layer (app);
+        windows_to_pick ();
+        picking (app);
+        try {
+            saving ();
+        } catch (Error e) {
+            check ("a screenshot is saved", false, e.message);
+        }
         try {
             programs ();
         } catch (Error e) {
