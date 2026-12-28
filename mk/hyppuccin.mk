@@ -6,4 +6,4 @@
 HYPPUCCIN_TOOLS   = tools/doctor.vala tools/fetch.vala tools/sysinfo.vala desktop/gpu.vala desktop/battery.vala
 HYPPUCCIN_SOURCES = $(sort hyppuccin.vala tools/source.vala $(TOOLS_BASE) $(HYPPUCCIN_TOOLS))
 $(eval $(call program,hyppuccin,$(HYPPUCCIN_SOURCES),$(GLIB) -D HYPPUCCIN_MAIN))
-$(eval $(call checks,update-test,$(sort tests/update_test.vala tools/source.vala $(DESKTOP_BASE)),$(GLIB)))
+$(eval $(call checks,update-test,$(sort tests/update_test.vala $(HYPPUCCIN_SOURCES) $(DESKTOP_BASE)),$(GLIB)))

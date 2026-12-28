@@ -4,10 +4,10 @@ Everything hyppuccin draws itself follows this page. The bar and its drawers,
 Settings, the menus, the notifications, the volume pop-up, the lock screen, the
 terminal apps, the viewer, Browser, the website at hyppuccin.org, and the
 programs behind them all. First, what hyppuccin won't do, because anything new
-meets it first. Then who changes hyppuccin, the principles, and the rules for
-programs. Then the values, the icons and the words, and the kit they make. Then
-the places that differ and why, how to build something new, and the website. And
-last, what doesn't follow this page yet.
+meets it first. Then who changes hyppuccin, how it goes on from here, the
+principles, and the rules for programs. Then the values, the icons and the
+words, and the kit they make. Then the places that differ and why, how to build
+something new, and the website. And last, what doesn't follow this page yet.
 
 **The rule:** what's new is made from what's here. When a piece is missing, it
 comes here first, then into the kit, and only then into use. When a rule is in
@@ -35,7 +35,7 @@ flowchart TD
     build --> check["Check it: rice check, the tests, and pictures<br>in a dark and a light theme, at two text sizes"]
 ```
 
-> Agreed on 2026-12-27. The date moves whenever this page changes, but not for
+> Agreed on 2026-12-28. The date moves whenever this page changes, but not for
 > its last section, which lists what's still open.
 
 
@@ -123,6 +123,27 @@ flowchart LR
     you -- "bugs and questions" --> issue["An issue"]
     you -. "a pull request: not taken" .-x repo
 ```
+
+
+## Development
+
+**hyppuccin is a whole desktop now.** What's here is looked after, and little is
+added to it.
+
+- **An update comes every three months.** First hyppuccin reads its own code,
+  from the first line to the last, and mends what it finds. That's a round. The
+  update goes out when the round is done, even if that's a few days late.
+- **A fix doesn't wait for the round.** It comes in an update of its own. A bug
+  that could lose a file, or show it to a stranger, goes first.
+- **What changes outside is fixed inside.** Hyprland, GTK and Arch move on, and
+  hyppuccin moves with them. That's a fix too, even when it takes new code.
+- **A new app is rare.** It has to fit this page, and it has to bring an idea of
+  its own. When an app in Arch's repositories already does the job well, that's
+  the one to install.
+- **The number says when.** From January 2027, the first number is the year, and
+  after the point come the month and the round. 4.12 is January 2027, round two,
+  and 4.105 is October, round five. Every new year adds one to the first number.
+  A fix between two rounds carries its own month and the round before it: 4.22.
 
 
 ## Principles
@@ -382,10 +403,10 @@ Doug McIlroy, E. N. Pinson and B. A. Tague.
 ### Try it early, rebuild what's clumsy
 
 - **Small steps, tried at once.** A change runs on hyppuccin's own desktop the
-  day it's made. It reaches everyone in small updates (2.01, 2.02…), between the
-  bigger ones (2.1, 2.2…). When a small update changes something the website
-  says, every page that says it changes with it. The news waits for the next
-  bigger one.
+  day it's made. It reaches everyone in a fix, or in the update after a round
+  ([Development](#development)). When a fix changes something the website says,
+  every page that says it changes with it. The news waits for the next round's
+  update.
 - **Throw away the clumsy part and rebuild it.** Something that works badly is
   rebuilt instead of patched around, and what it replaces leaves in the same
   update. 2.1 rebuilt the shortcut settings as Settings → Shortcuts, and the old
@@ -959,7 +980,7 @@ page, that means:
   site itself. Anything that needs an outside request stays out.
 - **Keep it current (10).** When the desktop changes, every page that says
   something about it changes in the same update. The news waits for the next
-  bigger one.
+  round's update.
 
 
 ## Where hyppuccin doesn't follow this yet

@@ -2095,6 +2095,14 @@ int main (string[] args) {
         return 2;
     }
     Environment.unset_variable ("HYPPUCCIN_ROOT");
+    var older = "";
+    foreach (var v in new string[] {"", "1.83", "2.0", "2.05", "2.1", "2.292", "3.01", "3.13", "4.12", "4.22", "4.43", "4.84",
+                                    "4.105", "4.115", "5.16"}) {
+        if (older != "" || v == "1.83")
+            check ("%s comes before %s".printf (older != "" ? older : "none", v), Hyppuccin.number (older) < Hyppuccin.number (v),
+                   "%g %g".printf (Hyppuccin.number (older), Hyppuccin.number (v)));
+        older = v;
+    }
     scenario ("Already up to date", "up_to_date", up_to_date);
     scenario ("--check", "check_only", check_only);
     scenario ("Files you never changed follow hyppuccin", "untouched_follow", untouched_follow);

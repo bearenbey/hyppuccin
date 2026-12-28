@@ -1545,10 +1545,14 @@ from, until `hyppuccin source` says otherwise. For themes and settings, there's 
         "SUPER + ALT + 0", "Zoom off", "ALT + Print", "Region screenshot, clipboard only"
     };
 
-    /* A VERSION to compare: 1.83 < 2.0 < 2.05 < 2.1. None yet (""), or anything that isn't
-     * a number, is 0. */
+    /* A VERSION to compare: 1.83 < 2.0 < 2.05 < 2.1. From 4 on it's the year, and after the
+     * point the month and the round (one digit): 4.12 < 4.43 < 4.105, which is October. None
+     * yet (""), or anything that isn't a number, is 0. */
     public double number (string v) {
         var s = v.strip ();
+        MatchInfo m;
+        if (/^([4-9]|[1-9][0-9]+)\.(1[0-2]|[1-9])([0-9])$/.match (s, 0, out m))
+            return int.parse (m.fetch (1)) + int.parse (m.fetch (2)) / 100.0 + int.parse (m.fetch (3)) / 10000.0;
         return Regex.match_simple ("^[0-9]+(\\.[0-9]+)?$", s) ? double.parse (s) : 0.0;
     }
 
